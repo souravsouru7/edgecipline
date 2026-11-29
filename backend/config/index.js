@@ -336,6 +336,13 @@ const appConfig = {
     // mid-sentence. Covers 2 attempts x 60s SDK timeout plus context build.
     coachStreamTimeoutMs: readNumber("COACH_STREAM_TIMEOUT_MS", 150_000),
     uploadPremiumDailyLimit: readNumber("UPLOAD_PREMIUM_DAILY_LIMIT", 50),
+    // Free-tier upload allowance (Step 2, Task 6). PROVISIONAL values: final
+    // numbers are a product decision and become tier parameters later.
+    // Mode: "off" | "observe" (log would-block, never block) | "enforce".
+    // Enforce only after the shipped-app staging check and explicit approval.
+    freeUploadCapMode: process.env.FREE_UPLOAD_CAP_MODE || "observe",
+    freeUploadDailyLimit: readNumber("FREE_UPLOAD_DAILY_LIMIT", 10),
+    freeUnsavedExtractionLimit: readNumber("FREE_UNSAVED_EXTRACTION_LIMIT", 5),
     // 0 = off. Over budget, free-tier AI falls back to deterministic output.
     dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 0),
     // Screenshot extraction: ~1 in 4 Gemini calls hangs. Send a backup

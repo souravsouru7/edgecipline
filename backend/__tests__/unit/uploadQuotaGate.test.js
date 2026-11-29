@@ -14,6 +14,8 @@ jest.mock("../../models/OCRJob", () => ({
     findOne: jest.fn(() => ({
       sort: () => ({ select: () => ({ lean: async () => null }) }),
     })),
+    // Free-tier upload allowance (Task 6): no prior uploads.
+    countDocuments: jest.fn(async () => 0),
   },
 }));
 

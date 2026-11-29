@@ -94,6 +94,15 @@ const ocrJobSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    // Why a FAILED job failed, for the free-tier upload allowance: "user"
+    // (not a trade screenshot, unreadable image — the paid OCR call was made
+    // on the user's input) counts against the daily cap; "system" (queue down,
+    // worker crash, stalled, provider outage) never does.
+    failureKind: {
+      type: String,
+      enum: ["user", "system", null],
+      default: null,
+    },
     extractedData: {
       type: mongoose.Schema.Types.Mixed,
       default: null,

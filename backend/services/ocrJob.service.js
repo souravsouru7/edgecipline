@@ -211,6 +211,7 @@ async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, bro
     // codes). It is useful in the logs and meaningless -- and leaky -- in an
     // API response, so the job carries a retryable message instead.
     job.status = "FAILED";
+    job.failureKind = "system";
     job.error = QUEUE_UNAVAILABLE_MESSAGE;
     job.processedAt = new Date();
     await job.save();
@@ -368,6 +369,7 @@ async function recoverMissingQueueJob(job, userId) {
       {
         $set: {
           status: "FAILED",
+          failureKind: "system",
           error: "OCR queue recovery was exhausted. Please upload the screenshot again.",
           processedAt: new Date(),
           expiresAt: getExpiryDate(),
@@ -460,6 +462,7 @@ async function getOcrJobStatus(userId, jobId) {
       {
         $set: {
           status: "FAILED",
+          failureKind: "system",
           error: job.error || queueState.failedReason || "OCR processing failed",
           processedAt: job.processedAt || new Date(),
           attemptsMade: Math.max(job.attemptsMade || 0, queueState.attemptsMade || 0),
@@ -692,6 +695,9 @@ async function processOcrJob(jobId, { attempt = 1, queueJobId = "" } = {}) {
       {
         $set: {
           status: terminalFailure ? "FAILED" : "PROCESSING",
+          // Non-retryable = the input was rejected (not a trade, unreadable);
+          // anything else that exhausted retries is our failure.
+          failureKind: terminalFailure ? (isNonRetryableOcrError(error) ? "user" : "system") : null,
           error: terminalFailure ? getFriendlyProcessingError(error) : null,
           processedAt: terminalFailure ? new Date() : null,
           ...(terminalFailure ? { expiresAt: getExpiryDate() } : {}),
@@ -738,6 +744,7 @@ async function failStalledOcrJob(job, { message, reason, queueState }) {
     {
       $set: {
         status: "FAILED",
+        failureKind: "system",
         error: message,
         processedAt: new Date(),
         expiresAt: getExpiryDate(),

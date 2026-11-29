@@ -12,8 +12,8 @@ const { isPremium } = require("../utils/premium");
 const { appConfig } = require("../config");
 
 // Premium uploads are otherwise unlimited (only 20/min), and each one is a
-// Gemini Vision call. Free users are already bounded by the trade quota.
-// Counted from OCRJob rows (24h TTL, so today's are all still present).
+// Gemini Vision call. Counted from OCRJob rows (24h TTL, so today's are all
+// still present).
 async function assertPremiumDailyUploadCap(user) {
   if (!isPremium(user)) return;
   const limit = Number(appConfig.ai.uploadPremiumDailyLimit) || 0;
@@ -29,6 +29,54 @@ async function assertPremiumDailyUploadCap(user) {
       true
     );
   }
+}
+
+// Free uploads (Step 2, Task 6). The trade quota is only CHECKED at upload and
+// charged when a trade is saved, so a free user who never saves could trigger
+// unlimited paid OCR + Gemini calls (only 20/min applied). Two provisional
+// limits, both counted from live OCRJob rows:
+//   - daily: jobs created since 00:00 UTC, excluding failures that were our
+//     fault (failureKind "system") — a non-trade image still counts, its OCR
+//     call was paid for;
+//   - outstanding unsaved: jobs in flight or extracted-but-not-saved. They
+//     expire with the job (24h), so a user is never locked out permanently.
+// Mode "observe" (default) only logs FREE_UPLOAD_CAP_WOULD_BLOCK; "enforce"
+// answers with the same 429 UPLOAD_DAILY_LIMIT shape shipped apps already
+// receive for the premium cap.
+const OUTSTANDING_STATUSES = ["PENDING", "PROCESSING", "COMPLETED"];
+
+async function assertFreeUploadAllowance(user) {
+  if (isPremium(user)) return null;
+  const mode = String(appConfig.ai.freeUploadCapMode || "observe").toLowerCase();
+  if (mode === "off") return null;
+  const dailyLimit = Number(appConfig.ai.freeUploadDailyLimit) || 0;
+  const unsavedLimit = Number(appConfig.ai.freeUnsavedExtractionLimit) || 0;
+  if (dailyLimit <= 0 && unsavedLimit <= 0) return null;
+
+  const dayStart = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const [usedToday, outstanding] = await Promise.all([
+    dailyLimit > 0
+      ? OCRJob.countDocuments({ user: user._id, createdAt: { $gte: dayStart }, failureKind: { $ne: "system" } })
+      : 0,
+    unsavedLimit > 0
+      ? OCRJob.countDocuments({ user: user._id, status: { $in: OUTSTANDING_STATUSES } })
+      : 0,
+  ]);
+
+  let reason = null;
+  if (dailyLimit > 0 && usedToday >= dailyLimit) reason = "daily";
+  else if (unsavedLimit > 0 && outstanding >= unsavedLimit) reason = "unsaved";
+  if (!reason) return null;
+
+  const details = { limit: reason === "daily" ? dailyLimit : unsavedLimit, used: reason === "daily" ? usedToday : outstanding, reason };
+  if (mode !== "enforce") {
+    logger.warn("FREE_UPLOAD_CAP_WOULD_BLOCK", { userId: String(user._id), mode, usedToday, outstanding, dailyLimit, unsavedLimit, reason });
+    return { wouldBlock: true, ...details };
+  }
+  const message = reason === "daily"
+    ? `You've reached today's limit of ${dailyLimit} screenshot uploads on the free plan. You can still add trades manually, and uploads reset at 00:00 UTC.`
+    : `You have ${outstanding} extracted screenshots waiting to be saved. Save them to your journal to upload more (unsaved screenshots clear after 24 hours), or add trades manually.`;
+  throw new ApiError(429, message, "UPLOAD_DAILY_LIMIT", details, true);
 }
 
 const BROKER_MAX_LENGTH = 50;
@@ -153,6 +201,7 @@ async function submitTradeUpload({ user, body, query, uploadedImage, file }) {
       count: 1,
     });
     await assertPremiumDailyUploadCap(user);
+    await assertFreeUploadAllowance(user);
 
     const tradeSubTypeRaw = String(body.tradeSubType || query.tradeSubType || "").trim().toUpperCase();
     const tradeSubType = marketType === "Indian_Market" && tradeSubTypeRaw === "EQUITY" ? "EQUITY" : "OPTION";
@@ -246,6 +295,7 @@ async function getUploadQueueHealth() {
 }
 
 module.exports = {
+  assertFreeUploadAllowance,
   cancelUploadJob,
   getUploadQueueHealth,
   getUploadJobStatus,
