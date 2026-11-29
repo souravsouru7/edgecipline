@@ -104,6 +104,10 @@ const USER_OWNED_COLLECTIONS = [
   ["user",   require("../models/FreeTradeSlot")],
   // Tier usage counters (coach/OCR allowances).
   ["user",   require("../models/UsageCounter")],
+  // Phase 3: Elite monthly reviews, and Elite custom-mission templates
+  // (private templates owned by the user; system templates have no owner).
+  ["user",   require("../models/MonthlyReview")],
+  ["ownerUser", require("../models/MissionTemplate")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],
   // Write-dedupe keys. They hold a copy of the response body — which for a
