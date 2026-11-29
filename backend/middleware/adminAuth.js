@@ -53,6 +53,12 @@ const adminAuth = asyncHandler(async (req, res, next) => {
     throw new ApiError(403, "Access denied. Admin privileges required.", "FORBIDDEN");
   }
 
+  // A disabled admin account must not keep using a still-valid token
+  // (supportAuth and protect already enforce this).
+  if (user.accountStatus && user.accountStatus !== "active") {
+    throw new ApiError(403, "This account is disabled.", "ACCOUNT_DISABLED");
+  }
+
   req.user = user;
   next();
 });

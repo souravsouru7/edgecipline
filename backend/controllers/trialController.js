@@ -23,6 +23,7 @@ const {
 const { invalidateAuthCache } = require("../services/authCacheService");
 const analytics = require("../services/analyticsEventService");
 const { logger } = require("../utils/logger");
+const { appConfig } = require("../config");
 const { toObjectId } = require("../utils/objectId");
 
 // In-memory dedupe so we only emit `trial_expired` once per user per process
@@ -317,6 +318,17 @@ exports.adminExtendTrial = asyncHandler(async (req, res) => {
     throw new ApiError(400, "days must be between 1 and 90", "VALIDATION_ERROR");
   }
 
+  // With trials retired (TRIAL_ENABLED=false) isTrialActive() is always false,
+  // so anything written here was silently ignored while the admin saw
+  // "success". Say so, and point at the tool that does grant time.
+  if (!appConfig.trial?.enabled) {
+    throw new ApiError(
+      409,
+      "Trials are disabled. Use Extend plan to grant this user time.",
+      "TRIALS_DISABLED"
+    );
+  }
+
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found", "NOT_FOUND");
 
@@ -324,9 +336,14 @@ exports.adminExtendTrial = asyncHandler(async (req, res) => {
   const additionMs = days * 24 * 60 * 60 * 1000;
 
   if (!user.trial?.startedAt) {
-    // First-time grant for a legacy account that never had a trial.
+    // First-time grant for a legacy account that never had a trial: honour
+    // the requested length rather than the default trial length.
     const fresh = buildTrialStart({ source: "manual_grant", now });
-    user.trial = { ...fresh.trial, extendedBy: 0 };
+    user.trial = {
+      ...fresh.trial,
+      endsAt: new Date(now.getTime() + additionMs),
+      extendedBy: 0,
+    };
   } else {
     const currentEnd = user.trial.endsAt
       ? new Date(user.trial.endsAt).getTime()

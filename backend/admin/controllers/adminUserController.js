@@ -4,7 +4,6 @@ const EntitlementAdjustment = require("../../models/EntitlementAdjustment");
 const { syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
 const Trade = require("../../models/Trade");
 const IndianTrade = require("../../models/IndianTrade");
-const MissionAssignment = require("../../models/MissionAssignment");
 const ApiError = require("../../utils/ApiError");
 const asyncHandler = require("../../utils/asyncHandler");
 const { logger } = require("../../utils/logger");
@@ -60,13 +59,13 @@ exports.deleteUser = asyncHandler(async (req, res) => {
     throw new ApiError(403, "Cannot delete an admin user", "FORBIDDEN");
   }
 
-    // Delete all user data — add new collections here when they accumulate user data
-    await Promise.all([
-      Trade.deleteMany({ user: user._id }),
-      IndianTrade.deleteMany({ user: user._id }),
-      MissionAssignment.deleteMany({ user: user._id }),
-      User.findByIdAndDelete(user._id),
-    ]);
+  // The same deletion as self-service: every user-owned collection is purged,
+  // Play/App Store subscription rows are DETACHED (deleting them would let the
+  // purchase token be re-bound to another account), and images go through the
+  // ownership check. The old hand-rolled list here deleted only trades and
+  // missions and left store rows bound to a dead user id.
+  const { deleteAccount } = require("../../services/accountDeletionService");
+  const deletion = await deleteAccount(user._id);
 
   // Drop the auth cache — any in-flight JWT for this user must now fail.
   await invalidateAuthCache(user._id);
@@ -77,6 +76,9 @@ exports.deleteUser = asyncHandler(async (req, res) => {
     adminEmail: req.user?.email,
     deletedUserId: user._id,
     deletedUserEmail: user.email,
+    documentsDeleted: deletion?.documentsDeleted,
+    playSubscriptionsDetached: deletion?.playSubscriptionsDetached,
+    appStoreSubscriptionsDetached: deletion?.appStoreSubscriptionsDetached,
   });
 
   res.json({ message: "User and all associated data deleted successfully" });
@@ -93,12 +95,36 @@ exports.toggleUserStatus = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User not found", "NOT_FOUND");
   }
 
-    // Toggle logic: active <-> inactive
-    // If it's expired, we might want to keep it expired or move to inactive
-    user.subscriptionStatus = user.subscriptionStatus === "active" ? "inactive" : "active";
-    
-    await user.save();
-  res.json({ 
+  const before = user.subscriptionStatus;
+  const next = before === "active" ? "inactive" : "active";
+
+  // Activating without a future expiry granted UNLIMITED Pro: hasActiveSubscription()
+  // treats a null expiry as never-ending. Time must be granted through
+  // "Extend plan" (which records it in the entitlement ledger) instead.
+  if (next === "active") {
+    const expiry = user.subscriptionExpiry ? new Date(user.subscriptionExpiry) : null;
+    if (!expiry || expiry.getTime() <= Date.now()) {
+      throw new ApiError(
+        400,
+        "This user has no remaining paid time. Use Extend plan to grant days.",
+        "SUBSCRIPTION_EXPIRY_REQUIRED"
+      );
+    }
+  }
+
+  user.subscriptionStatus = next;
+  await user.save();
+  await invalidateAuthCache(user._id).catch(() => {});
+
+  logger.warn("[Admin] subscription status toggled", {
+    adminId: String(req.user?._id),
+    userId: String(user._id),
+    before,
+    after: next,
+    expiry: user.subscriptionExpiry || null,
+  });
+
+  res.json({
     message: `User status updated to ${user.subscriptionStatus}`,
     user: {
       _id: user._id,
