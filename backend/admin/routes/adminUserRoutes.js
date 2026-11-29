@@ -6,6 +6,7 @@ const {
   toggleUserStatus,
   extendUserPlan,
   getExpiredUsers,
+  getUserTierSummary,
   sendRenewalReminderAction
 } = require("../controllers/adminUserController");
 const { adminAuth } = require("../../middleware/adminAuth");
@@ -18,6 +19,7 @@ const { adminExtendTrial } = require("../../controllers/trialController");
 // accidental bulk loops and limit damage from compromised admin sessions.
 router.get("/", adminAuth, getAllUsers);
 router.get("/expired", adminAuth, getExpiredUsers);
+router.get("/tier-summary", adminAuth, getUserTierSummary);
 router.post("/:id/remind", adminAuth, validateObjectId("id"), sendRenewalReminderAction);
 router.delete("/:id", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), deleteUser);
 router.patch("/:id/status", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), toggleUserStatus);

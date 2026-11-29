@@ -9,6 +9,12 @@ const ApiError = require("../../utils/ApiError");
 const asyncHandler = require("../../utils/asyncHandler");
 const { logger } = require("../../utils/logger");
 const { invalidateAuthCache } = require("../../services/authCacheService");
+const {
+  adminTierFields,
+  getTierSummary,
+  parseTierQuery,
+  userIdFilterForTier,
+} = require("../../services/adminTierService");
 
 /**
  * @desc    Get all users with their statistics
@@ -20,7 +26,14 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
   const skip = (page - 1) * limit;
 
-  const filter = { role: "user" };
+  // Optional ?tier=free|starter|pro|elite (T15). Tier is computed, not
+  // stored, so it is resolved to a user-id filter before paginating.
+  const tierQuery = parseTierQuery(req.query.tier);
+  if (tierQuery === undefined) {
+    throw new ApiError(400, "tier must be free, starter, pro or elite", "VALIDATION_ERROR");
+  }
+  const now = new Date();
+  const filter = { role: "user", ...(tierQuery ? await userIdFilterForTier(tierQuery, now) : {}) };
   const [users, total] = await Promise.all([
     User.find(filter).select("-password").sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     User.countDocuments(filter),
@@ -40,9 +53,10 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
     tradeCount: (forexMap[String(user._id)] || 0) + (indianMap[String(user._id)] || 0),
     forexTradeCount: forexMap[String(user._id)] || 0,
     indianTradeCount: indianMap[String(user._id)] || 0,
+    ...adminTierFields(user, now.getTime()),
   }));
 
-  res.json({ users: enrichedUsers, total, page, limit });
+  res.json({ users: enrichedUsers, total, page, limit, tier: tierQuery });
 });
 
 /**
@@ -281,7 +295,18 @@ exports.getExpiredUsers = asyncHandler(async (req, res) => {
     .limit(limit)
     .lean();
 
-  res.json(expiredUsers);
+  // Additive tier fields (T15): a lapsed web plan can still sit beside a live
+  // Play or App Store subscription, which these rows now make visible.
+  res.json(expiredUsers.map((user) => ({ ...user, ...adminTierFields(user, now.getTime()) })));
+});
+
+/**
+ * @desc    Users per tier and paying source (T15)
+ * @route   GET /api/admin/users/tier-summary
+ * @access  Private/Admin
+ */
+exports.getUserTierSummary = asyncHandler(async (req, res) => {
+  res.json(await getTierSummary(new Date()));
 });
 
 /**

@@ -1,8 +1,11 @@
 "use strict";
 
+const mongoose = require("mongoose");
 const AiUsage = require("../models/AiUsage");
 const User = require("../models/Users");
 const { PRICING_VERSION, usdToInr } = require("../config/aiPricing");
+const { PAID_TIERS, TIER_LABELS } = require("../constants/plans");
+const { paidTierIndex } = require("./adminTierService");
 
 // AI cost analytics for the admin dashboard.
 //
@@ -109,6 +112,30 @@ async function perOperation(match, features) {
   };
 }
 
+// AI spend in the range by each payer's CURRENT tier (T15). Strategy rule:
+// a plan's AI cost per payer must stay well under what we keep, so this is
+// the number that tells us when to lower a plan's monthly caps.
+async function costByTier(match, now) {
+  const index = await paidTierIndex(now);
+  const idsByTier = Object.fromEntries(PAID_TIERS.map((t) => [t, []]));
+  for (const [id, { tier }] of index) idsByTier[tier]?.push(id);
+  return Promise.all(PAID_TIERS.map(async (tier) => {
+    const ids = idsByTier[tier];
+    const totals = ids.length ? await totalsFor({ ...match, user: { $in: ids.map((id) => new mongoose.Types.ObjectId(id)) } }) : shape();
+    const payers = ids.length;
+    return {
+      tier,
+      tierLabel: TIER_LABELS[tier],
+      payers,
+      requests: totals.requests,
+      costUsd: totals.costUsd,
+      costInr: totals.costInr,
+      avgCostPerPayerUsd: payers ? totals.costUsd / payers : 0,
+      avgCostPerPayerInr: payers ? totals.costInr / payers : 0,
+    };
+  }));
+}
+
 async function getCostAnalytics({ from, to, feature } = {}, now = new Date()) {
   const { start, end } = parseRange({ from, to }, now);
   const featureMatch = feature ? { feature: String(feature) } : {};
@@ -122,7 +149,7 @@ async function getCostAnalytics({ from, to, feature } = {}, now = new Date()) {
 
   const [
     totals, today, monthToDate, byFeature, byModel, daily, monthly,
-    activeUsers, payerCost, extraction, coach, topUsers,
+    activeUsers, payerCost, extraction, coach, topUsers, byTier,
   ] = await Promise.all([
     totalsFor(match),
     totalsFor({ createdAt: { $gte: todayStart, $lte: now }, ...featureMatch }),
@@ -157,6 +184,7 @@ async function getCostAnalytics({ from, to, feature } = {}, now = new Date()) {
       { $lookup: { from: "users", localField: "_id", foreignField: "_id", as: "u" } },
       { $project: { _id: 0, userId: "$_id", email: { $arrayElemAt: ["$u.email", 0] }, requests: 1, costUsd: 1, totalTokens: 1 } },
     ]),
+    costByTier(match, now),
   ]);
 
   const payingSubscribers = payingIds.length;
@@ -177,6 +205,8 @@ async function getCostAnalytics({ from, to, feature } = {}, now = new Date()) {
     avgCostPerPayingSubscriberUsd: payingSubscribers ? payerCost.costUsd / payingSubscribers : 0,
     extraction,
     coach,
+    // Payers grouped by the tier they are on now, not at the time of each call.
+    byTier,
     byFeature: byFeature.map((r) => ({ feature: r._id, ...shape(r) })),
     byModel: byModel.map((r) => ({ model: r._id || "(unknown)", ...shape(r) })),
     daily: daily.map((r) => ({ day: r._id, ...shape(r) })),

@@ -320,6 +320,16 @@ export const getAdminGrowth = async (options) => request("/admin/analytics/growt
 
 export const getAllAdminUsers = async (options) => request("/admin/users", options);
 
+// Users filtered by effective tier (free | starter | pro | elite). Each row
+// carries tier, tierLabel, tierSource, provider and effectiveExpiry.
+export const getAdminUsers = async ({ tier } = {}, options) => {
+  const qs = tier ? `?tier=${encodeURIComponent(tier)}` : "";
+  return request(`/admin/users${qs}`, options);
+};
+
+// Users per tier and paying source (razorpay / google_play / app_store / trial).
+export const getAdminTierSummary = async (options) => request("/admin/users/tier-summary", options);
+
 export const deleteAdminUser = async (id, options) =>
   request(`/admin/users/${pathParam(id, "user id")}`, { ...options, method: "DELETE" });
 
@@ -331,6 +341,15 @@ export const extendAdminUserPlan = async (id, days, options) =>
     ...options,
     method: "PATCH",
     body: JSON.stringify({ days }),
+  });
+
+// Extend at a chosen tier (starter | pro | elite). Same rule as a purchase:
+// same tier stacks, higher starts now, lower is queued after the running plan.
+export const extendAdminUserPlanAtTier = async (id, days, tier, options) =>
+  request(`/admin/users/${pathParam(id, "user id")}/extend`, {
+    ...options,
+    method: "PATCH",
+    body: JSON.stringify({ days, tier }),
   });
 
 export const getAdminPayments = async (options) => request("/admin/payments", options);

@@ -19,6 +19,7 @@ const FEATURE_LABELS = {
   trade_text_openai: "Screenshot (OpenAI fallback)",
   ocr_vision: "Cloud Vision OCR",
   weekly_report: "Weekly report",
+  monthly_review: "Monthly review (Elite)",
   trading_dna: "Trading DNA",
   reflection: "Reflection insight",
   mind_progress: "Mind Score line",
@@ -97,6 +98,44 @@ function DailyBars({ daily }) {
       <div style={{ ...axis, display: "flex", justifyContent: "space-between", marginTop: 6 }}>
         <span>{daily[0].day}</span>
         <span>{daily[daily.length - 1].day}</span>
+      </div>
+    </div>
+  );
+}
+
+// AI spend per paying user, grouped by the tier each payer is on today.
+// Strategy rule: if a plan's AI cost per payer climbs toward what we keep
+// from its price, lower that plan's monthly caps (never the price).
+function TierCostTable({ rows }) {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  return (
+    <div style={{ ...card, padding: 0, overflow: "hidden" }}>
+      <div style={{ padding: "16px 16px 8px", fontSize: 13, fontWeight: 800 }}>
+        Cost by tier <span style={{ fontWeight: 500, color: "#94A3B8", fontSize: 11 }}>(payers grouped by their tier today)</span>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ background: "#F8FAFC" }}>
+              <th style={th}>Tier</th>
+              <th style={{ ...th, textAlign: "right" }}>Payers</th>
+              <th style={{ ...th, textAlign: "right" }}>Requests</th>
+              <th style={{ ...th, textAlign: "right" }}>Spend</th>
+              <th style={{ ...th, textAlign: "right" }}>Avg per payer</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.tier}>
+                <td style={{ ...td, fontWeight: 700 }}>{r.tierLabel || r.tier}</td>
+                <td style={tdNum}>{num(r.payers)}</td>
+                <td style={tdNum}>{num(r.requests)}</td>
+                <td style={tdNum}>{inr(r.costInr)}<div style={{ color: "#94A3B8" }}>{usd(r.costUsd)}</div></td>
+                <td style={tdNum}>{inr(r.avgCostPerPayerInr)}<div style={{ color: "#94A3B8" }}>{usd(r.avgCostPerPayerUsd)}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -243,8 +282,8 @@ export default function AiCostsPage() {
               <Kpi label="Avg per request" value={usd(data.totals.avgCostPerRequestUsd)} />
               <Kpi label="Avg per active user" value={usd(data.avgCostPerActiveUserUsd)} sub={`${num(data.activeUsers)} users made AI calls`} />
               <Kpi label="Avg per paying subscriber" value={usd(data.avgCostPerPayingSubscriberUsd)} sub={`${num(data.payingSubscribers)} paying now · payers spent ${usd(data.payingSubscriberCostUsd)}`} />
-              <Kpi label="Avg screenshot extraction" value={usd(data.extraction.avgCostUsd)} sub={`${num(data.extraction.operations)} uploads · ${data.extraction.avgRequestsPerOperation.toFixed(2)} calls each`} />
-              <Kpi label="Avg Coach reply" value={usd(data.coach.avgCostUsd)} sub={`${num(data.coach.operations)} replies · ${data.coach.avgRequestsPerOperation.toFixed(2)} calls each`} />
+              <Kpi label="Avg screenshot extraction" value={usd(data.extraction.avgCostUsd)} sub={`${inr(data.extraction.avgCostUsd * (Number(data.usdToInr) || 0))} · ${num(data.extraction.operations)} uploads · ${data.extraction.avgRequestsPerOperation.toFixed(2)} calls each`} />
+              <Kpi label="Avg Coach reply" value={usd(data.coach.avgCostUsd)} sub={`${inr(data.coach.avgCostUsd * (Number(data.usdToInr) || 0))} · ${num(data.coach.operations)} replies · ${data.coach.avgRequestsPerOperation.toFixed(2)} calls each`} />
               <Kpi label="Failed / retries / hedges" value={`${num(data.totals.failures)} / ${num(data.totals.retries)} / ${num(data.totals.hedgedAborted)}`} color={data.totals.failures ? "#D63B3B" : "#0F1923"} sub="hedges = backup requests aborted" />
               <Kpi label="Most expensive feature" value={mostExpensive ? label(mostExpensive.feature) : "—"} sub={mostExpensive ? `${usd(mostExpensive.costUsd)} in range` : ""} />
             </div>
@@ -254,6 +293,7 @@ export default function AiCostsPage() {
               <DailyBars daily={data.daily} />
             </div>
 
+            <TierCostTable rows={data.byTier} />
             <BreakdownTable title="Cost by feature" rows={data.byFeature} keyName="feature" labelFor={label} />
             <BreakdownTable title="Cost by model (the model Google says served the call)" rows={data.byModel} keyName="model" />
             <BreakdownTable title="Monthly trend" rows={data.monthly} keyName="month" />
