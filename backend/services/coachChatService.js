@@ -141,7 +141,10 @@ async function refundTurn({ user, userMessageId }) {
   try {
     await CoachMessage.updateOne({ _id: userMessageId, user: user._id }, { $set: { billable: false } });
     await coachQuotaService.refundUsage(user);
-    if (isPremium(user)) await coachQuotaService.refundDailyUsage(user);
+    if (isPremium(user)) {
+      await coachQuotaService.refundDailyUsage(user);
+      await coachQuotaService.refundMonthlyUsage(user);
+    }
     return true;
   } catch (error) {
     // A failed refund must never mask the original failure the caller is
@@ -333,6 +336,16 @@ async function bumpConversation(conversation, lastMessagePreview) {
 const DAILY_LIMIT_MESSAGE =
   "You've reached today's coaching limit. Coach will be ready again tomorrow.";
 
+function monthlyLimitError(quota) {
+  // Same 402 shape as the daily limit, so every shipped client renders it.
+  return new ApiError(
+    402,
+    `You've reached this month's coaching limit on your ${quota?.tierLabel || "current"} plan. It resets on the 1st, or upgrade for more.`,
+    "COACH_MONTHLY_LIMIT",
+    { quota }
+  );
+}
+
 function dailyLimitError(quota) {
   // 402 with its own code: shipped apps (iOS 1.0 / Android 1.1.2) print the
   // message as-is and show no upgrade banner to a premium user.
@@ -342,22 +355,35 @@ function dailyLimitError(quota) {
 // Quota check + atomic increment. Free: weekly cap. Premium: fair-use daily
 // cap. Everyone also increments the weekly counter so the dashboard can show
 // "questions this week".
+// Paid tiers (Phase 3): the tier's daily cap AND its monthly fair-use
+// ceiling. Each counter is an atomic INCR, and a request that crosses a cap
+// gives back every slot it took, so concurrent sends can never squeeze past
+// either limit.
 async function enforceAndCountQuota(user) {
   const quota = await coachQuotaService.getQuota(user);
   if (!quota.premium && quota.remaining <= 0) {
     throw new ApiError(
       402,
-      `You've used your ${coachQuotaService.FREE_WEEKLY_LIMIT} free coach questions for this week. Upgrade for unlimited coaching.`,
+      `You've used your ${coachQuotaService.FREE_WEEKLY_LIMIT} free coach questions for this week. Upgrade for daily coaching.`,
       "COACH_QUOTA_EXHAUSTED",
       { quota }
     );
   }
   if (quota.premium) {
     if (quota.daily && quota.daily.remaining <= 0) throw dailyLimitError(quota);
+    if (quota.monthly && quota.monthly.remaining <= 0) throw monthlyLimitError(quota);
     const dailyCount = await coachQuotaService.incrementDailyUsage(user);
-    if (dailyCount > coachQuotaService.PREMIUM_DAILY_LIMIT) {
+    if (quota.daily && dailyCount > quota.daily.limit) {
       await coachQuotaService.refundDailyUsage(user);
       throw dailyLimitError({ ...quota, daily: { ...quota.daily, used: dailyCount - 1, remaining: 0 } });
+    }
+    if (quota.monthly) {
+      const monthlyCount = await coachQuotaService.incrementMonthlyUsage(user);
+      if (monthlyCount > quota.monthly.limit) {
+        await coachQuotaService.refundMonthlyUsage(user);
+        await coachQuotaService.refundDailyUsage(user);
+        throw monthlyLimitError({ ...quota, monthly: { ...quota.monthly, used: monthlyCount - 1, remaining: 0 } });
+      }
     }
   }
   const newCount = await coachQuotaService.incrementUsage(user);

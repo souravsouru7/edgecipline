@@ -165,7 +165,7 @@ exports.sendMessage = asyncHandler(async (req, res) => {
     const result = await coachChatService.enforceAndCountQuota(req.user);
     quotaSnapshot = result.quota;
   } catch (error) {
-    if (error?.errorCode === "COACH_QUOTA_EXHAUSTED" || error?.errorCode === "COACH_DAILY_LIMIT") {
+    if (["COACH_QUOTA_EXHAUSTED", "COACH_DAILY_LIMIT", "COACH_MONTHLY_LIMIT"].includes(error?.errorCode)) {
       res.status(402).json({
         success: false,
         error: {
