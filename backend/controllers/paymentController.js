@@ -71,6 +71,7 @@ async function applySandboxSubscription({ userId, expiryDate, amount, userPlan, 
         },
       },
     ], { updatePipeline: true });
+    await syncSandboxLedger(userId);
     return;
   }
 
@@ -87,6 +88,14 @@ async function applySandboxSubscription({ userId, expiryDate, amount, userPlan, 
   }
 
   await User.findByIdAndUpdate(userId, update);
+  await syncSandboxLedger(userId);
+}
+
+// Dev-only path (sandbox is impossible in production), kept in step with the
+// real activation so the entitlement ledger behaves the same in dev/staging.
+async function syncSandboxLedger(userId) {
+  const { syncRazorpayEntitlement } = require("../services/entitlementLedgerService");
+  await syncRazorpayEntitlement(userId, { source: "razorpay_sandbox" });
 }
 
 exports.createOrder = asyncHandler(async (req, res) => {
@@ -235,6 +244,7 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
           razorpaySignature: "sandbox_signature",
           planType: plan.planType,
           expiryDate,
+          grantedAt: now,
           subscriptionDays: plan.days,
           listAmount,
           discountAmount,
