@@ -251,7 +251,9 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               // no acknowledgement that the money landed.
               setLoading(false);
               setCelebrating({
-                planLabel: selectedPlan?.label ? `Premium · ${selectedPlan.label}` : "Premium",
+                planLabel: selectedPlan?.tierLabel
+                  ? `${selectedPlan.tierLabel} · Monthly`
+                  : selectedPlan?.label ? `Premium · ${selectedPlan.label}` : "Premium",
                 expiresAt: result.expiryDate || null,
               });
               return;
@@ -478,8 +480,17 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                     <div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <span style={{ fontSize: 13, fontWeight: 800, color: "#0F1923", letterSpacing: "0.01em" }}>
-                          {plan.label}
+                          {plan.tierLabel || plan.label}
                         </span>
+                        {plan.current && (
+                          <span style={{
+                            fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.04em",
+                            color: "#475569", background: "#E2E8F0",
+                            borderRadius: 999, padding: "2px 8px",
+                          }}>
+                            CURRENT PLAN
+                          </span>
+                        )}
                         {plan.savingsPct > 0 && (
                           <span style={{
                             fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.04em",
@@ -490,6 +501,11 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                           </span>
                         )}
                       </div>
+                      {plan.promise && (
+                        <div style={{ fontSize: 13, fontWeight: 700, color: "#0D9E6E", marginTop: 2 }}>
+                          {plan.promise}
+                        </div>
+                      )}
                       <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 4 }}>
                         {plan.listPerMonth && (
                           <span style={{ fontSize: 14, color: "#94A3B8", fontWeight: 600, textDecoration: "line-through" }}>
@@ -507,6 +523,11 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                         )}
                         Billed ₹{plan.amount} {plan.days === 30 ? "monthly" : `every ${plan.label}`} · Cancel anytime
                       </div>
+                      {plan.valueLine && (
+                        <div style={{ fontSize: 11, color: "#475569", marginTop: 4, fontStyle: "italic" }}>
+                          {plan.valueLine}
+                        </div>
+                      )}
                     </div>
                     <div aria-hidden="true" style={{
                       width: 24, height: 24, borderRadius: 999, flexShrink: 0,
@@ -525,6 +546,28 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                 );
               })}
             </div>
+
+            {/* What the selected plan includes (Strategy PDF Section 3). */}
+            {Array.isArray(selectedPlan?.features) && selectedPlan.features.length > 0 && (
+              <div style={{
+                background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 14,
+                padding: "12px 14px", marginBottom: 18,
+              }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: "#0F1923", marginBottom: 6 }}>
+                  {selectedPlan.everythingInLabel
+                    ? `Everything in ${selectedPlan.everythingInLabel}, plus:`
+                    : `${selectedPlan.tierLabel || selectedPlan.label} includes:`}
+                </div>
+                <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+                  {selectedPlan.features.map((line) => (
+                    <li key={line} style={{ display: "flex", gap: 8, fontSize: 12, color: "#334155", lineHeight: 1.4 }}>
+                      <span aria-hidden="true" style={{ color: "#0D9E6E", fontWeight: 800 }}>✓</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <form
               onSubmit={async (e) => {

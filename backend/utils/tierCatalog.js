@@ -4,9 +4,16 @@
 // from PLAN_CONFIG (via paymentService.listOrderablePlans); perks are derived
 // from the entitlement matrix so the cards can never promise more than the
 // server enforces. Free is a tier but never a card.
+//
+// Card copy (promise, value line, feature lines) is the Product & Pricing
+// Strategy, Section 3. Only features that work today are listed; a feature is
+// added here the day it ships. Every number in a line is read from the
+// entitlement matrix or the code that enforces it — never typed in.
 
 const { ENTITLEMENT_MATRIX } = require("../config/entitlements");
-const { TIER_LABELS, TIERS, tierRank } = require("../constants/plans");
+const { TIER_LABELS, TIERS, tierRank, tierForRequiredPlan } = require("../constants/plans");
+const { MISSION_TEMPLATES } = require("../data/missionTemplates");
+const { cooldownHoursFor } = require("./weeklyReportTiers");
 
 const TIER_ORDER = Object.freeze([TIERS.STARTER, TIERS.PRO, TIERS.ELITE]);
 
@@ -38,10 +45,80 @@ function perksFor(tier) {
   return perks;
 }
 
+const inr = (n) => Number(n).toLocaleString("en-IN");
+
+// Missions a tier can start (Free/Starter get the basic set, Pro all of them).
+function missionCountFor(tier) {
+  return MISSION_TEMPLATES.filter((m) => tierRank(tierForRequiredPlan(m.requiredPlan)) <= tierRank(tier)).length;
+}
+
+function coachLine(tier) {
+  const { coach } = ENTITLEMENT_MATRIX[tier].limits;
+  return `AI Coach ${coach.daily}/day (${inr(coach.monthly)}/month)`;
+}
+
+// Strategy PDF Section 3, ✓ lines only (built). Pro and Elite list what they
+// add on top of the tier below ("Everything in Starter").
+const TIER_CARD_COPY = Object.freeze({
+  [TIERS.STARTER]: {
+    promise: "See your real trading",
+    // "₹11 a day" follows the real price (₹349 / 30 days).
+    valueLine: (plan) => `₹${Math.floor(plan.amount / (plan.days || 30))} a day — less than brokerage on one F&O trade`,
+    everythingIn: null,
+    features: () => {
+      const { ocr } = ENTITLEMENT_MATRIX.starter.limits;
+      return [
+        `Unlimited journal + screenshot auto-fill (${ocr.daily}/day, ${inr(ocr.monthly)}/month)`,
+        "Full P&L analytics: calendar, equity curve, drawdown, win rate, R:R",
+        "Mind Score, streaks, Today's plan, pre-trade checklist, loss-limit alerts",
+        "Psychology cost: total + top 3 leaks · basic DNA, patterns, weekly report",
+        `${coachLine(TIERS.STARTER)} · CSV export`,
+      ];
+    },
+  },
+  [TIERS.PRO]: {
+    promise: "Fix your mistakes",
+    valueLine: () => "Saves one revenge trade a month = paid for",
+    everythingIn: TIERS.STARTER,
+    features: () => [
+      "Full psychology cost (every emotion and mistake) + all pattern modules",
+      `Full Trading DNA and weekly report (refresh every ${cooldownHoursFor("full")}h)`,
+      "Personalised Morning Mentor, reflection score breakdown",
+      `All ${missionCountFor(TIERS.PRO)} missions, data-driven weekly targets, advanced execution report`,
+      `${coachLine(TIERS.PRO)} · screenshots ${ENTITLEMENT_MATRIX.pro.limits.ocr.daily}/day`,
+    ],
+  },
+  [TIERS.ELITE]: {
+    promise: "Become disciplined",
+    valueLine: () => "A monthly coach review costs ₹3,000+ elsewhere",
+    everythingIn: TIERS.PRO,
+    features: () => [
+      "Monthly review: performance, psychology, execution, recommendations",
+      "Trading DNA compare 30 / 90 / 365 days — \"how you changed\"",
+      "Trade-by-trade drill-down of costliest mistakes and execution",
+      "Custom missions, personalised weekly goals, priority support",
+      `${coachLine(TIERS.ELITE)} · screenshots ${ENTITLEMENT_MATRIX.elite.limits.ocr.daily}/day`,
+    ],
+  },
+});
+
+// The strategy copy for one card. `features` is left out of light cards.
+function cardCopyFor(plan, { withFeatures = true } = {}) {
+  const copy = TIER_CARD_COPY[plan.tier];
+  if (!copy) return {};
+  return {
+    promise: copy.promise,
+    valueLine: copy.valueLine(plan),
+    everythingIn: copy.everythingIn,
+    everythingInLabel: copy.everythingIn ? TIER_LABELS[copy.everythingIn] : null,
+    ...(withFeatures ? { features: copy.features() } : {}),
+  };
+}
+
 /**
  * Cards for every sellable tier plan, cheapest first. Each card keeps every
  * field of paymentService.listOrderablePlans() and adds tier facts relative
- * to the user's current tier.
+ * to the user's current tier, plus the strategy copy.
  */
 function buildTierPlanCards({ plans = [], currentTier = TIERS.FREE, withPerks = true } = {}) {
   const current = tierRank(currentTier);
@@ -53,6 +130,7 @@ function buildTierPlanCards({ plans = [], currentTier = TIERS.FREE, withPerks = 
       tierLabel: TIER_LABELS[plan.tier],
       rank: tierRank(plan.tier),
       ...(withPerks ? { perks: perksFor(plan.tier) } : {}),
+      ...cardCopyFor(plan, { withFeatures: withPerks }),
       current: plan.tier === currentTier,
       isUpgrade: tierRank(plan.tier) > current,
       isDowngrade: tierRank(plan.tier) < current,
@@ -68,4 +146,4 @@ function defaultCardFor(cards, currentTier) {
   return nextUp || cards.find((c) => c.current) || cards.find((c) => c.tier === TIERS.PRO) || cards[0] || null;
 }
 
-module.exports = { TIER_ORDER, buildTierPlanCards, defaultCardFor, perksFor };
+module.exports = { TIER_CARD_COPY, TIER_ORDER, buildTierPlanCards, cardCopyFor, defaultCardFor, missionCountFor, perksFor };
