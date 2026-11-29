@@ -27,34 +27,72 @@ const PRODUCT_ID = "edgecipline_pro";
 // `planType` ties a base plan back to the web plan it mirrors, so admin
 // screens and revenue reporting can group them. `userPlan` is the display
 // label written to User.subscriptionPlan and must be a value in that enum.
+// Phase 3 tiers: one base plan per tier, monthly only. These IDs are what the
+// Play Console must contain (docs/subscription-tiers-setup.md) — they are
+// PROPOSED until created there; edgecipline-pro-monthly already exists and is
+// re-priced to the Pro price. `tier` is what entitlementService grants.
+//
+// The 3- and 6-month base plans are the retired single-level "Pro"
+// durations: still RECOGNISED (an existing subscriber's purchase, its RTDNs
+// and renewals must keep resolving — to PRO, the level they bought) but not
+// SELLABLE, so the config endpoint never offers them.
 const BASE_PLANS = Object.freeze({
-  "edgecipline-pro-monthly": {
-    basePlanId: "edgecipline-pro-monthly",
-    planType: "monthly",
+  "edgecipline-starter-monthly": {
+    basePlanId: "edgecipline-starter-monthly",
+    planType: "starter_monthly",
+    tier: "starter",
     userPlan: "monthly",
     billingPeriod: "P1M",
     days: 30,
-    label: "1 month",
+    label: "Starter",
+    sellable: true,
+  },
+  "edgecipline-pro-monthly": {
+    basePlanId: "edgecipline-pro-monthly",
+    planType: "pro_monthly",
+    tier: "pro",
+    userPlan: "monthly",
+    billingPeriod: "P1M",
+    days: 30,
+    label: "Pro",
+    sellable: true,
+  },
+  "edgecipline-elite-monthly": {
+    basePlanId: "edgecipline-elite-monthly",
+    planType: "elite_monthly",
+    tier: "elite",
+    userPlan: "monthly",
+    billingPeriod: "P1M",
+    days: 30,
+    label: "Elite",
+    sellable: true,
   },
   "edgecipline-pro-3month": {
     basePlanId: "edgecipline-pro-3month",
     planType: "3_months",
+    tier: "pro",
     userPlan: "monthly",
     billingPeriod: "P3M",
     days: 90,
-    label: "3 months",
+    label: "Pro · 3 months (legacy)",
+    sellable: false,
   },
   "edgecipline-pro-6month": {
     basePlanId: "edgecipline-pro-6month",
     planType: "6_months",
+    tier: "pro",
     userPlan: "monthly",
     billingPeriod: "P6M",
     days: 180,
-    label: "6 months",
+    label: "Pro · 6 months (legacy)",
+    sellable: false,
   },
 });
 
 const BASE_PLAN_IDS = Object.freeze(Object.keys(BASE_PLANS));
+// What the paywall may offer. Shipped app builds filter offers against their
+// own hard-coded list, so they keep seeing only the plans they know.
+const SELLABLE_BASE_PLAN_IDS = Object.freeze(BASE_PLAN_IDS.filter((id) => BASE_PLANS[id].sellable));
 
 // The allowlist Phase 4 requires. A purchase whose productId is not exactly
 // ours is rejected before it can grant anything — this is what stops a token
@@ -203,6 +241,7 @@ module.exports = {
   PRODUCT_ID,
   BASE_PLANS,
   BASE_PLAN_IDS,
+  SELLABLE_BASE_PLAN_IDS,
   isAllowedProductId,
   getBasePlan,
   SUBSCRIPTION_STATES,

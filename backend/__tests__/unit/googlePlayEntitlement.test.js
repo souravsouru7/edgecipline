@@ -98,15 +98,19 @@ describe("product allowlist (Phase 4)", () => {
     expect(isAllowedProductId(null)).toBe(false);
   });
 
-  it("resolves the three base plans that mirror the web catalogue", () => {
+  it("resolves the three tier base plans plus the retired durations (recognised, not sellable)", () => {
     expect(BASE_PLAN_IDS).toEqual([
+      "edgecipline-starter-monthly",
       "edgecipline-pro-monthly",
+      "edgecipline-elite-monthly",
       "edgecipline-pro-3month",
       "edgecipline-pro-6month",
     ]);
-    expect(getBasePlan("edgecipline-pro-monthly").planType).toBe("monthly");
-    expect(getBasePlan("edgecipline-pro-3month").planType).toBe("3_months");
-    expect(getBasePlan("edgecipline-pro-6month").planType).toBe("6_months");
+    expect(getBasePlan("edgecipline-starter-monthly")).toEqual(expect.objectContaining({ tier: "starter", planType: "starter_monthly", sellable: true }));
+    expect(getBasePlan("edgecipline-pro-monthly")).toEqual(expect.objectContaining({ tier: "pro", planType: "pro_monthly", sellable: true }));
+    expect(getBasePlan("edgecipline-elite-monthly")).toEqual(expect.objectContaining({ tier: "elite", planType: "elite_monthly", sellable: true }));
+    expect(getBasePlan("edgecipline-pro-3month")).toEqual(expect.objectContaining({ tier: "pro", planType: "3_months", sellable: false }));
+    expect(getBasePlan("edgecipline-pro-6month")).toEqual(expect.objectContaining({ tier: "pro", planType: "6_months", sellable: false }));
     expect(getBasePlan("edgecipline-pro-lifetime-free")).toBeNull();
   });
 

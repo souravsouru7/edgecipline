@@ -232,6 +232,11 @@ describe("multi-row recompute", () => {
     playApi.getSubscriptionPurchase.mockResolvedValueOnce(playResponse({ token: OLD_TOKEN }));
     await syncPurchase({ purchaseToken: OLD_TOKEN, userId: USER_A, source: "verify" });
     for (const [, update] of User.updateOne.mock.calls) {
+      // The tier-window write is a pipeline that touches only entitlements.
+      if (Array.isArray(update)) {
+        expect(update.map((stage) => Object.keys(stage.$set))).toEqual([["entitlements"]]);
+        continue;
+      }
       expect(Object.keys(update.$set).sort()).toEqual(["playEntitlementExpiry", "subscriptionPlan"]);
     }
   });

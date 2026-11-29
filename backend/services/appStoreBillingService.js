@@ -220,19 +220,29 @@ async function resolveChainState({ transaction, environment }) {
 async function recomputeAppStoreEntitlement(userId) {
   const now = Date.now();
   const rows = await AppStoreSubscription.find({ user: userId, detachedAt: null })
-    .select("state expiryTime productId")
+    .select("state expiryTime productId purchaseDate")
     .lean();
 
   let entitledExpiry = null;
   let entitlingRow = null;
   let latestExpiry = null;
+  // Tier windows (Phase 3): one per entitling chain, at its product's tier.
+  const windows = [];
   for (const row of rows || []) {
     const expiry = row.expiryTime ? new Date(row.expiryTime) : null;
     const everPaid = expiry && row.state !== SUBSCRIPTION_STATES.PENDING;
     if (everPaid && (!latestExpiry || expiry > latestExpiry)) latestExpiry = expiry;
-    if (grantsEntitlement(row.state, row.expiryTime, now) && (!entitledExpiry || expiry > entitledExpiry)) {
-      entitledExpiry = expiry;
-      entitlingRow = row;
+    if (grantsEntitlement(row.state, row.expiryTime, now)) {
+      windows.push({
+        tier: getProduct(row.productId)?.tier || "pro",
+        startsAt: row.purchaseDate || null,
+        expiresAt: expiry,
+        ref: row._id ? `appstore:${row._id}` : null,
+      });
+      if (!entitledExpiry || expiry > entitledExpiry) {
+        entitledExpiry = expiry;
+        entitlingRow = row;
+      }
     }
   }
 
@@ -250,6 +260,10 @@ async function recomputeAppStoreEntitlement(userId) {
   }
 
   await User.updateOne({ _id: userId }, update);
+  // Tier windows: a separate, atomic pipeline write that replaces only the
+  // app_store windows (never another source's).
+  const { sourceWindowsStage } = require("./entitlementService");
+  await User.updateOne({ _id: userId }, [sourceWindowsStage("app_store", windows)], { updatePipeline: true });
   await invalidateAuthCache(userId);
   return { entitled: Boolean(entitledExpiry), expiry: appStoreEntitlementExpiry, product };
 }

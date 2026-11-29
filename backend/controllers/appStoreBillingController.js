@@ -15,7 +15,7 @@ const {
   getAppStoreSubscriptionSummary,
 } = require("../services/appStoreBillingService");
 const { buildAppAccountToken } = require("../utils/appStoreAccountIdentity");
-const { PRODUCT_IDS, SUBSCRIPTION_GROUP } = require("../constants/appStore");
+const { SELLABLE_PRODUCT_IDS, SUBSCRIPTION_GROUP } = require("../constants/appStore");
 const { isPremium, getEffectiveExpiry, getBillingProvider } = require("../utils/premium");
 const User = require("../models/Users");
 
@@ -50,7 +50,9 @@ exports.getAppStoreConfig = asyncHandler(async (req, res) => {
   res.json({
     available,
     subscriptionGroup: SUBSCRIPTION_GROUP,
-    productIds: PRODUCT_IDS,
+    // Only the tiers on sale (shipped builds intersect this with their own
+    // hard-coded list and keep working).
+    productIds: SELLABLE_PRODUCT_IDS,
     appAccountToken: available ? buildAppAccountToken(req.user._id) : null,
     currentSubscription: available ? await getAppStoreSubscriptionSummary(req.user._id) : null,
   });

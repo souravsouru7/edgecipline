@@ -132,7 +132,7 @@ describe("verify", () => {
     expect(user.subscriptionExpiry).toBeUndefined();
     expect(isPremium(user)).toBe(true);
     expect(rows.get("2000000111111111")).toMatchObject({
-      user: USER_A, state: "active", planType: "monthly", environment: "Sandbox",
+      user: USER_A, state: "active", planType: "pro_monthly", environment: "Sandbox",
     });
   });
 
