@@ -770,7 +770,23 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
   let model = "fallback-copy";
   let fallback = true;
   const { isOverDailyBudget } = require("../utils/aiUsage");
-  if (appConfig.mindProgress?.aiEnabled && appConfig.ai.geminiApiKey && (premium || !(await isOverDailyBudget()))) {
+  // Nothing journaled since the day of the last AI-written insight means the
+  // facts are unchanged: re-asking Gemini would pay for the same answer. Use
+  // the deterministic copy instead. The model, prompt and output for users
+  // with new data are unchanged.
+  const lastAiInsight = await MindInsight.findOne({ user: uid, fallback: false })
+    .sort({ day: -1 })
+    .select("day")
+    .lean();
+  const hasNewJournalData = !lastAiInsight
+    || !profile.lastJournaledDay
+    || profile.lastJournaledDay >= lastAiInsight.day;
+  if (
+    hasNewJournalData
+    && appConfig.mindProgress?.aiEnabled
+    && appConfig.ai.geminiApiKey
+    && (premium || !(await isOverDailyBudget()))
+  ) {
     try {
       const { GoogleGenerativeAI } = require("@google/generative-ai");
       const { guardedCall } = require("../utils/geminiCircuit");

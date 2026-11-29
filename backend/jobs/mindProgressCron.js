@@ -101,12 +101,19 @@ async function processUser(user, { timezone, now }) {
 }
 
 // Only users who journaled recently: everyone else has nothing new to finalise.
-async function filterActiveUsers(users) {
+//
+// Keyed on lastJournaledDay (a local day key, "YYYY-MM-DD"), NOT on
+// lastComputedAt: recompute() stamps lastComputedAt on every run, the cron
+// included, so filtering on it re-qualified every user the cron touched and
+// the set never shrank — each one got a daily recompute and a Gemini insight
+// call forever, active or not. One extra day of margin covers timezones ahead
+// of UTC.
+async function filterActiveUsers(users, { now = new Date() } = {}) {
   if (!users.length) return users;
-  const cutoff = new Date(Date.now() - ACTIVE_WITHIN_DAYS * 86400000);
+  const cutoffDay = addDays(getLocalDateKey(now, "UTC"), -(ACTIVE_WITHIN_DAYS + 1));
   const active = await MindProfile.distinct("user", {
     user: { $in: users.map((u) => u._id) },
-    lastComputedAt: { $gte: cutoff },
+    lastJournaledDay: { $gte: cutoffDay },
   });
   const ids = new Set(active.map(String));
   return users.filter((u) => ids.has(String(u._id)));

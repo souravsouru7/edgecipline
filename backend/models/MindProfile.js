@@ -31,4 +31,7 @@ const mindProfileSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Mind Score cron: active-user filter by last journaled day.
+mindProfileSchema.index({ user: 1, lastJournaledDay: 1 });
+
 module.exports = mongoose.model("MindProfile", mindProfileSchema);
