@@ -29,6 +29,7 @@ const {
 } = require("@apple/app-store-server-library");
 
 const AppStoreSubscription = require("../models/AppStoreSubscription");
+const WebhookEvent = require("../models/WebhookEvent");
 const User = require("../models/Users");
 const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
@@ -175,6 +176,7 @@ async function resolveChainState({ transaction, environment }) {
     expiryTime: toDate(transaction.expiresDate),
     revokedAt: toDate(transaction.revocationDate),
     latestTransaction: transaction,
+    source: "transaction",
   };
 
   const client = getApiClient(environment);
@@ -198,6 +200,7 @@ async function resolveChainState({ transaction, environment }) {
           expiryTime: toDate(renewal?.gracePeriodExpiresDate) || toDate(latest.expiresDate),
           revokedAt: toDate(latest.revocationDate),
           latestTransaction: latest,
+          source: "server_api",
         };
       }
     }
@@ -285,6 +288,8 @@ async function upsertChain({ transaction, environment, userId, notificationType 
   const chain = await resolveChainState({ transaction, environment });
   const latest = chain.latestTransaction || transaction;
   const product = getProduct(latest.productId) || getProduct(transaction.productId);
+  const originalTransactionId = String(transaction.originalTransactionId);
+  const signedAt = toDate(latest.signedDate || transaction.signedDate);
 
   const set = {
     latestTransactionId: String(latest.transactionId),
@@ -298,7 +303,9 @@ async function upsertChain({ transaction, environment, userId, notificationType 
     expiryTime: chain.expiryTime,
     revokedAt: chain.revokedAt,
     lastSyncedAt: new Date(),
+    stateSource: chain.source || "transaction",
   };
+  if (signedAt) set.lastTransactionSignedAt = signedAt;
   // Auto-renew, most authoritative source first: the Server API, then renewal
   // info signed into a notification. Otherwise left as it was (null = unknown).
   if (chain.autoRenewing !== null) set.autoRenewing = chain.autoRenewing;
@@ -306,11 +313,47 @@ async function upsertChain({ transaction, environment, userId, notificationType 
   if (notificationType) set.lastNotificationType = notificationType;
   if (userId) set.user = userId;
 
-  return AppStoreSubscription.findOneAndUpdate(
-    { originalTransactionId: String(transaction.originalTransactionId) },
-    { $set: set, $setOnInsert: { originalTransactionId: String(transaction.originalTransactionId) } },
-    { upsert: true, new: true }
-  ).lean();
+  // Ordering guard. The Server API reports the chain's CURRENT status, so its
+  // answer always applies. A state derived only from a signed transaction may
+  // be stale (a replayed old purchase, a notification delivered late) and is
+  // applied only if it is at least as new as what the row was built from.
+  // The filter is part of the write, so two concurrent syncs cannot both pass
+  // a read-time check.
+  const filter = { originalTransactionId };
+  if (set.stateSource !== "server_api") {
+    filter.$or = signedAt
+      ? [{ lastTransactionSignedAt: null }, { lastTransactionSignedAt: { $lte: signedAt } }]
+      : [{ lastTransactionSignedAt: null }];
+  }
+
+  try {
+    return await AppStoreSubscription.findOneAndUpdate(
+      filter,
+      { $set: set, $setOnInsert: { originalTransactionId } },
+      { upsert: true, new: true }
+    ).lean();
+  } catch (error) {
+    // The row exists but is newer than this transaction: the upsert collided
+    // with the unique originalTransactionId. Keep the newer state.
+    if (error?.code !== 11000) throw error;
+  }
+
+  logger.info("APP_STORE_SYNC_SKIPPED_STALE", {
+    originalTransactionId,
+    incomingSignedAt: signedAt,
+    notificationType,
+  });
+  // A stale transaction can still be the one that proves ownership (a
+  // notification may have created the row before the buyer's /verify).
+  // resolveOwner has already checked the appAccountToken, so bind, and only
+  // bind: the state stays the newer one.
+  if (userId) {
+    await AppStoreSubscription.updateOne(
+      { originalTransactionId, user: null, detachedAt: null },
+      { $set: { user: userId } }
+    );
+  }
+  return AppStoreSubscription.findOne({ originalTransactionId }).lean();
 }
 
 async function syncTransaction({ userId, signedTransaction }) {
@@ -374,12 +417,94 @@ async function restoreTransactions({ userId, signedTransactions }) {
  * same way, rather than branching per type — the same choice the Play RTDN
  * handler makes, so this cannot drift from Apple's actual state.
  */
+const NOTIFICATION_STALE_LOCK_MS = 10 * 60 * 1000;
+
+// Replay dedupe for App Store Server Notifications, keyed on Apple's
+// notificationUUID (identical across Apple's retries of one notification).
+async function claimNotification({ notificationUUID, notificationType, environment }) {
+  if (!notificationUUID) return { claimed: true, eventId: null };
+  const eventId = `app_store:${notificationUUID}`;
+  try {
+    await WebhookEvent.findOneAndUpdate(
+      {
+        eventId,
+        processed: false,
+        $or: [
+          { processing: false },
+          { processing: { $exists: false } },
+          { processingStartedAt: { $lt: new Date(Date.now() - NOTIFICATION_STALE_LOCK_MS) } },
+        ],
+      },
+      {
+        $setOnInsert: {
+          eventId,
+          eventType: notificationType || "UNKNOWN",
+          provider: "app_store",
+          processed: false,
+          // Only the metadata: the signed payload itself stays with Apple.
+          payload: { notificationType, environment },
+        },
+        $set: { processing: true, processingStartedAt: new Date(), processingError: null },
+        $inc: { deliveryAttempts: 1, processingAttempts: 1 },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    return { claimed: true, eventId };
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+    const existing = await WebhookEvent.findOneAndUpdate(
+      { eventId },
+      { $inc: { deliveryAttempts: 1 } },
+      { new: true }
+    ).lean();
+    return { claimed: false, processed: Boolean(existing?.processed), eventId };
+  }
+}
+
+async function settleNotification(eventId, error = null) {
+  if (!eventId) return;
+  try {
+    await WebhookEvent.updateOne(
+      { eventId },
+      error
+        ? { $set: { processing: false, processingError: error?.message || "App Store notification failed" } }
+        : { $set: { processed: true, processing: false, processedAt: new Date(), processingError: null } }
+    );
+  } catch (settleError) {
+    // Never mask the notification's own outcome; at worst Apple's retry is
+    // processed once more (idempotent).
+    logger.warn("APP_STORE_NOTIFICATION_SETTLE_FAILED", { eventId, error: settleError?.message });
+  }
+}
+
 async function handleServerNotification(signedPayload) {
   const { environment, payload } = await verifySigned(signedPayload, "notification");
   const notificationType = payload.subtype
     ? `${payload.notificationType}:${payload.subtype}`
     : payload.notificationType;
 
+  const claim = await claimNotification({ notificationUUID: payload.notificationUUID, notificationType, environment });
+  if (!claim.claimed) {
+    if (claim.processed) {
+      logger.info("APP_STORE_NOTIFICATION_DUPLICATE", { notificationType, eventId: claim.eventId });
+      return { handled: true, duplicate: true, notificationType };
+    }
+    // Another delivery of the same notification is being processed. Non-2xx
+    // makes Apple retry later, by which time it is a recognised duplicate.
+    throw new ApiError(503, "Notification is already being processed", "APP_STORE_NOTIFICATION_IN_PROGRESS", null, true);
+  }
+
+  try {
+    const result = await processServerNotification({ environment, payload, notificationType });
+    await settleNotification(claim.eventId);
+    return result;
+  } catch (error) {
+    await settleNotification(claim.eventId, error);
+    throw error;
+  }
+}
+
+async function processServerNotification({ environment, payload, notificationType }) {
   const signedTransactionInfo = payload.data?.signedTransactionInfo;
   if (!signedTransactionInfo) {
     // TEST notifications and app-level events carry no transaction.
@@ -454,5 +579,6 @@ module.exports = {
   getAppStoreSubscriptionSummary,
   // exported for tests
   resolveOwner,
+  upsertChain,
   allowedEnvironments,
 };

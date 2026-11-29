@@ -36,6 +36,9 @@ async function findRecoverableEvents(now, batchSize) {
     permanentlyFailed: { $ne: true },
     processingAttempts: { $lt: MAX_PROCESSING_ATTEMPTS },
     createdAt: { $lt: new Date(now.getTime() - MIN_EVENT_AGE_MS) },
+    // App Store rows are dedupe records only (Apple retries delivery itself);
+    // handing one to the Razorpay reprocessor would close it as unsupported.
+    provider: { $ne: "app_store" },
   })
     // `provider` decides which reprocessor an event goes to. Without it every
     // event was handed to the Razorpay path, which would look at a Google Play

@@ -24,6 +24,12 @@ jest.mock("@apple/app-store-server-library", () => {
   };
 });
 jest.mock("../../models/AppStoreSubscription");
+// Notification dedupe (Task 10) is covered against a real MongoDB in
+// __tests__/integration/appStoreNotificationOrdering.test.js.
+jest.mock("../../models/WebhookEvent", () => ({
+  findOneAndUpdate: jest.fn().mockResolvedValue({}),
+  updateOne: jest.fn().mockResolvedValue({}),
+}));
 jest.mock("../../models/Users");
 jest.mock("../../services/authCacheService", () => ({
   invalidateAuthCache: jest.fn().mockResolvedValue(undefined),
