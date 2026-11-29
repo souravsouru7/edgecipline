@@ -331,6 +331,10 @@ const appConfig = {
     coachFreeWeeklyLimit: readNumber("COACH_FREE_WEEKLY_LIMIT", 5),
     // Premium fair use: no real trader asks 40 questions a day; a script does.
     coachPremiumDailyLimit: readNumber("COACH_PREMIUM_DAILY_LIMIT", 40),
+    // Request deadline for a streamed coach answer. The global API timeout
+    // (15s) destroys the socket once headers are sent, which cut long answers
+    // mid-sentence. Covers 2 attempts x 60s SDK timeout plus context build.
+    coachStreamTimeoutMs: readNumber("COACH_STREAM_TIMEOUT_MS", 150_000),
     uploadPremiumDailyLimit: readNumber("UPLOAD_PREMIUM_DAILY_LIMIT", 50),
     // 0 = off. Over budget, free-tier AI falls back to deterministic output.
     dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 0),

@@ -74,7 +74,14 @@ const REFUNDABLE_CODES = new Set([
   "COACH_BUSY",
   "COACH_STREAM_ERROR",
   "COACH_EMPTY_RESPONSE",
+  // The connection dropped before the answer finished. Generation is aborted,
+  // so the trader never received a complete answer — not charged.
+  "COACH_CLIENT_DISCONNECTED",
 ]);
+
+function isAbortError(error, signal) {
+  return Boolean(signal?.aborted) || error?.name === "AbortError" || error?.code === "ABORT_ERR";
+}
 
 // Operator-actionable failures: a dead API key or a model name that no longer
 // exists is a config problem that will break every request until someone fixes
@@ -89,8 +96,11 @@ const UNAVAILABLE_MESSAGE = "Coach is unavailable right now. We're on it.";
 // Turn an upstream failure into something the trader can act on. Everything
 // used to surface as a flat "Coach response failed", which told them nothing
 // about whether to retry, rephrase, or wait.
-function describeFailure(error) {
+function describeFailure(error, { signal } = {}) {
   if (error instanceof ApiError) return error;
+  if (isAbortError(error, signal)) {
+    return new ApiError(499, "The connection closed before the coach finished answering.", "COACH_CLIENT_DISCONNECTED");
+  }
   const message = String(error?.message || "");
   const status = statusOf(error);
 
@@ -155,7 +165,29 @@ async function supersedeTurn({ user, conversationId, userMessageId }) {
     user: user._id,
     conversation: conversationId,
   }).lean();
-  if (!original) return false;
+  if (!original || original.role !== "user") return false;
+
+  // A retry may only retire a turn that FAILED. Without this check any
+  // answered question could be named as "retried", flipping it non-billable
+  // — a free-quota bypass whenever the quota is recounted from Mongo.
+  const reply = await CoachMessage.findOne({
+    conversation: conversationId,
+    user: user._id,
+    role: "assistant",
+    superseded: { $ne: true },
+    createdAt: { $gte: original.createdAt },
+  })
+    .sort({ createdAt: 1, _id: 1 })
+    .select("status")
+    .lean();
+  if (reply?.status === "complete") {
+    logger.warn("COACH_RETRY_OF_ANSWERED_TURN_IGNORED", {
+      userId: String(user._id),
+      conversationId: String(conversationId),
+      userMessageId: String(userMessageId),
+    });
+    return false;
+  }
 
   await CoachMessage.updateMany(
     {
@@ -173,13 +205,20 @@ async function supersedeTurn({ user, conversationId, userMessageId }) {
 
 // One retry, and only when the failure happened before any token reached the
 // client — replaying a partially streamed reply would duplicate visible text.
-async function streamWithRetry({ model, request, onChunk, onRetry, onComplete }) {
+async function streamWithRetry({ model, request, onChunk, onRetry, onComplete, signal }) {
   let lastError;
   for (let attempt = 1; attempt <= MAX_STREAM_ATTEMPTS; attempt += 1) {
     let text = "";
     try {
-      const result = await model.generateContentStream(request);
+      // The signal aborts the upstream request when the client disconnects, so
+      // an answer nobody is reading stops generating (and billing).
+      const result = signal
+        ? await model.generateContentStream(request, { signal })
+        : await model.generateContentStream(request);
       for await (const chunk of result.stream) {
+        if (signal?.aborted) {
+          throw Object.assign(new Error("Coach stream aborted: client disconnected"), { name: "AbortError" });
+        }
         const piece = typeof chunk.text === "function" ? chunk.text() : "";
         if (!piece) continue;
         text += piece;
@@ -193,7 +232,7 @@ async function streamWithRetry({ model, request, onChunk, onRetry, onComplete })
       return text;
     } catch (error) {
       lastError = error;
-      if (text || attempt === MAX_STREAM_ATTEMPTS || !isRetryableError(error)) {
+      if (text || attempt === MAX_STREAM_ATTEMPTS || isAbortError(error, signal) || !isRetryableError(error)) {
         error.partialText = text;
         throw error;
       }
@@ -338,7 +377,7 @@ async function enforceAndCountQuota(user) {
 // Streaming entry point. The controller wraps this with an SSE response; on
 // each chunk we both forward the token AND accumulate into `fullText` so the
 // final assistant message persists exactly what the user saw.
-async function streamCompletion({ conversation, user, history, userMessage, onChunk, onMeta }) {
+async function streamCompletion({ conversation, user, history, userMessage, onChunk, onMeta, signal }) {
   const started = Date.now();
   // "any" is the default for a thread opened before we knew which book it was
   // about. Resolving it (rather than defaulting to Forex) is what keeps an
@@ -405,6 +444,7 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
 
     geminiCalled = true;
     fullText = await streamWithRetry({
+      signal,
       model,
       request: {
         systemInstruction: input.systemInstruction,
@@ -476,11 +516,26 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     // must not discard what the client already saw.
     if (typeof error?.partialText === "string") fullText = error.partialText;
 
-    const described = describeFailure(error);
+    const described = describeFailure(error, { signal });
+    const aborted = described.errorCode === "COACH_CLIENT_DISCONNECTED";
 
     // Only real upstream failures feed the circuit and the metering; a
     // fast-fail from the open circuit or the budget guard is not a new signal.
-    if (geminiCalled && !(error instanceof ApiError)) {
+    // A client disconnect is metered (the request was made) but is not an
+    // upstream failure, so it never trips the shared circuit.
+    if (geminiCalled && aborted) {
+      recordAiUsage({
+        userId: user._id,
+        feature: "coach",
+        model: coachModel,
+        ok: false,
+        aborted: true,
+        attempt: attemptNo,
+        operationId: String(userMessage._id || ""),
+        errorCode: described.errorCode,
+        latencyMs: Date.now() - started,
+      });
+    } else if (geminiCalled && !(error instanceof ApiError)) {
       geminiCircuit.recordFailure(error).catch(() => {});
       recordAiUsage({
         userId: user._id,
