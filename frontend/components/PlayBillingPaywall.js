@@ -22,10 +22,27 @@ import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/componen
 import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
 import {
   BASE_PLAN_LABELS,
+  isTierDowngrade,
   resolveReplacementMode,
   selectSellableOffers,
+  tierForBasePlan,
   findCurrentDevicePurchase,
 } from "@/features/premium/utils/playBillingPlan.mjs";
+import { PLAY_MANAGE_URL } from "@/features/premium/utils/subscriptionCard.mjs";
+import { formatPlanDate } from "@/features/premium/utils/planCardAction.mjs";
+
+// Which offer to pre-select: the next tier up from the current plan (Pro for
+// someone with no plan, as on web), else the first one they don't hold.
+function preselectOffer(ordered, currentBasePlanId) {
+  const currentTier = tierForBasePlan(currentBasePlanId);
+  const rank = { starter: 1, pro: 2, elite: 3 };
+  if (currentTier) {
+    return ordered.find((o) => rank[tierForBasePlan(o.basePlanId)] > rank[currentTier])
+      || ordered.find((o) => o.basePlanId !== currentBasePlanId)
+      || ordered[0];
+  }
+  return ordered.find((o) => tierForBasePlan(o.basePlanId) === "pro") || ordered[0];
+}
 
 // The Android paywall. Google Play Billing only — this component contains no
 // Razorpay code and must never gain any: a third-party processor for digital
@@ -259,7 +276,10 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
 
         // Base plans only, only the ones we sell, cheapest first. See
         // selectSellableOffers for why unknown base plans are dropped.
-        const ordered = selectSellableOffers(playOffers);
+        // Only what the server says is on sale (Starter / Pro / Elite) and
+        // Play actually returned — a plan not yet in Play Console just
+        // doesn't appear.
+        const ordered = selectSellableOffers(playOffers, billingConfig.basePlanIds);
 
         if (!ordered.length) {
           setPhase(PHASE.UNAVAILABLE);
@@ -270,10 +290,11 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
         }
 
         setOffers(ordered);
-        // Pre-select something they can actually act on: the first tier that
-        // is not the one they already hold.
-        const firstSelectable =
-          ordered.find((offer) => offer.basePlanId !== resolvedCurrent?.basePlanId) || ordered[0];
+        // Pre-select something they can actually act on: the next tier up
+        // (Pro when they have no plan), never the one they already hold.
+        // The server's current plan is used even when the device token
+        // wasn't found, so a lower tier is never pre-selected by mistake.
+        const firstSelectable = preselectOffer(ordered, resolvedCurrent?.basePlanId || serverSub?.basePlanId);
         setSelectedBasePlanId(firstSelectable.basePlanId);
         setPhase(PHASE.READY);
       } catch (err) {
@@ -350,6 +371,19 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
 
   const isSwitch = Boolean(currentPlan) && selectedOffer?.basePlanId !== currentPlan?.basePlanId;
   const isCurrentSelected = Boolean(currentPlan) && selectedOffer?.basePlanId === currentPlan?.basePlanId;
+  // A lower tier while a higher Play plan is live is not offered as a switch
+  // (it runs to its end first — same rule as web). Uses the server's plan so
+  // it holds even when this device doesn't hold the purchase token.
+  const livePlayPlan = currentPlan || (config?.currentSubscription?.active ? config.currentSubscription : null);
+  const isDowngradeSelected = Boolean(livePlayPlan && selectedOffer)
+    && isTierDowngrade(livePlayPlan.basePlanId, selectedOffer.basePlanId);
+  const liveTierLabel = BASE_PLAN_LABELS[livePlayPlan?.basePlanId] || "your current plan";
+  const liveUntil = formatPlanDate(livePlayPlan?.expiresAt);
+  // Strategy copy (promise, features) for each tier, from paywall-context.
+  const cardByTier = Object.fromEntries(
+    (Array.isArray(ctx?.plans) ? ctx.plans : []).map((card) => [card.tier, card])
+  );
+  const selectedCard = cardByTier[tierForBasePlan(selectedOffer?.basePlanId)] || null;
   // null when either side is a plan we do not sell — the switch copy is then
   // hidden and the tap is refused in handleSubscribe rather than guessed.
   const switchMode = (() => {
@@ -368,6 +402,8 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
     // Re-buying the plan you already hold is not a thing Play can do; the
     // button is disabled for this, this is the belt to that brace.
     if (isCurrentSelected) return;
+    // A lower tier waits for the current plan to end; the button says so.
+    if (isDowngradeSelected) return;
 
     try {
       setPhase(PHASE.PURCHASING);
@@ -403,7 +439,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
       setPhase(PHASE.ERROR);
       setError(err?.message || "Couldn't open Google Play. Please try again.");
     }
-  }, [selectedOffer, config, phase, variant, ctx, isSwitch, isCurrentSelected, currentPlan]);
+  }, [selectedOffer, config, phase, variant, ctx, isSwitch, isCurrentSelected, isDowngradeSelected, currentPlan]);
 
   const handleClose = useCallback(() => {
     recordTrialEvent("paywall_dismissed", { variant, provider: "google_play" });
@@ -592,9 +628,16 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
                         background: isSelected ? "rgba(13,158,110,0.06)" : "#FFFFFF",
                       }}
                     >
-                      <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                        <span style={{ fontSize: 15, fontWeight: 700, color: "#0F1923" }}>
-                          {BASE_PLAN_LABELS[offer.basePlanId] || offer.basePlanId}
+                      <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flexWrap: "wrap" }}>
+                        <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                          <span style={{ fontSize: 15, fontWeight: 700, color: "#0F1923" }}>
+                            {BASE_PLAN_LABELS[offer.basePlanId] || offer.basePlanId}
+                          </span>
+                          {cardByTier[tierForBasePlan(offer.basePlanId)]?.promise && (
+                            <span style={{ fontSize: 12, fontWeight: 600, color: GREEN }}>
+                              {cardByTier[tierForBasePlan(offer.basePlanId)].promise}
+                            </span>
+                          )}
                         </span>
                         {isCurrent && (
                           <span
@@ -621,6 +664,43 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
                   );
                 })}
               </div>
+            )}
+
+            {/* A legacy 3/6-month Pro is not on sale, so it has no row above. */}
+            {livePlayPlan && !offers.some((o) => o.basePlanId === livePlayPlan.basePlanId)
+              && phase !== PHASE.PENDING && phase !== PHASE.UNAVAILABLE && (
+              <p style={{ fontSize: 12, color: "#475569", margin: "-8px 0 14px" }}>
+                Your plan: {liveTierLabel}{liveUntil ? ` · until ${liveUntil}` : ""}
+              </p>
+            )}
+
+            {/* What the selected tier includes (Strategy PDF Section 3). */}
+            {Array.isArray(selectedCard?.features) && selectedCard.features.length > 0
+              && phase !== PHASE.PENDING && phase !== PHASE.UNAVAILABLE && (
+              <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 14, padding: "12px 14px", marginBottom: 16 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: "#0F1923", marginBottom: 6 }}>
+                  {selectedCard.everythingInLabel
+                    ? `Everything in ${selectedCard.everythingInLabel}, plus:`
+                    : `${selectedCard.tierLabel} includes:`}
+                </div>
+                <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+                  {selectedCard.features.map((line) => (
+                    <li key={line} style={{ display: "flex", gap: 8, fontSize: 12, color: "#334155", lineHeight: 1.4 }}>
+                      <span aria-hidden="true" style={{ color: GREEN, fontWeight: 800 }}>✓</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {isDowngradeSelected && !busy && (
+              <p role="status" style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 12, padding: "10px 12px", lineHeight: 1.5, margin: "0 0 12px" }}>
+                {`You're on ${liveTierLabel}${liveUntil ? ` until ${liveUntil}` : ""}. To move to ${BASE_PLAN_LABELS[selectedOffer.basePlanId]}, cancel in the Play Store, then subscribe when it ends. `}
+                <a href={PLAY_MANAGE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#92400E", fontWeight: 700 }}>
+                  Open Play Store
+                </a>
+              </p>
             )}
 
             {error && phase !== PHASE.UNAVAILABLE && phase !== PHASE.PENDING && (
@@ -652,17 +732,17 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
               <button
                 type="button"
                 onClick={handleSubscribe}
-                disabled={busy || !selectedOffer || isCurrentSelected}
+                disabled={busy || !selectedOffer || isCurrentSelected || isDowngradeSelected}
                 style={{
                   width: "100%",
                   padding: "15px 20px",
                   borderRadius: 16,
                   border: "none",
-                  background: busy || !selectedOffer || isCurrentSelected ? "#94A3B8" : GREEN,
+                  background: busy || !selectedOffer || isCurrentSelected || isDowngradeSelected ? "#94A3B8" : GREEN,
                   color: "#FFFFFF",
                   fontSize: 15,
                   fontWeight: 800,
-                  cursor: busy || !selectedOffer || isCurrentSelected ? "default" : "pointer",
+                  cursor: busy || !selectedOffer || isCurrentSelected || isDowngradeSelected ? "default" : "pointer",
                 }}
               >
                 {phase === PHASE.VERIFYING
@@ -671,6 +751,8 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
                     ? "Opening Google Play…"
                     : isCurrentSelected
                       ? "This is your current plan"
+                      : isDowngradeSelected
+                        ? (liveUntil ? `Available after ${liveUntil}` : "Available when your plan ends")
                       : selectedOffer
                         ? `${isSwitch ? "Switch to" : "Subscribe ·"} ${isSwitch ? BASE_PLAN_LABELS[selectedOffer.basePlanId] : selectedOffer.formattedPrice}`
                         : "Subscribe"}

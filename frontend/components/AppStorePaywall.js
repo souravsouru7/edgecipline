@@ -23,6 +23,13 @@ import {
 import FocusTrap from "@/features/shared/components/FocusTrap";
 import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/components/RecentTradeCards";
 import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
+import {
+  PRODUCT_LABELS,
+  isLowerTier,
+  preselectProduct,
+  selectSellableProducts,
+  tierForProduct,
+} from "@/features/premium/utils/appStorePlan.mjs";
 
 // The iPhone paywall. Apple In-App Purchase only — this component must never
 // reference any other payment processor or mention buying elsewhere (App Store
@@ -48,17 +55,8 @@ const PHASE = {
 
 const GREEN = "#0D9E6E";
 
-// Cheapest first, matching the Android paywall. Unknown ids are not sold.
-const PLAN_ORDER = [
-  "com.edgecipline.pro.monthly",
-  "com.edgecipline.pro.3month",
-  "com.edgecipline.pro.6month",
-];
-const PLAN_LABELS = {
-  "com.edgecipline.pro.monthly": "1 month",
-  "com.edgecipline.pro.3month": "3 months",
-  "com.edgecipline.pro.6month": "6 months",
-};
+// Plan order, labels and tiers live in features/premium/utils/appStorePlan.mjs
+// (Starter / Pro / Elite monthly; legacy 3/6-month recognised, never sold).
 
 function periodText(period) {
   if (!period?.unit) return "";
@@ -195,9 +193,9 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
 
         const { products: storeProducts } = await getStoreKitProducts(storeConfig.productIds);
         if (cancelled) return;
-        const ordered = (storeProducts || [])
-          .filter((p) => PLAN_ORDER.includes(p.productId))
-          .sort((a, b) => PLAN_ORDER.indexOf(a.productId) - PLAN_ORDER.indexOf(b.productId));
+        // Only what the server sells and StoreKit really returned — a product
+        // not yet in App Store Connect just doesn't appear.
+        const ordered = selectSellableProducts(storeProducts, storeConfig.productIds);
 
         if (!ordered.length) {
           setPhase(PHASE.UNAVAILABLE);
@@ -205,7 +203,8 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
           return;
         }
         setProducts(ordered);
-        setSelectedId(ordered[0].productId);
+        const current = storeConfig.currentSubscription?.entitled ? storeConfig.currentSubscription.productId : null;
+        setSelectedId((preselectProduct(ordered, current) || ordered[0]).productId);
         setPhase(PHASE.READY);
       } catch (err) {
         if (cancelled) return;
@@ -248,9 +247,21 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
   }, [active, verifyAndFinish]);
 
   const selected = products.find((p) => p.productId === selectedId) || products[0] || null;
+  // The live App Store plan (server's view), for "Current plan" and the
+  // lower-tier note. Apple applies a lower tier at the next renewal.
+  const currentProductId = config?.currentSubscription?.entitled ? config.currentSubscription.productId : null;
+  const isCurrentSelected = Boolean(currentProductId && selected?.productId === currentProductId);
+  const isLowerSelected = Boolean(selected && isLowerTier(currentProductId, selected.productId));
+  // Strategy copy (promise, features) per tier, from paywall-context.
+  const cardByTier = Object.fromEntries(
+    (Array.isArray(ctx?.plans) ? ctx.plans : []).map((card) => [card.tier, card])
+  );
+  const selectedCard = cardByTier[tierForProduct(selected?.productId)] || null;
 
   const handleSubscribe = useCallback(async () => {
     if (!selected || !config) return;
+    // Already subscribed to exactly this plan: nothing to buy.
+    if (isCurrentSelected) return;
     if (phase === PHASE.PURCHASING || phase === PHASE.VERIFYING) return;
     try {
       setPhase(PHASE.PURCHASING);
@@ -285,7 +296,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
       setPhase(PHASE.ERROR);
       setError(err?.message || "The purchase couldn't be completed. Please try again.");
     }
-  }, [selected, config, phase, variant, ctx, verifyAndFinish]);
+  }, [selected, config, phase, variant, ctx, verifyAndFinish, isCurrentSelected]);
 
   const handleClose = useCallback(() => {
     recordTrialEvent("paywall_dismissed", { variant, provider: "app_store" });
@@ -446,9 +457,24 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
                       }}
                     >
                       <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                        <span style={{ fontSize: 15, fontWeight: 700, color: "#0F1923" }}>
-                          Pro · {PLAN_LABELS[product.productId] || product.displayName}
+                        <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <span style={{ fontSize: 15, fontWeight: 700, color: "#0F1923" }}>
+                            {PRODUCT_LABELS[product.productId] || product.displayName}
+                          </span>
+                          {product.productId === currentProductId && (
+                            <span style={{
+                              fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase",
+                              color: GREEN, background: "rgba(13,158,110,0.12)", borderRadius: 999, padding: "3px 8px", whiteSpace: "nowrap",
+                            }}>
+                              Current plan
+                            </span>
+                          )}
                         </span>
+                        {cardByTier[tierForProduct(product.productId)]?.promise && (
+                          <span style={{ fontSize: 12, fontWeight: 600, color: GREEN }}>
+                            {cardByTier[tierForProduct(product.productId)].promise}
+                          </span>
+                        )}
                         <span style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
                           Auto-renews {periodText(product.period)}
                         </span>
@@ -460,6 +486,32 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
                   );
                 })}
               </div>
+            )}
+
+            {/* What the selected tier includes (Strategy PDF Section 3). */}
+            {Array.isArray(selectedCard?.features) && selectedCard.features.length > 0
+              && phase !== PHASE.PENDING && phase !== PHASE.UNAVAILABLE && (
+              <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 14, padding: "12px 14px", marginBottom: 16 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: "#0F1923", marginBottom: 6 }}>
+                  {selectedCard.everythingInLabel
+                    ? `Everything in ${selectedCard.everythingInLabel}, plus:`
+                    : `${selectedCard.tierLabel} includes:`}
+                </div>
+                <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+                  {selectedCard.features.map((line) => (
+                    <li key={line} style={{ display: "flex", gap: 8, fontSize: 12, color: "#334155", lineHeight: 1.4 }}>
+                      <span aria-hidden="true" style={{ color: GREEN, fontWeight: 800 }}>✓</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {isLowerSelected && !busy && (
+              <p role="status" style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 12, padding: "10px 12px", lineHeight: 1.5, margin: "0 0 12px" }}>
+                {`${PRODUCT_LABELS[selected.productId]} starts when your current plan renews. You keep ${PRODUCT_LABELS[currentProductId] || "your current plan"} until then.`}
+              </p>
             )}
 
             {error && phase !== PHASE.UNAVAILABLE && phase !== PHASE.PENDING && (
@@ -483,23 +535,27 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               <button
                 type="button"
                 onClick={handleSubscribe}
-                disabled={busy || !selected}
+                disabled={busy || !selected || isCurrentSelected}
                 style={{
                   width: "100%",
                   padding: "15px 20px",
                   borderRadius: 16,
                   border: "none",
-                  background: busy || !selected ? "#94A3B8" : GREEN,
+                  background: busy || !selected || isCurrentSelected ? "#94A3B8" : GREEN,
                   color: "#FFFFFF",
                   fontSize: 15,
                   fontWeight: 800,
-                  cursor: busy || !selected ? "default" : "pointer",
+                  cursor: busy || !selected || isCurrentSelected ? "default" : "pointer",
                 }}
               >
                 {phase === PHASE.VERIFYING
                   ? "Confirming your subscription…"
                   : phase === PHASE.PURCHASING
                     ? "Opening the App Store…"
+                    : isCurrentSelected
+                      ? "This is your current plan"
+                    : selected && currentProductId
+                      ? `Switch to ${PRODUCT_LABELS[selected.productId]} · ${selected.displayPrice}`
                     : selected
                       ? `Subscribe · ${selected.displayPrice}`
                       : "Subscribe"}
