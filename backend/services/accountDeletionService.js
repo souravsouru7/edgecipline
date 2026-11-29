@@ -92,6 +92,9 @@ const USER_OWNED_COLLECTIONS = [
   ["user",   require("../models/DailyDisciplineEntry")],
   ["user",   require("../models/DailyReflection")],
   ["user",   require("../models/DeviceToken")],
+  // Admin time grants for the entitlement ledger. Unlike Payment they are
+  // not financial records, so they go with the account.
+  ["user",   require("../models/EntitlementAdjustment")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],
   // Write-dedupe keys. They hold a copy of the response body — which for a

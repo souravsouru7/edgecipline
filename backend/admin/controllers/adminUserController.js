@@ -1,4 +1,7 @@
+const mongoose = require("mongoose");
 const User = require("../../models/Users");
+const EntitlementAdjustment = require("../../models/EntitlementAdjustment");
+const { syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
 const Trade = require("../../models/Trade");
 const IndianTrade = require("../../models/IndianTrade");
 const MissionAssignment = require("../../models/MissionAssignment");
@@ -117,37 +120,97 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
   }
   const extensionDays = Math.min(parsed, 365); // cap at 1 year per single extension
   const extensionMs = extensionDays * 24 * 60 * 60 * 1000;
+  const reason = String(req.body?.reason || "").trim().slice(0, 200);
+  const now = new Date();
 
-  // A plain read -> mutate -> save() here raced with any concurrent write to
-  // the same user (a payment webhook, another admin action): whichever
-  // commits last would silently overwrite the other's expiry, discarding
-  // paid time with no error or audit trail. This pipeline update computes
-  // the extension from whatever value is committed AT WRITE TIME, atomically,
-  // the same pattern already used for payment activation.
-  const user = await User.findByIdAndUpdate(
-    req.params.id,
-    [
-      {
-        $set: {
-          subscriptionExpiry: {
-            $add: [{ $max: [{ $ifNull: ["$subscriptionExpiry", "$$NOW"] }, "$$NOW"] }, extensionMs],
+  // The extension is recorded as a ledger entry (EntitlementAdjustment) so the
+  // ledger-derived expiry keeps it; the pipeline update below keeps the legacy
+  // stored value in step until the ledger is enforced. Both happen in one
+  // transaction so a ledger entry never exists without its effect, or vice
+  // versa.
+  //
+  // The pipeline computes the extension from whatever value is committed AT
+  // WRITE TIME (a read -> mutate -> save() raced with payment webhooks), and
+  // labels a never-paid account "custom": hasActiveSubscription() treats
+  // plan "free" as not subscribed, so without the label the extension was a
+  // silent no-op for exactly the users admins grant time to.
+  const session = await mongoose.startSession();
+  let before;
+  try {
+    session.startTransaction();
+    before = await User.findById(req.params.id)
+      .select("subscriptionExpiry subscriptionStatus subscriptionPlan")
+      .session(session)
+      .lean();
+    if (!before) {
+      throw new ApiError(404, "User not found", "NOT_FOUND");
+    }
+
+    await EntitlementAdjustment.create([{
+      user: req.params.id,
+      days: extensionDays,
+      effectiveAt: now,
+      source: "admin_extend",
+      adminId: req.user?._id || null,
+      reason,
+    }], { session });
+
+    await User.findByIdAndUpdate(
+      req.params.id,
+      [
+        {
+          $set: {
+            subscriptionExpiry: {
+              $add: [{ $max: [{ $ifNull: ["$subscriptionExpiry", "$$NOW"] }, "$$NOW"] }, extensionMs],
+            },
+            subscriptionStatus: "active", // Reactivate if it was expired/inactive
+            subscriptionPlan: {
+              $cond: [
+                { $eq: [{ $ifNull: ["$subscriptionPlan", "free"] }, "free"] },
+                "custom",
+                "$subscriptionPlan",
+              ],
+            },
           },
-          subscriptionStatus: "active", // Reactivate if it was expired/inactive
         },
-      },
-    ],
-    { new: true, select: "subscriptionExpiry subscriptionStatus", updatePipeline: true }
-  );
-  if (!user) {
-    throw new ApiError(404, "User not found", "NOT_FOUND");
+      ],
+      { session, updatePipeline: true }
+    );
+    await syncRazorpayEntitlement(req.params.id, { session, source: "admin_extend", now });
+    await session.commitTransaction();
+  } catch (error) {
+    await session.abortTransaction().catch(() => {});
+    throw error;
+  } finally {
+    await session.endSession();
   }
 
   await invalidateAuthCache(req.params.id).catch(() => {});
+  const user = await User.findById(req.params.id)
+    .select("subscriptionExpiry subscriptionStatus subscriptionPlan")
+    .lean();
+
+  logger.warn("[Admin] subscription extended", {
+    adminId: String(req.user?._id),
+    userId: String(req.params.id),
+    days: extensionDays,
+    reason,
+    before: {
+      expiry: before.subscriptionExpiry || null,
+      status: before.subscriptionStatus || null,
+      plan: before.subscriptionPlan || null,
+    },
+    after: {
+      expiry: user?.subscriptionExpiry || null,
+      status: user?.subscriptionStatus || null,
+      plan: user?.subscriptionPlan || null,
+    },
+  });
 
   res.json({
     message: `Plan extended by ${extensionDays} days`,
-    expiry: user.subscriptionExpiry,
-    status: user.subscriptionStatus
+    expiry: user?.subscriptionExpiry,
+    status: user?.subscriptionStatus
   });
 });
 

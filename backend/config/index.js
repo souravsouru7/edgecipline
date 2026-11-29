@@ -365,6 +365,14 @@ const appConfig = {
       openMs: readNumber("GEMINI_CIRCUIT_OPEN_MS", 60_000),
     },
   },
+  entitlementLedger: {
+    // Razorpay/manual expiry derived from the Payment + EntitlementAdjustment
+    // ledger (services/entitlementLedgerService.js). "shadow" computes and logs
+    // divergence without writing; "enforce" makes the ledger authoritative.
+    // Switch to enforce only after the baseline migration and a clean
+    // divergence period.
+    mode: process.env.ENTITLEMENT_LEDGER_MODE || "shadow",
+  },
   trial: {
     // The 7-day free trial is retired: the free tier is now the 2-trades-per-
     // market allowance and nothing else. Flipping this back to true restores

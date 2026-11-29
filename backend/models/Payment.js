@@ -54,6 +54,13 @@ const paymentSchema = new mongoose.Schema(
     expiryDate: {
       type: Date
     },
+    // When this payment's days started counting, for the entitlement ledger.
+    // Equals createdAt for Razorpay and directly-recorded manual payments; for
+    // a manual payment marked completed later it is the completion time.
+    // Absent on legacy rows — the ledger falls back to createdAt.
+    grantedAt: {
+      type: Date
+    },
     subscriptionDays: {
       type: Number,
       min: 1

@@ -6,6 +6,7 @@ const mongoose = require("mongoose");
 const { invalidateAuthCache } = require("../../services/authCacheService");
 const { getPlanConfig, resolveSubscriptionPlanLabel } = require("../../services/paymentService");
 const { logger } = require("../../utils/logger");
+const { syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
 
 const MANUAL_STATUS_TRANSITIONS = {
   pending: new Set(["completed", "failed"]),
@@ -68,6 +69,10 @@ exports.updatePaymentStatus = asyncHandler(async (req, res) => {
     }
 
     payment.status = status;
+    if (status === "completed" && previousStatus !== "completed") {
+      // The ledger counts a manual payment's days from when it was confirmed.
+      payment.grantedAt = new Date();
+    }
 
     // Handle side effects on User profile if status changed to completed or refunded
     if (status === "completed" && previousStatus !== "completed") {
@@ -85,6 +90,16 @@ exports.updatePaymentStatus = asyncHandler(async (req, res) => {
                   ],
                 },
                 subscriptionStatus: "active",
+                // A never-paid account is labelled "free", which
+                // hasActiveSubscription() treats as unsubscribed — without a
+                // label the confirmed payment granted nothing.
+                subscriptionPlan: {
+                  $cond: [
+                    { $eq: [{ $ifNull: ["$subscriptionPlan", "free"] }, "free"] },
+                    getPlanConfig(payment.planType)?.userPlan || "custom",
+                    "$subscriptionPlan",
+                  ],
+                },
                 totalPaid: { $add: [{ $ifNull: ["$totalPaid", 0] }, payment.amount] },
               },
             },
@@ -119,6 +134,9 @@ exports.updatePaymentStatus = asyncHandler(async (req, res) => {
     }
 
     await payment.save({ session });
+    if (status === "completed" || status === "refunded") {
+      await syncRazorpayEntitlement(payment.user, { session, source: `admin_payment_${status}` });
+    }
     await session.commitTransaction();
   } catch (error) {
     await session.abortTransaction();
@@ -239,6 +257,7 @@ exports.addManualPayment = asyncHandler(async (req, res) => {
       status: "completed",
       notes: finalNotes,
       expiryDate,
+      grantedAt: now,
       subscriptionDays: plan.days,
     }], { session });
 
@@ -248,6 +267,7 @@ exports.addManualPayment = asyncHandler(async (req, res) => {
       subscriptionPlan: resolveSubscriptionPlanLabel(user.subscriptionPlan, plan.userPlan),
       $inc: { totalPaid: numericAmount },
     }, { session });
+    await syncRazorpayEntitlement(userId, { session, source: "admin_manual_payment" });
     await session.commitTransaction();
   } catch (error) {
     await session.abortTransaction();

@@ -23,6 +23,7 @@ const {
   reverseRedemptionForPayment,
 } = require("./promotionFulfillment.service");
 const { CHECKOUT_SESSION_TTL_MS } = require("../constants/promotions");
+const { syncRazorpayEntitlement } = require("./entitlementLedgerService");
 
 // `amount` is the single source of truth for what a customer is charged:
 // createRazorpayOrder derives paise from it, and the webhook path re-checks
@@ -475,6 +476,7 @@ async function ensureExistingPaymentApplied(existingPayment, session) {
     ],
     { session, updatePipeline: true }
   );
+  await syncRazorpayEntitlement(existingPayment.user, { session, source: "razorpay_replay" });
 }
 
 // MongoDB transactions require a replica set. Production runs on Atlas, which
@@ -651,6 +653,7 @@ async function activateRazorpaySubscriptionPayment({
           razorpaySignature,
           planType: plan.planType,
           expiryDate,
+          grantedAt: now,
           subscriptionDays: plan.days,
           listAmount,
           discountAmount,
@@ -682,6 +685,7 @@ async function activateRazorpaySubscriptionPayment({
       },
       { session }
     );
+    await syncRazorpayEntitlement(userId, { session, source: "razorpay_activation" });
 
     await txn.commit();
 
@@ -828,6 +832,7 @@ async function applyVerifiedRazorpayRefund({
     }
 
     await User.updateOne({ _id: payment.user }, updateStages, { session, updatePipeline: true });
+    await syncRazorpayEntitlement(payment.user, { session, source: "razorpay_refund" });
     if (becameFullyRefunded) {
       await reverseRedemptionForPayment(payment, session);
     }

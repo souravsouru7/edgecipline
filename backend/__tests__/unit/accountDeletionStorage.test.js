@@ -33,6 +33,7 @@ describe("account deletion storage cleanup", () => {
       "DailyDisciplineEntry",
       "DailyReflection",
       "DeviceToken",
+      "EntitlementAdjustment",
       "ExtractionLog",
       "Feedback",
       "IdempotencyRecord",
