@@ -198,6 +198,18 @@ const appConfig = {
     schedule: process.env.WEBHOOK_RECONCILIATION_CRON || "*/15 * * * *",
     batchSize: readNumber("WEBHOOK_RECONCILIATION_BATCH_SIZE", 50),
   },
+  // Safety net for captured Razorpay payments whose client /verify never
+  // arrived (tab closed, app killed) and whose webhook did not activate them.
+  // Re-checks recent unpaid CheckoutSessions with Razorpay and activates paid
+  // orders through the normal, idempotent activation path.
+  checkoutReconciliation: {
+    enabled: readBoolean("ENABLE_CHECKOUT_RECONCILE_CRON", true),
+    schedule: process.env.CHECKOUT_RECONCILE_CRON || "*/15 * * * *",
+    batchSize: readNumber("CHECKOUT_RECONCILE_BATCH_SIZE", 50),
+    minAgeMs: readNumber("CHECKOUT_RECONCILE_MIN_AGE_MS", 10 * 60 * 1000),
+    maxAgeMs: readNumber("CHECKOUT_RECONCILE_MAX_AGE_MS", 72 * 60 * 60 * 1000),
+    maxAttempts: readNumber("CHECKOUT_RECONCILE_MAX_ATTEMPTS", 8),
+  },
   // Google auto-refunds a subscription purchase that is not acknowledged
   // within three days. The verify path acknowledges inline; this sweep is
   // the retry for the ones where that call failed and nothing (no RTDN, no

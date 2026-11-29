@@ -81,6 +81,7 @@ const { startSubscriptionExpiryCron } = require("./jobs/subscriptionExpiryCron")
 const { startSubscriptionRescueCron } = require("./jobs/subscriptionRescueCron");
 const { startFreeTierNudgeCron } = require("./jobs/freeTierNudgeCron");
 const { startWebhookReconciliationCron } = require("./jobs/webhookReconciliationCron");
+const { startCheckoutReconciliationCron } = require("./jobs/razorpayCheckoutReconciliationCron");
 const { startWebhookRetentionCron } = require("./jobs/webhookRetentionCron");
 const { startPlayAcknowledgementSweepCron } = require("./jobs/playAcknowledgementSweepCron");
 const { startStreakProtectorCron } = require("./jobs/streakProtectorCron");
@@ -195,6 +196,7 @@ startSubscriptionExpiryCron();
 startSubscriptionRescueCron();
 startFreeTierNudgeCron();
 startWebhookReconciliationCron();
+startCheckoutReconciliationCron();
 startWebhookRetentionCron();
 startPlayAcknowledgementSweepCron();
 startStreakProtectorCron();

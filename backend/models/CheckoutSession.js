@@ -49,11 +49,17 @@ const checkoutSessionSchema = new mongoose.Schema(
       index: true,
     },
     expiresAt: { type: Date, required: true },
+    // Checkout reconciliation (jobs/razorpayCheckoutReconciliationCron.js):
+    // how many times the order was re-checked with Razorpay, and when.
+    reconcileAttempts: { type: Number, default: 0, min: 0 },
+    lastReconciledAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
 checkoutSessionSchema.index({ user: 1, status: 1, createdAt: -1 });
+// Reconciliation scans unpaid sessions oldest-first within a time window.
+checkoutSessionSchema.index({ status: 1, createdAt: 1 });
 // Sweep of expired holds is per coupon.
 checkoutSessionSchema.index({ coupon: 1, couponReservation: 1, expiresAt: 1 });
 
