@@ -39,6 +39,10 @@ const CACHE_PROJECTION = [
   // Missing it showed every iOS subscriber as Free right after a successful
   // purchase (the verify response was correct; every later request was not).
   "appStoreEntitlementExpiry",
+  // Tier windows (Phase 3). Required by entitlementService.getUserTier():
+  // omitting them would resolve every paying user to the legacy PRO tier on
+  // each cache hit — Elite users silently capped at Pro limits.
+  "entitlements",
   // Trial subdoc — required by utils/premium.isPremium() to keep trial users
   // premium after the first request. Omitting this silently flips trial
   // users back to free on every cache hit.

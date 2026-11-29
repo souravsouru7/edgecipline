@@ -1,0 +1,191 @@
+"use strict";
+
+// Tier resolution and entitlement checks (Phase 3). Every gate in the app
+// asks this module — never isPremium() — what a user may do.
+//
+// Where a tier comes from
+// -----------------------
+// User.entitlements holds tier WINDOWS, one set per payment source:
+//   { source: razorpay | google_play | app_store, tier, startsAt, expiresAt }
+// Each provider's recompute replaces only its own source's windows
+// (setSourceWindows). The tier at a moment is the highest tier among windows
+// covering that moment, so an expired Elite window cannot keep granting Elite
+// even before any recompute runs.
+//
+// The per-provider expiry fields (subscriptionExpiry, playEntitlementExpiry,
+// appStoreEntitlementExpiry) remain the authority for WHETHER a source is
+// active — isPremium() is unchanged. Windows only say WHICH tier. When a
+// source is active but has no covering window (records written before tiers,
+// or a window/expiry divergence while the ledger is in shadow mode), the
+// source's most recent window tier is used, else LEGACY_PAID_TIER (PRO). That
+// can only ever keep or raise access, never silently downgrade a payer.
+
+const {
+  LEGACY_PAID_TIER,
+  TIERS,
+  TIER_LABELS,
+  maxTier,
+  normalizeTier,
+  tierRank,
+} = require("../constants/plans");
+const { ENTITLEMENT_MATRIX, FEATURE_LEVELS } = require("../config/entitlements");
+const {
+  hasActiveAppStoreSubscription,
+  hasActivePlaySubscription,
+  hasActiveSubscription,
+  isPremium,
+  isTrialActive,
+} = require("../utils/premium");
+const ApiError = require("../utils/ApiError");
+
+const SOURCES = Object.freeze(["razorpay", "google_play", "app_store"]);
+
+const toMs = (value) => {
+  if (!value) return null;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+};
+
+function windowsFor(user, source) {
+  return (Array.isArray(user?.entitlements) ? user.entitlements : []).filter((w) => w && w.source === source);
+}
+
+function coveringTier(windows, now) {
+  let best = null;
+  for (const w of windows) {
+    const start = toMs(w.startsAt) ?? -Infinity;
+    const end = toMs(w.expiresAt);
+    if (end === null || start > now || end <= now) continue;
+    best = best ? maxTier(best, w.tier) : normalizeTier(w.tier);
+  }
+  return best;
+}
+
+function latestWindowTier(windows) {
+  const sorted = [...windows].filter((w) => normalizeTier(w.tier)).sort((a, b) => (toMs(b.expiresAt) ?? 0) - (toMs(a.expiresAt) ?? 0));
+  return sorted.length ? normalizeTier(sorted[0].tier) : null;
+}
+
+// The tier an ACTIVE source grants right now.
+function activeSourceTier(user, source, now) {
+  const windows = windowsFor(user, source);
+  return coveringTier(windows, now) || latestWindowTier(windows) || LEGACY_PAID_TIER;
+}
+
+/**
+ * The user's effective tier at `now`.
+ * Returns { tier, source } where source is the provider granting it
+ * ("admin_role" | "razorpay" | "google_play" | "app_store" | "trial" | null).
+ */
+function resolveTier(user, now = Date.now()) {
+  if (!user) return { tier: TIERS.FREE, source: null };
+  if (user.role === "admin") return { tier: TIERS.ELITE, source: "admin_role" };
+
+  const candidates = [];
+  if (hasActiveSubscription(user, now)) candidates.push(["razorpay", activeSourceTier(user, "razorpay", now)]);
+  if (hasActivePlaySubscription(user, now)) candidates.push(["google_play", activeSourceTier(user, "google_play", now)]);
+  if (hasActiveAppStoreSubscription(user, now)) candidates.push(["app_store", activeSourceTier(user, "app_store", now)]);
+  // Admin grants are recorded in the Razorpay ledger (EntitlementAdjustment),
+  // so they arrive as "razorpay" windows; there is deliberately no separate
+  // admin source here, which keeps isPremium() and the tier in lock-step.
+  if (isTrialActive(user, now)) candidates.push(["trial", LEGACY_PAID_TIER]);
+
+  let best = { tier: TIERS.FREE, source: null };
+  for (const [source, tier] of candidates) {
+    if (tierRank(tier) > tierRank(best.tier)) best = { tier, source };
+  }
+  return best;
+}
+
+function getUserTier(user, now = Date.now()) {
+  return resolveTier(user, now).tier;
+}
+
+function getEntitlements(user, now = Date.now()) {
+  const { tier, source } = resolveTier(user, now);
+  const spec = ENTITLEMENT_MATRIX[tier] || ENTITLEMENT_MATRIX.free;
+  return {
+    tier,
+    tierLabel: TIER_LABELS[tier],
+    source,
+    // Kept for every shipped client that reads it.
+    premium: tier !== TIERS.FREE,
+    limits: spec.limits,
+    features: spec.features,
+  };
+}
+
+function featureLevel(user, feature, now = Date.now()) {
+  if (!FEATURE_LEVELS[feature]) throw new Error(`Unknown entitlement feature: ${feature}`);
+  return getEntitlements(user, now).features[feature];
+}
+
+function hasFeatureLevel(user, feature, level, now = Date.now()) {
+  const levels = FEATURE_LEVELS[feature];
+  if (!levels) throw new Error(`Unknown entitlement feature: ${feature}`);
+  const actual = featureLevel(user, feature, now);
+  return levels.indexOf(actual) >= levels.indexOf(level);
+}
+
+// The lowest tier that grants `feature` at `level` (for upgrade prompts).
+function requiredTierFor(feature, level) {
+  for (const tier of [TIERS.FREE, TIERS.STARTER, TIERS.PRO, TIERS.ELITE]) {
+    const levels = FEATURE_LEVELS[feature];
+    const actual = ENTITLEMENT_MATRIX[tier].features[feature];
+    if (levels.indexOf(actual) >= levels.indexOf(level)) return tier;
+  }
+  return TIERS.ELITE;
+}
+
+function tierRequiredError({ user, feature, level }) {
+  const currentTier = getUserTier(user);
+  const requiredTier = requiredTierFor(feature, level);
+  return new ApiError(
+    403,
+    `This needs the ${TIER_LABELS[requiredTier]} plan.`,
+    "TIER_REQUIRED",
+    { feature, level, requiredTier, currentTier }
+  );
+}
+
+function assertFeatureLevel(user, feature, level) {
+  if (!hasFeatureLevel(user, feature, level)) throw tierRequiredError({ user, feature, level });
+}
+
+/**
+ * Replace one source's windows on a user. Returns the new array (pure) so
+ * callers can $set it inside their own update / transaction.
+ */
+function setSourceWindows(existing, source, windows) {
+  if (!SOURCES.includes(source)) throw new Error(`Unknown entitlement source: ${source}`);
+  const kept = (Array.isArray(existing) ? existing : []).filter((w) => w && w.source !== source);
+  const next = (windows || [])
+    .map((w) => ({
+      source,
+      tier: normalizeTier(w.tier),
+      startsAt: w.startsAt ? new Date(w.startsAt) : null,
+      expiresAt: w.expiresAt ? new Date(w.expiresAt) : null,
+      ref: w.ref ? String(w.ref) : null,
+    }))
+    .filter((w) => w.tier && w.tier !== TIERS.FREE && w.expiresAt);
+  return [...kept.map((w) => (typeof w.toObject === "function" ? w.toObject() : w)), ...next];
+}
+
+// Compatibility guard used in tests: isPremium and tier must always agree.
+function isPremiumConsistent(user, now = Date.now()) {
+  return isPremium(user) === (getUserTier(user, now) !== TIERS.FREE);
+}
+
+module.exports = {
+  SOURCES,
+  assertFeatureLevel,
+  featureLevel,
+  getEntitlements,
+  getUserTier,
+  hasFeatureLevel,
+  isPremiumConsistent,
+  requiredTierFor,
+  resolveTier,
+  setSourceWindows,
+  tierRequiredError,
+};

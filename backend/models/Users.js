@@ -140,6 +140,26 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Subscription tier windows (Phase 3, services/entitlementService.js).
+    // Each payment source writes only its own windows; the per-source expiry
+    // fields above stay the authority for WHETHER a source is active, these
+    // say WHICH tier. Empty on pre-tier accounts: an active legacy source
+    // with no window resolves to PRO (the only paid level that existed).
+    entitlements: {
+      type: [
+        new mongoose.Schema(
+          {
+            source: { type: String, enum: ["razorpay", "google_play", "app_store"], required: true },
+            tier: { type: String, enum: ["starter", "pro", "elite"], required: true },
+            startsAt: { type: Date, default: null },
+            expiresAt: { type: Date, required: true },
+            ref: { type: String, default: null },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     // 7-day premium trial. Layered on top of subscriptionStatus — isPremium()
     // returns true whenever trial.endsAt is in the future, regardless of plan.
     // trial.used prevents a second trial after expiry; admins can extend via
