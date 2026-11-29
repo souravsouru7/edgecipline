@@ -1365,7 +1365,7 @@ exports.getPsychologyCost = asyncHandler(async (req, res) => {
         ? { from: new Date(Date.now() - daysParam * 24 * 60 * 60 * 1000) }
         : undefined,
     });
-    res.json(snapshot.psychologyCost);
+    res.json(require("../utils/tierShaping").shapePsychologyCostFor(req.user, snapshot.psychologyCost));
   } catch (error) {
     handleAnalyticsError(error);
   }

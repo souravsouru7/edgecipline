@@ -152,7 +152,8 @@ describe("dashboard snapshot controller", () => {
       welcomeGuide: { hasSeenWelcomeGuide: false, isOnboardingCompleted: false },
       summary: expect.objectContaining({ totalTrades: 12, totalProfit: "125.50" }),
       selfAwareness: { score: 70 },
-      psychologyCost: { totalCost: -25 },
+      // Free = basic psychology cost (Phase 3 tier shaping).
+      psychologyCost: expect.objectContaining({ totalCost: -25, tierLimits: expect.objectContaining({ level: "basic", upgradeTier: "pro" }) }),
       tradingDNA: { archetype: "Disciplined" },
       notificationsSummary: expect.objectContaining({ unreadCount: 2 }),
       sourceTradeCount: 12,

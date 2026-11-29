@@ -202,6 +202,44 @@ function computeBehavioralDNA(emotionalCosts, mistakeCosts, ruleViolations) {
  *   profit, emotionalTags[], mistakeTag, setupRules[{label,followed}]
  * @returns {object}
  */
+// Elite "deep dive" (Phase 3): for the costliest emotions, mistakes and
+// broken rules, the losing trades behind each one. Capped (5 categories x 10
+// trades) so the payload stays small; lower tiers have it stripped at the
+// response (utils/tierShaping).
+const DRILLDOWN_CATEGORIES = 5;
+const DRILLDOWN_TRADES = 10;
+
+function drillTrade(t) {
+  return {
+    tradeId: t._id ? String(t._id) : null,
+    date: t.tradeDate || t.effectiveTradeDate || t.createdAt || null,
+    symbol: t.pair || t.symbol || t.underlying || null,
+    profit: fix2(t.profit || 0),
+  };
+}
+
+function buildDrilldown(trades, emotionalCosts, mistakeCosts, ruleViolations) {
+  const pick = (list, matcher) => list
+    .filter((c) => (c.netPnL ?? 0) < 0)
+    .sort((a, b) => (a.netPnL ?? 0) - (b.netPnL ?? 0))
+    .slice(0, DRILLDOWN_CATEGORIES)
+    .map((c) => ({
+      name: c.tag || c.name || c.rule || c.label,
+      netPnL: c.netPnL,
+      trades: trades
+        .filter((t) => matcher(t, c))
+        .sort((a, b) => (a.profit || 0) - (b.profit || 0))
+        .slice(0, DRILLDOWN_TRADES)
+        .map(drillTrade),
+    }));
+  const norm = (v) => String(v || "").trim().toLowerCase();
+  return {
+    emotions: pick(emotionalCosts, (t, c) => Array.isArray(t.emotionalTags) && t.emotionalTags.some((tag) => norm(tag) === norm(c.tag || c.name))),
+    mistakes: pick(mistakeCosts, (t, c) => norm(t.mistakeTag) === norm(c.tag || c.name)),
+    rules: pick(ruleViolations, (t, c) => Array.isArray(t.setupRules) && t.setupRules.some((r) => r.followed === false && norm(r.label) === norm(c.rule || c.label || c.name))),
+  };
+}
+
 function computePsychologyCost(trades) {
   if (!Array.isArray(trades) || trades.length === 0) {
     return {
@@ -270,6 +308,7 @@ function computePsychologyCost(trades) {
     healthyTradeCount:     scoreResult.healthyTradeCount,
     trackedTrades,
     totalTrades: trades.length,
+    drilldown: buildDrilldown(trades, emotionalCosts, mistakeCosts, ruleViolations),
   };
 }
 

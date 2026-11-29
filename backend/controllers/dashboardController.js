@@ -280,7 +280,7 @@ exports.getDashboardSnapshot = asyncHandler(async (req, res) => {
     },
     summary: analytics.summary,
     selfAwareness: analytics.selfAwareness,
-    psychologyCost: analytics.psychologyCost,
+    psychologyCost: require("../utils/tierShaping").shapePsychologyCostFor(req.user, analytics.psychologyCost),
     tradingDNA: analytics.tradingDNA,
     timeline: analytics.timeline,
     streaks,

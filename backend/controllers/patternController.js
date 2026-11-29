@@ -35,5 +35,5 @@ exports.getPatterns = asyncHandler(async (req, res) => {
     dateRange,
   });
 
-  res.json(snapshot.patterns);
+  res.json(require("../utils/tierShaping").shapePatternsFor(req.user, snapshot.patterns));
 });

@@ -1,6 +1,7 @@
 const { buildCacheKey, getCache, setCache } = require("../utils/cache");
 const { isRedisReady } = require("../config/redis");
 const { getTradeCacheVersion } = require("../utils/cacheUtils");
+const { getUserTier } = require("../services/entitlementService");
 
 function stableQuerySuffix(query = {}) {
   const keys = Object.keys(query).sort();
@@ -31,7 +32,10 @@ const cacheMiddleware = (options = {}) => async (req, res, next) => {
   const userId = req.user?._id?.toString?.() || "anonymous";
   const version = await getTradeCacheVersion(userId);
   const querySuffix = stableQuerySuffix(req.query);
-  const key = buildCacheKey(namespace, userId, `version=${version}`, scope, req.path, querySuffix);
+  // Responses can be tier-shaped (Phase 3), so the tier is part of the key:
+  // an upgrade or downgrade must never be served the other tier's cached body.
+  const tier = req.user ? getUserTier(req.user) : "anon";
+  const key = buildCacheKey(namespace, userId, `version=${version}`, `tier=${tier}`, scope, req.path, querySuffix);
 
   try {
     const cachedData = await getCache(key);
