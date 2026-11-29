@@ -40,9 +40,9 @@ async function loadStreakSnapshot(userId) {
   }
 }
 
-async function loadReflectionSnapshot(userId) {
+async function loadReflectionSnapshot(userId, user = null) {
   try {
-    const snapshot = await reflectionService.getSummarySnapshot(userId);
+    const snapshot = await reflectionService.getSummarySnapshot(userId, { user });
     const today = snapshot.today;
     return {
       today: {
@@ -58,6 +58,7 @@ async function loadReflectionSnapshot(userId) {
       },
       weekly:        snapshot.weekly,
       latestInsight: snapshot.latestInsight,
+      ...(snapshot.behaviour ? { behaviour: snapshot.behaviour } : {}),
       error: null,
     };
   } catch (error) {
@@ -223,7 +224,7 @@ exports.getDashboardSnapshot = asyncHandler(async (req, res) => {
       loadNotificationsSummary(req.user._id),
       loadOnboardingProgress(req.user._id),
       loadStreakSnapshot(req.user._id),
-      loadReflectionSnapshot(req.user._id),
+      loadReflectionSnapshot(req.user._id, req.user),
       backfill,
     ]);
 

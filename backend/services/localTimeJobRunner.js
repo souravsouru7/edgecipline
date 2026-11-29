@@ -43,6 +43,8 @@ async function runLocalTimeJob({
   work,
   requireTrades = false,
   filterUsers = null,
+  // Extra user fields a job needs (e.g. entitlement fields for tier rules).
+  projection = {},
   concurrency = 25,
   now = new Date(),
 }) {
@@ -60,7 +62,7 @@ async function runLocalTimeJob({
       const lockResult = await withCronLock(
         { name: lockName, lockSuffix: slotKey(now, timezone), ttlSeconds: SLOT_LOCK_TTL_SECONDS, holdUntilExpiry: true },
         async () => {
-          let users = await userRepository.findReachableUsersByTimezone(raws);
+          let users = await userRepository.findReachableUsersByTimezone(raws, projection);
           if (requireTrades) users = await filterUsersWithTrades(users);
           if (filterUsers) users = await filterUsers(users, { timezone, now });
           logger.info(`[${name}] starting`, { timezone, totalUsers: users.length });

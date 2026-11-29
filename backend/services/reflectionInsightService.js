@@ -4,6 +4,12 @@ const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
 const { isOverDailyBudget } = require("../utils/aiUsage");
 const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
+const {
+  MAX_PATTERN_CHARS,
+  buildFallbackPatternInsight,
+  normalizeReflectionLevel,
+  truncate,
+} = require("../utils/reflectionTiers");
 
 const MAX_INSIGHT_CHARS = 200;
 
@@ -87,33 +93,95 @@ ${JSON.stringify(summary)}
 Return plain text only — no JSON, no quotes around the sentence.`;
 }
 
-async function generateInsight({ reflection, context, day, userId = null, premium = false }) {
+// Elite (advanced): the same single call also reads the last 7 reflections
+// and returns one cross-day pattern line alongside today's line.
+function compactHistory(history = []) {
+  return history
+    .filter((r) => r && !r.skipped)
+    .slice(0, 7)
+    .map((r) => ({
+      day: r.day,
+      followedPlan: r.followedPlan ?? null,
+      mood: r.mood ?? null,
+      confidence: r.confidence ?? null,
+      wouldRepeat: r.wouldRepeat ?? null,
+      improvement: String(r.improvement || "").slice(0, 140),
+    }));
+}
+
+function buildAdvancedPrompt({ reflection, context, day, history }) {
+  return `${buildPrompt({ reflection, context, day }).replace(
+    "Return plain text only — no JSON, no quotes around the sentence.",
+    ""
+  )}
+Recent reflections JSON (newest first, may include today):
+${JSON.stringify(compactHistory(history))}
+
+Also write ONE pattern line (at most ${MAX_PATTERN_CHARS} characters) about a
+recurring behaviour across these recent reflections — e.g. plan adherence
+drifting, mood falling on off-plan days, the same improvement note repeating.
+Use only the data above. If fewer than 2 recent reflections exist, return "".
+
+Return ONLY valid JSON: {"insight": string, "patternInsight": string}`;
+}
+
+function parseAdvanced(text) {
+  const cleaned = String(text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (parsed && typeof parsed === "object") {
+      return {
+        insight: typeof parsed.insight === "string" ? parsed.insight : "",
+        patternInsight: typeof parsed.patternInsight === "string" ? parsed.patternInsight : "",
+      };
+    }
+  } catch {
+    // fall through: treat the text as the one-line insight
+  }
+  return { insight: cleaned.replace(/^["'`]+|["'`]+$/g, ""), patternInsight: "" };
+}
+
+function fallbackResult({ reflection, context, history, advanced, model, errored = false }) {
+  return {
+    insight: truncateInsight(buildFallbackInsight({ reflection, context })),
+    patternInsight: advanced ? truncate(buildFallbackPatternInsight(history), MAX_PATTERN_CHARS) : "",
+    model,
+    fallback: true,
+    ...(errored ? { errored: true } : {}),
+  };
+}
+
+// `level` (Phase 3): basic and full use the original prompt and parameters
+// unchanged; advanced adds the recent-reflection history to the SAME call.
+// `premium` is kept for older callers; any paid level counts as premium.
+async function generateInsight({ reflection, context, day, userId = null, premium = false, level = null, history = [] }) {
+  const lvl = level ? normalizeReflectionLevel(level) : (premium ? "full" : "basic");
+  const paid = premium || lvl !== "basic";
+  const advanced = lvl === "advanced";
   // Over the daily token budget, free-tier insights use the static fallback
   // so paid features keep the remaining headroom.
-  if (!appConfig.ai.geminiApiKey || (!premium && await isOverDailyBudget())) {
-    return {
-      insight: truncateInsight(buildFallbackInsight({ reflection, context })),
-      model: "fallback-static",
-      fallback: true,
-    };
+  if (!appConfig.ai.geminiApiKey || (!paid && await isOverDailyBudget())) {
+    return fallbackResult({ reflection, context, history, advanced, model: "fallback-static" });
   }
 
   try {
     const genAI = getClient();
     const modelName = modelFor("reflection");
     const model = genAI.getGenerativeModel({ model: modelName });
+    const prompt = advanced
+      ? buildAdvancedPrompt({ reflection, context, day, history })
+      : buildPrompt({ reflection, context, day });
     const result = await guardedCall({
       feature: "reflection",
       userId,
       model: modelName,
       call: () => model.generateContent({
-        contents: [{ role: "user", parts: [{ text: buildPrompt({ reflection, context, day }) }] }],
-        // One short sentence: no thinking. Uncapped, thinking spent most of
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        // Short output: no thinking. Uncapped, thinking spent most of
         // the 200-token budget and cut the line off mid-sentence.
-        generationConfig: withThinkingBudget(modelName, {
-          temperature: 0.35,
-          maxOutputTokens: 200,
-        }, 0),
+        generationConfig: withThinkingBudget(modelName, advanced
+          ? { temperature: 0.35, maxOutputTokens: 400, responseMimeType: "application/json" }
+          : { temperature: 0.35, maxOutputTokens: 200 }, 0),
       }),
     });
 
@@ -124,18 +192,19 @@ async function generateInsight({ reflection, context, day, userId = null, premiu
     } else {
       text = result?.response?.text?.() || "";
     }
-    const cleaned = text.replace(/^["'`]+|["'`]+$/g, "").trim();
+
+    const parsed = advanced
+      ? parseAdvanced(text)
+      : { insight: text.replace(/^["'`]+|["'`]+$/g, "").trim(), patternInsight: "" };
+    const cleaned = String(parsed.insight || "").trim();
 
     if (!cleaned) {
-      return {
-        insight: truncateInsight(buildFallbackInsight({ reflection, context })),
-        model: "fallback-empty-response",
-        fallback: true,
-      };
+      return fallbackResult({ reflection, context, history, advanced, model: "fallback-empty-response" });
     }
 
     return {
       insight: truncateInsight(cleaned),
+      patternInsight: advanced ? truncate(parsed.patternInsight, MAX_PATTERN_CHARS) : "",
       model: modelName,
       fallback: false,
     };
@@ -144,11 +213,8 @@ async function generateInsight({ reflection, context, day, userId = null, premiu
       day,
       error: error?.message,
     });
-    return {
-      insight: truncateInsight(buildFallbackInsight({ reflection, context })),
-      model: "fallback-error",
-      fallback: true,
-    };
+    // The provider never answered: callers refund the attempt.
+    return fallbackResult({ reflection, context, history, advanced, model: "fallback-error", errored: true });
   }
 }
 

@@ -1,21 +1,17 @@
 const asyncHandler = require("../utils/asyncHandler");
 const reflectionService = require("../services/reflectionService");
-const reflectionInsightService = require("../services/reflectionInsightService");
 const { onReflectionSaved } = require("../services/missionProgressService");
 const { logger } = require("../utils/logger");
-const { isPremium } = require("../utils/premium");
 
 // Fire-and-forget AI insight generation. We never block the submit response on
 // Gemini latency — the frontend reads the insight on the next fetch of
 // /reflections/today or via the dashboard snapshot.
-function scheduleInsightGeneration({ reflection, context, day, userId, premium }) {
+// Tier rules, dedupe, lease and attempt cap live in the service
+// (reflectionService.generateAndAttachInsight).
+function scheduleInsightGeneration({ reflection, context, day, userId, user }) {
   setImmediate(() => {
-    reflectionInsightService
-      .generateInsight({ reflection, context, day, userId, premium })
-      .then((result) =>
-        reflectionService.attachAiInsight(reflection._id, result)
-      
-      )
+    reflectionService
+      .generateAndAttachInsight({ reflectionId: reflection._id, userId, user, day, context })
       .catch((error) =>
         logger.warn("REFLECTION_INSIGHT_ATTACH_FAILED", {
           reflectionId: reflection?._id ? String(reflection._id) : null,
@@ -51,7 +47,7 @@ exports.submitReflection = asyncHandler(async (req, res) => {
       context: result.context,
       day: result.day,
       userId: req.user._id,
-      premium: isPremium(req.user),
+      user: req.user,
     });
   }
 
@@ -79,6 +75,6 @@ exports.listReflections = asyncHandler(async (req, res) => {
 });
 
 exports.getReflectionSummary = asyncHandler(async (req, res) => {
-  const summary = await reflectionService.getSummarySnapshot(req.user._id);
+  const summary = await reflectionService.getSummarySnapshot(req.user._id, { user: req.user });
   res.json(summary);
 });

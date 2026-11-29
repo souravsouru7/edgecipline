@@ -20,6 +20,8 @@ jest.mock("../../utils/logger", () => ({ logger: { info: jest.fn(), warn: jest.f
 jest.mock("../../models/Trade", () => ({ find: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn() }));
 jest.mock("../../models/IndianTrade", () => ({ find: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn() }));
 jest.mock("../../models/DailyReflection", () => ({ findOne: jest.fn() }));
+// Tier lookup for the morning mentor (Phase 3): an unknown user is Free.
+jest.mock("../../models/Users", () => ({ findById: () => ({ select: () => ({ lean: () => Promise.resolve(null) }) }) }));
 jest.mock("../../services/notificationService", () => ({
   notifyUser: jest.fn().mockResolvedValue({ _id: "n", status: "sent" }),
 }));

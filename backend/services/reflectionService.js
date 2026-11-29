@@ -8,6 +8,26 @@ const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const { invalidateTradeCaches } = require("../utils/cacheUtils");
 const { scheduleMindRecompute } = require("./mindProgressHooks");
+const usageCounterService = require("./usageCounterService");
+const {
+  buildBehaviour,
+  inputHash,
+  normalizeReflectionLevel,
+  promptVersionFor,
+  reflectionLevelRank,
+  shapeWeeklyForLevel,
+} = require("../utils/reflectionTiers");
+
+// Insight generation guards (Phase 3, T9).
+const INSIGHT_LEASE_MS = 60 * 1000;
+const MAX_INSIGHT_AI_ATTEMPTS_PER_DAY = 3;
+const ENTITLEMENT_FIELDS = "role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements";
+
+async function resolveReflectionLevel(userId, user = null) {
+  const { featureLevel } = require("./entitlementService");
+  const doc = user || await require("../models/Users").findById(userId).select(ENTITLEMENT_FIELDS).lean();
+  return normalizeReflectionLevel(featureLevel(doc, "reflections"));
+}
 
 const WEEKLY_WINDOW_DAYS = 7;
 const HISTORY_HARD_CAP_DAYS = 90;
@@ -199,13 +219,15 @@ function computeWeeklyScore(reflections) {
   };
 }
 
-async function getWeeklySummary(userId) {
+async function getWeeklySummary(userId, { level = null } = {}) {
   const { items } = await getRecentReflections(userId, WEEKLY_WINDOW_DAYS);
   const weekly = computeWeeklyScore(items);
   const latestWithInsight = items.find((r) => r.aiInsight);
   return {
-    weekly,
+    // Live figures follow the current tier (no level = unshaped, internal use).
+    weekly: level ? shapeWeeklyForLevel(weekly, level) : weekly,
     latestInsight: insightFromReflection(latestWithInsight),
+    ...(level === "advanced" ? { behaviour: buildBehaviour(items) } : {}),
   };
 }
 
@@ -223,6 +245,10 @@ function insightFromReflection(reflection) {
     model: reflection.aiInsightModel || null,
     fallback: Boolean(reflection.aiInsightFallback),
     generatedAt: reflection.aiInsightGeneratedAt || null,
+    // Stored outputs, returned as generated (Elite pattern line survives a
+    // downgrade).
+    patternInsight: reflection.aiPatternInsight || null,
+    tierLevel: reflection.aiInsightTierLevel || null,
   };
 }
 
@@ -269,16 +295,19 @@ function buildActiveInsight(today, weeklySummary = {}) {
   return weeklySummary.latestInsight || null;
 }
 
-async function getSummarySnapshot(userId) {
+async function getSummarySnapshot(userId, { user = null } = {}) {
+  const level = await resolveReflectionLevel(userId, user);
   const [today, summary] = await Promise.all([
     getTodayContext(userId),
-    getWeeklySummary(userId),
+    getWeeklySummary(userId, { level }),
   ]);
 
   return {
     today,
     weekly: summary.weekly,
     latestInsight: buildActiveInsight(today, summary),
+    tierLevel: level,
+    ...(summary.behaviour ? { behaviour: summary.behaviour } : {}),
   };
 }
 
@@ -368,27 +397,103 @@ async function skipReflection({ userId, payload = {} }) {
   return { reflection, context, day, timezone: tz };
 }
 
-async function attachAiInsight(reflectionId, { insight, model, fallback }) {
+async function attachAiInsight(reflectionId, { insight, model, fallback, patternInsight, level, hash } = {}) {
   if (!mongoose.Types.ObjectId.isValid(reflectionId)) return null;
   const trimmed = String(insight || "").slice(0, 280);
   if (!trimmed) return null;
-  return DailyReflection.findByIdAndUpdate(
-    reflectionId,
-    {
-      $set: {
-        aiInsight: trimmed,
-        aiInsightModel: model || "",
-        aiInsightFallback: Boolean(fallback),
-        aiInsightGeneratedAt: new Date(),
-      },
-    },
-    { new: true, lean: true }
-  );
+  const set = {
+    aiInsight: trimmed,
+    aiInsightModel: model || "",
+    aiInsightFallback: Boolean(fallback),
+    aiInsightGeneratedAt: new Date(),
+  };
+  if (level) {
+    set.aiInsightTierLevel = level;
+    set.aiInsightPromptVersion = promptVersionFor(level);
+    set.aiPatternInsight = String(patternInsight || "").slice(0, 500);
+  }
+  if (hash !== undefined) set.aiInputHash = hash;
+  return DailyReflection.findByIdAndUpdate(reflectionId, { $set: set }, { new: true, lean: true });
+}
+
+function hasUsableInsight(reflection) {
+  return Boolean(reflection?.aiInsight && !reflection.aiInsightFallback);
+}
+
+// One rule set for every path that produces a reflection insight (the submit
+// route schedules it in the background): the tier at generation time decides
+// the depth; one generation per user/day at a time; an unchanged re-submit at
+// the same or a lower level costs nothing; at most 3 model calls per day, with
+// provider failures refunded; a fallback never replaces a good insight.
+async function generateAndAttachInsight({ reflectionId, userId, user = null, day, context }) {
+  const insightService = require("./reflectionInsightService");
+  const level = await resolveReflectionLevel(userId, user);
+  const leaseKey = `reflection-insight:${day}`;
+  const lease = await usageCounterService.tryLock(userId, leaseKey, INSIGHT_LEASE_MS);
+  if (!lease) return { skipped: "in_progress" };
+
+  try {
+    const reflection = await DailyReflection.findOne({ _id: reflectionId, user: userId }).lean();
+    if (!reflection || reflection.skipped) return { skipped: "no_reflection" };
+    const ctx = context || reflection.context || {};
+    const hash = inputHash(reflection, ctx);
+    const good = hasUsableInsight(reflection);
+
+    if (
+      good &&
+      reflection.aiInputHash === hash &&
+      reflectionLevelRank(reflection.aiInsightTierLevel) >= reflectionLevelRank(level)
+    ) {
+      return { skipped: "unchanged", reflection };
+    }
+
+    const history = level === "advanced"
+      ? (await getRecentReflections(userId, WEEKLY_WINDOW_DAYS)).items
+      : [];
+
+    const attemptKey = `reflection-ai:${day}`;
+    const expiresAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    const { ok } = await usageCounterService.tryIncrement(userId, attemptKey, MAX_INSIGHT_AI_ATTEMPTS_PER_DAY, expiresAt);
+    if (!ok) {
+      if (good) return { skipped: "attempt_cap", reflection };
+      const { buildFallbackInsight } = insightService;
+      const { buildFallbackPatternInsight } = require("../utils/reflectionTiers");
+      const updated = await attachAiInsight(reflectionId, {
+        insight: buildFallbackInsight({ reflection, context: ctx }),
+        patternInsight: level === "advanced" ? buildFallbackPatternInsight(history) : "",
+        model: "fallback-attempt-cap",
+        fallback: true,
+        level,
+        hash: null,
+      });
+      return { skipped: "attempt_cap", reflection: updated };
+    }
+
+    const result = await insightService.generateInsight({
+      reflection, context: ctx, day, userId, level, history,
+    });
+    if (result.errored) await usageCounterService.decrement(userId, attemptKey).catch(() => {});
+    if (result.fallback && good) return { kept: true, reflection };
+
+    const updated = await attachAiInsight(reflectionId, {
+      ...result,
+      level,
+      // A fallback is not "generated from these answers": a later re-submit
+      // may still get the real insight.
+      hash: result.fallback ? null : hash,
+    });
+    return { reflection: updated };
+  } finally {
+    await usageCounterService.unlock(userId, leaseKey, lease).catch(() => {});
+  }
 }
 
 module.exports = {
+  MAX_INSIGHT_AI_ATTEMPTS_PER_DAY,
   WEEKLY_WINDOW_DAYS,
   attachAiInsight,
+  generateAndAttachInsight,
+  resolveReflectionLevel,
   buildActiveInsight,
   computeWeeklyScore,
   getRecentReflections,
