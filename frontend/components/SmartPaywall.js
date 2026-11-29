@@ -14,6 +14,8 @@ import { canShowRazorpayCheckout } from "@/config/payments";
 import FocusTrap from "@/features/shared/components/FocusTrap";
 import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
 import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/components/RecentTradeCards";
+import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
+import { planCardAction } from "@/features/premium/utils/planCardAction.mjs";
 
 let razorpayCheckoutPromise = null;
 
@@ -107,8 +109,9 @@ function formatTile(key, metrics) {
   return { value: String(v), sub: null };
 }
 
-export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "upgrade" }) {
+export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "upgrade", initialPlanType = null }) {
   const queryClient = useQueryClient();
+  const trialStatus = useTrialStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [ctx, setCtx] = useState(null);
@@ -148,12 +151,18 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
       .then((data) => {
         if (cancelled) return;
         setCtx(data);
-        setSelectedPlanType(data?.cta?.planType || null);
+        // A caller (the Plans page) may open the paywall on a specific card;
+        // only honour it when the server actually offers that plan.
+        const requested = Array.isArray(data?.plans)
+          && data.plans.some((plan) => plan.planType === initialPlanType)
+          ? initialPlanType
+          : null;
+        setSelectedPlanType(requested || data?.cta?.planType || null);
       })
       .catch(() => { if (!cancelled) setCtx(null); })
       .finally(() => { if (!cancelled) setCtxLoading(false); });
     return () => { cancelled = true; };
-  }, [active]);
+  }, [active, initialPlanType]);
 
   // Server-driven catalog; the selection defaults to whatever the paywall
   // context pre-selects so the price on screen is always one the order
@@ -164,6 +173,16 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
     || plans.find((plan) => plan.planType === ctx?.cta?.planType)
     || plans[0]
     || null;
+
+  // What the selected card allows right now (current / upgrade / a lower tier
+  // that can only start when the running plan ends / store subscriber). Keeps
+  // the Pay button from offering an order the server is certain to refuse.
+  const statusForCards = {
+    tier: trialStatus.tier,
+    tierLabel: trialStatus.tierLabel,
+    subscription: trialStatus.subscription,
+  };
+  const selectedAction = planCardAction(selectedPlan, { status: statusForCards, platform: "web" });
 
   const payableAmount =
     appliedQuote?.planType === selectedPlan?.planType && Number.isFinite(appliedQuote?.payableAmount)
@@ -180,6 +199,10 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
   const handlePayment = async () => {
     if (!selectedPlan) {
       setError("Plans couldn't be loaded. Close this and try again.");
+      return;
+    }
+    if (selectedAction.disabled) {
+      setError(selectedAction.note || "This plan can't be bought right now.");
       return;
     }
     try {
@@ -482,15 +505,21 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                         <span style={{ fontSize: 13, fontWeight: 800, color: "#0F1923", letterSpacing: "0.01em" }}>
                           {plan.tierLabel || plan.label}
                         </span>
-                        {plan.current && (
-                          <span style={{
-                            fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.04em",
-                            color: "#475569", background: "#E2E8F0",
-                            borderRadius: 999, padding: "2px 8px",
-                          }}>
-                            CURRENT PLAN
-                          </span>
-                        )}
+                        {(() => {
+                          const badge = planCardAction(plan, { status: statusForCards, platform: "web" }).badge;
+                          if (!badge || (badge === "Upgrade" && trialStatus.tier === "free")) return null;
+                          const isCurrent = badge === "Current plan";
+                          return (
+                            <span style={{
+                              fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.04em",
+                              color: isCurrent ? "#475569" : "#1D4ED8",
+                              background: isCurrent ? "#E2E8F0" : "#DBEAFE",
+                              borderRadius: 999, padding: "2px 8px",
+                            }}>
+                              {badge.toUpperCase()}
+                            </span>
+                          );
+                        })()}
                         {plan.savingsPct > 0 && (
                           <span style={{
                             fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.04em",
@@ -645,10 +674,25 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               </div>
             )}
 
+            {selectedAction.note && !error && (
+              <div role="status" style={{
+                color: selectedAction.disabled ? "#92400E" : "#334155",
+                fontSize: 12,
+                marginBottom: 14,
+                padding: 10,
+                background: selectedAction.disabled ? "#FFFBEB" : "#F8FAFC",
+                borderRadius: 10,
+                border: `1px solid ${selectedAction.disabled ? "#FDE68A" : "#E2E8F0"}`,
+                fontWeight: 600,
+              }}>
+                {selectedAction.note}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handlePayment}
-              disabled={loading || !selectedPlan}
+              disabled={loading || !selectedPlan || selectedAction.disabled}
               style={{
                 width: "100%",
                 padding: 18,
@@ -658,17 +702,19 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                 borderRadius: 14,
                 fontSize: 15,
                 fontWeight: 800,
-                cursor: loading ? "wait" : (selectedPlan ? "pointer" : "not-allowed"),
+                cursor: loading ? "wait" : (selectedPlan && !selectedAction.disabled ? "pointer" : "not-allowed"),
                 letterSpacing: "0.02em",
                 boxShadow: "0 16px 36px -10px rgba(15,25,35,0.32)",
-                opacity: loading || !selectedPlan ? 0.7 : 1,
+                opacity: loading || !selectedPlan || selectedAction.disabled ? 0.7 : 1,
               }}
             >
               {/* The amount rides on the button itself so the figure being
                   charged is on screen at the moment of the click. */}
               {loading
                 ? "Processing..."
-                : selectedPlan
+                : selectedAction.disabled
+                  ? selectedAction.label
+                  : selectedPlan
                   ? `${ctx?.cta?.label || "Continue improving"} — ₹${payableAmount}`
                   : (ctx?.cta?.label || "Continue improving")}
             </button>

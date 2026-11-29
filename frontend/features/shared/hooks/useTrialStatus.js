@@ -54,6 +54,9 @@ export function useTrialStatus({ initial = null } = {}) {
       trial: data?.trial || null,
       subscription: data?.subscription || null,
       config: data?.config || null,
+      // Effective tier (Phase 3): "free" | "starter" | "pro" | "elite".
+      tier: data?.tier || "free",
+      tierLabel: data?.tierLabel || "Free",
     };
   }, [query.data, query.isLoading]);
 

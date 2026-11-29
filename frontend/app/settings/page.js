@@ -25,10 +25,10 @@ import {
   showsAppStoreActions,
 } from "@/features/premium/utils/subscriptionCard.mjs";
 import DeleteAccountSection from "@/components/DeleteAccountSection";
-// Same upgrade surface the header uses. PricingModal is a shim over
-// PaywallGate, so the whole chunk is dropped when payments are disabled
-// rather than merely hidden — and there is no route to 404 on.
-import PricingModal from "@/components/PricingModal";
+// "Upgrade plan" / "Change plan" open the Plans page (/pricing), which shows
+// all three tiers and buys through PricingModal → PaywallGate, so every
+// platform keeps its own checkout.
+const PLANS_PAGE = "/pricing";
 
 // Pill colours are design-system tokens so they hold contrast in both themes.
 const TONE = {
@@ -95,7 +95,6 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [replayingTutorial, setReplayingTutorial] = useState(false);
-  const [pricingOpen, setPricingOpen] = useState(false);
   const { addToast } = useToast();
   // { market, count } while a CSV export is running.
   const [exporting, setExporting] = useState(null);
@@ -389,11 +388,18 @@ export default function SettingsPage() {
                 {profile?.isPremium && (
                   <div className="st-access"><Check size={16} strokeWidth={2.6} /> Full access enabled</div>
                 )}
-                {(playActions || appStoreActions || (!profile?.isPremium && canShowPurchaseUI())) && (
+                {(playActions || appStoreActions || canShowPurchaseUI()) && (
                   <div className="st-actions">
                     {!profile?.isPremium && canShowPurchaseUI() && (
-                      <button type="button" className="st-btn st-btn--primary" onClick={() => setPricingOpen(true)}>
+                      <button type="button" className="st-btn st-btn--primary" onClick={() => router.push(PLANS_PAGE)}>
                         Upgrade plan
+                      </button>
+                    )}
+                    {/* Web (Razorpay) subscribers: see all tiers, upgrade, or
+                        add a month. Store subscribers get their own button below. */}
+                    {profile?.isPremium && !playActions && !appStoreActions && canShowPurchaseUI() && (
+                      <button type="button" className="st-btn st-btn--secondary" onClick={() => router.push(PLANS_PAGE)}>
+                        Change plan
                       </button>
                     )}
                     {(playActions || appStoreActions) && (
@@ -410,7 +416,7 @@ export default function SettingsPage() {
                       </button>
                     )}
                     {(playActions || appStoreActions) && canShowPurchaseUI() && (
-                      <button type="button" className="st-btn st-btn--secondary" onClick={() => setPricingOpen(true)}>
+                      <button type="button" className="st-btn st-btn--secondary" onClick={() => router.push(PLANS_PAGE)}>
                         Change plan
                       </button>
                     )}
@@ -505,17 +511,6 @@ export default function SettingsPage() {
         <DeleteAccountSection email={profile?.email} subscription={subscription} authProvider={profile?.authProvider} />
 
       </main>
-
-      {/* Every button that can open this is already behind canShowPurchaseUI(),
-          so on iOS nothing sets pricingOpen. Gating the mount too means the
-          paywall chunk is never even requested there. */}
-      {canShowPurchaseUI() && (
-        <PricingModal
-          isOpen={pricingOpen}
-          onClose={() => setPricingOpen(false)}
-          onSuccess={loadProfile}
-        />
-      )}
     </div>
   );
 }
