@@ -103,6 +103,20 @@ const ocrJobSchema = new mongoose.Schema(
       enum: ["user", "system", null],
       default: null,
     },
+    // Paid-tier upload slot this job holds (Phase 3, uploadQuotaService):
+    // the counter keys it was charged to. Refunded once (quotaRefundedAt)
+    // when the job fails for a system reason or is cancelled.
+    quotaReservation: {
+      type: new mongoose.Schema(
+        { dayKey: String, monthKey: String, tier: String },
+        { _id: false }
+      ),
+      default: null,
+    },
+    quotaRefundedAt: {
+      type: Date,
+      default: null,
+    },
     extractedData: {
       type: mongoose.Schema.Types.Mixed,
       default: null,

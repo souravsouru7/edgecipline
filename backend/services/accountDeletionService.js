@@ -102,6 +102,8 @@ const USER_OWNED_COLLECTIONS = [
   ["user",   require("../models/UserAsset")],
   // Free-tier trade slot claims (tradeQuotaService.enforceFreeTradeSlots).
   ["user",   require("../models/FreeTradeSlot")],
+  // Tier usage counters (coach/OCR allowances).
+  ["user",   require("../models/UsageCounter")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],
   // Write-dedupe keys. They hold a copy of the response body — which for a

@@ -71,6 +71,13 @@ exports.cancelUploadJob = asyncHandler(async (req, res) => {
   res.json(jobStatus);
 });
 
+// Screenshot allowance for the usage indicator (Phase 3): tier, daily and
+// monthly limits with what has been used.
+exports.getUploadQuota = asyncHandler(async (req, res) => {
+  const quota = await uploadService.getUploadQuota(req.user);
+  res.json({ success: true, quota });
+});
+
 exports.getUploadQueueHealth = asyncHandler(async (req, res) => {
   const health = await uploadService.getUploadQueueHealth();
   const status = health.queueReady ? 200 : 503;

@@ -11,6 +11,7 @@ const { uploadTradeImage, uploadTradeEvidenceImages: uploadTradeEvidenceImagesMi
 const {
   cancelUploadJob,
   getUploadQueueHealth,
+  getUploadQuota,
   getUploadJobStatus,
   uploadImage,
   uploadScreenshotImage,
@@ -44,6 +45,7 @@ router.post(
   uploadTradeEvidenceImages
 );
 router.get("/queue-health", protect, statusRateLimiter, getUploadQueueHealth);
+router.get("/quota", protect, statusRateLimiter, getUploadQuota);
 router.get("/job-status/:id", protect, statusRateLimiter, getUploadJobStatus);
 router.post("/job-status/:id/cancel", protect, statusRateLimiter, cancelUploadJob);
 router.post("/cancel/:id", protect, statusRateLimiter, cancelUploadJob);

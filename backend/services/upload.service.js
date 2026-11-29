@@ -10,10 +10,10 @@ const { isRedisReady } = require("../config/redis");
 const tradeQuotaService = require("./tradeQuotaService");
 const { isPremium } = require("../utils/premium");
 const { appConfig } = require("../config");
+const { getUploadQuota, releaseReservation, reserveUpload } = require("./uploadQuotaService");
 
-// Premium uploads are otherwise unlimited (only 20/min), and each one is a
-// Gemini Vision call. Counted from OCRJob rows (24h TTL, so today's are all
-// still present).
+// Superseded by the tier allowance (uploadQuotaService.reserveUpload) for
+// uploads; kept only for any caller outside the upload path.
 async function assertPremiumDailyUploadCap(user) {
   if (!isPremium(user)) return;
   const limit = Number(appConfig.ai.uploadPremiumDailyLimit) || 0;
@@ -153,6 +153,7 @@ async function cleanupFailedUpload({ jobId, uploadedImage, userId, error }) {
 
 async function submitTradeUpload({ user, body, query, uploadedImage, file }) {
   let jobId = null;
+  let quotaReservation = null;
 
   try {
     if (!user) {
@@ -200,7 +201,8 @@ async function submitTradeUpload({ user, body, query, uploadedImage, file }) {
       market: marketType,
       count: 1,
     });
-    await assertPremiumDailyUploadCap(user);
+    // Free: the Step 2 allowance (mode-controlled). Paid tiers: an atomic
+    // daily + monthly reservation, taken just before the job is created.
     await assertFreeUploadAllowance(user);
 
     const tradeSubTypeRaw = String(body.tradeSubType || query.tradeSubType || "").trim().toUpperCase();
@@ -228,6 +230,7 @@ async function submitTradeUpload({ user, body, query, uploadedImage, file }) {
       userId: user._id,
     });
 
+    quotaReservation = await reserveUpload(user);
     const job = await createOcrJob({
       user,
       uploadedImage,
@@ -235,6 +238,7 @@ async function submitTradeUpload({ user, body, query, uploadedImage, file }) {
       tradeSubType,
       broker: brokerOverride,
       requestedTradeDate,
+      quotaReservation,
     });
     jobId = job.jobId;
 
@@ -244,6 +248,11 @@ async function submitTradeUpload({ user, body, query, uploadedImage, file }) {
       status: "PENDING",
     };
   } catch (error) {
+    // A slot reserved for a job that was never created is given back here;
+    // once the job exists, its own failure paths refund it.
+    if (quotaReservation && !jobId) {
+      await releaseReservation(user._id, quotaReservation).catch(() => {});
+    }
     await cleanupFailedUpload({
       jobId,
       uploadedImage,
@@ -296,6 +305,7 @@ async function getUploadQueueHealth() {
 
 module.exports = {
   assertFreeUploadAllowance,
+  getUploadQuota,
   cancelUploadJob,
   getUploadQueueHealth,
   getUploadJobStatus,

@@ -170,7 +170,12 @@ async function requeueLegacyDraftFailure(job, queueState) {
   return serializeJob(job, await getOcrJobSnapshot(queueJob.id));
 }
 
-async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, broker, requestedTradeDate }) {
+// Lazy: uploadQuotaService requires the OCRJob model too.
+function refundUploadQuota(jobId) {
+  return require("./uploadQuotaService").refundUploadForJob(jobId);
+}
+
+async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, broker, requestedTradeDate, quotaReservation = null }) {
   const job = await OCRJob.create({
     user: user._id,
     marketType,
@@ -187,6 +192,7 @@ async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, bro
     requestedTradeDate: requestedTradeDate || null,
     status: "PENDING",
     expiresAt: getExpiryDate(),
+    quotaReservation: quotaReservation || null,
   });
 
   logger.info("OCR job created", {
@@ -215,6 +221,7 @@ async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, bro
     job.error = QUEUE_UNAVAILABLE_MESSAGE;
     job.processedAt = new Date();
     await job.save();
+    await refundUploadQuota(job._id);
 
     logger.error("Failed to enqueue OCR job", {
       jobId: job._id.toString(),
@@ -377,6 +384,7 @@ async function recoverMissingQueueJob(job, userId) {
       },
       { new: true }
     );
+    if (failed) await refundUploadQuota(job._id);
     const latest = failed || await OCRJob.findOne({ _id: job._id, user: userId });
     return serializeJob(latest);
   }
@@ -475,6 +483,7 @@ async function getOcrJobStatus(userId, jobId) {
       job = await getOcrJobForUser(userId, jobId);
       return serializeJob(job);
     }
+    await refundUploadQuota(reconciled._id);
     job = reconciled;
     logger.error("OCR job status reconciled from failed queue state", {
       jobId,
@@ -535,6 +544,8 @@ async function cancelOcrJob(userId, jobId) {
     job.extractedData = null;
     job.extractionConfidence = 0;
     await job.save();
+    // Cancelled before the extraction completed: not charged.
+    await refundUploadQuota(job._id);
 
     await deleteUploadedImageForJob(job);
   }
@@ -706,6 +717,10 @@ async function processOcrJob(jobId, { attempt = 1, queueJobId = "" } = {}) {
       },
       { new: true }
     );
+    // Our failure (not a rejected input): the upload slot is given back.
+    if (updated && updated.status === "FAILED" && updated.failureKind === "system") {
+      await refundUploadQuota(updated._id);
+    }
     const latest = updated || await OCRJob.findById(jobId);
     logger.error("OCR processing failed", {
       jobId,
@@ -755,6 +770,7 @@ async function failStalledOcrJob(job, { message, reason, queueState }) {
   // Lost a race with a worker that finished, or with the user cancelling.
   // Either way the job is no longer ours to fail.
   if (!failed) return null;
+  await refundUploadQuota(failed._id);
 
   logger.error("OCR job reaped as stalled", {
     jobId,
