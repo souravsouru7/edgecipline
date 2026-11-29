@@ -170,6 +170,30 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('POST /api/payments/webhook — raw body signature verification', () => {
+  test('accepts the real Razorpay body shape (no top-level id) using the x-razorpay-event-id header', async () => {
+    mockLockAcquired();
+    const real = {
+      entity: 'event',
+      account_id: 'acc_BFQ7uQEaa7j2z7',
+      event: 'payment.captured',
+      contains: ['payment'],
+      payload: JSON.parse(makeRawBody().toString('utf8')).payload,
+      created_at: 1567674606,
+    };
+    const rawBody = Buffer.from(JSON.stringify(real, null, 2), 'utf8');
+
+    const res = await postWebhook(buildCorrectApp(), rawBody, sign(rawBody))
+      .set('X-Razorpay-Event-Id', 'evt_live_header_1');
+
+    expect(res.status).toBe(200);
+    expect(WebhookEvent.findOneAndUpdate.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ eventId: 'evt_live_header_1' })
+    );
+    expect(paymentService.activateRazorpaySubscriptionPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ razorpayPaymentId: 'pay_raw_1', source: 'razorpay_webhook' })
+    );
+  });
+
   test('accepts a correctly signed raw body and activates the subscription', async () => {
     mockLockAcquired();
     const rawBody = makeRawBody();

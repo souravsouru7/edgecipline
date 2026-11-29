@@ -204,8 +204,7 @@ async function processSupportedEvent(payload) {
  *  - { locked: false, processed: true }   — duplicate event, already done
  *  - { locked: false, inProgress: true }  — another worker holds a live lock
  */
-async function upsertAndLockWebhookEvent(payload) {
-  const eventId = payload.id;
+async function upsertAndLockWebhookEvent(payload, eventId) {
   const eventType = payload.event;
   const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
   const now = new Date();
@@ -342,7 +341,34 @@ async function reprocessStoredWebhookEvent(eventId) {
   }
 }
 
-async function processRazorpayWebhook({ rawBody, signature }) {
+// Razorpay's webhook body has no top-level id — its documented keys are
+// entity, account_id, event, contains, payload, created_at. The unique event
+// id is delivered ONLY in the `x-razorpay-event-id` header ("unique per event",
+// and repeated on every retry of that event), so it is the dedupe key.
+//
+// Fallbacks keep the handler total: a body `id` (older synthetic/test events)
+// and finally a hash of the signed raw body, which is identical across
+// retries of the same delivery. The source is logged so a missing header is
+// visible in operations.
+const EVENT_ID_MAX_LENGTH = 200;
+
+function resolveWebhookEventId({ eventIdHeader, payload, rawBody }) {
+  const header = typeof eventIdHeader === "string" ? eventIdHeader.trim() : "";
+  if (header && header.length <= EVENT_ID_MAX_LENGTH) {
+    return { eventId: header, source: "header" };
+  }
+  const bodyId = typeof payload?.id === "string" ? payload.id.trim() : "";
+  if (bodyId && bodyId.length <= EVENT_ID_MAX_LENGTH) {
+    return { eventId: bodyId, source: "body" };
+  }
+  const buffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody || ""), "utf8");
+  return {
+    eventId: `rzp_sha256_${crypto.createHash("sha256").update(buffer).digest("hex")}`,
+    source: "body_hash",
+  };
+}
+
+async function processRazorpayWebhook({ rawBody, signature, eventIdHeader }) {
   if (!verifyWebhookSignature(rawBody, signature)) {
     logger.warn("[RazorpayWebhook] verification failed");
     throw new ApiError(400, "Invalid Razorpay webhook signature", "RAZORPAY_WEBHOOK_SIGNATURE_INVALID");
@@ -351,35 +377,35 @@ async function processRazorpayWebhook({ rawBody, signature }) {
   logger.info("[RazorpayWebhook] verification success");
 
   const payload = parseWebhookPayload(rawBody);
-  if (!payload.id || !payload.event) {
+  if (!payload || typeof payload.event !== "string" || !payload.event) {
     throw new ApiError(400, "Invalid Razorpay webhook event", "RAZORPAY_WEBHOOK_EVENT_INVALID");
   }
+  const { eventId, source: eventIdSource } = resolveWebhookEventId({ eventIdHeader, payload, rawBody });
 
-  logger.info("[RazorpayWebhook] received", {
-    eventId: payload.id,
-    eventType: payload.event,
-  });
+  const receivedLog = { eventId, eventType: payload.event, eventIdSource };
+  if (eventIdSource === "header") logger.info("[RazorpayWebhook] received", receivedLog);
+  else logger.warn("[RazorpayWebhook] received without x-razorpay-event-id header", receivedLog);
 
-  const lockResult = await upsertAndLockWebhookEvent(payload);
+  const lockResult = await upsertAndLockWebhookEvent(payload, eventId);
   if (lockResult.processed) {
     logger.info("[RazorpayWebhook] duplicate event already processed", {
-      eventId: payload.id,
+      eventId,
       eventType: payload.event,
     });
-    return { success: true, idempotent: true, eventId: payload.id };
+    return { success: true, idempotent: true, eventId };
   }
   if (!lockResult.locked) {
     logger.info("[RazorpayWebhook] event processing already in progress", {
-      eventId: payload.id,
+      eventId,
       eventType: payload.event,
     });
-    return { success: true, inProgress: true, eventId: payload.id };
+    return { success: true, inProgress: true, eventId };
   }
 
   try {
     const result = await processSupportedEvent(payload);
     await WebhookEvent.updateOne(
-      { eventId: payload.id },
+      { eventId },
       {
         processed: true,
         processing: false,
@@ -388,17 +414,17 @@ async function processRazorpayWebhook({ rawBody, signature }) {
         processingError: null,
       }
     );
-    return { success: true, eventId: payload.id, result };
+    return { success: true, eventId, result };
   } catch (error) {
     await WebhookEvent.updateOne(
-      { eventId: payload.id },
+      { eventId },
       {
         processing: false,
         processingError: error?.message || "Unknown webhook processing error",
       }
     );
     logger.error("[RazorpayWebhook] processing failed", {
-      eventId: payload.id,
+      eventId,
       eventType: payload.event,
       error: error?.message,
       stack: error?.stack,
@@ -412,6 +438,7 @@ module.exports = {
   SUPPORTED_EVENTS,
   processRazorpayWebhook,
   processSupportedEvent,
+  resolveWebhookEventId,
   reprocessStoredWebhookEvent,
   verifyWebhookSignature,
 };
