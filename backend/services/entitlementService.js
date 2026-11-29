@@ -171,6 +171,31 @@ function setSourceWindows(existing, source, windows) {
   return [...kept.map((w) => (typeof w.toObject === "function" ? w.toObject() : w)), ...next];
 }
 
+/**
+ * Aggregation-pipeline stage that atomically replaces one source's windows
+ * on the user document, leaving every other source's windows untouched.
+ * Atomic per document, so a Play recompute and a Razorpay sync racing on the
+ * same user cannot overwrite each other's windows (a read-modify-write could).
+ */
+function sourceWindowsStage(source, windows) {
+  const next = setSourceWindows([], source, windows);
+  return {
+    $set: {
+      entitlements: {
+        $concatArrays: [
+          {
+            $filter: {
+              input: { $ifNull: ["$entitlements", []] },
+              cond: { $ne: ["$$this.source", source] },
+            },
+          },
+          { $literal: next },
+        ],
+      },
+    },
+  };
+}
+
 // Compatibility guard used in tests: isPremium and tier must always agree.
 function isPremiumConsistent(user, now = Date.now()) {
   return isPremium(user) === (getUserTier(user, now) !== TIERS.FREE);
@@ -187,5 +212,6 @@ module.exports = {
   requiredTierFor,
   resolveTier,
   setSourceWindows,
+  sourceWindowsStage,
   tierRequiredError,
 };

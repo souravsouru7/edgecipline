@@ -281,7 +281,7 @@ describe('syncRazorpayEntitlement', () => {
     expect(['shadow', 'off', 'enforce']).toContain(require('../../services/entitlementLedgerService').getMode());
   });
 
-  test('shadow: logs divergence when the stored expiry includes refunded days, and never writes', async () => {
+  test('shadow: logs divergence when the stored expiry includes refunded days, and never writes the expiry', async () => {
     appConfig.entitlementLedger.mode = 'shadow';
     const now = day(20);
     arrange({
@@ -292,7 +292,11 @@ describe('syncRazorpayEntitlement', () => {
     const result = await syncRazorpayEntitlement(userId, { now, source: 'razorpay_replay' });
     expect(result.divergent).toBe(true);
     expect(result.expiry.getTime()).toBe(day(40).getTime());
-    expect(User.updateOne).not.toHaveBeenCalled();
+    // Shadow mode writes ONLY the tier windows (Phase 3), never the expiry.
+    expect(User.updateOne).toHaveBeenCalledTimes(1);
+    const [, pipeline] = User.updateOne.mock.calls[0];
+    expect(pipeline).toHaveLength(1);
+    expect(Object.keys(pipeline[0].$set)).toEqual(['entitlements']);
     expect(logger.warn).toHaveBeenCalledWith('ENTITLEMENT_LEDGER_DIVERGENCE', expect.objectContaining({ source: 'razorpay_replay' }));
   });
 
@@ -326,11 +330,11 @@ describe('syncRazorpayEntitlement', () => {
     });
     const result = await syncRazorpayEntitlement(userId, { session, now: day(20) });
     expect(result.expiry.getTime()).toBe(day(40).getTime());
-    expect(User.updateOne).toHaveBeenCalledWith(
-      { _id: userId },
-      { $set: { subscriptionExpiry: day(40), subscriptionStatus: 'active' } },
-      { session }
-    );
+    const [filter, pipeline, options] = User.updateOne.mock.calls[0];
+    expect(filter).toEqual({ _id: userId });
+    expect(pipeline[0]).toEqual({ $set: { subscriptionExpiry: day(40), subscriptionStatus: 'active' } });
+    expect(Object.keys(pipeline[1].$set)).toEqual(['entitlements']);
+    expect(options).toEqual({ session, updatePipeline: true });
   });
 
   test('enforce: a user with nothing left becomes expired (not unlimited)', async () => {

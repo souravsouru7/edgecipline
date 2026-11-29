@@ -48,7 +48,7 @@ const paymentSchema = new mongoose.Schema(
       // there but missed here is captured by Razorpay and then rejected by
       // Mongoose validation — the customer is charged and never activated.
       // paymentPlanEnum.test.js fails if the two ever drift apart.
-      enum: ["monthly", "3_months", "6_months", "yearly", "custom"],
+      enum: ["starter_monthly", "pro_monthly", "elite_monthly", "monthly", "3_months", "6_months", "yearly", "custom"],
       default: "3_months"
     },
     expiryDate: {
@@ -60,6 +60,12 @@ const paymentSchema = new mongoose.Schema(
     // Absent on legacy rows — the ledger falls back to createdAt.
     grantedAt: {
       type: Date
+    },
+    // Subscription tier this payment bought (Phase 3). Absent on pre-tier
+    // rows, which the entitlement ledger reads as PRO via their planType.
+    tier: {
+      type: String,
+      enum: ["starter", "pro", "elite"],
     },
     subscriptionDays: {
       type: Number,

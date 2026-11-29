@@ -42,7 +42,7 @@ exports.getStatus = asyncHandler(async (req, res) => {
   // Same catalogue the paywall renders from, so the shell can never quote a
   // price the order endpoint would refuse.
   const statusPlans = listOrderablePlans();
-  const statusPlan = statusPlans.find((plan) => plan.planType === "3_months") || statusPlans[0] || null;
+  const statusPlan = statusPlans.find((plan) => plan.planType === "pro_monthly") || statusPlans[0] || null;
   const freeTradeLimit = tradeQuotaService.FREE_TRADE_LIMIT;
 
   // Lazy `trial_expired` emission — fires the first time we observe a user
@@ -231,7 +231,7 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
   const plans = listOrderablePlans();
   // Pre-select the middle tier: it is the one the copy has always quoted and
   // it reads as the balanced option between the monthly and 6-month plans.
-  const defaultPlan = plans.find((plan) => plan.planType === "3_months") || plans[0];
+  const defaultPlan = plans.find((plan) => plan.planType === "pro_monthly") || plans[0];
 
   res.json({
     headline,

@@ -3,7 +3,7 @@
 const mongoose = require("mongoose");
 const {
   CHECKOUT_SESSION_STATUSES,
-  ORDERABLE_PLAN_TYPES,
+  KNOWN_PLAN_TYPES,
   COUPON_RESERVATION_STATES,
 } = require("../constants/promotions");
 
@@ -23,7 +23,7 @@ const checkoutSessionSchema = new mongoose.Schema(
     },
     planType: {
       type: String,
-      enum: ORDERABLE_PLAN_TYPES,
+      enum: KNOWN_PLAN_TYPES,
       required: true,
     },
     listAmount: { type: Number, required: true, min: 1 },

@@ -137,8 +137,8 @@ afterAll(() => {
 // ---------------------------------------------------------------------------
 
 describe('createOrder', () => {
-  test('valid planType "3_months" → creates Razorpay order at server-defined price', async () => {
-    const req  = { body: { planType: '3_months' }, user: { _id: 'uid' }, ip: '127.0.0.1', headers: {} };
+  test('valid planType "pro_monthly" → creates Razorpay order at server-defined price', async () => {
+    const req  = { body: { planType: 'pro_monthly' }, user: { _id: 'uid' }, ip: '127.0.0.1', headers: {} };
     const res  = mockRes();
     const next = jest.fn();
 
@@ -336,11 +336,13 @@ describe('sandbox payment demo', () => {
     // Unlike the live path there is no Razorpay order here, so the sandbox
     // books the CURRENT catalogue price. Derived so a price change does not
     // need this assertion edited again.
-    const currentPrice = PLAN_CONFIG['3_months'].amount;
+    // With no planType the sandbox books the PRO tier (30 days).
+    const currentPrice = PLAN_CONFIG['pro_monthly'].amount;
     expect(Payment.create).toHaveBeenCalledWith(expect.objectContaining({
       amount: currentPrice,
+      tier: 'pro',
       transactionId: 'sandbox_pay_1',
-      expiryDate: new Date('2026-10-13T00:00:00.000Z'),
+      expiryDate: new Date('2026-08-14T00:00:00.000Z'),
     }));
     expect(User.findByIdAndUpdate).toHaveBeenCalledWith(authUser._id, expect.objectContaining({
       $inc: { totalPaid: currentPrice },

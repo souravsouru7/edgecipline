@@ -4,7 +4,7 @@ const mongoose = require("mongoose");
 const {
   COUPON_STATUSES,
   DISCOUNT_TYPES,
-  ORDERABLE_PLAN_TYPES,
+  KNOWN_PLAN_TYPES,
 } = require("../constants/promotions");
 
 const couponSchema = new mongoose.Schema(
@@ -47,7 +47,7 @@ const couponSchema = new mongoose.Schema(
     minAmount: { type: Number, default: 0, min: 0 },
     applicablePlanTypes: {
       type: [String],
-      enum: ORDERABLE_PLAN_TYPES,
+      enum: KNOWN_PLAN_TYPES,
       default: [],
     },
     firstTimePayerOnly: { type: Boolean, default: false },

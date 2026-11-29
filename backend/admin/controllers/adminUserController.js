@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
 const User = require("../../models/Users");
 const EntitlementAdjustment = require("../../models/EntitlementAdjustment");
-const { syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
+const { nextRazorpayStateForUser, syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
+const { LEGACY_PAID_TIER, normalizeTier } = require("../../constants/plans");
 const Trade = require("../../models/Trade");
 const IndianTrade = require("../../models/IndianTrade");
 const ApiError = require("../../utils/ApiError");
@@ -144,8 +145,15 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
   if (!parsed || parsed <= 0) {
     throw new ApiError(400, "days must be a positive integer", "VALIDATION_ERROR");
   }
+  // Which tier the granted days are at (Phase 3). Default PRO keeps the
+  // pre-tier meaning of "extend plan" for any caller that does not send it.
+  const tier = req.body?.tier === undefined || req.body?.tier === null || req.body?.tier === ""
+    ? LEGACY_PAID_TIER
+    : normalizeTier(req.body.tier);
+  if (!tier || tier === "free") {
+    throw new ApiError(400, "tier must be starter, pro or elite", "VALIDATION_ERROR");
+  }
   const extensionDays = Math.min(parsed, 365); // cap at 1 year per single extension
-  const extensionMs = extensionDays * 24 * 60 * 60 * 1000;
   const reason = String(req.body?.reason || "").trim().slice(0, 200);
   const now = new Date();
 
@@ -165,7 +173,7 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
   try {
     session.startTransaction();
     before = await User.findById(req.params.id)
-      .select("subscriptionExpiry subscriptionStatus subscriptionPlan")
+      .select("subscriptionExpiry subscriptionStatus subscriptionPlan entitlements trial")
       .session(session)
       .lean();
     if (!before) {
@@ -177,18 +185,24 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
       days: extensionDays,
       effectiveAt: now,
       source: "admin_extend",
+      tier,
       adminId: req.user?._id || null,
       reason,
     }], { session });
+
+    // Same tier rule as a purchase (entitlementLedgerService.applyGrant):
+    // same tier stacks, a higher tier starts now with remaining time
+    // converted, a lower tier is queued after the running plan. Computed
+    // inside the transaction, so a concurrent payment write aborts this one
+    // (WriteConflict) instead of being overwritten.
+    const nextExpiry = nextRazorpayStateForUser(before, { at: now, days: extensionDays, tier }).expiry;
 
     await User.findByIdAndUpdate(
       req.params.id,
       [
         {
           $set: {
-            subscriptionExpiry: {
-              $add: [{ $max: [{ $ifNull: ["$subscriptionExpiry", "$$NOW"] }, "$$NOW"] }, extensionMs],
-            },
+            subscriptionExpiry: { $literal: nextExpiry },
             subscriptionStatus: "active", // Reactivate if it was expired/inactive
             subscriptionPlan: {
               $cond: [
@@ -220,6 +234,7 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
     adminId: String(req.user?._id),
     userId: String(req.params.id),
     days: extensionDays,
+    tier,
     reason,
     before: {
       expiry: before.subscriptionExpiry || null,

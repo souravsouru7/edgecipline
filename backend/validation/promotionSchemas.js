@@ -60,7 +60,10 @@ const campaignType = z.enum(["influencer", "festival", "general", "new_user", "o
 const campaignStatus = z.enum(["draft", "active", "paused", "ended"]);
 const couponStatus = z.enum(["active", "disabled"]);
 const discountType = z.enum(["percent", "fixed"]);
-const planType = z.enum(["monthly", "3_months", "6_months"]);
+// Plans a customer can buy (tiers) vs. every plan a stored record may carry.
+const { ORDERABLE_PLAN_TYPES, KNOWN_PLAN_TYPES } = require("../constants/promotions");
+const planType = z.enum(ORDERABLE_PLAN_TYPES);
+const knownPlanType = z.enum(KNOWN_PLAN_TYPES);
 const influencerStatus = z.enum(["active", "inactive"]);
 
 const metricsQuery = z
@@ -70,7 +73,7 @@ const metricsQuery = z
     campaignId: optionalObjectId,
     influencerId: optionalObjectId,
     couponId: optionalObjectId,
-    planType: planType.optional(),
+    planType: knownPlanType.optional(),
     status: z.enum(["applied", "reversed"]).optional(),
     page: z.coerce.number().int().min(1).default(1).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50).optional(),
@@ -81,14 +84,14 @@ const userPromotionSchemas = {
   validateCoupon: z.object({
     body: z.object({
       code: z.string().trim().min(1).max(32),
-      planType: planType.default("3_months"),
+      planType: planType.default("pro_monthly"),
     }),
     query: emptyQuery,
     params: emptyQuery,
   }),
   createOrder: z.object({
     body: z.object({
-      planType: planType.default("3_months"),
+      planType: planType.default("pro_monthly"),
       couponCode: z.string().trim().max(32).optional(),
     }),
     query: emptyQuery,

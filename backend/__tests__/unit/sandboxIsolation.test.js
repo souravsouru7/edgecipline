@@ -132,7 +132,7 @@ describe('sandbox isolation — explicit opt-in on a non-production env', () => 
     expect(next).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       sandbox: true,
-      amount: PLAN_CONFIG['3_months'].amount * 100,
+      amount: PLAN_CONFIG['pro_monthly'].amount * 100,
       currency: 'INR',
     }));
   });

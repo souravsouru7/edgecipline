@@ -99,7 +99,10 @@ async function syncSandboxLedger(userId) {
 }
 
 exports.createOrder = asyncHandler(async (req, res) => {
-  const { planType = "3_months", couponCode } = req.body;
+  // An omitted plan defaults to the PRO tier (the pre-tier default was the only
+  // paid level). Anything else is validated against PLAN_CONFIG.
+  const { couponCode } = req.body;
+  const planType = req.body?.planType || "pro_monthly";
 
   if (isSandboxMode()) {
     const plan = getOrderablePlanConfig(planType);
@@ -176,10 +179,9 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
     } = req.body;
 
     // Sandbox orders aren't persisted, so the tier has to come back from the
-    // client here. Without it every sandbox purchase grants 90 days no matter
-    // which plan was picked. Still validated against PLAN_CONFIG, and this
-    // path is already dev-gated.
-    const plan = getOrderablePlanConfig(requestedPlanType || "3_months");
+    // client here. Still validated against PLAN_CONFIG, and this path is
+    // already dev-gated. Defaults to the PRO tier when the client omits it.
+    const plan = getOrderablePlanConfig(requestedPlanType || "pro_monthly");
     if (!plan?.orderable) {
       throw new ApiError(500, "Sandbox payment plan is not configured", "PAYMENT_PLAN_CONFIG_INVALID");
     }
@@ -243,6 +245,7 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
           razorpayPaymentId: sandboxPaymentId,
           razorpaySignature: "sandbox_signature",
           planType: plan.planType,
+          tier: plan.tier,
           expiryDate,
           grantedAt: now,
           subscriptionDays: plan.days,
@@ -310,7 +313,10 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
     razorpay_order_id,
     razorpay_payment_id,
     razorpay_signature,
-    planType = "3_months",
+    // Optional cross-check only: the plan always comes from the server-created
+    // Razorpay order notes. (A "3_months" default here used to turn an omitted
+    // field into a 400 AFTER the customer had been charged.)
+    planType,
   } = req.body;
 
   const signaturesMatch = verifyRazorpayOrderSignature({

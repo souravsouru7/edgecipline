@@ -41,6 +41,12 @@ const entitlementAdjustmentSchema = new mongoose.Schema(
       enum: ENTITLEMENT_ADJUSTMENT_SOURCES,
       required: true,
     },
+    // Tier the granted time is at (Phase 3). Absent = continue the user's
+    // current tier (legacy_baseline rows, pre-tier admin grants).
+    tier: {
+      type: String,
+      enum: ["starter", "pro", "elite"],
+    },
     adminId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

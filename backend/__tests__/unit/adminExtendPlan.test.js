@@ -4,6 +4,8 @@ jest.mock('../../models/Users', () => ({ findById: jest.fn(), findByIdAndUpdate:
 jest.mock('../../models/EntitlementAdjustment', () => ({ create: jest.fn() }));
 jest.mock('../../services/entitlementLedgerService', () => ({
   syncRazorpayEntitlement: jest.fn().mockResolvedValue({ mode: 'shadow' }),
+  // Pure helper: the real tier rule decides the new expiry.
+  nextRazorpayStateForUser: jest.requireActual('../../services/entitlementLedgerService').nextRazorpayStateForUser,
 }));
 jest.mock('../../services/authCacheService', () => ({
   invalidateAuthCache: jest.fn().mockResolvedValue(undefined),
@@ -62,7 +64,7 @@ describe('admin extendUserPlan', () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(EntitlementAdjustment.create).toHaveBeenCalledWith([
-      expect.objectContaining({ user: userId, days: 14, source: 'admin_extend', adminId, reason: 'promo' }),
+      expect.objectContaining({ user: userId, days: 14, source: 'admin_extend', tier: 'pro', adminId, reason: 'promo' }),
     ], { session });
     const pipeline = User.findByIdAndUpdate.mock.calls[0][1][0].$set;
     expect(pipeline.subscriptionPlan).toEqual({
