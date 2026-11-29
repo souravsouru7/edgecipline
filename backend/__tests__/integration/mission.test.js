@@ -232,7 +232,9 @@ describe("POST /api/missions/:id/accept", () => {
     const { assignMission } = require("../../services/missionService");
 
     // Create and accept 3 missions
-    const templates = await MissionTemplate.find({ isActive: true }).limit(4).lean();
+    // Beginner templates are basic-tier (Phase 3), so this free test user may
+    // accept them and the test exercises the cap, not the tier gate.
+    const templates = await MissionTemplate.find({ isActive: true, difficulty: "beginner" }).limit(4).lean();
     const toAccept = templates.slice(0, 3);
 
     for (const t of toAccept) {

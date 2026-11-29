@@ -38,14 +38,14 @@ exports.markSeen = asyncHandler(async (req, res) => {
 // GET /api/mind-progress/targets/suggestions
 exports.getSuggestions = asyncHandler(async (req, res) => {
   ensureEnabled();
-  const { suggestions } = await mindProgressService.getSuggestions(req.user._id);
+  const { suggestions } = await mindProgressService.getSuggestions(req.user._id, { user: req.user });
   res.json({ suggestions });
 });
 
 // PUT /api/mind-progress/target { preset, params }
 exports.setTarget = asyncHandler(async (req, res) => {
   ensureEnabled();
-  const target = await mindProgressService.setTarget(req.user._id, req.body);
+  const target = await mindProgressService.setTarget(req.user._id, req.body, { user: req.user });
   res.status(200).json({ target });
 });
 

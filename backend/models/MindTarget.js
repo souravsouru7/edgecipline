@@ -21,6 +21,9 @@ const mindTargetSchema = new mongoose.Schema(
     // { 'YYYY-MM-DD': 'clean' | 'slip' } for days with activity.
     dayResults: { type: mongoose.Schema.Types.Mixed, default: {} },
     completedDay: { type: String, default: null },
+    // Mission level the target was set at (Phase 3): basic | advanced |
+    // custom. Kept as set; a downgrade never cancels an active target.
+    tierLevel: { type: String, default: null },
   },
   { timestamps: true }
 );

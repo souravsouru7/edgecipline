@@ -63,7 +63,7 @@ const missionAssignmentSchema = new mongoose.Schema(
       // silently stripped it on every save -- acceptMission's premium gate
       // (`missionSnapshot?.requiredPlan === "premium"`) compared against
       // undefined and never fired for any user, premium or not.
-      requiredPlan:      { type: String, enum: [null, "free", "premium"], default: null },
+      requiredPlan:      { type: String, enum: [null, "free", "premium", "starter", "pro", "elite"], default: null },
     },
 
     // Progress counters
@@ -87,6 +87,11 @@ const missionAssignmentSchema = new mongoose.Schema(
     // AI recommendation metadata
     recommendedBy: { type: String, enum: RECOMMENDED_BY, default: "system" },
     recommendationReason: { type: String, default: null, maxlength: 400 },
+    // Elite (Phase 3): how the target was personalised from the trader's own
+    // behaviour profile. null for standard assignments.
+    personalisation: { type: mongoose.Schema.Types.Mixed, default: null },
+    // Elite custom mission (created by the user).
+    isCustom: { type: Boolean, default: false },
 
     // Lifecycle timestamps
     acceptedAt:   { type: Date, default: null },

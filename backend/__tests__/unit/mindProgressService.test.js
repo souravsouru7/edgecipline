@@ -74,8 +74,9 @@ describe("mindProgress.service", () => {
       dayKeyInTz: () => "2026-11-26",
       getUserTimezone: jest.fn().mockResolvedValue("Asia/Kolkata"),
     }));
-    const empty = { find: () => chain([]), findOne: () => chain(null), exists: jest.fn().mockResolvedValue(null), bulkWrite: jest.fn(), deleteMany: jest.fn(), updateOne: jest.fn(), updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }), create: jest.fn() };
-    for (const m of ["Trade", "IndianTrade", "DailyReflection", "MindScoreDaily", "MindProfile", "MindMilestone", "MindInsight"]) {
+    const empty = { find: () => chain([]), findOne: () => chain(null), findById: () => chain(null), exists: jest.fn().mockResolvedValue(null), bulkWrite: jest.fn(), deleteMany: jest.fn(), updateOne: jest.fn(), updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }), create: jest.fn() };
+    // "Users": the weekly-target tier lookup (Phase 3); no user = Free = standard presets.
+    for (const m of ["Trade", "IndianTrade", "DailyReflection", "MindScoreDaily", "MindProfile", "MindMilestone", "MindInsight", "Users"]) {
       jest.doMock(`../../models/${m}`, () => ({ ...empty }));
     }
     const MindTarget = { ...empty, create: jest.fn() };

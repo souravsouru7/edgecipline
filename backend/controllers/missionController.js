@@ -5,16 +5,27 @@ const { recommendMissions, getUserBehaviorProfile } = require("../services/aiMis
 
 // ─── Templates (read-only for users) ─────────────────────────────────────────
 
+// Tier level of the requesting user (Phase 3).
+async function levelOf(req) {
+  return (await missionService.resolveMissionLevel(req.user._id, req.user)).level;
+}
+
 exports.getTemplates = asyncHandler(async (req, res) => {
   const { category, difficulty } = req.query;
-  const templates = await missionService.getAllTemplates({ category, difficulty, isActive: true });
+  const templates = await missionService.getAllTemplates({ category, difficulty, isActive: true, level: await levelOf(req) });
   success(res, templates);
+});
+
+// Elite: create a custom mission (403 TIER_REQUIRED below Elite).
+exports.createCustomMission = asyncHandler(async (req, res) => {
+  const mission = await missionService.createCustomMission(req.user._id, req.body || {}, { user: req.user });
+  success(res, mission, { message: "Custom mission created", statusCode: 201 });
 });
 
 // ─── Active missions ──────────────────────────────────────────────────────────
 
 exports.getActiveMissions = asyncHandler(async (req, res) => {
-  const missions = await missionService.getActiveMissions(req.user._id);
+  const missions = await missionService.getActiveMissions(req.user._id, { level: await levelOf(req) });
   success(res, missions);
 });
 
@@ -24,14 +35,14 @@ exports.getMissionHistory = asyncHandler(async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 20, 50);
   const page = Math.max(Number(req.query.page) || 1, 1);
 
-  const result = await missionService.getMissionHistory(req.user._id, { limit, page });
+  const result = await missionService.getMissionHistory(req.user._id, { limit, page, level: await levelOf(req) });
   paginated(res, result.items, buildPagination({ page: result.page, limit: result.limit, total: result.total }));
 });
 
 // ─── Single mission ───────────────────────────────────────────────────────────
 
 exports.getMission = asyncHandler(async (req, res) => {
-  const mission = await missionService.getMissionById(req.user._id, req.params.id);
+  const mission = await missionService.getMissionById(req.user._id, req.params.id, { level: await levelOf(req) });
   success(res, mission);
 });
 
@@ -45,7 +56,7 @@ exports.getMissionStats = asyncHandler(async (req, res) => {
 // ─── Lifecycle actions ────────────────────────────────────────────────────────
 
 exports.acceptMission = asyncHandler(async (req, res) => {
-  const mission = await missionService.acceptMission(req.user._id, req.params.id);
+  const mission = await missionService.acceptMission(req.user._id, req.params.id, { user: req.user });
   success(res, mission, { message: "Mission accepted" });
 });
 
@@ -58,7 +69,7 @@ exports.archiveMission = asyncHandler(async (req, res) => {
 
 exports.getRecommendations = asyncHandler(async (req, res) => {
   const lookbackDays = Math.min(Number(req.query.lookback) || 30, 90);
-  const result = await recommendMissions(req.user._id, { maxRecommendations: 3, lookbackDays });
+  const result = await recommendMissions(req.user._id, { maxRecommendations: 3, lookbackDays, user: req.user });
   success(res, result);
 });
 
