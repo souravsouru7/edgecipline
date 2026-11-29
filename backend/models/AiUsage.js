@@ -9,6 +9,8 @@ const FEATURES = [
   "trade_vision",
   "trade_text",
   "weekly_report",
+  // Elite monthly review narrative (one per user, market and month).
+  "monthly_review",
   "trading_dna",
   "reflection",
   // One buddy-tone coaching line per user per day (mindProgress.service).

@@ -10,6 +10,7 @@ const {
   generateNowOnce,
 } = require("../controllers/weeklyReportController");
 const { getExecutionReport } = require("../controllers/executionReportController");
+const { generateMonthlyReview, getMonthlyReview } = require("../controllers/monthlyReviewController");
 const cacheMiddleware = require("../middleware/cacheMiddleware");
 
 // Redis-backed so the budget is shared across all API processes/replicas.
@@ -30,6 +31,17 @@ router.get(
   cacheMiddleware({ namespace: "reports", scope: "execution", ttlSeconds: 120 }),
   getExecutionReport
 );
+
+// Elite Monthly Review (Phase 3). GET reads stored reviews / history; POST
+// generates (Elite only; one AI summary per month).
+const monthlyGenerateLimiter = createRedisRateLimiter({
+  scope: "monthly-generate",
+  windowMs: 60 * 1000,
+  maxRequests: 5,
+  message: "Too many generate attempts. Please slow down.",
+});
+router.get("/monthly", protect, getMonthlyReview);
+router.post("/monthly", protect, monthlyGenerateLimiter, generateMonthlyReview);
 
 router.get("/weekly", protect, listWeeklyReports);
 router.get("/weekly/:id", protect, validateObjectId("id"), getWeeklyReport);

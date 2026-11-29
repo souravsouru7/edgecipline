@@ -16,20 +16,15 @@ const ApiError = require("../utils/ApiError");
 const { loadTrades } = require("../services/analyticsSnapshotService");
 const { featureLevel } = require("../services/entitlementService");
 const { computeExecutionReport, shapeExecutionReport } = require("../utils/executionReport");
+const { resolveReportMarket } = require("../utils/reportQuery");
 
 const PERIOD_DAYS = Object.freeze({ "30d": 30, "90d": 90, "365d": 365 });
 const DEFAULT_PERIOD = "30d";
 const INDIAN_INSTRUMENTS = new Set(["OPTION", "EQUITY"]);
 
+// Shared with the monthly review (utils/reportQuery).
 function resolveMarket(query = {}) {
-  const raw = query.marketType ?? query.market ?? "Forex";
-  if (Array.isArray(raw) || typeof raw !== "string") {
-    throw new ApiError(400, "marketType must be Forex or Indian_Market", "VALIDATION_ERROR");
-  }
-  const value = raw.trim();
-  if (value === "Forex" || value.toLowerCase() === "forex") return "Forex";
-  if (value === "Indian_Market" || ["indian", "indian_market"].includes(value.toLowerCase())) return "Indian_Market";
-  throw new ApiError(400, "marketType must be Forex or Indian_Market", "VALIDATION_ERROR");
+  return resolveReportMarket(query);
 }
 
 function resolvePeriod(query = {}) {
