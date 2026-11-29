@@ -62,6 +62,7 @@ const { wrapBatchInsertError, requireEntryBasisCustomText,
   assertPositiveIfChanged,
   assertTradeLevels, } = require("../utils/tradeValidation");
 const { destroyImages } = require("../utils/cloudinaryHelpers");
+const { destroyOwnedImages, sanitizeImagePublicIds } = require("../utils/assetOwnership");
 const { logger } = require("../utils/logger");
 const { pickIndianTradeFields } = require("../utils/tradeFieldAllowlist");
 const {
@@ -372,6 +373,10 @@ exports.createTrade = asyncHandler(async (req, res) => {
     extractedTrades,
   });
   if (ocrJobId) tradeData.ocrJobId = String(ocrJobId);
+  if (Array.isArray(tradeData.tradeImages)) {
+    // Only images this user uploaded may carry a publicId (Task 5).
+    tradeData.tradeImages = await sanitizeImagePublicIds(req.user._id, tradeData.tradeImages);
+  }
   let trade;
   try {
     trade = await IndianTrade.create(tradeData);
@@ -450,6 +455,11 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     if (ocrJobId) doc.ocrJobId = String(ocrJobId);
     return doc;
   });
+  for (const doc of docs) {
+    if (Array.isArray(doc.tradeImages)) {
+      doc.tradeImages = await sanitizeImagePublicIds(req.user._id, doc.tradeImages);
+    }
+  }
 
   // Atomic: insertMany + markOcrJobConfirmed in one transaction. If the OCR
   // confirm fails the trades roll back, preventing a half-written batch with
@@ -816,6 +826,9 @@ exports.updateTrade = asyncHandler(async (req, res) => {
   // Diff tradeImages to identify removed Cloudinary assets for cleanup.
   let removedImages = [];
   if (Array.isArray(update.tradeImages)) {
+    update.tradeImages = await sanitizeImagePublicIds(req.user._id, update.tradeImages, {
+      keepPublicIds: (existing?.tradeImages || []).map((img) => img?.publicId),
+    });
     if (existing?.tradeImages?.length) {
       const keepIds = new Set(
         update.tradeImages
@@ -840,7 +853,7 @@ exports.updateTrade = asyncHandler(async (req, res) => {
   }
 
   if (removedImages.length > 0) {
-    destroyImages(removedImages).catch(err => {
+    destroyOwnedImages(req.user._id, removedImages.map((img) => img.publicId), destroyImages).catch(err => {
       logger.warn("Indian trade evidence cleanup failed", {
         tradeId: req.params.id,
         error: err.message,

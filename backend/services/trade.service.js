@@ -21,6 +21,7 @@ const {
   markOcrJobConfirmed,
 } = require("./ocrJob.service");
 const { destroyImages } = require("../utils/cloudinaryHelpers");
+const { destroyOwnedImages, sanitizeImagePublicIds } = require("../utils/assetOwnership");
 const { logger } = require("../utils/logger");
 const { pickForexTradeFields } = require("../utils/tradeFieldAllowlist");
 const {
@@ -122,6 +123,10 @@ async function createTrade(userId, payload, { accountCreatedAt } = {}) {
 
   const ocrJobId = payload.ocrJobId;
   const tradePayload = pickForexTradeFields(payload);
+  if (Array.isArray(tradePayload.tradeImages)) {
+    // Only images this user uploaded may carry a publicId (Task 5).
+    tradePayload.tradeImages = await sanitizeImagePublicIds(userId, tradePayload.tradeImages);
+  }
   enforcePositiveTradeSize(tradePayload);
   requireEntryBasisCustomText(tradePayload.entryBasis, tradePayload.entryBasisCustom);
   applyRiskRewardRules(tradePayload);
@@ -298,6 +303,11 @@ async function createTradesBatch(userId, payload, { accountCreatedAt } = {}) {
     ocrConfirmed: Boolean(ocrJobId),
     ocrJobId,
   }));
+  for (const doc of docs) {
+    if (Array.isArray(doc.tradeImages)) {
+      doc.tradeImages = await sanitizeImagePublicIds(userId, doc.tradeImages);
+    }
+  }
   let createdTrades;
   try {
     createdTrades = await tradeRepository.createTrades(docs);
@@ -607,6 +617,11 @@ async function updateTrade(userId, tradeId, payload, { accountCreatedAt } = {}) 
   // Cloudinary outage doesn't block the update.
   let removedImages = [];
   if (Array.isArray(update.tradeImages)) {
+    // Ids already on this trade stay; anything else must be the caller's own
+    // upload, or it loses its publicId and can never be destroyed via here.
+    update.tradeImages = await sanitizeImagePublicIds(userId, update.tradeImages, {
+      keepPublicIds: (existing?.tradeImages || []).map((img) => img?.publicId),
+    });
     if (existing?.tradeImages?.length) {
       const keepIds = new Set(
         update.tradeImages
@@ -630,7 +645,9 @@ async function updateTrade(userId, tradeId, payload, { accountCreatedAt } = {}) 
   }
 
   if (removedImages.length > 0) {
-    destroyImages(removedImages).catch(err => {
+    // After the update, so this trade no longer counts as a reference. Only
+    // ids the caller owns and nothing else references are destroyed.
+    destroyOwnedImages(userId, removedImages.map((img) => img.publicId), destroyImages).catch(err => {
       logger.warn("Trade evidence cleanup failed", { tradeId, error: err.message });
     });
   }

@@ -1,4 +1,5 @@
 const Trade = require("../models/Trade");
+const { filterDestroyable } = require("../utils/assetOwnership");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const cloudinary = require("../config/cloudinary");
@@ -208,7 +209,7 @@ async function cleanOldImages(stats) {
       const trades = await Trade.find({
         imageUrl: { $ne: "", $exists: true },
       })
-        .select("_id imageUrl createdAt")
+        .select("_id user imageUrl createdAt")
         .sort({ createdAt: 1 })
         .skip(skip)
         .limit(batchSize)
@@ -227,8 +228,20 @@ async function cleanOldImages(stats) {
         try {
           if (isOlderThanDays(trade.createdAt, imageCleanupDays)) {
             const publicId = extractPublicIdFromUrl(trade.imageUrl);
-            
-            if (publicId) {
+
+            // imageUrl is client-supplied: only destroy an image this trade's
+            // owner may destroy, and never one another user's trade points at.
+            let destroyable = Boolean(publicId);
+            if (destroyable) {
+              const { allowed } = await filterDestroyable(trade.user, [publicId]);
+              const sharedWithOtherUser = await Trade.exists({ imageUrl: trade.imageUrl, user: { $ne: trade.user } });
+              destroyable = allowed.includes(publicId) && !sharedWithOtherUser;
+              if (!destroyable) {
+                logger.warn("Skipped image cleanup: not owned by the trade's user", { tradeId: trade._id, publicId });
+              }
+            }
+
+            if (destroyable) {
               // Destroy image from Cloudinary
               await cloudinary.uploader.destroy(publicId);
               stats.imagesDeleted += 1;

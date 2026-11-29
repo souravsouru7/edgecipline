@@ -3,6 +3,7 @@ const path = require("path");
 const crypto = require("crypto");
 const sharp = require("sharp");
 const cloudinary = require("../config/cloudinary");
+const { recordUserAsset } = require("../utils/assetOwnership");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 
@@ -189,7 +190,7 @@ async function removeUploadedFile(file) {
 
 function createCloudinaryStorage(folderName, deliveryType = "upload") {
   return {
-    _handleFile(_req, file, cb) {
+    _handleFile(req, file, cb) {
       if (!isAllowedImage(file)) {
         if (isHeicImage(file)) {
           const error = new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname);
@@ -236,6 +237,15 @@ function createCloudinaryStorage(folderName, deliveryType = "upload") {
 
         try {
           const result = await uploadBufferToCloudinary(buffer, folderName, deliveryType);
+          // Who uploaded it — the basis for every later destroy/attach check.
+          // Never fails the upload: without a record the image is simply
+          // never destroyable through a trade or setup (safe direction).
+          await recordUserAsset({
+            userId: req?.user?._id,
+            publicId: result.public_id,
+            folder: folderName,
+            deliveryType,
+          });
           return done(null, {
             path: result.secure_url,
             imageUrl: result.secure_url,
