@@ -8,6 +8,16 @@ const analyticsSnapshotService = require("./analyticsSnapshotService");
 const { notifyWeeklyInsight } = require("./smartNotificationEvaluator");
 const { getTradeCacheVersion } = require("../utils/cacheUtils");
 const { calculateCostBreakdown, calculatePsychologyScore } = require("../utils/metricEngine");
+const usageCounterService = require("./usageCounterService");
+const {
+  WEEKLY_REPORT_VERSION,
+  cooldownHoursFor,
+  levelRank,
+  normalizeLevel,
+  promptVersionFor,
+  scopeFeedbackForLevel,
+  scopeSnapshotForLevel,
+} = require("../utils/weeklyReportTiers");
 
 function getLocalShiftMs() {
   const offsetHours = appConfig.timezoneOffsetHours;
@@ -267,7 +277,112 @@ async function getWeeklyReport(userId, reportId) {
   return report;
 }
 
-async function generateRolling7dReportForUser({ userId, marketType }) {
+// ── Tiers, cooldown and AI-attempt guard (Phase 3, T8) ─────────────────────
+const FALLBACK_AI_MODEL = /(-fallback|-blocked)$|^(unavailable|validation-error)$/;
+// Model calls per user, market and UTC day that may reach Gemini. A call that
+// throws (provider down, circuit open, timeout) is refunded; an answered call
+// that was unusable is not (it was paid for). Bounds the "fallback reports do
+// not lock" rule, which would otherwise allow unlimited paid retries.
+const MAX_AI_ATTEMPTS_PER_DAY = 3;
+const GENERATION_LEASE_MS = 3 * 60 * 1000;
+
+function normalizeMarketType(marketType) {
+  return marketType === "Indian_Market" ? "Indian_Market" : "Forex";
+}
+
+function hasUsableAi(report) {
+  return Boolean(report?.aiFeedback && report.aiModel && !FALLBACK_AI_MODEL.test(report.aiModel));
+}
+
+async function resolveWeeklyLevel(userId, user = null) {
+  const { featureLevel } = require("./entitlementService");
+  const doc = user || await require("../models/Users")
+    .findById(userId)
+    .select("role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements")
+    .lean();
+  return normalizeLevel(featureLevel(doc, "weeklyReport"));
+}
+
+function utcDayKey(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+
+function attemptKey(marketType, day = utcDayKey()) {
+  return `weekly-ai:${marketType}:${day}`;
+}
+
+async function reserveAiAttempt(userId, marketType) {
+  const expiresAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+  const key = attemptKey(marketType);
+  const { ok } = await usageCounterService.tryIncrement(userId, key, MAX_AI_ATTEMPTS_PER_DAY, expiresAt);
+  if (!ok) {
+    throw new ApiError(
+      429,
+      "Weekly report generation is paused for today after repeated attempts. Please try again tomorrow.",
+      "WEEKLY_REPORT_ATTEMPTS_EXCEEDED",
+      { limit: MAX_AI_ATTEMPTS_PER_DAY }
+    );
+  }
+  return key;
+}
+
+async function refundAiAttempt(userId, key) {
+  if (!key) return;
+  try {
+    await usageCounterService.decrement(userId, key);
+  } catch (error) {
+    logger.warn("[WeeklyReport] attempt refund failed", { error: error.message });
+  }
+}
+
+// Elite: the previous 7 days, for the week-over-week section. Deterministic;
+// any failure just omits the block.
+async function buildPriorWeek({ userId, marketType, weekStartUtc, current }) {
+  try {
+    const from = new Date(weekStartUtc.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const prior = await analyticsSnapshotService.getSnapshot({
+      userId,
+      market: marketType,
+      dateRange: { from, to: weekStartUtc },
+      period: "weekly",
+      includeTrades: true,
+    });
+    const trades = prior?.trades || [];
+    const perf = prior?.performance || prior?.basicStats || {};
+    const round = (n) => Number(Number(n || 0).toFixed(2));
+    const priorWeek = {
+      range: { startUtc: from.toISOString(), endUtc: weekStartUtc.toISOString() },
+      counts: { totalTrades: perf.totalTrades || trades.length || 0, wins: perf.wins || 0, losses: perf.losses || 0 },
+      pnl: { net: round(perf.netPnL) },
+      rates: { winRatePct: round(perf.winRate) },
+      psychologyScore: trades.length ? calculatePsychologyScore(trades) : null,
+    };
+    priorWeek.deltas = {
+      totalTrades: (current.counts?.totalTrades || 0) - priorWeek.counts.totalTrades,
+      net: round((current.pnl?.net || 0) - priorWeek.pnl.net),
+      winRatePct: round((current.rates?.winRatePct || 0) - priorWeek.rates.winRatePct),
+    };
+    return priorWeek;
+  } catch (error) {
+    logger.warn("[WeeklyReport] prior-week comparison unavailable", { error: error.message });
+    return null;
+  }
+}
+
+function tierFields(level, extra = {}) {
+  return {
+    tierLevel: level,
+    reportVersion: WEEKLY_REPORT_VERSION,
+    promptVersion: promptVersionFor(level),
+    ...extra,
+  };
+}
+
+async function generateRolling7dReportForUser({ userId, marketType, level = null, user = null }) {
+  marketType = normalizeMarketType(marketType);
+  // The tier at generation time decides what is generated and stored; the
+  // on-demand route and any script/background caller go through here.
+  const reportLevel = level ? normalizeLevel(level) : await resolveWeeklyLevel(userId, user);
   const isIndian = marketType === "Indian_Market";
   const { weekStartUtc, weekEndUtc, weekStartLocal, weekEndLocal } = getRolling7dUtcRange();
 
@@ -301,14 +416,17 @@ async function generateRolling7dReportForUser({ userId, marketType }) {
   // Attach a compact psychology snapshot from THIS week trades.
   const psychology = computePsychologySnapshot(trades);
 
-  const snapshot = psychology ? { ...snapshotBase, psychology } : snapshotBase;
+  let fullSnapshot = psychology ? { ...snapshotBase, psychology } : snapshotBase;
+  if (reportLevel === "deep" && trades.length > 0) {
+    const priorWeek = await buildPriorWeek({ userId, marketType, weekStartUtc, current: fullSnapshot });
+    if (priorWeek) fullSnapshot = { ...fullSnapshot, priorWeek };
+  }
+  // What the model sees is exactly what is stored for this tier.
+  const snapshot = scopeSnapshotForLevel(fullSnapshot, reportLevel);
 
   // Read the prior state before the upsert below overwrites `snapshot`, so we
   // can tell whether trades changed since any AI feedback already on record
-  // was generated. Without this, upsert always overwrites snapshot in place,
-  // making that comparison impossible after the fact -- which previously let
-  // a same-day regenerate refresh the numeric snapshot while silently leaving
-  // stale AI narrative text describing the old trade set.
+  // was generated, and restore it if a new attempt fails.
   const previousReport = await weeklyReportRepository.findExistingRollingReport(
     userId,
     marketType,
@@ -320,6 +438,22 @@ async function generateRolling7dReportForUser({ userId, marketType }) {
   const tradesChangedSincePriorFeedback = previousReport
     ? String(previousVersion) !== String(newVersion)
     : false;
+  const previousUsable = hasUsableAi(previousReport);
+
+  // Same trades, usable AI feedback at this tier or above already on record:
+  // nothing new to say, no model call.
+  if (
+    trades.length > 0 &&
+    previousUsable &&
+    !tradesChangedSincePriorFeedback &&
+    levelRank(previousReport.tierLevel) >= levelRank(reportLevel)
+  ) {
+    return weeklyReportRepository.upsertRollingWeeklyReport(userId, marketType, weekStartDay, weekEndDay, previousReport.snapshot);
+  }
+
+  const inconsistency = trades.length > 0 ? validateSnapshot(snapshot, trades) : null;
+  // Reserve before any write so a refused attempt leaves the report untouched.
+  const attempt = trades.length > 0 && !inconsistency ? await reserveAiAttempt(userId, marketType) : null;
 
   let report = await weeklyReportRepository.upsertRollingWeeklyReport(
     userId,
@@ -346,20 +480,16 @@ async function generateRolling7dReportForUser({ userId, marketType }) {
           nextWeekChecklist: ["Log every trade", "Use your checklist before saving"],
         },
         aiModel: "",
+        ...tierFields(reportLevel),
       });
     }
 
     return report;
   }
 
-  if (report.aiFeedback && report.aiFeedback.psychologyFeedback && !tradesChangedSincePriorFeedback) {
-    return report;
-  }
-
   // Validate snapshot consistency before sending to AI.
   // If data is internally inconsistent, surface an error rather than produce
   // AI feedback that contradicts what the user sees on the dashboard.
-  const inconsistency = validateSnapshot(snapshot, trades);
   if (inconsistency) {
     logger.error("[WeeklyReport] Snapshot inconsistency detected — aborting AI generation", { inconsistency, userId, marketType });
     return weeklyReportRepository.updateWeeklyReportById(report._id, {
@@ -373,34 +503,24 @@ async function generateRolling7dReportForUser({ userId, marketType }) {
         _dataInconsistency: inconsistency,
       },
       aiModel: "validation-error",
+      ...tierFields(reportLevel),
     });
   }
 
+  // A failed or unusable attempt never replaces good feedback already on
+  // this day's report: put the previous snapshot back and keep it.
+  const restorePrevious = () => weeklyReportRepository.updateWeeklyReportById(report._id, {
+    snapshot: previousReport.snapshot,
+  });
+
+  let aiResult;
   try {
-    const { model, feedback } = await generateWeeklyFeedback({ snapshot, weekLabel, userId });
-    const updatedReport = await weeklyReportRepository.updateWeeklyReportById(report._id, {
-      aiFeedback: feedback,
-      aiModel: model,
-    });
-    try {
-      const notification = await notifyWeeklyInsight({ userId, report: updatedReport, marketType });
-      logger.info("[WeeklyInsight]", {
-        userId: userId?.toString?.(),
-        reportId: updatedReport?._id?.toString?.(),
-        notificationSent: Boolean(notification),
-      });
-    } catch (notificationError) {
-      logger.error("[WeeklyInsight] notification failed", {
-        userId: userId?.toString?.(),
-        reportId: updatedReport?._id?.toString?.(),
-        error: notificationError.message,
-      });
-    }
-    const weekKey = `${updatedReport.weekStart?.toISOString?.()?.slice?.(0, 10) || "unknown"}`;
-    onWeeklyReportSaved(userId, weekKey).catch(() => {});
-    return updatedReport;
+    aiResult = await generateWeeklyFeedback({ snapshot, weekLabel, userId, level: reportLevel });
   } catch (aiError) {
+    // The model never answered: the attempt is not charged and nothing locks.
+    await refundAiAttempt(userId, attempt);
     logger.warn("[WeeklyReport] AI generation failed, saving report without AI feedback", { error: aiError.message });
+    if (previousUsable) return restorePrevious();
     return weeklyReportRepository.updateWeeklyReportById(report._id, {
       aiFeedback: {
         summary: "AI coaching is temporarily unavailable. Your trade data has been saved — please try regenerating in a few minutes.",
@@ -409,32 +529,81 @@ async function generateRolling7dReportForUser({ userId, marketType }) {
         psychologyFeedback: null,
       },
       aiModel: "unavailable",
+      ...tierFields(reportLevel),
     });
   }
+
+  const { model, feedback, fallback } = aiResult;
+  if (fallback && previousUsable) return restorePrevious();
+
+  const updatedReport = await weeklyReportRepository.updateWeeklyReportById(report._id, {
+    aiFeedback: scopeFeedbackForLevel(feedback, reportLevel),
+    aiModel: model,
+    // Only usable feedback starts the cooldown; a derived fallback does not.
+    ...tierFields(reportLevel, fallback ? {} : { aiGeneratedAt: new Date() }),
+  });
+  try {
+    const notification = await notifyWeeklyInsight({ userId, report: updatedReport, marketType });
+    logger.info("[WeeklyInsight]", {
+      userId: userId?.toString?.(),
+      reportId: updatedReport?._id?.toString?.(),
+      notificationSent: Boolean(notification),
+    });
+  } catch (notificationError) {
+    logger.error("[WeeklyInsight] notification failed", {
+      userId: userId?.toString?.(),
+      reportId: updatedReport?._id?.toString?.(),
+      error: notificationError.message,
+    });
+  }
+  const weekKey = `${updatedReport?.weekStart?.toISOString?.()?.slice?.(0, 10) || "unknown"}`;
+  onWeeklyReportSaved(userId, weekKey).catch(() => {});
+  return updatedReport;
 }
 
-async function generateNowOnce(userId, marketType = "Forex") {
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const lastGenerated = await weeklyReportRepository.findRecentlyGeneratedWeeklyReport(userId, marketType, since);
-  const currentTradeVersion = await getTradeCacheVersion(userId);
-  const lastReportedVersion = lastGenerated?.snapshot?.source?.analyticsSnapshotCache?.version;
+// Cooldown by tier: 7 days (basic) / 24 hours (full, deep), from the last
+// usable AI report for this market. Editing trades no longer reopens it (that
+// let a one-character edit buy another paid call), and neither does a report
+// without psychology feedback. Upgrading does: a report generated at a lower
+// level than the trader's current one can be rebuilt at the new level.
+async function assertWeeklyCooldown({ userId, marketType, level }) {
+  const hours = cooldownHoursFor(level);
+  const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+  const last = await weeklyReportRepository.findRecentlyGeneratedWeeklyReport(userId, marketType, since);
+  if (!last) return;
+  if (levelRank(last.tierLevel) < levelRank(level)) return;
+  const startedAt = last.aiGeneratedAt || last.createdAt || null;
+  const retryAt = startedAt ? new Date(new Date(startedAt).getTime() + hours * 60 * 60 * 1000) : null;
+  const window = hours >= 48 ? `${hours / 24} days` : `${hours} hours`;
+  throw new ApiError(
+    409,
+    `AI feedback already generated in the last ${window}. Please wait before generating again.`,
+    "CONFLICT",
+    { reportId: last._id, cooldownHours: hours, retryAt, tierLevel: level }
+  );
+}
 
-  // Backward compatibility: allow one regeneration if old AI feedback exists
-  // but psychologyFeedback or trade-version metadata was never stored.
-  const hasPsychFeedback = Boolean(lastGenerated?.aiFeedback?.psychologyFeedback);
-  if (lastGenerated && hasPsychFeedback && String(lastReportedVersion) === String(currentTradeVersion)) {
-    throw new ApiError(
-      409,
-      "AI feedback already generated in the last 7 days. Please wait before generating again.",
-      "CONFLICT",
-      { reportId: lastGenerated._id }
-    );
+async function generateNowOnce(userId, marketType = "Forex", { user = null } = {}) {
+  const market = normalizeMarketType(marketType);
+  const level = await resolveWeeklyLevel(userId, user);
+
+  // One generation per user and market at a time: a double tap or a second
+  // device cannot both pass the cooldown check and both pay for a call.
+  const lockKey = `weekly-gen:${market}`;
+  const lease = await usageCounterService.tryLock(userId, lockKey, GENERATION_LEASE_MS);
+  if (!lease) {
+    throw new ApiError(409, "Your weekly report is already being generated.", "GENERATION_IN_PROGRESS");
   }
-
-  return generateRolling7dReportForUser({ userId, marketType });
+  try {
+    await assertWeeklyCooldown({ userId, marketType: market, level });
+    return await generateRolling7dReportForUser({ userId, marketType: market, level });
+  } finally {
+    await usageCounterService.unlock(userId, lockKey, lease).catch(() => {});
+  }
 }
 
 module.exports = {
+  MAX_AI_ATTEMPTS_PER_DAY,
   computeSnapshot,
   generateNowOnce,
   generateRolling7dReportForUser,

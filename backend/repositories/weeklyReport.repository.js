@@ -8,7 +8,7 @@ async function findWeeklyReportsByUser(userId, marketType, limit) {
   return WeeklyReport.find({ user: userId, marketType })
     .sort({ weekStart: -1 })
     .limit(limit)
-    .select("user marketType periodType weekStart weekEnd snapshot aiFeedback aiModel promptVersion createdAt updatedAt")
+    .select("user marketType periodType weekStart weekEnd snapshot aiFeedback aiModel promptVersion tierLevel reportVersion createdAt updatedAt")
     .lean();
 }
 
@@ -24,7 +24,7 @@ async function findExistingRollingReport(userId, marketType, weekStart, weekEnd)
     weekStart,
     weekEnd,
   })
-    .select("snapshot aiFeedback")
+    .select("snapshot aiFeedback aiModel tierLevel reportVersion promptVersion")
     .lean();
 }
 
@@ -51,12 +51,19 @@ async function findRecentlyGeneratedWeeklyReport(userId, marketType, since) {
     aiFeedback: { $ne: null },
     // A report built from our own stats (Gemini failed, returned unusable
     // JSON, or tripped the advice filter) must not lock the trader out of
-    // getting the real one for 7 days. Mirrors the Trading DNA lockout query.
-    aiModel: { $not: FALLBACK_AI_MODEL },
-    createdAt: { $gte: since },
+    // getting the real one. Neither may the zero-trade placeholder (aiModel
+    // ""), or logging the week's first trades would be locked out.
+    aiModel: { $not: FALLBACK_AI_MODEL, $nin: ["", null] },
+    // The lock starts when usable AI feedback was written (aiGeneratedAt),
+    // not when the day's document was created or its snapshot refreshed.
+    // Pre-tier reports have no aiGeneratedAt and fall back to createdAt.
+    $or: [
+      { aiGeneratedAt: { $gte: since } },
+      { aiGeneratedAt: null, createdAt: { $gte: since } },
+    ],
   })
-    .sort({ createdAt: -1 })
-    .select("_id user marketType periodType aiFeedback snapshot.source createdAt");
+    .sort({ aiGeneratedAt: -1, createdAt: -1 })
+    .select("_id user marketType periodType aiFeedback aiModel tierLevel aiGeneratedAt snapshot.source createdAt updatedAt");
 }
 
 module.exports = {

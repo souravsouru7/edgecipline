@@ -38,4 +38,29 @@ async function read(userId, keys) {
   return Object.fromEntries(keys.map((k) => [k, map.get(k) || 0]));
 }
 
-module.exports = { decrement, read, tryIncrement };
+// Short exclusive lease on (user, key): at most one holder until it is
+// released or its lease expires. An expired lease can be taken over (a
+// crashed holder never blocks for longer than ttlMs). Returns a token for
+// release, or null when someone else holds it.
+async function tryLock(userId, key, ttlMs) {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ttlMs);
+  try {
+    const row = await UsageCounter.findOneAndUpdate(
+      { user: userId, key, $or: [{ count: { $lt: 1 } }, { expiresAt: { $lte: now } }] },
+      { $set: { count: 1, expiresAt }, $setOnInsert: { user: userId, key } },
+      { upsert: true, new: true }
+    ).lean();
+    return row ? expiresAt : null;
+  } catch (error) {
+    if (error?.code === 11000) return null;
+    throw error;
+  }
+}
+
+async function unlock(userId, key, token) {
+  if (!token) return;
+  await UsageCounter.updateOne({ user: userId, key, expiresAt: token }, { $set: { count: 0 } });
+}
+
+module.exports = { decrement, read, tryIncrement, tryLock, unlock };
