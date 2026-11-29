@@ -10,7 +10,8 @@ const reflectionService = require("../services/reflectionService");
 const { logger } = require("../utils/logger");
 const { needsTermsAcceptance } = require("../constants/terms");
 const { toNum, fixed } = require("../utils/numbers");
-const { getTrialState, getPlanSource, isPremium } = require("../utils/premium");
+const { getTrialState, getPlanSource, isPremium, getEffectiveExpiry, getBillingProvider } = require("../utils/premium");
+const { entitlementPayload } = require("../services/entitlementService");
 const { getMarketDayStatus } = require("../utils/marketCalendar");
 
 // Is this market open today? Drives Home's "Today's plan" review mode on
@@ -245,16 +246,26 @@ exports.getDashboardSnapshot = asyncHandler(async (req, res) => {
     Boolean(o.firstInsightSeen) ||
     journalSeen;
 
+  const tierInfo = entitlementPayload(dashboardUser);
+
   res.json({
     profile: buildProfile(dashboardUser),
     monetization: {
       isPremium: isPremium(dashboardUser),
       planSource: getPlanSource(dashboardUser),  // "admin"|"subscription"|"trial"|"free"
+      tier: tierInfo.tier,
+      tierLabel: tierInfo.tierLabel,
+      entitlements: tierInfo.entitlements,
       trial: getTrialState(dashboardUser),       // null for legacy users
       subscription: {
         status:    dashboardUser.subscriptionStatus,
         plan:      dashboardUser.subscriptionPlan,
-        expiresAt: dashboardUser.subscriptionExpiry || null,
+        // Effective expiry across providers (as /trial/status): the raw
+        // subscriptionExpiry is the Razorpay ledger only, so Play / App Store
+        // subscribers used to read null here.
+        expiresAt: getEffectiveExpiry(dashboardUser),
+        provider: getBillingProvider(dashboardUser),
+        prepaidExpiresAt: dashboardUser.subscriptionExpiry || null,
       },
     },
     welcomeGuide: {

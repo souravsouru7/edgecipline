@@ -7,6 +7,8 @@ const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const NotificationHistory = require("../models/NotificationHistory");
 const { listOrderablePlans } = require("../services/paymentService");
+const { entitlementPayload } = require("../services/entitlementService");
+const { buildTierPlanCards, defaultCardFor } = require("../utils/tierCatalog");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const WeeklyReport = require("../models/WeeklyReport");
@@ -64,9 +66,14 @@ exports.getStatus = asyncHandler(async (req, res) => {
     }
   }
 
+  const tierInfo = entitlementPayload(user);
+
   res.json({
     isPremium: isPremium(user),
     planSource: getPlanSource(user),
+    tier: tierInfo.tier,
+    tierLabel: tierInfo.tierLabel,
+    entitlements: tierInfo.entitlements,
     trial,
     subscription: {
       status: user.subscriptionStatus,
@@ -94,6 +101,9 @@ exports.getStatus = asyncHandler(async (req, res) => {
       priceMonthlyInr: statusPlan?.perMonth ?? null,
       planPriceInr: statusPlan?.amount ?? null,
       planMonths: statusPlan ? Math.round(statusPlan.days / 30) : null,
+      // The three tier plans (Phase 3), lightweight — perks live on the
+      // paywall context.
+      plans: buildTierPlanCards({ plans: statusPlans, currentTier: tierInfo.tier, withPerks: false }),
     },
   });
 });
@@ -228,14 +238,23 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
     subheadline = `Log up to ${freeTradeLimit} trades in each market for free, then upgrade to keep going.`;
   }
 
-  const plans = listOrderablePlans();
-  // Pre-select the middle tier: it is the one the copy has always quoted and
-  // it reads as the balanced option between the monthly and 6-month plans.
-  const defaultPlan = plans.find((plan) => plan.planType === "pro_monthly") || plans[0];
+  // Tier cards (Phase 3): every field the old plan list had, plus tier,
+  // perks and where each card sits relative to the user's current tier. The
+  // pre-selected plan is the next tier up.
+  const tierInfo = entitlementPayload(req.user);
+  const plans = buildTierPlanCards({ plans: listOrderablePlans(), currentTier: tierInfo.tier });
+  const defaultPlan = defaultCardFor(plans, tierInfo.tier)
+    || plans.find((plan) => plan.planType === "pro_monthly")
+    || plans[0];
 
   res.json({
     headline,
     subheadline,
+    tier: tierInfo.tier,
+    tierLabel: tierInfo.tierLabel,
+    entitlements: tierInfo.entitlements,
+    currentTier: tierInfo.tier,
+    currentTierLabel: tierInfo.tierLabel,
     metrics: {
       disciplineScore,
       tradesLogged,
@@ -251,6 +270,7 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
       priceLabel: `₹${defaultPlan.perMonth}/month`,
       orderableLabel: `₹${defaultPlan.amount} for ${defaultPlan.label}`,
       planType: defaultPlan.planType,
+      tier: defaultPlan.tier || null,
     },
     trialEnded: Boolean(trial?.used && !trial?.active),
     // Free-tier personalisation. `recentTrades` are the user's own live

@@ -17,6 +17,7 @@ const {
 const { buildAppAccountToken } = require("../utils/appStoreAccountIdentity");
 const { SELLABLE_PRODUCT_IDS, SUBSCRIPTION_GROUP } = require("../constants/appStore");
 const { isPremium, getEffectiveExpiry, getBillingProvider } = require("../utils/premium");
+const { entitlementPayload } = require("../services/entitlementService");
 const User = require("../models/Users");
 
 function requireBillingConfigured() {
@@ -37,6 +38,7 @@ async function entitlementSnapshot(userId) {
     premium: isPremium(user),
     expiresAt: getEffectiveExpiry(user),
     provider: getBillingProvider(user),
+    ...entitlementPayload(user),
   };
 }
 

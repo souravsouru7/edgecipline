@@ -1,6 +1,7 @@
 "use strict";
 
 const asyncHandler = require("../utils/asyncHandler");
+const { entitlementPayload } = require("../services/entitlementService");
 const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const { appConfig } = require("../config");
@@ -181,6 +182,7 @@ exports.getGooglePlaySubscription = asyncHandler(async (req, res) => {
     isPremium: isPremium(req.user),
     provider: getBillingProvider(req.user),
     expiresAt: getEffectiveExpiry(req.user),
+    ...entitlementPayload(req.user),
     subscription,
   });
 });

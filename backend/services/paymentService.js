@@ -153,6 +153,7 @@ function listOrderablePlans() {
       return {
         planType,
         label: plan.label || planType,
+        tier: plan.tier || null,
         days: plan.days,
         amount: plan.amount,
         listAmount: Number.isFinite(plan.listAmount) ? plan.listAmount : null,

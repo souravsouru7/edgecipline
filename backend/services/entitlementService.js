@@ -115,6 +115,27 @@ function getEntitlements(user, now = Date.now()) {
   };
 }
 
+// What status APIs return (Phase 3, T14): the effective tier, its label and
+// the entitlement structure from config/entitlements.js. Computed from the
+// user document the caller already has — no database read. `source` is left
+// out (the existing `provider` field already names the processor) and so is
+// the operational OCR enforcement mode, which is not an entitlement.
+function entitlementPayload(user, now = Date.now()) {
+  const ent = getEntitlements(user, now);
+  const { mode, ...ocr } = ent.limits.ocr || {};
+  return {
+    tier: ent.tier,
+    tierLabel: ent.tierLabel,
+    entitlements: {
+      tier: ent.tier,
+      tierLabel: ent.tierLabel,
+      premium: ent.premium,
+      limits: { ...ent.limits, ocr },
+      features: { ...ent.features },
+    },
+  };
+}
+
 function featureLevel(user, feature, now = Date.now()) {
   if (!FEATURE_LEVELS[feature]) throw new Error(`Unknown entitlement feature: ${feature}`);
   return getEntitlements(user, now).features[feature];
@@ -204,6 +225,7 @@ function isPremiumConsistent(user, now = Date.now()) {
 module.exports = {
   SOURCES,
   assertFeatureLevel,
+  entitlementPayload,
   featureLevel,
   getEntitlements,
   getUserTier,
