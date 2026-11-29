@@ -17,6 +17,8 @@ const { buildPagination } = require("../utils/apiResponse");
 const { destroySupportAttachments } = require("../utils/supportAttachments");
 const { appConfig } = require("../config");
 const { describePlan } = require("../utils/premium");
+const { getEntitlements, getUserTier, hasFeatureLevel } = require("./entitlementService");
+const { TIER_LABELS } = require("../constants/plans");
 const {
   serializeTicketForUser,
   serializeTicketForStaff,
@@ -34,6 +36,8 @@ const {
   ACTIVE_STATUSES,
   canTransition,
   normalizeUserPriority,
+  priorityReasonFor,
+  PRIORITY_RANK,
   REOPEN_WINDOW_DAYS,
   AUTO_CLOSE_AFTER_DAYS,
   SUPPORT_CAPABILITIES,
@@ -126,6 +130,50 @@ async function loadStaffTicket(ticketId) {
  * is merged automatically — merging without a clear rule loses context and
  * confuses the customer about where their conversation went.
  */
+// ── Tiers (Phase 3) ──────────────────────────────────────────────────────────
+const ENTITLEMENT_FIELDS = "role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements";
+
+// The customer's entitlements from the database, never from the request body.
+async function loadEntitlementDoc(user) {
+  try {
+    const doc = await User.findById(user._id).select(ENTITLEMENT_FIELDS).lean();
+    if (doc) return doc;
+  } catch (error) {
+    logger.warn("SUPPORT_TIER_LOOKUP_FAILED", { userId: String(user._id), error: error.message });
+  }
+  return user;
+}
+
+function customerView(doc) {
+  if (!doc) return null;
+  const ent = getEntitlements(doc);
+  return { tier: ent.tier, tierLabel: ent.tierLabel, prioritySupport: Boolean(ent.features.prioritySupport) };
+}
+
+// One user query per page of tickets (no N+1).
+async function customersForTickets(tickets) {
+  const ids = [...new Set(tickets.map((t) => String(t.user?._id || t.user || "")).filter((id) => mongoose.Types.ObjectId.isValid(id)))];
+  const users = ids.length
+    ? await User.find({ _id: { $in: ids.map(toObjectId) } }).select(ENTITLEMENT_FIELDS).lean()
+    : [];
+  const byId = new Map(users.map((u) => [String(u._id), customerView(u)]));
+  return (ticket) => {
+    const live = byId.get(String(ticket.user?._id || ticket.user || ""));
+    if (live) return live;
+    // Account gone: fall back to the tier recorded when the ticket was opened.
+    return ticket.customerTier
+      ? { tier: ticket.customerTier, tierLabel: TIER_LABELS[ticket.customerTier] || null, prioritySupport: null }
+      : null;
+  };
+}
+
+const PRIORITY_RANK_EXPR = {
+  $switch: {
+    branches: Object.entries(PRIORITY_RANK).map(([name, rank]) => ({ case: { $eq: ["$priority", name] }, then: rank })),
+    default: PRIORITY_RANK.normal,
+  },
+};
+
 async function findDuplicateCandidates(userId, category) {
   return SupportTicket.find({
     user: toObjectId(userId),
@@ -203,7 +251,13 @@ async function createTicket({
 
   const subject = String(body.subject || "").trim();
   const description = messageService.normalizeBody(body.description, { max: LIMITS.messageMax });
-  const priority = normalizeUserPriority(body.priority, category);
+  // Priority support (Elite) floors the ticket at "high". The tier is read
+  // from the database, so nothing in the request can change it.
+  const entitlementDoc = await loadEntitlementDoc(user);
+  const prioritySupport = hasFeatureLevel(entitlementDoc, "prioritySupport", true);
+  const priority = normalizeUserPriority(body.priority, category, { prioritySupport });
+  const priorityReason = priorityReasonFor(body.priority, category, { prioritySupport });
+  const customerTier = getUserTier(entitlementDoc);
 
   // Insert-and-retry rather than check-then-insert: two concurrent creates can
   // both see a code as free. The unique index is the real guard; a duplicate
@@ -223,6 +277,8 @@ async function createTicket({
         category,
         subcategory: String(body.subcategory || "").slice(0, 100),
         priority,
+        priorityReason,
+        customerTier,
         status: "open",
         channel: TICKET_CHANNELS.includes(channel) ? channel : "portal",
         tags: (tags || []).filter((tag) => TICKET_TAGS.includes(tag)).slice(0, MAX_TAGS_PER_TICKET),
@@ -637,28 +693,51 @@ async function listStaffTickets(query = {}, staffUser) {
     }
   }
 
-  const sortField = {
-    activity: { lastActivityAt: -1, _id: -1 },
-    created: { createdAt: -1, _id: -1 },
-    priority: { priority: -1, lastActivityAt: -1 },
-    oldest: { createdAt: 1, _id: 1 },
-  }[query.sort] || { lastActivityAt: -1, _id: -1 };
+  let items;
+  let total;
+  if (query.sort === "priority") {
+    // Priority is a string; sorting the field directly is alphabetical
+    // (urgent > normal > low > high). Rank it explicitly instead — works on
+    // every existing ticket with no data migration (unknown values = normal).
+    const direction = query.order === "asc" ? 1 : -1;
+    const pipeline = [
+      { $match: filter },
+      { $addFields: { _priorityRank: PRIORITY_RANK_EXPR, ...(useTextScore ? { score: { $meta: "textScore" } } : {}) } },
+      { $sort: { ...(useTextScore ? { score: -1 } : {}), _priorityRank: direction, lastActivityAt: -1, _id: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+      { $project: { _priorityRank: 0 } },
+    ];
+    const [rows, count] = await Promise.all([
+      SupportTicket.aggregate(pipeline),
+      SupportTicket.countDocuments(filter),
+    ]);
+    items = await SupportTicket.populate(rows, { path: "assignedTo", select: "name supportRole accountStatus" });
+    total = count;
+  } else {
+    const sortField = {
+      activity: { lastActivityAt: -1, _id: -1 },
+      created: { createdAt: -1, _id: -1 },
+      oldest: { createdAt: 1, _id: 1 },
+    }[query.sort] || { lastActivityAt: -1, _id: -1 };
 
-  const sort = useTextScore ? { score: { $meta: "textScore" }, ...sortField } : sortField;
-  const projection = useTextScore ? { score: { $meta: "textScore" } } : {};
+    const sort = useTextScore ? { score: { $meta: "textScore" }, ...sortField } : sortField;
+    const projection = useTextScore ? { score: { $meta: "textScore" } } : {};
 
-  const [items, total] = await Promise.all([
-    SupportTicket.find(filter, projection)
-      .populate("assignedTo", "name supportRole accountStatus")
-      .sort(sort)
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    SupportTicket.countDocuments(filter),
-  ]);
+    [items, total] = await Promise.all([
+      SupportTicket.find(filter, projection)
+        .populate("assignedTo", "name supportRole accountStatus")
+        .sort(sort)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      SupportTicket.countDocuments(filter),
+    ]);
+  }
 
+  const customerOf = await customersForTickets(items);
   return {
-    items: items.map(serializeTicketForStaff),
+    items: items.map((ticket) => serializeTicketForStaff(ticket, { customer: customerOf(ticket) })),
     pagination: buildPagination({ page, limit, total }),
   };
 }
@@ -670,7 +749,8 @@ async function getStaffTicket(ticketId) {
     .lean();
 
   if (!ticket) throw new ApiError(404, "Ticket not found", "NOT_FOUND");
-  return serializeTicketForStaff(ticket);
+  const customerOf = await customersForTickets([ticket]);
+  return serializeTicketForStaff(ticket, { customer: customerOf(ticket) });
 }
 
 /**
@@ -688,7 +768,9 @@ async function getUserContext(ticketId, staffUser) {
 
   const [account, ticketCounts, recentTickets, issueReports, lastPayment, linkedIssue] = await Promise.all([
     User.findById(userId)
-      .select("name email role accountStatus createdAt subscriptionStatus subscriptionPlan subscriptionExpiry preferredMarket tradingStyle lastLogin trial")
+      // Store expiries and tier windows too: without them describePlan reported
+      // Google Play / App Store subscribers as free with no expiry.
+      .select("name email role accountStatus createdAt subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry entitlements preferredMarket tradingStyle lastLogin trial")
       .lean(),
     SupportTicket.aggregate([
       { $match: { user: userId } },
@@ -751,7 +833,7 @@ async function getUserContext(ticketId, staffUser) {
     },
     // Resolved through the same helper the rest of the app uses, so the agent
     // sees exactly the entitlement the customer's app is enforcing.
-    plan: describePlan(account),
+    plan: { ...describePlan(account), ...customerView(account) },
     ticketCounts: ticketCounts.reduce((acc, row) => ({ ...acc, [row._id]: row.count }), {}),
     recentTickets: recentTickets.map((t) => ({
       id: String(t._id),

@@ -80,8 +80,12 @@ function serializeTicketForUser(ticket) {
   };
 }
 
-function serializeTicketForStaff(ticket) {
+// `options.customer` (Phase 3): the owner's tier for agents —
+// { tier, tierLabel, prioritySupport }. Guarded so `.map(serializeTicketForStaff)`
+// (which passes an index) keeps working.
+function serializeTicketForStaff(ticket, options) {
   if (!ticket) return null;
+  const customer = options && typeof options === "object" && "customer" in options ? options.customer : undefined;
 
   // `assignedTo` may be a raw id or a populated document depending on the query.
   const assignee =
@@ -111,6 +115,8 @@ function serializeTicketForStaff(ticket) {
     categoryLabel: categoryLabel(ticket.category),
     subcategory: ticket.subcategory || "",
     priority: ticket.priority,
+    priorityReason: ticket.priorityReason || null,
+    ...(customer !== undefined ? { customer } : {}),
     status: ticket.status,
     statusLabel: TICKET_STATUS_LABELS[ticket.status] || ticket.status,
     channel: ticket.channel,

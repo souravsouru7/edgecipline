@@ -110,12 +110,29 @@ const PRIORITY_RANK = { low: 0, normal: 1, high: 2, urgent: 3 };
  * correcting it. Money categories are floored at "high" because a stuck
  * payment is genuinely time-critical.
  */
-function normalizeUserPriority(requested, category) {
-  const candidate = USER_SELECTABLE_PRIORITIES.includes(requested) ? requested : "normal";
+//
+// Priority support (Phase 3, Elite): the ticket is floored at "high" whatever
+// the client sent. Floors only ever raise; "urgent" stays staff-only.
+const PRIORITY_SUPPORT_FLOOR = "high";
+
+function normalizeUserPriority(requested, category, { prioritySupport = false } = {}) {
+  let candidate = USER_SELECTABLE_PRIORITIES.includes(requested) ? requested : "normal";
   if (MONEY_CATEGORIES.has(category) && PRIORITY_RANK[candidate] < PRIORITY_RANK.high) {
-    return "high";
+    candidate = "high";
+  }
+  if (prioritySupport && PRIORITY_RANK[candidate] < PRIORITY_RANK[PRIORITY_SUPPORT_FLOOR]) {
+    candidate = PRIORITY_SUPPORT_FLOOR;
   }
   return candidate;
+}
+
+// Why a new ticket got its priority (stored for agents / audit).
+function priorityReasonFor(requested, category, { prioritySupport = false } = {}) {
+  const chosen = USER_SELECTABLE_PRIORITIES.includes(requested) ? requested : null;
+  const chosenRank = chosen ? PRIORITY_RANK[chosen] : PRIORITY_RANK.normal;
+  if (prioritySupport && chosenRank < PRIORITY_RANK[PRIORITY_SUPPORT_FLOOR]) return "priority_support";
+  if (MONEY_CATEGORIES.has(category) && chosenRank < PRIORITY_RANK.high) return "billing_category";
+  return chosen ? "user_selected" : "default";
 }
 
 // ─── Channel ─────────────────────────────────────────────────────────────────
@@ -269,7 +286,9 @@ module.exports = {
   TICKET_PRIORITIES,
   USER_SELECTABLE_PRIORITIES,
   PRIORITY_RANK,
+  PRIORITY_SUPPORT_FLOOR,
   normalizeUserPriority,
+  priorityReasonFor,
   TICKET_CHANNELS,
   MESSAGE_TYPES,
   MESSAGE_VISIBILITY,

@@ -266,8 +266,21 @@ function getPlanSource(user) {
   return "free";
 }
 
+function isoOrNull(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 function describePlan(user) {
   return {
+    // Per-provider expiry dates as stored (null when absent or invalid), so a
+    // store subscriber's renewal date is visible next to the web one.
+    expiries: {
+      web: isoOrNull(user?.subscriptionExpiry),
+      googlePlay: isoOrNull(user?.playEntitlementExpiry),
+      appStore: isoOrNull(user?.appStoreEntitlementExpiry),
+    },
     plan:    user?.subscriptionPlan   || "free",
     status:  user?.subscriptionStatus || "inactive",
     premium: isPremium(user),
