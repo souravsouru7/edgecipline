@@ -89,15 +89,10 @@ async function getQuota({ user, market, session } = {}) {
 // allowance. Pass the surrounding `session` on batch paths so the count is
 // read inside the same transaction as the insert.
 //
-// Known race (documented, not fixed here): two requests from the same free
-// account that both read `used = 1` before either inserts will both pass,
-// leaving the user at 3 trades. A transaction does not close it — MongoDB's
-// snapshot isolation lets both inserts commit — and the only real fix is an
-// atomic per-market counter with a filtered $inc, as coachQuotaService does.
-// That would be a second source of truth beside the lifetime count this gate
-// is built on, so it is deliberately left for a dedicated change. The
-// exposure is one extra free trade for a user racing their own double-tap;
-// the funnel stamp below is idempotent either way.
+// This is the fast pre-check (it runs before any OCR claim or insert). On its
+// own it is count-then-insert: two concurrent requests that both read
+// `used = 1` both pass. The authoritative, atomic enforcement is
+// enforceFreeTradeSlots, which runs right after the insert.
 async function assertCanCreateTrades({ user, market, count = 1, session } = {}) {
   const resolved = normaliseMarket(market);
   if (!user?._id) {
@@ -143,6 +138,106 @@ async function assertCanCreateTrades({ user, market, count = 1, session } = {}) 
   return { premium: false, limit: FREE_TRADE_LIMIT, used, remaining };
 }
 
+function limitReachedError({ market, used, requested }) {
+  const remaining = Math.max(0, FREE_TRADE_LIMIT - used);
+  return new ApiError(
+    402,
+    remaining === 0
+      ? `You've used your ${FREE_TRADE_LIMIT} free ${market === INDIAN ? "Indian market" : "Forex"} trades. Upgrade to keep logging.`
+      : `Only ${remaining} free ${market === INDIAN ? "Indian market" : "Forex"} trade${remaining === 1 ? "" : "s"} left — this import needs ${requested}. Upgrade to add them all.`,
+    "TRADE_LIMIT_REACHED",
+    {
+      quota: { market, premium: false, limit: FREE_TRADE_LIMIT, used, remaining, exhausted: remaining === 0 },
+      requested,
+    }
+  );
+}
+
+// Claims one slot for a trade, arbitrated by FreeTradeSlot's unique index.
+// Returns true when this trade holds the slot.
+async function claimSlot({ FreeTradeSlot, userId, market, slot, tradeId }) {
+  try {
+    await FreeTradeSlot.create({ user: userId, market, slot, tradeId });
+    return true;
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+  }
+  const holder = await FreeTradeSlot.findOne({ user: userId, market, slot }).lean();
+  if (!holder) return false;
+  // Same trade (idempotent replay / duplicate-trade path): already ours.
+  if (String(holder.tradeId) === String(tradeId)) return true;
+  // The holding trade was hard-deleted, so its slot is free again. Take it
+  // over atomically: if two requests race here, only one update matches.
+  const holderExists = await modelFor(market).exists({ _id: holder.tradeId });
+  if (holderExists) return false;
+  const taken = await FreeTradeSlot.findOneAndUpdate(
+    { _id: holder._id, tradeId: holder.tradeId },
+    { $set: { tradeId } },
+    { returnDocument: "after" }
+  ).lean();
+  return Boolean(taken);
+}
+
+/**
+ * Atomic free-tier enforcement, run right AFTER trades were inserted (Task 11).
+ *
+ * Each trade claims the slot equal to its rank among the user's lifetime
+ * trades in that market (same counting rule as the pre-check). The unique
+ * {user, market, slot} index decides any race: two saves that both slipped
+ * past the pre-check cannot both hold slot 2. A trade ranked beyond the limit,
+ * or one that lost its slot, is over the limit.
+ *
+ * Returns { ok: true } or { ok: false, error } — the caller must then call
+ * rollbackFreeTradeInsert for every trade of the request (all-or-nothing) and
+ * throw `error` (the usual 402 TRADE_LIMIT_REACHED).
+ *
+ * Works with or without a replica set: no transaction is required, the unique
+ * index alone is the arbiter. Premium users are never touched.
+ */
+async function enforceFreeTradeSlots({ user, market, trades = [] } = {}) {
+  const resolved = normaliseMarket(market);
+  if (!LIMIT_ENFORCED || isPremium(user) || !trades.length) return { ok: true };
+  const FreeTradeSlot = require("../models/FreeTradeSlot");
+  const Model = modelFor(resolved);
+
+  const ordered = [...trades].filter((t) => t?._id).sort((a, b) => String(a._id).localeCompare(String(b._id)));
+  let failed = false;
+  for (const trade of ordered) {
+    const rank = await Model.countDocuments({ ...lifetimeQuery(user._id, resolved), _id: { $lte: trade._id } });
+    if (rank > FREE_TRADE_LIMIT) { failed = true; break; }
+    const held = await claimSlot({ FreeTradeSlot, userId: user._id, market: resolved, slot: rank, tradeId: trade._id });
+    if (!held) { failed = true; break; }
+  }
+  if (!failed) return { ok: true };
+
+  const usedAfterRollback = Math.max(0, (await countLifetimeTrades({ userId: user._id, market: resolved })) - trades.length);
+  logger.warn("FREE_TRADE_SLOT_RACE_REJECTED", {
+    userId: String(user._id),
+    market: resolved,
+    requested: trades.length,
+  });
+  return { ok: false, error: limitReachedError({ market: resolved, used: usedAfterRollback, requested: trades.length }) };
+}
+
+// Undo an insert that enforceFreeTradeSlots rejected: the trades were never
+// accepted, so they are removed outright (with any slot they claimed).
+async function rollbackFreeTradeInsert({ user, market, tradeIds = [] } = {}) {
+  if (!tradeIds.length) return;
+  const resolved = normaliseMarket(market);
+  const FreeTradeSlot = require("../models/FreeTradeSlot");
+  await modelFor(resolved).deleteMany({ _id: { $in: tradeIds }, user: user._id });
+  await FreeTradeSlot.deleteMany({ user: user._id, market: resolved, tradeId: { $in: tradeIds } });
+  const { invalidateTradeCachesBounded } = require("../utils/postCommit");
+  const { TRADE_CACHE_EVENTS } = require("../utils/cacheUtils");
+  await invalidateTradeCachesBounded({
+    userId: user._id,
+    event: TRADE_CACHE_EVENTS.BULK_DELETE,
+    market: resolved === INDIAN ? "Indian_Market" : "Forex",
+    count: tradeIds.length,
+    source: "free_slot_rollback",
+  }).catch(() => {});
+}
+
 module.exports = {
   FREE_TRADE_LIMIT,
   LIMIT_ENFORCED,
@@ -150,6 +245,8 @@ module.exports = {
   INDIAN,
   assertCanCreateTrades,
   countLifetimeTrades,
+  enforceFreeTradeSlots,
+  rollbackFreeTradeInsert,
   getQuota,
   // Exported for testing
   normaliseMarket,

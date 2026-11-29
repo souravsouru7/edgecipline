@@ -384,6 +384,18 @@ exports.createTrade = asyncHandler(async (req, res) => {
     if (ocrJobId) await releaseOcrJobClaim(req.user._id, ocrJobId);
     throw err;
   }
+  // Atomic free-tier enforcement: a save that raced past the pre-check is
+  // undone before the OCR job is confirmed against it.
+  const slotOutcome = await tradeQuotaService.enforceFreeTradeSlots({
+    user: req.user,
+    market: tradeQuotaService.INDIAN,
+    trades: [trade],
+  });
+  if (!slotOutcome.ok) {
+    await tradeQuotaService.rollbackFreeTradeInsert({ user: req.user, market: tradeQuotaService.INDIAN, tradeIds: [trade._id] });
+    if (ocrJobId) await releaseOcrJobClaim(req.user._id, ocrJobId);
+    throw slotOutcome.error;
+  }
 
   if (ocrJobId) {
     await markOcrJobConfirmed(req.user._id, ocrJobId, {
@@ -520,6 +532,22 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     throw wrapBatchInsertError(err, docs.length);
   } finally {
     await session.endSession();
+  }
+
+  // Atomic free-tier enforcement, all-or-nothing like the pre-check.
+  const batchSlotOutcome = await tradeQuotaService.enforceFreeTradeSlots({
+    user: req.user,
+    market: tradeQuotaService.INDIAN,
+    trades: createdTrades,
+  });
+  if (!batchSlotOutcome.ok) {
+    await tradeQuotaService.rollbackFreeTradeInsert({
+      user: req.user,
+      market: tradeQuotaService.INDIAN,
+      tradeIds: createdTrades.map((t) => t._id),
+    });
+    if (ocrJobId) await releaseOcrJobClaim(req.user._id, ocrJobId);
+    throw batchSlotOutcome.error;
   }
 
   await invalidateTradeCachesBounded({

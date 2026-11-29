@@ -35,6 +35,7 @@ describe("account deletion storage cleanup", () => {
       "DeviceToken",
       "EntitlementAdjustment",
       "UserAsset",
+      "FreeTradeSlot",
       "ExtractionLog",
       "Feedback",
       "IdempotencyRecord",

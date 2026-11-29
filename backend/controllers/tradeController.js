@@ -21,6 +21,21 @@ exports.getTradeQuota = asyncHandler(async (req, res) => {
   success(res, { quota });
 });
 
+async function enforceOrRollback(user, market, trades, ocrJobId = null) {
+  const outcome = await tradeQuotaService.enforceFreeTradeSlots({ user, market, trades });
+  if (outcome.ok) return;
+  await tradeQuotaService.rollbackFreeTradeInsert({
+    user,
+    market,
+    tradeIds: trades.map((t) => t._id),
+  });
+  if (ocrJobId) {
+    const { releaseOcrJobClaim } = require("../services/ocrJob.service");
+    await releaseOcrJobClaim(user._id, ocrJobId);
+  }
+  throw outcome.error;
+}
+
 exports.createTrade = asyncHandler(async (req, res) => {
   // Gate before the service does any work — an OCR job gets claimed and a
   // trade document built in there, so failing later would burn the job.
@@ -32,6 +47,8 @@ exports.createTrade = asyncHandler(async (req, res) => {
   const trade = await tradeService.createTrade(req.user._id, req.body, {
     accountCreatedAt: req.user.createdAt,
   });
+  // Atomic enforcement: a save that raced past the pre-check is undone.
+  await enforceOrRollback(req.user, tradeQuotaService.FOREX, trade ? [trade] : [], req.body?.ocrJobId);
   // Re-count after the insert so the client can render "1 free trade left"
   // from this response alone, and stamp T0 if that was the last slot.
   const funnel = await recordFunnelBounded({
@@ -56,6 +73,14 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
   const result = await tradeService.createTradesBatch(req.user._id, req.body, {
     accountCreatedAt: req.user.createdAt,
   });
+  // All-or-nothing, like the pre-check: if any trade is over the limit the
+  // whole batch is removed.
+  await enforceOrRollback(
+    req.user,
+    tradeQuotaService.FOREX,
+    result?.trades || [],
+    req.body?.ocrJobId || (Array.isArray(req.body?.trades) ? req.body.trades.find((t) => t?.ocrJobId)?.ocrJobId : null)
+  );
   const funnel = await recordFunnelBounded({
     user: req.user,
     market: tradeQuotaService.FOREX,

@@ -1,3 +1,11 @@
+// Atomic slot claims (Task 11) are exercised against a real MongoDB in
+// __tests__/integration/freeTradeSlots.test.js; here the write is stubbed.
+jest.mock("../../models/FreeTradeSlot", () => ({
+  create: jest.fn().mockResolvedValue({}),
+  findOne: jest.fn(() => ({ lean: () => Promise.resolve(null) })),
+  findOneAndUpdate: jest.fn(() => ({ lean: () => Promise.resolve(null) })),
+  deleteMany: jest.fn().mockResolvedValue({}),
+}));
 jest.mock("../../models/IndianTrade", () => ({
   // The free-trade gate counts existing entries before every create, and the
   // post-insert quota snapshot re-counts inside the batch transaction, so the

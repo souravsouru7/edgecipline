@@ -100,6 +100,8 @@ const USER_OWNED_COLLECTIONS = [
   // image sweep: the user's own unreferenced images still pass as legacy,
   // while other accounts' records keep protecting their files.
   ["user",   require("../models/UserAsset")],
+  // Free-tier trade slot claims (tradeQuotaService.enforceFreeTradeSlots).
+  ["user",   require("../models/FreeTradeSlot")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],
   // Write-dedupe keys. They hold a copy of the response body — which for a
