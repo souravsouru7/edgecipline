@@ -155,3 +155,38 @@ test('a client-supplied tier is ignored', async () => {
   expect(status.tier).toBe('free');
   expect(paywall.currentTier).toBe('free');
 });
+
+describe('expiry dates per provider', () => {
+  const sameInstant = (a, b) => expect(new Date(a).getTime()).toBe(new Date(b).getTime());
+
+  test.each([
+    ['Razorpay', 'starterRazorpay', 'subscriptionExpiry', 'razorpay'],
+    ['Google Play', 'proPlay', 'playEntitlementExpiry', 'google_play'],
+    ['Apple App Store', 'eliteAppStore', 'appStoreEntitlementExpiry', 'app_store'],
+  ])('%s: every endpoint reports the stored expiry', async (_label, key, field, provider) => {
+    const user = await makeUser(FIXTURES[key]);
+    const stored = user[field];
+    const me = await call(auth.getMe, { user });
+    const status = await call(trial.getStatus, { user });
+    const playSummary = await call(play.getGooglePlaySubscription, { user });
+    const appleSummary = await call(apple.getAppStoreSubscription, { user });
+
+    expect(me.subscription.provider).toBe(provider);
+    sameInstant(me.subscription.expiresAt, stored);
+    sameInstant(status.subscription.expiresAt, stored);
+    sameInstant(playSummary.expiresAt, stored);
+    sameInstant(appleSummary.expiresAt, stored);
+    // The Razorpay-only (prepaid) field stays the raw web ledger.
+    if (provider === 'razorpay') sameInstant(status.subscription.prepaidExpiresAt, stored);
+    else expect(status.subscription.prepaidExpiresAt).toBeNull();
+  });
+
+  test('lapsed subscriptions report no effective expiry and Free', async () => {
+    for (const key of ['expiredRazorpay', 'refunded']) {
+      const user = await makeUser(FIXTURES[key]);
+      const status = await call(trial.getStatus, { user });
+      expect(status.tier).toBe('free');
+      expect(status.subscription.expiresAt).toBeNull();
+    }
+  });
+});
