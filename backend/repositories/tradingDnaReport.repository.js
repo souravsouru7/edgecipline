@@ -17,6 +17,7 @@ async function upsertReport({
   aiModel,
   promptVersion,
   dataVersion = "",
+  tierLevel = null,
 }) {
   const start = dayKey(windowStart);
   const end = dayKey(windowEnd);
@@ -30,7 +31,7 @@ async function upsertReport({
         windowStart: start,
         windowEnd: end,
       },
-      $set: { bundle, ai, aiModel, promptVersion, dataVersion },
+      $set: { bundle, ai, aiModel, promptVersion, dataVersion, tierLevel },
     },
     { returnDocument: "after", upsert: true }
   );

@@ -93,6 +93,7 @@ exports.enqueueGenerate = asyncHandler(async (req, res) => {
   const force = req.query.force === "true" || req.body?.force === true;
   const enqueued = await tradingDnaService.enqueueGeneration({
     userId: req.user._id,
+    user: req.user,
     marketType,
     periodType,
     force,
@@ -100,6 +101,13 @@ exports.enqueueGenerate = asyncHandler(async (req, res) => {
   });
   // 202 — request accepted; processing happens asynchronously on the worker.
   res.status(202).json(enqueued);
+});
+
+// Elite: latest 30d / 90d / 365d reports side by side (403 TIER_REQUIRED
+// below Elite).
+exports.comparePeriods = asyncHandler(async (req, res) => {
+  const result = await tradingDnaService.comparePeriods({ user: req.user, marketType: resolveMarket(req) });
+  res.json(result);
 });
 
 exports.getJobStatus = asyncHandler(async (req, res) => {
@@ -121,6 +129,7 @@ exports.generate = asyncHandler(async (req, res) => {
   const force = req.query.force === "true" || req.body?.force === true;
   const report = await tradingDnaService.generateNowOnce({
     userId: req.user._id,
+    user: req.user,
     marketType,
     periodType,
     force,

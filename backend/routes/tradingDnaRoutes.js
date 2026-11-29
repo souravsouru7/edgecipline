@@ -7,6 +7,7 @@ const {
   createShareToken,
   enqueueGenerate,
   generate,
+  comparePeriods,
   getJobStatus,
   getLatest,
   getReportById,
@@ -55,6 +56,8 @@ router.get("/share/:token", shareReadLimiter, getSharedReport);
 
 router.get("/", protect, getLatest);
 router.get("/list", protect, listReports);
+// Elite: latest 30d/90d/365d side by side (403 TIER_REQUIRED below Elite).
+router.get("/compare", protect, comparePeriods);
 // Likewise, /jobs/:jobId must beat /:id. `jobs` is reserved.
 router.get("/jobs/:jobId", protect, jobStatusLimiter, getJobStatus);
 router.get("/:id", protect, getReportById);
