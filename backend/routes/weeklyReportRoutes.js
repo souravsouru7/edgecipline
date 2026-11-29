@@ -9,6 +9,8 @@ const {
   getWeeklyReport,
   generateNowOnce,
 } = require("../controllers/weeklyReportController");
+const { getExecutionReport } = require("../controllers/executionReportController");
+const cacheMiddleware = require("../middleware/cacheMiddleware");
 
 // Redis-backed so the budget is shared across all API processes/replicas.
 // The previous express-rate-limit instance used the in-memory default store
@@ -19,6 +21,15 @@ const generateLimiter = createRedisRateLimiter({
   maxRequests: 5,
   message: "Too many generate attempts. Please slow down.",
 });
+
+// Execution report (Phase 3): deterministic, tier-shaped. The cache key holds
+// user, trade-data version, tier, path and query (market, period).
+router.get(
+  "/execution",
+  protect,
+  cacheMiddleware({ namespace: "reports", scope: "execution", ttlSeconds: 120 }),
+  getExecutionReport
+);
 
 router.get("/weekly", protect, listWeeklyReports);
 router.get("/weekly/:id", protect, validateObjectId("id"), getWeeklyReport);
