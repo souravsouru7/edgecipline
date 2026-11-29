@@ -34,6 +34,8 @@ jobs:
         run: node scripts/check-android-only-plugins.js
       - name: Payment isolation check
         run: node scripts/check-payment-isolation.js
+      - name: Payment isolation check self-test
+        run: node --test scripts/check-payment-isolation.test.mjs
       - name: Lint
         run: npm run lint --if-present
         working-directory: backend
