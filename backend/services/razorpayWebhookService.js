@@ -438,6 +438,7 @@ module.exports = {
   SUPPORTED_EVENTS,
   processRazorpayWebhook,
   processSupportedEvent,
+  resolveRefund,
   resolveWebhookEventId,
   reprocessStoredWebhookEvent,
   verifyWebhookSignature,
