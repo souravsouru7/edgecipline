@@ -28,6 +28,7 @@ const FEATURE_PERKS = Object.freeze({
   executionReport: { basic: "Execution quality report", advanced: "Execution by setup and session", detailed: "Trade-by-trade execution report" },
   monthlyReview: { true: "Monthly review" },
   prioritySupport: { true: "Priority support" },
+  pnlWithoutMistakes: { true: "P&L without mistakes" },
 });
 
 function perksFor(tier) {
@@ -81,6 +82,7 @@ const TIER_CARD_COPY = Object.freeze({
     valueLine: () => "Saves one revenge trade a month = paid for",
     everythingIn: TIERS.STARTER,
     features: () => [
+      "P&L without mistakes — what you'd make without revenge, FOMO and broken rules",
       "Full psychology cost (every emotion and mistake) + all pattern modules",
       `Full Trading DNA and weekly report (refresh every ${cooldownHoursFor("full")}h)`,
       "Personalised Morning Mentor, reflection score breakdown",

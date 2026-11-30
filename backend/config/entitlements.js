@@ -26,6 +26,8 @@ const FEATURE_LEVELS = Object.freeze({
   executionReport: ["basic", "advanced", "detailed"],
   monthlyReview: [false, true],
   prioritySupport: [false, true],
+  // Pro hero feature: "Without revenge trades you'd be +X, not -Y".
+  pnlWithoutMistakes: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -39,6 +41,7 @@ const STARTER_FEATURES = Object.freeze({
   executionReport: "basic",
   monthlyReview: false,
   prioritySupport: false,
+  pnlWithoutMistakes: false,
 });
 
 function buildMatrix() {
@@ -85,6 +88,7 @@ function buildMatrix() {
         executionReport: "advanced",
         monthlyReview: false,
         prioritySupport: false,
+        pnlWithoutMistakes: true,
       }),
     }),
     elite: Object.freeze({
@@ -104,6 +108,7 @@ function buildMatrix() {
         executionReport: "detailed",
         monthlyReview: true,
         prioritySupport: true,
+        pnlWithoutMistakes: true,
       }),
     }),
   });

@@ -9,7 +9,7 @@
 // the app already renders for "not enough data" — plus a `tierLimits` block
 // saying what the next tier adds. No client ever meets a missing key.
 
-const { featureLevel, requiredTierFor } = require("../services/entitlementService");
+const { featureLevel, hasFeatureLevel, requiredTierFor } = require("../services/entitlementService");
 
 const EMPTY_DNA = Object.freeze({
   mostExpensiveEmotion: null,
@@ -35,8 +35,30 @@ function limitsBlock(feature, level, nextLevel, hidden) {
   };
 }
 
-function shapePsychologyCost(psychologyCost, level) {
+// "P&L without mistakes" for a tier that doesn't have it: what to show
+// behind the blur and nothing else. No money figure leaves the server, so the
+// blur cannot be undone in the browser.
+function lockedWithoutMistakes(withoutMistakes) {
+  const hasData = Boolean(withoutMistakes && !withoutMistakes.insufficient && withoutMistakes.headline);
+  return {
+    locked: true,
+    upgradeTier: requiredTierFor("pnlWithoutMistakes", true),
+    hasData,
+    cause: hasData ? withoutMistakes.headline.cause : null,
+  };
+}
+
+// `withoutMistakesAllowed` comes from the pnlWithoutMistakes entitlement
+// (shapePsychologyCostFor); when omitted it follows the level, which matches
+// the matrix (basic = Free/Starter = not included).
+function shapePsychologyCost(psychologyCost, level, withoutMistakesAllowed = level !== "basic") {
   if (!psychologyCost || typeof psychologyCost !== "object") return psychologyCost;
+  const shaped = shapePsychologyCostLevel(psychologyCost, level);
+  if (withoutMistakesAllowed || !("withoutMistakes" in psychologyCost)) return shaped;
+  return { ...shaped, withoutMistakes: lockedWithoutMistakes(psychologyCost.withoutMistakes) };
+}
+
+function shapePsychologyCostLevel(psychologyCost, level) {
   if (level === "deep") return psychologyCost;
   if (level === "full") {
     const { drilldown, ...rest } = psychologyCost;
@@ -65,7 +87,11 @@ function shapePatterns(patterns, level) {
 }
 
 function shapePsychologyCostFor(user, psychologyCost) {
-  return shapePsychologyCost(psychologyCost, featureLevel(user, "psychologyCost"));
+  return shapePsychologyCost(
+    psychologyCost,
+    featureLevel(user, "psychologyCost"),
+    hasFeatureLevel(user, "pnlWithoutMistakes", true)
+  );
 }
 
 function shapePatternsFor(user, patterns) {

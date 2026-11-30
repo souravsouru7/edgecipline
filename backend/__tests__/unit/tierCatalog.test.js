@@ -52,6 +52,11 @@ describe('strategy copy on plan cards', () => {
     expect(c.pro.features).toContain('Full Trading DNA and weekly report (refresh every 24h)');
   });
 
+  test('Pro leads with P&L without mistakes (built, job 9); Starter does not have it', () => {
+    expect(c.pro.features[0]).toBe("P&L without mistakes — what you'd make without revenge, FOMO and broken rules");
+    expect(JSON.stringify(c.starter.features)).not.toContain('without mistakes');
+  });
+
   test('mission count is the real number of missions (21)', () => {
     expect(missionCountFor('pro')).toBe(MISSION_TEMPLATES.length);
     expect(MISSION_TEMPLATES.length).toBe(21);
@@ -64,7 +69,7 @@ describe('strategy copy on plan cards', () => {
 
   test('no unbuilt (NEW) feature is advertised', () => {
     const text = JSON.stringify(Object.values(c).map((card) => [card.promise, card.valueLine, card.features]));
-    for (const unbuilt of ['Report Card', 'without mistakes', 'Tilt Guard', 'Loss Debrief', 'Pre-market', 'PDF', 'Discipline Programme', 'Coach Letter', 'Mentor Share']) {
+    for (const unbuilt of ['Report Card', 'Tilt Guard', 'Loss Debrief', 'Pre-market', 'PDF', 'Discipline Programme', 'Coach Letter', 'Mentor Share']) {
       expect(text).not.toContain(unbuilt);
     }
   });

@@ -11,6 +11,7 @@ import { Placeholder, SegmentedControl } from "@/features/shared/components/ui";
 import { MARKETS } from "@/context/MarketContext";
 import CalendarPnL from "@/features/analytics/components/CalendarPnL";
 import PatternInsightsCard from "@/features/analytics/components/PatternInsightsCard";
+import WithoutMistakesCard from "@/features/analytics/components/WithoutMistakesCard";
 import LazyRecharts from "@/features/shared/components/charts/LazyRecharts";
 
 const theme = {
@@ -1237,6 +1238,15 @@ export default function IndianAnalyticsPage() {
                 </div>
               )}
             </div>
+
+            {/* P&L WITHOUT MISTAKES (Pro) — same card as Forex, in ₹ */}
+            {hasAnyTrades && data.snapshot?.psychologyCost?.withoutMistakes && (
+              <WithoutMistakesCard
+                data={data.snapshot.psychologyCost.withoutMistakes}
+                currency={currency}
+                style={{ marginBottom: 24 }}
+              />
+            )}
 
             {/* BEHAVIORAL PATTERNS */}
             {hasEnoughTrades && data.ai?.psychologicalPatterns && (
