@@ -9,6 +9,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
@@ -146,6 +147,9 @@ export default function PricingPage() {
       <main className="pr-main">
         <h1 className="pr-title">Choose your plan</h1>
         <p className="pr-sub">Your emotions are costing you money. Pick the plan that helps you stop it.</p>
+        <p className="pr-current">
+          Not sure? <Link href="/leak-scan" style={{ fontWeight: 700, color: "var(--ec-accent-text)" }}>Run a free Leak Scan</Link> — see what emotions cost you last month.
+        </p>
 
         {tasteBanner ? (
           <div className="pr-taste" role="status">

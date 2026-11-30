@@ -214,7 +214,7 @@ function throwIfMarketMismatch(parsed, marketType) {
 
 async function extractTradeWithGeminiVision(imageUrl, options = {}) {
   const geminiKey = appConfig.ai.geminiApiKey;
-  if (!geminiKey || !imageUrl) return null;
+  if (!geminiKey || (!imageUrl && !options.imageBuffer)) return null;
 
   const marketType = options.marketType || "Forex";
   const isIndian = marketType === "Indian_Market";
@@ -255,7 +255,8 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
     // Behind the shared circuit: during an outage this throws immediately,
     // the catch below returns null, and the caller falls back to OCR text.
     const result = await guardedCall({
-      feature: "trade_vision",
+      // Leak Scan reuses this extraction but logs its own AI cost line.
+      feature: options.aiFeature || "trade_vision",
       userId: options.userId,
       model: visionModel,
       operationId: options.operationId,

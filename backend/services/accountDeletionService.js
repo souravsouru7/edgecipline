@@ -107,6 +107,7 @@ const USER_OWNED_COLLECTIONS = [
   // Phase 3: Elite monthly reviews, and Elite custom-mission templates
   // (private templates owned by the user; system templates have no owner).
   ["user",   require("../models/MonthlyReview")],
+  ["user",   require("../models/LeakScan")],
   ["ownerUser", require("../models/MissionTemplate")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],

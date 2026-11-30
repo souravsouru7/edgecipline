@@ -30,6 +30,7 @@ const FEATURE_PERKS = Object.freeze({
   prioritySupport: { true: "Priority support" },
   pnlWithoutMistakes: { true: "P&L without mistakes" },
   monthlyReportCard: { true: "Monthly Report Card" },
+  leakScanDetails: { true: "Full Leak Scan breakdown" },
 });
 
 function perksFor(tier) {

@@ -76,7 +76,7 @@ describe('entitlement matrix (approved spec)', () => {
   test('matrix rows match the approved table', () => {
     expect(m.starter.features).toEqual(expect.objectContaining({ psychologyCost: 'basic', tradingDna: 'basic', patterns: 'basic', weeklyReport: 'basic', missions: 'basic', monthlyReview: false, prioritySupport: false }));
     expect(m.pro.features).toEqual(expect.objectContaining({ psychologyCost: 'full', tradingDna: 'full', patterns: 'advanced', weeklyReport: 'full', reflections: 'full', morningMentor: 'personalised', missions: 'advanced', executionReport: 'advanced', monthlyReview: false }));
-    expect(m.elite.features).toEqual({ psychologyCost: 'deep', tradingDna: 'multi_period', patterns: 'advanced', weeklyReport: 'deep', reflections: 'advanced', morningMentor: 'advanced', missions: 'custom', executionReport: 'detailed', monthlyReview: true, prioritySupport: true, pnlWithoutMistakes: true, monthlyReportCard: true });
+    expect(m.elite.features).toEqual({ psychologyCost: 'deep', tradingDna: 'multi_period', patterns: 'advanced', weeklyReport: 'deep', reflections: 'advanced', morningMentor: 'advanced', missions: 'custom', executionReport: 'detailed', monthlyReview: true, prioritySupport: true, pnlWithoutMistakes: true, monthlyReportCard: true, leakScanDetails: true });
   });
 });
 

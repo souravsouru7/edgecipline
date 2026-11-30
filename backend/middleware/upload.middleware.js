@@ -472,6 +472,56 @@ function createMultiUploadMiddleware({
   };
 }
 
+// Free AI Leak Scan: screenshots are read in memory and never stored, so
+// this uploader keeps buffers (no Cloudinary) and checks every file decodes.
+function createMemoryImagesMiddleware({ fieldName, maxCount, fileSizeBytes }) {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: (fileSizeBytes || appConfig.upload.maxFileSizeBytes) + 1,
+      files: maxCount,
+      fields: 20,
+      parts: maxCount + 20,
+    },
+    fileFilter: (_req, file, cb) => {
+      if (!isAllowedImage(file)) {
+        if (isHeicImage(file)) {
+          const error = new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname);
+          error.message = "HEIC/HEIF images are not supported. Please upload a JPEG, PNG, or WEBP screenshot.";
+          return cb(error);
+        }
+        return cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname));
+      }
+      return cb(null, true);
+    },
+  });
+
+  return (req, res, next) => {
+    upload.array(fieldName, maxCount)(req, res, async (error) => {
+      const reject = (err) => {
+        logger.warn("Memory image upload rejected", { path: req.originalUrl, error: err.message, code: err.code || err.uploadCode });
+        return res.status(400).json({ status: "error", message: formatUploadError(err) });
+      };
+      if (error) {
+        if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_COUNT") {
+          return res.status(400).json({ status: "error", message: `You can add up to ${maxCount} screenshots.` });
+        }
+        return reject(error);
+      }
+      if (!req.files?.length) {
+        return res.status(400).json({ status: "error", message: "At least one image file is required." });
+      }
+      try {
+        for (const f of req.files) await assertDecodableImage(f.buffer);
+      } catch (err) {
+        return reject(err);
+      }
+      req.memoryImages = req.files.map((f) => ({ buffer: f.buffer, mimeType: f.mimetype, originalName: sanitizeFilename(f.originalname) }));
+      return next();
+    });
+  };
+}
+
 const uploadTradeImage = createUploadMiddleware({
   fieldName: "image",
   folderName: "trades",
@@ -522,6 +572,7 @@ const uploadSupportAttachments = createMultiUploadMiddleware({
 });
 
 module.exports = {
+  createMemoryImagesMiddleware,
   createUploadMiddleware,
   createMultiUploadMiddleware,
   uploadFeedbackScreenshot,

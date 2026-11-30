@@ -1252,6 +1252,9 @@ export default function IndianAnalyticsPage() {
                 Monthly Report Card — share your month →
               </Link>
             )}
+            <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 24, marginLeft: hasAnyTrades ? 12 : 0 }}>
+              Free Leak Scan — upload last month&apos;s P&amp;L →
+            </Link>
 
             {/* BEHAVIORAL PATTERNS */}
             {hasEnoughTrades && data.ai?.psychologicalPatterns && (

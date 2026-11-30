@@ -448,6 +448,8 @@ app.use("/api/checklists", require("./routes/checklistRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/analytics", require("./routes/analyticsRoutes"));
 app.use("/api/upload", require("./routes/uploadRoutes"));
+// Free AI Leak Scan (build-plan job 13).
+app.use("/api/leak-scan", require("./routes/leakScanRoutes"));
 app.use("/api/reports", require("./routes/weeklyReportRoutes"));
 app.use("/api/trading-dna", require("./routes/tradingDnaRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));

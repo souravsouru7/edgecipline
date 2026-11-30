@@ -30,6 +30,8 @@ const FEATURE_LEVELS = Object.freeze({
   pnlWithoutMistakes: [false, true],
   // Monthly Report Card (shareable image): Starter and up.
   monthlyReportCard: [false, true],
+  // Free AI Leak Scan: everyone sees the total; the per-leak breakdown is Pro.
+  leakScanDetails: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -45,6 +47,7 @@ const STARTER_FEATURES = Object.freeze({
   prioritySupport: false,
   pnlWithoutMistakes: false,
   monthlyReportCard: true,
+  leakScanDetails: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -100,6 +103,7 @@ function buildMatrix() {
         prioritySupport: false,
         pnlWithoutMistakes: true,
         monthlyReportCard: true,
+        leakScanDetails: true,
       }),
     }),
     elite: Object.freeze({
@@ -121,6 +125,7 @@ function buildMatrix() {
         prioritySupport: true,
         pnlWithoutMistakes: true,
         monthlyReportCard: true,
+        leakScanDetails: true,
       }),
     }),
   });
@@ -151,4 +156,27 @@ const PRO_TASTE = Object.freeze({
   days: 7,
 });
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+// Free AI Leak Scan (Strategy PDF Section 5): any signed-up user uploads last
+// month's P&L screenshots and sees what emotions cost them. Each screenshot is
+// one AI call, so a scan is capped at `maxImages` and an account gets
+// `scansPerWindow` scans every `windowDays`. The cost itself is plain maths
+// (utils/leakScan.js), from these thresholds:
+const LEAK_SCAN = Object.freeze({
+  maxImages: 10,
+  scansPerWindow: 1,
+  windowDays: 30,
+  // Fewer trades than this and the result would be noise.
+  minTrades: 5,
+  // Saved journal trades from this many days back are added (no AI).
+  journalLookbackDays: 30,
+  // Held a loser: a loss at least this many times the median loss.
+  bigLossMultiple: 2,
+  // Revenge: the next trade after a loss, same pair, this many times the
+  // usual size for that pair (needs at least `sizeMinHistory` of that pair).
+  revengeSizeMultiple: 1.5,
+  sizeMinHistory: 3,
+  // Overtrading: losing trades after this many trades in one day.
+  overtradeAfter: 5,
+});
+
+module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

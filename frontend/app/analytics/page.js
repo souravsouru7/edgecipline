@@ -1083,6 +1083,9 @@ function AnalyticsContent({ section = "overview" }) {
                       <WithoutMistakesCard data={psychologyCost.withoutMistakes} currency="$" />
                       <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 10 }}>
                         Monthly Report Card — share your month →
+                      </Link>{" "}
+                      <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
+                        Free Leak Scan — upload last month&apos;s P&amp;L →
                       </Link>
                       <InterpretationGrid items={psychologyCostInterpretation} accent={C.bear} />
                     </>

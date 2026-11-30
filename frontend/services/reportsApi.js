@@ -30,3 +30,22 @@ export const getReportCard = async ({ month, marketType = "Forex" } = {}) => {
   if (month) qs.set("month", month);
   return apiClient.get(`/reports/report-card?${qs.toString()}`);
 };
+
+// Free AI Leak Scan (build-plan job 13). Up to 10 screenshot reads run inside
+// one request, so it gets a long timeout.
+const LEAK_SCAN_TIMEOUT_MS = 180_000;
+
+export const getLeakScan = async () => apiClient.get("/leak-scan");
+
+export const runLeakScan = async ({ files, marketType }) => {
+  const { compressImages } = await import("@/utils/imageCompression");
+  const compressed = await compressImages(Array.from(files || []));
+  const formData = new FormData();
+  formData.append("marketType", marketType);
+  compressed.forEach((f) => formData.append("images", f));
+  return apiClient.post("/leak-scan", formData, {
+    timeout: LEAK_SCAN_TIMEOUT_MS,
+    skipRateLimitRetry: true,
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+};

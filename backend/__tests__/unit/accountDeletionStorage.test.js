@@ -38,6 +38,7 @@ describe("account deletion storage cleanup", () => {
       "FreeTradeSlot",
       "UsageCounter",
       "MonthlyReview",
+      "LeakScan",
       "MissionTemplate",
       "ExtractionLog",
       "Feedback",

@@ -19,6 +19,8 @@ const FEATURES = [
   "ocr_vision",
   // OpenAI text fallback for Forex OCR text (only when OPENAI_API_KEY is set).
   "trade_text_openai",
+  // Free AI Leak Scan (one vision call per screenshot, nothing saved).
+  "leak_scan",
 ];
 
 // metered:   provider usage metadata x price table
