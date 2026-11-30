@@ -55,8 +55,12 @@ describe('entitlement matrix (approved spec)', () => {
     expect(m.pro.limits.coach.monthly).toBeLessThan(m.elite.limits.coach.monthly);
   });
 
-  test('Free gets exactly the Starter feature variants', () => {
-    expect(m.free.features).toEqual(m.starter.features);
+  test('Free gets the Starter feature variants, except the Monthly Report Card', () => {
+    const { monthlyReportCard: freeCard, ...freeRest } = m.free.features;
+    const { monthlyReportCard: starterCard, ...starterRest } = m.starter.features;
+    expect(freeRest).toEqual(starterRest);
+    expect(freeCard).toBe(false);
+    expect(starterCard).toBe(true);
   });
 
   test('no feature ever gets worse as the tier goes up', () => {
@@ -72,7 +76,7 @@ describe('entitlement matrix (approved spec)', () => {
   test('matrix rows match the approved table', () => {
     expect(m.starter.features).toEqual(expect.objectContaining({ psychologyCost: 'basic', tradingDna: 'basic', patterns: 'basic', weeklyReport: 'basic', missions: 'basic', monthlyReview: false, prioritySupport: false }));
     expect(m.pro.features).toEqual(expect.objectContaining({ psychologyCost: 'full', tradingDna: 'full', patterns: 'advanced', weeklyReport: 'full', reflections: 'full', morningMentor: 'personalised', missions: 'advanced', executionReport: 'advanced', monthlyReview: false }));
-    expect(m.elite.features).toEqual({ psychologyCost: 'deep', tradingDna: 'multi_period', patterns: 'advanced', weeklyReport: 'deep', reflections: 'advanced', morningMentor: 'advanced', missions: 'custom', executionReport: 'detailed', monthlyReview: true, prioritySupport: true, pnlWithoutMistakes: true });
+    expect(m.elite.features).toEqual({ psychologyCost: 'deep', tradingDna: 'multi_period', patterns: 'advanced', weeklyReport: 'deep', reflections: 'advanced', morningMentor: 'advanced', missions: 'custom', executionReport: 'detailed', monthlyReview: true, prioritySupport: true, pnlWithoutMistakes: true, monthlyReportCard: true });
   });
 });
 

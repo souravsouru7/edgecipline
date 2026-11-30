@@ -28,6 +28,8 @@ const FEATURE_LEVELS = Object.freeze({
   prioritySupport: [false, true],
   // Pro hero feature: "Without revenge trades you'd be +X, not -Y".
   pnlWithoutMistakes: [false, true],
+  // Monthly Report Card (shareable image): Starter and up.
+  monthlyReportCard: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -42,6 +44,14 @@ const STARTER_FEATURES = Object.freeze({
   monthlyReview: false,
   prioritySupport: false,
   pnlWithoutMistakes: false,
+  monthlyReportCard: true,
+});
+
+// Free keeps the Starter variant of every feature except the ones Starter
+// is sold on (Strategy PDF Section 3).
+const FREE_FEATURES = Object.freeze({
+  ...STARTER_FEATURES,
+  monthlyReportCard: false,
 });
 
 function buildMatrix() {
@@ -59,7 +69,7 @@ function buildMatrix() {
           mode: String(ai.freeUploadCapMode || "observe"),
         }),
       }),
-      features: STARTER_FEATURES,
+      features: FREE_FEATURES,
     }),
     starter: Object.freeze({
       limits: Object.freeze({
@@ -89,6 +99,7 @@ function buildMatrix() {
         monthlyReview: false,
         prioritySupport: false,
         pnlWithoutMistakes: true,
+        monthlyReportCard: true,
       }),
     }),
     elite: Object.freeze({
@@ -109,6 +120,7 @@ function buildMatrix() {
         monthlyReview: true,
         prioritySupport: true,
         pnlWithoutMistakes: true,
+        monthlyReportCard: true,
       }),
     }),
   });

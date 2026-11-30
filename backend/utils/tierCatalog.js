@@ -29,6 +29,7 @@ const FEATURE_PERKS = Object.freeze({
   monthlyReview: { true: "Monthly review" },
   prioritySupport: { true: "Priority support" },
   pnlWithoutMistakes: { true: "P&L without mistakes" },
+  monthlyReportCard: { true: "Monthly Report Card" },
 });
 
 function perksFor(tier) {
@@ -74,6 +75,7 @@ const TIER_CARD_COPY = Object.freeze({
         "Mind Score, streaks, Today's plan, pre-trade checklist, loss-limit alerts",
         "Psychology cost: total + top 3 leaks · basic DNA, patterns, weekly report",
         `${coachLine(TIERS.STARTER)} · CSV export`,
+        "Monthly Report Card — share your month on Instagram",
       ];
     },
   },

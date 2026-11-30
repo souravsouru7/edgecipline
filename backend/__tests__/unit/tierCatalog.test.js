@@ -40,7 +40,8 @@ describe('strategy copy on plan cards', () => {
   test('limits in the text come from the entitlement matrix', () => {
     const m = ENTITLEMENT_MATRIX;
     expect(c.starter.features[0]).toBe(`Unlimited journal + screenshot auto-fill (${m.starter.limits.ocr.daily}/day, ${m.starter.limits.ocr.monthly}/month)`);
-    expect(c.starter.features.at(-1)).toBe(`AI Coach ${m.starter.limits.coach.daily}/day (${m.starter.limits.coach.monthly}/month) · CSV export`);
+    expect(c.starter.features).toContain(`AI Coach ${m.starter.limits.coach.daily}/day (${m.starter.limits.coach.monthly}/month) · CSV export`);
+    expect(c.starter.features.at(-1)).toBe('Monthly Report Card — share your month on Instagram');
     expect(c.pro.features.at(-1)).toBe(`AI Coach ${m.pro.limits.coach.daily}/day (${m.pro.limits.coach.monthly}/month) · screenshots ${m.pro.limits.ocr.daily}/day`);
     expect(c.elite.features.at(-1)).toBe(`AI Coach ${m.elite.limits.coach.daily}/day (${m.elite.limits.coach.monthly}/month) · screenshots ${m.elite.limits.ocr.daily}/day`);
   });
@@ -69,7 +70,7 @@ describe('strategy copy on plan cards', () => {
 
   test('no unbuilt (NEW) feature is advertised', () => {
     const text = JSON.stringify(Object.values(c).map((card) => [card.promise, card.valueLine, card.features]));
-    for (const unbuilt of ['Report Card', 'Tilt Guard', 'Loss Debrief', 'Pre-market', 'PDF', 'Discipline Programme', 'Coach Letter', 'Mentor Share']) {
+    for (const unbuilt of ['Tilt Guard', 'Loss Debrief', 'Pre-market', 'PDF', 'Discipline Programme', 'Coach Letter', 'Mentor Share']) {
       expect(text).not.toContain(unbuilt);
     }
   });

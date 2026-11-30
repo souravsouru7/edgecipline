@@ -23,3 +23,10 @@ export const generateWeeklyFeedbackNow = async (marketType = "Forex") => {
   );
 };
 
+
+// Monthly Report Card (Starter and up). month: YYYY-MM (default: last month).
+export const getReportCard = async ({ month, marketType = "Forex" } = {}) => {
+  const qs = new URLSearchParams({ marketType });
+  if (month) qs.set("month", month);
+  return apiClient.get(`/reports/report-card?${qs.toString()}`);
+};

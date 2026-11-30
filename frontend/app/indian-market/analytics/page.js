@@ -1244,8 +1244,13 @@ export default function IndianAnalyticsPage() {
               <WithoutMistakesCard
                 data={data.snapshot.psychologyCost.withoutMistakes}
                 currency={currency}
-                style={{ marginBottom: 24 }}
+                style={{ marginBottom: 8 }}
               />
+            )}
+            {hasAnyTrades && (
+              <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 24 }}>
+                Monthly Report Card — share your month →
+              </Link>
             )}
 
             {/* BEHAVIORAL PATTERNS */}

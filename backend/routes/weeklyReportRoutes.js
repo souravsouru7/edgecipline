@@ -10,6 +10,7 @@ const {
   generateNowOnce,
 } = require("../controllers/weeklyReportController");
 const { getExecutionReport } = require("../controllers/executionReportController");
+const { getReportCard } = require("../controllers/reportCardController");
 const { generateMonthlyReview, getMonthlyReview } = require("../controllers/monthlyReviewController");
 const cacheMiddleware = require("../middleware/cacheMiddleware");
 
@@ -30,6 +31,15 @@ router.get(
   protect,
   cacheMiddleware({ namespace: "reports", scope: "execution", ttlSeconds: 120 }),
   getExecutionReport
+);
+
+// Monthly Report Card (Starter and up): deterministic, shareable. Same cache
+// pattern as /execution (user, trade-data version, tier, path and query).
+router.get(
+  "/report-card",
+  protect,
+  cacheMiddleware({ namespace: "reports", scope: "report-card", ttlSeconds: 120 }),
+  getReportCard
 );
 
 // Elite Monthly Review (Phase 3). GET reads stored reviews / history; POST

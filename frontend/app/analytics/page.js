@@ -1081,6 +1081,9 @@ function AnalyticsContent({ section = "overview" }) {
                         </div>
                       )}
                       <WithoutMistakesCard data={psychologyCost.withoutMistakes} currency="$" />
+                      <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 10 }}>
+                        Monthly Report Card — share your month →
+                      </Link>
                       <InterpretationGrid items={psychologyCostInterpretation} accent={C.bear} />
                     </>
                   ) : (
