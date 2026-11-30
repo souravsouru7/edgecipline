@@ -70,9 +70,14 @@ describe('strategy copy on plan cards', () => {
 
   test('no unbuilt (NEW) feature is advertised', () => {
     const text = JSON.stringify(Object.values(c).map((card) => [card.promise, card.valueLine, card.features]));
-    for (const unbuilt of ['Tilt Guard', 'Loss Debrief', 'Pre-market', 'PDF', 'Discipline Programme', 'Coach Letter', 'Mentor Share']) {
+    for (const unbuilt of ['Loss Debrief', 'Pre-market', 'PDF', 'Discipline Programme', 'Coach Letter', 'Mentor Share']) {
       expect(text).not.toContain(unbuilt);
     }
+  });
+
+  test('built Step E features are advertised on the right card', () => {
+    expect(JSON.stringify(c.pro.features)).toContain('Tilt Guard');
+    expect(JSON.stringify(c.starter.features)).not.toContain('Tilt Guard');
   });
 });
 

@@ -1,12 +1,15 @@
 import apiClient from "./apiClient";
 import { IDEMPOTENCY_HEADER } from "@/utils/idempotency";
 import { publishUpgradePrompt } from "@/features/premium/upgradePromptBus";
+import { publishTiltGuard } from "@/features/premium/tiltGuardBus";
 
 // A save may come back with an upgrade prompt (revenge trade / big loss, Free
 // and Starter). Hand it to the app-wide host; the caller gets the response
 // unchanged.
 const withUpgradePrompt = (res) => {
   if (res?.upgradePrompt) publishUpgradePrompt(res.upgradePrompt);
+  // Tilt Guard (Pro and up): "2 losses in a row ... Take a break."
+  if (res?.tiltGuard) publishTiltGuard(res.tiltGuard);
   return res;
 };
 

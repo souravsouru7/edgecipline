@@ -32,6 +32,8 @@ const FEATURE_LEVELS = Object.freeze({
   monthlyReportCard: [false, true],
   // Free AI Leak Scan: everyone sees the total; the per-leak breakdown is Pro.
   leakScanDetails: [false, true],
+  // Tilt Guard: a warning right after losses in a row (Pro and up).
+  tiltGuard: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -48,6 +50,7 @@ const STARTER_FEATURES = Object.freeze({
   pnlWithoutMistakes: false,
   monthlyReportCard: true,
   leakScanDetails: false,
+  tiltGuard: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -104,6 +107,7 @@ function buildMatrix() {
         pnlWithoutMistakes: true,
         monthlyReportCard: true,
         leakScanDetails: true,
+        tiltGuard: true,
       }),
     }),
     elite: Object.freeze({
@@ -126,6 +130,7 @@ function buildMatrix() {
         pnlWithoutMistakes: true,
         monthlyReportCard: true,
         leakScanDetails: true,
+        tiltGuard: true,
       }),
     }),
   });
@@ -190,4 +195,19 @@ const FOUNDING_MEMBER = Object.freeze({
   sources: Object.freeze(["razorpay", "google_play", "app_store"]),
 });
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, FOUNDING_MEMBER, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+// Tilt Guard (build-plan job 23): after a saved trade makes `streakLosses`
+// losses in a row, show what the user's NEXT trade did the last `sampleSize`
+// times this happened (needs `minSamples`). Only for trades dated within
+// `freshHours` (an old trade typed in later never fires it), at most
+// `perDay` warnings a day per market.
+const TILT_GUARD = Object.freeze({
+  streakLosses: 2,
+  sampleSize: 5,
+  minSamples: 3,
+  freshHours: 24,
+  perDay: 3,
+  // How many recent trades are read to find past streaks.
+  lookbackTrades: 300,
+});
+
+module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, FOUNDING_MEMBER, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

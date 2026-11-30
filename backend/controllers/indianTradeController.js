@@ -15,6 +15,7 @@ const {
   invalidateTradeCachesBounded,
   recordFunnelBounded,
   runAfterResponse,
+  tiltGuardBounded,
   upgradePromptBounded,
 } = require("../utils/postCommit");
 
@@ -429,8 +430,12 @@ exports.createTrade = asyncHandler(async (req, res) => {
     user: req.user,
     market: tradeQuotaService.INDIAN,
   });
-  const upgradePrompt = await upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: trade ? [trade] : [] });
-  res.status(201).json(withQuota(trade, funnel, upgradePrompt));
+  const saved = trade ? [trade] : [];
+  const [upgradePrompt, tiltGuard] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: saved }),
+    tiltGuardBounded({ user: req.user, market: "Indian_Market", trades: saved }),
+  ]);
+  res.status(201).json(withQuota(trade, funnel, upgradePrompt, tiltGuard));
 });
 
 exports.createTradesBatch = asyncHandler(async (req, res) => {
@@ -588,12 +593,15 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     }
   });
 
-  const upgradePrompt = await upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: createdTrades || [] });
+  const [upgradePrompt, tiltGuard] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: createdTrades || [] }),
+    tiltGuardBounded({ user: req.user, market: "Indian_Market", trades: createdTrades || [] }),
+  ]);
   res.status(201).json(withQuota({
     success: true,
     count: createdTrades.length,
     trades: createdTrades,
-  }, funnel, upgradePrompt));
+  }, funnel, upgradePrompt, tiltGuard));
 });
 
 // Same maths as tradeRepository.summarizeForexTradesByUser and the client's

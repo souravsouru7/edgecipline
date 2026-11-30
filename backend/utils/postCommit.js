@@ -92,11 +92,24 @@ async function upgradePromptBounded(args, budgetMs = FUNNEL_BUDGET_MS) {
   }
 }
 
+// Tilt Guard for the trades just saved (build-plan job 23, Pro and up), under
+// the same budget: no warning rather than a slow or failed save.
+async function tiltGuardBounded(args, budgetMs = FUNNEL_BUDGET_MS) {
+  const tiltGuardService = require("../services/tiltGuardService");
+  try {
+    return await withTimeout(tiltGuardService.forSavedTrades(args), "tiltGuard", budgetMs);
+  } catch (error) {
+    logger.warn("TILT_GUARD_SKIPPED", { error: error?.message });
+    return null;
+  }
+}
+
 module.exports = {
   CACHE_INVALIDATION_BUDGET_MS,
   FUNNEL_BUDGET_MS,
   invalidateTradeCachesBounded,
   recordFunnelBounded,
+  tiltGuardBounded,
   upgradePromptBounded,
   runAfterResponse,
 };

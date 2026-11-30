@@ -31,6 +31,7 @@ const FEATURE_PERKS = Object.freeze({
   pnlWithoutMistakes: { true: "P&L without mistakes" },
   monthlyReportCard: { true: "Monthly Report Card" },
   leakScanDetails: { true: "Full Leak Scan breakdown" },
+  tiltGuard: { true: "Tilt Guard — a warning after losses in a row" },
 });
 
 function perksFor(tier) {
@@ -86,6 +87,7 @@ const TIER_CARD_COPY = Object.freeze({
     everythingIn: TIERS.STARTER,
     features: () => [
       "P&L without mistakes — what you'd make without revenge, FOMO and broken rules",
+      "Tilt Guard — after 2 losses in a row, see what your next trade usually does",
       "Full psychology cost (every emotion and mistake) + all pattern modules",
       `Full Trading DNA and weekly report (refresh every ${cooldownHoursFor("full")}h)`,
       "Personalised Morning Mentor, reflection score breakdown",

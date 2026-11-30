@@ -16,6 +16,7 @@ import EnvironmentGuard from "@/components/EnvironmentGuard";
 import PushNotificationBootstrap from "@/components/PushNotificationBootstrap";
 import MindRewardHost from "@/features/mind-progress/components/MindRewardHost";
 import UpgradePromptHost from "@/features/premium/components/UpgradePromptHost";
+import TiltGuardHost from "@/features/premium/components/TiltGuardHost";
 import PlayBillingBootstrap from "@/components/PlayBillingBootstrap";
 import AuthSessionBootstrap from "@/components/AuthSessionBootstrap";
 import SignOutOverlay from "@/components/SignOutOverlay";
@@ -101,6 +102,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
                 <PushNotificationBootstrap />
                 <MindRewardHost />
                 <UpgradePromptHost />
+                <TiltGuardHost />
                 <NativeBackButton />
                 <OfflineBanner />
                 {/* Reconciles Google Play purchases on launch/resume. Renders
@@ -127,6 +129,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
                 <PushNotificationBootstrap />
                 <MindRewardHost />
                 <UpgradePromptHost />
+                <TiltGuardHost />
                 <NativeBackButton />
                 <OfflineBanner />
                 {/* Reconciles Google Play purchases on launch/resume. Renders

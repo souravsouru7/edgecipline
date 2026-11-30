@@ -4,7 +4,7 @@ const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const { paginated, success } = require("../utils/apiResponse");
 const { withQuota } = require("../utils/tradeQuotaResponse");
-const { recordFunnelBounded, upgradePromptBounded } = require("../utils/postCommit");
+const { recordFunnelBounded, tiltGuardBounded, upgradePromptBounded } = require("../utils/postCommit");
 
 exports.getTradeQuota = asyncHandler(async (req, res) => {
   const quota = await tradeQuotaService.getQuota({
@@ -55,8 +55,12 @@ exports.createTrade = asyncHandler(async (req, res) => {
     user: req.user,
     market: tradeQuotaService.FOREX,
   });
-  const upgradePrompt = await upgradePromptBounded({ user: req.user, market: "Forex", trades: trade ? [trade] : [] });
-  success(res, withQuota(trade, funnel, upgradePrompt), { statusCode: 201, message: "Trade created" });
+  const saved = trade ? [trade] : [];
+  const [upgradePrompt, tiltGuard] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Forex", trades: saved }),
+    tiltGuardBounded({ user: req.user, market: "Forex", trades: saved }),
+  ]);
+  success(res, withQuota(trade, funnel, upgradePrompt, tiltGuard), { statusCode: 201, message: "Trade created" });
 });
 
 exports.createTradesBatch = asyncHandler(async (req, res) => {
@@ -86,8 +90,11 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     user: req.user,
     market: tradeQuotaService.FOREX,
   });
-  const upgradePrompt = await upgradePromptBounded({ user: req.user, market: "Forex", trades: result?.trades || [] });
-  success(res, withQuota(result, funnel, upgradePrompt), { statusCode: 201, message: "Trades created" });
+  const [upgradePrompt, tiltGuard] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Forex", trades: result?.trades || [] }),
+    tiltGuardBounded({ user: req.user, market: "Forex", trades: result?.trades || [] }),
+  ]);
+  success(res, withQuota(result, funnel, upgradePrompt, tiltGuard), { statusCode: 201, message: "Trades created" });
 });
 
 exports.getTrades = asyncHandler(async (req, res) => {
