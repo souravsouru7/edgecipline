@@ -758,6 +758,10 @@ async function activateRazorpaySubscriptionPayment({
 
     await txn.commit();
 
+    // After the commit, never inside it: every buyer touches the same seat
+    // counter. Never throws.
+    await require("./foundingMemberService").maybeGrantFoundingMember(userId, "razorpay");
+
     invalidateAuthCache(userId).catch(() => {});
     notifyPaymentReceived({
       user: userInTxn,

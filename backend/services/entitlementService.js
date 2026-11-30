@@ -37,6 +37,7 @@ const {
   isTrialActive,
 } = require("../utils/premium");
 const ApiError = require("../utils/ApiError");
+const { foundingMemberPayload } = require("../utils/foundingMember");
 
 const SOURCES = Object.freeze(["razorpay", "google_play", "app_store"]);
 
@@ -165,6 +166,8 @@ function entitlementPayload(user, now = Date.now()) {
     },
     // 7-day Pro taste (additive): { active, endsAt, daysLeft } or null.
     proTaste: proTastePayload(user, now),
+    // Founding Member (additive): { seat, since, lockedUntil, priceLocked } or null.
+    foundingMember: foundingMemberPayload(user, now),
   };
 }
 

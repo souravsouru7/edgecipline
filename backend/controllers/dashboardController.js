@@ -257,6 +257,7 @@ exports.getDashboardSnapshot = asyncHandler(async (req, res) => {
       tierLabel: tierInfo.tierLabel,
       entitlements: tierInfo.entitlements,
       proTaste: tierInfo.proTaste,
+      foundingMember: tierInfo.foundingMember,
       trial: getTrialState(dashboardUser),       // null for legacy users
       subscription: {
         status:    dashboardUser.subscriptionStatus,

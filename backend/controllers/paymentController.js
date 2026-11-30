@@ -96,6 +96,7 @@ async function applySandboxSubscription({ userId, expiryDate, amount, userPlan, 
 async function syncSandboxLedger(userId) {
   const { syncRazorpayEntitlement } = require("../services/entitlementLedgerService");
   await syncRazorpayEntitlement(userId, { source: "razorpay_sandbox" });
+  await require("../services/foundingMemberService").maybeGrantFoundingMember(userId, "razorpay");
 }
 
 exports.createOrder = asyncHandler(async (req, res) => {

@@ -179,4 +179,15 @@ const LEAK_SCAN = Object.freeze({
   overtradeAfter: 5,
 });
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+// Founding Member (build-plan job 14): the first `seats` paying buyers (any
+// store) get a numbered badge and today's prices locked for
+// `priceLockMonths`. Admin grants and trials are not purchases and never
+// take a seat. The web checkout honours the lock (promotionQuote.service);
+// store prices are kept by the store's own existing-subscriber price rules.
+const FOUNDING_MEMBER = Object.freeze({
+  seats: 200,
+  priceLockMonths: 6,
+  sources: Object.freeze(["razorpay", "google_play", "app_store"]),
+});
+
+module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, FOUNDING_MEMBER, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

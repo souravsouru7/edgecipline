@@ -32,6 +32,8 @@ function adminTierFields(user, now = Date.now()) {
     tierSource: source,
     provider: getBillingProvider(user),
     effectiveExpiry: getEffectiveExpiry(user),
+    // Founding Member seat number, or null.
+    foundingSeat: user?.foundingMember?.seat || null,
   };
 }
 

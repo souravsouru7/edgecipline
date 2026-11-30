@@ -8,6 +8,7 @@ const IndianTrade = require("../models/IndianTrade");
 const NotificationHistory = require("../models/NotificationHistory");
 const { listOrderablePlans } = require("../services/paymentService");
 const { entitlementPayload, getPaidTier } = require("../services/entitlementService");
+const { FOUNDING_MEMBER } = require("../config/entitlements");
 const { buildTierPlanCards, defaultCardFor } = require("../utils/tierCatalog");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
@@ -32,6 +33,17 @@ const { toObjectId } = require("../utils/objectId");
 // lifecycle, even if /status is polled every 60s. Re-emits after restart are
 // fine — downstream analytics can dedupe by (userId, event) at query time.
 const EXPIRED_EVENT_SENT = new Set();
+
+// Founding Member spots left for the Plans page; null if the count can't be
+// read (the page then simply hides the offer).
+async function foundingSeatsLeftSafe() {
+  try {
+    return await require("../services/foundingMemberService").seatsLeft();
+  } catch (error) {
+    logger.warn("FOUNDING_SEATS_READ_FAILED", { error: error?.message });
+    return null;
+  }
+}
 // Cap memory in case of long-lived processes + millions of expired users.
 const EXPIRED_EVENT_CAP = 50000;
 
@@ -75,6 +87,7 @@ exports.getStatus = asyncHandler(async (req, res) => {
     tierLabel: tierInfo.tierLabel,
     entitlements: tierInfo.entitlements,
     proTaste: tierInfo.proTaste,
+    foundingMember: tierInfo.foundingMember,
     trial,
     subscription: {
       status: user.subscriptionStatus,
@@ -258,10 +271,14 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
     tierLabel: tierInfo.tierLabel,
     entitlements: tierInfo.entitlements,
     proTaste: tierInfo.proTaste,
+    foundingMember: tierInfo.foundingMember,
     currentTier: tierInfo.tier,
     currentTierLabel: tierInfo.tierLabel,
     // Additive: the tier actually paid for (differs only during the taste).
     paidTier,
+    // Founding Member spots still open (build-plan job 14).
+    foundingSeatsLeft: await foundingSeatsLeftSafe(),
+    foundingOffer: { seats: FOUNDING_MEMBER.seats, priceLockMonths: FOUNDING_MEMBER.priceLockMonths },
     metrics: {
       disciplineScore,
       tradesLogged,

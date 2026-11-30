@@ -17,6 +17,7 @@ import { Placeholder as Skeleton } from "@/features/shared/components/ui";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { planCardAction } from "@/features/premium/utils/planCardAction.mjs";
 import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
+import { foundingBadge, foundingLockLine, foundingOfferLine } from "@/features/premium/utils/foundingMember.mjs";
 import { getPaywallContext } from "@/services/api";
 import { canShowPurchaseUI } from "@/config/payments";
 import { getNativePlatform } from "@/utils/platform";
@@ -95,6 +96,10 @@ export default function PricingPage() {
   const load = () => contextQuery.refetch();
 
   const plans = Array.isArray(ctx?.plans) ? ctx.plans : [];
+  const founder = ctx?.foundingMember || null;
+  const founderBadge = foundingBadge(founder);
+  const founderLock = foundingLockLine(founder);
+  const founderOffer = founder ? null : foundingOfferLine(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
   const preselected = ctx?.cta?.planType || null;
   const status = {
     tier: trialStatus.tier,
@@ -115,6 +120,12 @@ export default function PricingPage() {
         .pr-taste-title { font-size: 15px; font-weight: 800; color: var(--ec-accent-text); }
         .pr-taste-text { font-size: 13px; color: var(--ec-text-2); margin-top: 2px; }
         .pr-current b { color: var(--ec-text); }
+        .pr-founder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; }
+        .pr-founder-chip { font-size: 12px; font-weight: 800; letter-spacing: 0.03em; padding: 4px 12px; border-radius: 999px; background: linear-gradient(90deg, #F5C542, #E0A526); color: #3B2A00; }
+        .pr-founder-text { font-size: 13px; color: var(--ec-text-2); }
+        .pr-offer { margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; border: 1px dashed #E0A526; background: rgba(245, 197, 66, 0.1); }
+        .pr-offer-title { font-size: 15px; font-weight: 800; }
+        .pr-offer-text { font-size: 13px; color: var(--ec-text-2); margin-top: 2px; }
         .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
         .pr-card { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 16px; box-shadow: var(--ec-shadow-1); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
         .pr-card--hl { border: 2px solid var(--ec-accent); }
@@ -165,6 +176,19 @@ export default function PricingPage() {
           </div>
         ) : trialStatus.tier && trialStatus.tier !== "free" && (
           <p className="pr-current">You&apos;re on <b>{trialStatus.tierLabel}</b>.</p>
+        )}
+
+        {founderBadge && (
+          <div className="pr-founder" role="status">
+            <span className="pr-founder-chip">{founderBadge}</span>
+            {founderLock && <span className="pr-founder-text">{founderLock}</span>}
+          </div>
+        )}
+        {founderOffer && (
+          <div className="pr-offer">
+            <div className="pr-offer-title">{founderOffer.title}</div>
+            <div className="pr-offer-text">{founderOffer.text}</div>
+          </div>
         )}
 
         {loading || !ready ? (

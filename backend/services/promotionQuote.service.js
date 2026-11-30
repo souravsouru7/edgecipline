@@ -10,6 +10,7 @@ const CouponRedemption = require("../models/CouponRedemption");
 const CouponUserUsage = require("../models/CouponUserUsage");
 const CheckoutSession = require("../models/CheckoutSession");
 const { sweepExpiredReservations } = require("./promotionFulfillment.service");
+const { lockedPriceFor } = require("../utils/foundingMember");
 const {
   PUBLIC_COUPON_ERROR,
   MIN_PAYABLE_RUPEES,
@@ -135,11 +136,18 @@ async function quoteCheckout({ user, plan, couponCode, now = new Date() }) {
     throw new ApiError(400, "Invalid plan type", "VALIDATION_ERROR");
   }
 
-  const listAmount = plan.amount;
+  // Founding Member price lock (build-plan job 14): a founder never pays more
+  // than the price they bought at, until their lock ends. Coupons apply on
+  // top. The quoted amount travels in the order notes, which is what payment
+  // verification checks, so a locked price below the catalogue still verifies.
+  const lockedPrice = lockedPriceFor(user, plan.tier, now);
+  const foundingPrice = lockedPrice !== null && lockedPrice < plan.amount;
+  const listAmount = foundingPrice ? lockedPrice : plan.amount;
   const code = normalizeCouponCode(couponCode);
   if (!code) {
     return {
       planType: plan.planType,
+      foundingPrice,
       listAmount,
       discountAmount: 0,
       payableAmount: listAmount,
@@ -203,6 +211,7 @@ async function quoteCheckout({ user, plan, couponCode, now = new Date() }) {
 
   return {
     planType: plan.planType,
+    foundingPrice,
     listAmount,
     discountAmount,
     payableAmount,
@@ -218,6 +227,8 @@ async function quoteCheckout({ user, plan, couponCode, now = new Date() }) {
 function publicQuote(quote) {
   return {
     planType: quote.planType,
+    // true when a Founding Member's locked price is lower than today's price.
+    foundingPrice: Boolean(quote.foundingPrice),
     listAmount: quote.listAmount,
     discountAmount: quote.discountAmount,
     payableAmount: quote.payableAmount,

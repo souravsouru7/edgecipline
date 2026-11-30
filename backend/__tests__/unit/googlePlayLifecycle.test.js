@@ -11,6 +11,7 @@ jest.mock("../../models/Users");
 // The 7-day Pro taste grant is tested in proTasteGrant.test.js; here it
 // would add an extra User write to the calls this suite counts.
 jest.mock('../../services/proTasteService', () => ({ maybeGrantProTaste: jest.fn().mockResolvedValue({ granted: false }) }));
+jest.mock('../../services/foundingMemberService', () => ({ maybeGrantFoundingMember: jest.fn().mockResolvedValue({ granted: false }) }));
 jest.mock("../../services/authCacheService", () => ({
   invalidateAuthCache: jest.fn().mockResolvedValue(true),
 }));

@@ -174,6 +174,26 @@ const userSchema = new mongoose.Schema(
       ),
       default: undefined,
     },
+    // Founding Member (build-plan job 14): seat N of the first 200 buyers,
+    // with the prices they bought at locked until `lockedUntil`.
+    // Absent = not a founding member.
+    foundingMember: {
+      type: new mongoose.Schema(
+        {
+          seat: { type: Number, required: true, min: 1 },
+          since: { type: Date, required: true },
+          lockedUntil: { type: Date, required: true },
+          lockedPrices: {
+            starter: { type: Number },
+            pro: { type: Number },
+            elite: { type: Number },
+          },
+          source: { type: String, enum: ["razorpay", "google_play", "app_store"], required: true },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     // 7-day premium trial. Layered on top of subscriptionStatus — isPremium()
     // returns true whenever trial.endsAt is in the future, regardless of plan.
     // trial.used prevents a second trial after expiry; admins can extend via

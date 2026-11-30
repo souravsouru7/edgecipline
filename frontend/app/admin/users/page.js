@@ -433,6 +433,9 @@ export default function UserManagementPage() {
                             )}
                           </div>
                         )}
+                        {user.foundingSeat && (
+                          <div style={{ marginTop: 4, fontSize: 10, fontWeight: 800, color: "#B7791F" }}>FOUNDER #{user.foundingSeat}</div>
+                        )}
                       </td>
                       <td style={{ padding: "16px 24px", color: "#4A5568", fontFamily: "'JetBrains Mono',monospace", fontSize: 12 }}>
                         {new Date(user.createdAt).toLocaleDateString()}
