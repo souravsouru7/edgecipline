@@ -1,5 +1,14 @@
 import apiClient from "./apiClient";
 import { IDEMPOTENCY_HEADER } from "@/utils/idempotency";
+import { publishUpgradePrompt } from "@/features/premium/upgradePromptBus";
+
+// A save may come back with an upgrade prompt (revenge trade / big loss, Free
+// and Starter). Hand it to the app-wide host; the caller gets the response
+// unchanged.
+const withUpgradePrompt = (res) => {
+  if (res?.upgradePrompt) publishUpgradePrompt(res.upgradePrompt);
+  return res;
+};
 
 // Helper to get URL path prefix based on market
 const getMarketPath = (marketType) => {
@@ -19,7 +28,7 @@ const idempotent = (idempotencyKey) =>
 export const createTrade = async (tradeData, marketType = 'Forex', { idempotencyKey } = {}) => {
   const path = getMarketPath(marketType);
   // apiClient handles the 'Authorization' header and response data returning!
-  return await apiClient.post(`${path}/trades`, tradeData, idempotent(idempotencyKey));
+  return withUpgradePrompt(await apiClient.post(`${path}/trades`, tradeData, idempotent(idempotencyKey)));
 };
 
 export const createTradesBatch = async (
@@ -28,11 +37,11 @@ export const createTradesBatch = async (
   { idempotencyKey } = {}
 ) => {
   const path = getMarketPath(marketType);
-  return await apiClient.post(
+  return withUpgradePrompt(await apiClient.post(
     `${path}/trades/batch`,
     { trades, ocrJobId },
     idempotent(idempotencyKey)
-  );
+  ));
 };
 
 // Remaining free-tier allowance for this market. Lets the form warn before a

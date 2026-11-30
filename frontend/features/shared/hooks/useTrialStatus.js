@@ -57,6 +57,8 @@ export function useTrialStatus({ initial = null } = {}) {
       // Effective tier (Phase 3): "free" | "starter" | "pro" | "elite".
       tier: data?.tier || "free",
       tierLabel: data?.tierLabel || "Free",
+      // { tier, limits, features } from config/entitlements.js (server).
+      entitlements: data?.entitlements || null,
     };
   }, [query.data, query.isLoading]);
 

@@ -6,6 +6,7 @@ import { X, ArrowUp, Sparkles, Loader2, RefreshCw, ChevronLeft, ArrowDown } from
 import CoachMessage from "./CoachMessage";
 import CoachQuickPrompts from "./CoachQuickPrompts";
 import CoachQuotaPill from "./CoachQuotaPill";
+import { coachLimitCopy } from "@/features/premium/utils/upgradePrompts.mjs";
 import BottomSheet from "@/features/shared/components/BottomSheet";
 import {
   useCoachConversation,
@@ -253,7 +254,7 @@ export default function CoachChat({
             The one case with no bubble to carry it is a send that never
             started, so that alone still needs a line of its own. */}
         {stream.error
-          && stream.error.code !== "COACH_QUOTA_EXHAUSTED"
+          && !coachLimitCopy(stream.error)
           && !stream.messages.some((m) => m.status === "error") && (
           <div style={{ fontSize: 12, color: "var(--lg-red, #D63B3B)", textAlign: "center" }} role="alert">
             {stream.error.message}
@@ -276,6 +277,9 @@ export default function CoachChat({
           />
         </div>
 
+        {!exhausted && coachLimitCopy(stream.error)?.cta && (
+          <CoachLimitBanner copy={coachLimitCopy(stream.error)} />
+        )}
         {exhausted ? (
           <QuotaExhaustedBanner quota={quota} />
         ) : (
@@ -545,6 +549,32 @@ function EmptyState({ anchor }) {
   );
 }
 
+// Paid tiers hitting the daily / monthly AI Coach limit (Strategy PDF
+// Section 6: "upgrade prompts: AI limit hit").
+function CoachLimitBanner({ copy }) {
+  return (
+    <div style={{
+      margin: "0 14px 10px",
+      padding: "12px 14px",
+      borderRadius: 12,
+      background: "rgba(139,92,246,0.06)",
+      border: "1px solid rgba(139,92,246,0.25)",
+      display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
+    }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--lg-ink, #0F1923)" }}>{copy.title}</div>
+        {copy.text && <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", marginTop: 2 }}>{copy.text}</div>}
+      </div>
+      <Link
+        href="/pricing"
+        style={{ padding: "8px 14px", borderRadius: 10, background: "#8B5CF6", color: "#FFFFFF", textDecoration: "none", fontWeight: 800, fontSize: 12 }}
+      >
+        {copy.cta}
+      </Link>
+    </div>
+  );
+}
+
 function QuotaExhaustedBanner({ quota }) {
   return (
     <div style={{
@@ -563,7 +593,7 @@ function QuotaExhaustedBanner({ quota }) {
         </div>
       </div>
       <Link
-        href="/settings?section=billing"
+        href="/pricing"
         style={{
           padding: "8px 14px",
           borderRadius: 10,
@@ -574,7 +604,7 @@ function QuotaExhaustedBanner({ quota }) {
           fontSize: 12,
         }}
       >
-        Go Premium
+        Upgrade
       </Link>
     </div>
   );

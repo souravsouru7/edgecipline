@@ -128,4 +128,19 @@ function buildMatrix() {
 
 const ENTITLEMENT_MATRIX = buildMatrix();
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, buildMatrix };
+// Upgrade prompts at the pain moment (Strategy PDF Section 5 #3). Shown only
+// to users whose tier lacks `targetFeature` (today: Free and Starter), and
+// they always point at the lowest tier that has it (Pro).
+const UPGRADE_PROMPTS = Object.freeze({
+  targetFeature: "pnlWithoutMistakes",
+  // A loss is "big" when it is at least this many times the user's average
+  // loss over their recent losing trades...
+  bigLossMultiple: 2,
+  bigLossLookback: 30,
+  // ...and only once there is enough history to know what "usual" is.
+  bigLossMinHistory: 5,
+  // At most this many prompts of one kind per user per day.
+  perKindPerDay: 1,
+});
+
+module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, UPGRADE_PROMPTS, buildMatrix };

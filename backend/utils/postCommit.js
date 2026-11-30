@@ -79,10 +79,24 @@ async function recordFunnelBounded(args, budgetMs = FUNNEL_BUDGET_MS) {
   }
 }
 
+// Upgrade prompt for the trades just saved (Strategy PDF Section 5 #3), under
+// the same budget as the funnel: a slow database means no prompt, never a
+// slow or failed save.
+async function upgradePromptBounded(args, budgetMs = FUNNEL_BUDGET_MS) {
+  const upgradePromptService = require("../services/upgradePromptService");
+  try {
+    return await withTimeout(upgradePromptService.forSavedTrades(args), "upgradePrompt", budgetMs);
+  } catch (error) {
+    logger.warn("UPGRADE_PROMPT_SKIPPED", { error: error?.message });
+    return null;
+  }
+}
+
 module.exports = {
   CACHE_INVALIDATION_BUDGET_MS,
   FUNNEL_BUDGET_MS,
   invalidateTradeCachesBounded,
   recordFunnelBounded,
+  upgradePromptBounded,
   runAfterResponse,
 };

@@ -12,6 +12,7 @@ import TargetPicker from "@/features/mind-progress/components/TargetPicker";
 import MindInfoButton from "@/features/mind-progress/components/MindHowItWorks";
 import { MIND_COMPONENTS } from "@/features/mind-progress/mindComponents";
 import { MARKETS, useMarket } from "@/context/MarketContext";
+import MindScoreNudge from "@/features/premium/components/MindScoreNudge";
 
 const COMPONENTS = MIND_COMPONENTS;
 
@@ -245,6 +246,7 @@ export default function MindProgressPage() {
             <p className="ec-log__sub">The trader you&apos;re becoming, from your own journal. Compared only with yourself.</p>
           </div>
         </div>
+        <MindScoreNudge />
         {body}
       </main>
       <TargetPicker open={pickerOpen} onClose={() => setPickerOpen(false)} current={data?.target || null} />

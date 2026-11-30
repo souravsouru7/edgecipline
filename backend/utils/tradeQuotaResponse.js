@@ -7,16 +7,19 @@
 //   quota                  { market, premium, limit, used, remaining, exhausted }
 //   showLastFreeTradeSheet true only when THIS save used the last free slot
 //                          and the account has not dismissed the sheet yet
+//   upgradePrompt          { kind, title, text, cta, upgradeTier, ... } after a
+//                          revenge trade or a big loss (Free/Starter), else null
 //
 // A mongoose document is serialised through its own toJSON so schema
 // transforms (hidden fields, virtuals) still apply.
-function withQuota(payload, funnel) {
+function withQuota(payload, funnel, upgradePrompt = null) {
   const base = payload && typeof payload.toJSON === "function" ? payload.toJSON() : payload;
   if (!base || typeof base !== "object") return base;
   return {
     ...base,
     quota: funnel?.quota || null,
     showLastFreeTradeSheet: Boolean(funnel?.showLastFreeTradeSheet),
+    upgradePrompt: upgradePrompt || null,
   };
 }
 

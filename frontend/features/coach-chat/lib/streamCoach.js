@@ -60,6 +60,9 @@ export async function streamCoachMessage({
     const err = new Error(body?.error?.message || "Coach quota exhausted");
     err.code = body?.error?.code || "COACH_QUOTA_EXHAUSTED";
     err.details = body?.error?.details || null;
+    // The next tier with a bigger allowance (server, additive), for the
+    // upgrade banner.
+    err.upgrade = body?.error?.upgrade || null;
     err.quotaExhausted = true;
     onError?.(err);
     throw err;

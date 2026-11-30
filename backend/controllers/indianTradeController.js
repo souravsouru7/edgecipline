@@ -15,6 +15,7 @@ const {
   invalidateTradeCachesBounded,
   recordFunnelBounded,
   runAfterResponse,
+  upgradePromptBounded,
 } = require("../utils/postCommit");
 
 // Official NSE lot sizes for the major indices, most-specific name first so
@@ -428,7 +429,8 @@ exports.createTrade = asyncHandler(async (req, res) => {
     user: req.user,
     market: tradeQuotaService.INDIAN,
   });
-  res.status(201).json(withQuota(trade, funnel));
+  const upgradePrompt = await upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: trade ? [trade] : [] });
+  res.status(201).json(withQuota(trade, funnel, upgradePrompt));
 });
 
 exports.createTradesBatch = asyncHandler(async (req, res) => {
@@ -586,11 +588,12 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     }
   });
 
+  const upgradePrompt = await upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: createdTrades || [] });
   res.status(201).json(withQuota({
     success: true,
     count: createdTrades.length,
     trades: createdTrades,
-  }, funnel));
+  }, funnel, upgradePrompt));
 });
 
 // Same maths as tradeRepository.summarizeForexTradesByUser and the client's

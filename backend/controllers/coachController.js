@@ -172,6 +172,8 @@ exports.sendMessage = asyncHandler(async (req, res) => {
           code: error.errorCode,
           message: error.message,
           details: error.details,
+          // The next tier with a bigger allowance (additive; null for Elite).
+          upgrade: require("../services/upgradePromptService").coachUpgradeFor(req.user),
         },
       });
       return;
