@@ -36,6 +36,8 @@ const FEATURE_LEVELS = Object.freeze({
   tiltGuard: [false, true],
   // AI Loss Debrief: 2 lines after every losing trade (Pro and up).
   lossDebrief: [false, true],
+  // AI Pre-market Plan: today's danger hours/rules from own losses (Pro+).
+  premarketPlan: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -54,6 +56,7 @@ const STARTER_FEATURES = Object.freeze({
   leakScanDetails: false,
   tiltGuard: false,
   lossDebrief: false,
+  premarketPlan: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -116,6 +119,7 @@ function buildMatrix() {
         leakScanDetails: true,
         tiltGuard: true,
         lossDebrief: true,
+        premarketPlan: true,
       }),
     }),
     elite: Object.freeze({
@@ -141,6 +145,7 @@ function buildMatrix() {
         leakScanDetails: true,
         tiltGuard: true,
         lossDebrief: true,
+        premarketPlan: true,
       }),
     }),
   });
@@ -220,4 +225,24 @@ const TILT_GUARD = Object.freeze({
   lookbackTrades: 300,
 });
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, FOUNDING_MEMBER, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+// AI Pre-market Plan (build-plan job 25): code finds the trader's danger
+// patterns over `lookbackDays` (needs `minTrades`), the AI only phrases them.
+// A pattern (a time window, a weekday, trades after the Nth of a day, one
+// instrument) needs `minPatternTrades` trades, at least `minLossShare` of the
+// loss amount, and a loss share at least `minExcess` above its trade share
+// (it hurts more than its size). At most `maxPerDay` AI plan per market per
+// local day.
+const PREMARKET_PLAN = Object.freeze({
+  lookbackDays: 60,
+  minTrades: 15,
+  minPatternTrades: 5,
+  minLossShare: 0.35,
+  minExcess: 0.15,
+  maxPerDay: 1,
+  // Hours considered for "avoid trading after H" (local time).
+  cutoffHours: Object.freeze([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]),
+  // Overtrading: losses on trades after the Nth of a day (N tried in order).
+  overtradeAfter: Object.freeze([3, 4, 5]),
+});
+
+module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

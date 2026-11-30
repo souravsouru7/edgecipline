@@ -23,6 +23,8 @@ const FEATURES = [
   "leak_scan",
   // AI Loss Debrief: 2 lines after a losing trade (Pro and up).
   "loss_debrief",
+  // AI Pre-market Plan: one short plan per user, market and day (Pro and up).
+  "premarket_plan",
 ];
 
 // metered:   provider usage metadata x price table

@@ -108,6 +108,7 @@ const USER_OWNED_COLLECTIONS = [
   // (private templates owned by the user; system templates have no owner).
   ["user",   require("../models/MonthlyReview")],
   ["user",   require("../models/LeakScan")],
+  ["user",   require("../models/PremarketPlan")],
   ["ownerUser", require("../models/MissionTemplate")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],

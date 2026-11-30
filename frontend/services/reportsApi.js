@@ -49,3 +49,8 @@ export const runLeakScan = async ({ files, marketType }) => {
     headers: { "Content-Type": "multipart/form-data" },
   });
 };
+
+// AI Pre-market Plan (Pro and up). The first view of the day may make one AI
+// call on the server.
+export const getPremarketPlan = async (market = "Forex") =>
+  apiClient.get(`/premarket-plan?market=${encodeURIComponent(market)}`, { timeout: 35000 });

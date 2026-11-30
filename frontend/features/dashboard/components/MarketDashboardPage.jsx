@@ -14,6 +14,7 @@ import GuidedHome from "@/features/dashboard/components/GuidedHome";
 import EquityChart from "@/features/dashboard/components/EquityChart";
 import ReflectionSheet from "@/features/reflections/components/ReflectionSheet";
 import MindScoreCard from "@/features/mind-progress/components/MindScoreCard";
+import PremarketPlanCard from "@/features/dashboard/components/PremarketPlanCard";
 import AICoachFeedWidget from "@/features/ai-coach/components/AICoachFeedWidget";
 import { useCoachFeed } from "@/features/dashboard/hooks/useCoachFeed";
 import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
@@ -373,6 +374,9 @@ function DashboardContent() {
                     <div className="ec-area-perf"><Performance stats={stats} timeline={timeline} currency={currency} loading={busy} /></div>
                   )}
                   <div className="ec-area-today">
+                    {totalTrades > 0 && (
+                      <PremarketPlanCard market={isIndian ? "Indian_Market" : "Forex"} enabled={settled} />
+                    )}
                     <TodayLoop loop={loop} loading={busy} onLogTrade={openLogTrade} onReflect={openReflect} />
                   </div>
                   {!statsUnavailable && (

@@ -450,6 +450,8 @@ app.use("/api/analytics", require("./routes/analyticsRoutes"));
 app.use("/api/upload", require("./routes/uploadRoutes"));
 // Free AI Leak Scan (build-plan job 13).
 app.use("/api/leak-scan", require("./routes/leakScanRoutes"));
+// AI Pre-market Plan (build-plan job 25, Pro and up).
+app.use("/api/premarket-plan", require("./routes/premarketPlanRoutes"));
 app.use("/api/reports", require("./routes/weeklyReportRoutes"));
 app.use("/api/trading-dna", require("./routes/tradingDnaRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));

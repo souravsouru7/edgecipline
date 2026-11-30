@@ -39,6 +39,7 @@ describe("account deletion storage cleanup", () => {
       "UsageCounter",
       "MonthlyReview",
       "LeakScan",
+      "PremarketPlan",
       "MissionTemplate",
       "ExtractionLog",
       "Feedback",
