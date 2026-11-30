@@ -311,6 +311,8 @@ async function syncRazorpayEntitlement(userId, { session, source = "unknown", no
       ],
       { ...(session ? { session } : {}), updatePipeline: true }
     );
+    // First Starter purchase on any store: 7 days of Pro (once per account).
+    await require("./proTasteService").maybeGrantProTaste(userId, "razorpay", { session, now });
     if (diverges(state.current.expiry, state.expiry)) {
       logger.info("ENTITLEMENT_LEDGER_APPLIED", {
         userId: String(userId),
@@ -331,6 +333,7 @@ async function syncRazorpayEntitlement(userId, { session, source = "unknown", no
       [sourceWindowsStage("razorpay", state.windows)],
       { ...(session ? { session } : {}), updatePipeline: true }
     );
+    await require("./proTasteService").maybeGrantProTaste(userId, "razorpay", { session, now });
     const divergent = diverges(state.current.expiry, state.expiry);
     if (divergent) {
       logger.warn("ENTITLEMENT_LEDGER_DIVERGENCE", {

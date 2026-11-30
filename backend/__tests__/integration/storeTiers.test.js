@@ -14,6 +14,8 @@ const AppStoreSubscription = require('../../models/AppStoreSubscription');
 const { recomputePlayEntitlement } = require('../../services/googlePlayBillingService');
 const { recomputeAppStoreEntitlement } = require('../../services/appStoreBillingService');
 const { getUserTier, resolveTier } = require('../../services/entitlementService');
+// The paid tier (without the 7-day Pro taste a first Starter purchase adds).
+const paidTier = (doc) => resolveTier(doc, Date.now(), { withTaste: false });
 const { SELLABLE_BASE_PLAN_IDS } = require('../../constants/googlePlay');
 const { SELLABLE_PRODUCT_IDS } = require('../../constants/appStore');
 
@@ -65,7 +67,10 @@ test.each([
   await playRow(user, basePlanId);
   await recomputePlayEntitlement(user);
   const doc = await User.findById(user).lean();
-  expect(resolveTier(doc)).toEqual({ tier, source: 'google_play' });
+  expect(paidTier(doc)).toEqual({ tier, source: 'google_play' });
+  // A first Starter purchase also unlocks Pro for 7 days; nothing else does.
+  expect(Boolean(doc.proTaste)).toBe(tier === 'starter');
+  if (tier === 'starter') expect(resolveTier(doc)).toEqual({ tier: 'pro', source: 'pro_taste' });
 });
 
 test.each([
@@ -78,7 +83,8 @@ test.each([
   await appleRow(user, productId);
   await recomputeAppStoreEntitlement(user);
   const doc = await User.findById(user).lean();
-  expect(resolveTier(doc)).toEqual({ tier, source: 'app_store' });
+  expect(paidTier(doc)).toEqual({ tier, source: 'app_store' });
+  expect(Boolean(doc.proTaste)).toBe(tier === 'starter');
 });
 
 test('a Play recompute never removes Razorpay or App Store windows', async () => {
@@ -113,5 +119,7 @@ test('Play downgrade (Elite row superseded by a Starter row) resolves to Starter
   await PlaySubscription.collection.updateOne({ _id: old.insertedId }, { $set: { supersededAt: new Date(), state: 'expired' } });
   await playRow(user, 'edgecipline-starter-monthly');
   await recomputePlayEntitlement(user);
-  expect(getUserTier(await User.findById(user).lean())).toBe('starter');
+  // Paid tier is Starter (a first Starter on the account also starts the
+  // 7-day Pro taste, which the effective tier shows meanwhile).
+  expect(paidTier(await User.findById(user).lean()).tier).toBe('starter');
 });

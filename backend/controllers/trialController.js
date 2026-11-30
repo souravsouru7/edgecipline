@@ -7,7 +7,7 @@ const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const NotificationHistory = require("../models/NotificationHistory");
 const { listOrderablePlans } = require("../services/paymentService");
-const { entitlementPayload } = require("../services/entitlementService");
+const { entitlementPayload, getPaidTier } = require("../services/entitlementService");
 const { buildTierPlanCards, defaultCardFor } = require("../utils/tierCatalog");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
@@ -74,6 +74,7 @@ exports.getStatus = asyncHandler(async (req, res) => {
     tier: tierInfo.tier,
     tierLabel: tierInfo.tierLabel,
     entitlements: tierInfo.entitlements,
+    proTaste: tierInfo.proTaste,
     trial,
     subscription: {
       status: user.subscriptionStatus,
@@ -103,7 +104,9 @@ exports.getStatus = asyncHandler(async (req, res) => {
       planMonths: statusPlan ? Math.round(statusPlan.days / 30) : null,
       // The three tier plans (Phase 3), lightweight — perks live on the
       // paywall context.
-      plans: buildTierPlanCards({ plans: statusPlans, currentTier: tierInfo.tier, withPerks: false }),
+      // Cards mark the PAID tier: during the 7-day Pro taste the user is
+      // still on Starter, and Pro is still an upgrade.
+      plans: buildTierPlanCards({ plans: statusPlans, currentTier: getPaidTier(user), withPerks: false }),
     },
   });
 });
@@ -242,8 +245,9 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
   // perks and where each card sits relative to the user's current tier. The
   // pre-selected plan is the next tier up.
   const tierInfo = entitlementPayload(req.user);
-  const plans = buildTierPlanCards({ plans: listOrderablePlans(), currentTier: tierInfo.tier });
-  const defaultPlan = defaultCardFor(plans, tierInfo.tier)
+  const paidTier = getPaidTier(req.user);
+  const plans = buildTierPlanCards({ plans: listOrderablePlans(), currentTier: paidTier });
+  const defaultPlan = defaultCardFor(plans, paidTier)
     || plans.find((plan) => plan.planType === "pro_monthly")
     || plans[0];
 
@@ -253,8 +257,11 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
     tier: tierInfo.tier,
     tierLabel: tierInfo.tierLabel,
     entitlements: tierInfo.entitlements,
+    proTaste: tierInfo.proTaste,
     currentTier: tierInfo.tier,
     currentTierLabel: tierInfo.tierLabel,
+    // Additive: the tier actually paid for (differs only during the taste).
+    paidTier,
     metrics: {
       disciplineScore,
       tradesLogged,

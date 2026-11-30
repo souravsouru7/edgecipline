@@ -59,6 +59,8 @@ export function useTrialStatus({ initial = null } = {}) {
       tierLabel: data?.tierLabel || "Free",
       // { tier, limits, features } from config/entitlements.js (server).
       entitlements: data?.entitlements || null,
+      // 7-day Pro taste: { active, endsAt, daysLeft } or null.
+      proTaste: data?.proTaste || null,
     };
   }, [query.data, query.isLoading]);
 

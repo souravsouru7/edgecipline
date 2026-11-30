@@ -187,6 +187,8 @@ async function recomputePlayEntitlement(userId, { session = null } = {}) {
     [sourceWindowsStage("google_play", windows)],
     { session, updatePipeline: true }
   );
+  // First Starter purchase on any store: 7 days of Pro (once per account).
+  await require("./proTasteService").maybeGrantProTaste(userId, "google_play", { session });
 
   // A stale cache entry keeps the OLD entitlement for up to the cache TTL
   // (~300s). On a grant that is a paying user still being told to upgrade; on

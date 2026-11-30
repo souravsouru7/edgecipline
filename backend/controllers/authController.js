@@ -843,6 +843,7 @@ exports.getMe = asyncHandler(async (req, res) => {
     tier: tierInfo.tier,
     tierLabel: tierInfo.tierLabel,
     entitlements: tierInfo.entitlements,
+    proTaste: tierInfo.proTaste,
     // Resolved across BOTH ledgers. The three raw fields above are the
     // Razorpay ledger only, so a Play subscriber reads "inactive" there with no
     // expiry while isPremium is true. The settings page renders this object;

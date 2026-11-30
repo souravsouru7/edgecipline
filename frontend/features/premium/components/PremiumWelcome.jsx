@@ -3,6 +3,8 @@
 import { useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Crown, Check } from "lucide-react";
+import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
+import { PRO_TASTE_WELCOME } from "@/features/premium/utils/proTaste.mjs";
 
 // Shown once, immediately after a payment is verified. This is the only moment
 // the app gets to make the purchase feel like it landed, so it is deliberately
@@ -42,6 +44,9 @@ const PERKS = [
 
 export default function PremiumWelcome({ open, onClose, planLabel = "Premium", expiresAt = null }) {
   const reduceMotion = useReducedMotion();
+  // A first Starter purchase also unlocks Pro for 7 days (server decides;
+  // the status is refetched right after every purchase).
+  const { proTaste } = useTrialStatus();
   const particles = useMemo(() => seededParticles(reduceMotion ? 0 : 34), [reduceMotion]);
 
   // Escape closes, matching every other modal in the app.
@@ -176,6 +181,11 @@ export default function PremiumWelcome({ open, onClose, planLabel = "Premium", e
               Every limit is lifted. Your journal, your analytics and your coach are
               now working with the full picture.
             </motion.p>
+            {proTaste?.active && (
+              <p style={{ margin: "-10px 0 20px", fontSize: 14, fontWeight: 800, color: "#22C78E" }}>
+                {PRO_TASTE_WELCOME}
+              </p>
+            )}
 
             <div style={{ textAlign: "left", margin: "0 0 24px", display: "flex", flexDirection: "column", gap: 10 }}>
               {PERKS.map((perk, index) => (

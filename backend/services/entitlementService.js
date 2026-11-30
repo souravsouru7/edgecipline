@@ -28,7 +28,7 @@ const {
   normalizeTier,
   tierRank,
 } = require("../constants/plans");
-const { ENTITLEMENT_MATRIX, FEATURE_LEVELS } = require("../config/entitlements");
+const { ENTITLEMENT_MATRIX, FEATURE_LEVELS, PRO_TASTE } = require("../config/entitlements");
 const {
   hasActiveAppStoreSubscription,
   hasActivePlaySubscription,
@@ -77,7 +77,7 @@ function activeSourceTier(user, source, now) {
  * Returns { tier, source } where source is the provider granting it
  * ("admin_role" | "razorpay" | "google_play" | "app_store" | "trial" | null).
  */
-function resolveTier(user, now = Date.now()) {
+function resolveTier(user, now = Date.now(), { withTaste = true } = {}) {
   if (!user) return { tier: TIERS.FREE, source: null };
   if (user.role === "admin") return { tier: TIERS.ELITE, source: "admin_role" };
 
@@ -94,7 +94,37 @@ function resolveTier(user, now = Date.now()) {
   for (const [source, tier] of candidates) {
     if (tierRank(tier) > tierRank(best.tier)) best = { tier, source };
   }
+  // 7-day Pro taste: lifts an active paid Starter, nothing else. Free stays
+  // Free (so isPremium and the tier always agree) and it ends with Starter.
+  if (withTaste && best.tier === PRO_TASTE.forTier && SOURCES.includes(best.source) && proTasteActive(user, now)) {
+    return { tier: PRO_TASTE.grantsTier, source: "pro_taste" };
+  }
   return best;
+}
+
+function proTasteActive(user, now = Date.now()) {
+  const start = toMs(user?.proTaste?.startsAt);
+  const end = toMs(user?.proTaste?.endsAt);
+  return start !== null && end !== null && start <= now && now < end;
+}
+
+// What the apps show: "You're trying Pro free — 5 days left". Active only
+// while it is actually lifting the tier.
+function proTastePayload(user, now = Date.now()) {
+  if (!user?.proTaste?.endsAt) return null;
+  const endsAt = new Date(user.proTaste.endsAt);
+  const active = resolveTier(user, now).source === "pro_taste";
+  return {
+    active,
+    endsAt: endsAt.toISOString(),
+    daysLeft: active ? Math.max(1, Math.ceil((endsAt.getTime() - now) / (24 * 60 * 60 * 1000))) : 0,
+  };
+}
+
+// The tier the user pays for, ignoring the 7-day Pro taste. Plan cards and
+// "current plan" use this — during the taste the user is still on Starter.
+function getPaidTier(user, now = Date.now()) {
+  return resolveTier(user, now, { withTaste: false }).tier;
 }
 
 function getUserTier(user, now = Date.now()) {
@@ -133,6 +163,8 @@ function entitlementPayload(user, now = Date.now()) {
       limits: { ...ent.limits, ocr },
       features: { ...ent.features },
     },
+    // 7-day Pro taste (additive): { active, endsAt, daysLeft } or null.
+    proTaste: proTastePayload(user, now),
   };
 }
 
@@ -228,9 +260,12 @@ module.exports = {
   entitlementPayload,
   featureLevel,
   getEntitlements,
+  getPaidTier,
   getUserTier,
   hasFeatureLevel,
   isPremiumConsistent,
+  proTasteActive,
+  proTastePayload,
   requiredTierFor,
   resolveTier,
   setSourceWindows,

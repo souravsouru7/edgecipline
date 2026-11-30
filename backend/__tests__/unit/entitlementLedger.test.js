@@ -3,6 +3,9 @@
 jest.mock('../../models/Payment', () => ({ find: jest.fn() }));
 jest.mock('../../models/EntitlementAdjustment', () => ({ find: jest.fn() }));
 jest.mock('../../models/Users', () => ({ findById: jest.fn(), updateOne: jest.fn() }));
+// The 7-day Pro taste grant is tested in proTasteGrant.test.js; here it
+// would add an extra User write to the calls this suite counts.
+jest.mock('../../services/proTasteService', () => ({ maybeGrantProTaste: jest.fn().mockResolvedValue({ granted: false }) }));
 jest.mock('../../utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));

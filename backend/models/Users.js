@@ -160,6 +160,20 @@ const userSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    // 7-day Pro taste (Strategy PDF Section 5 #2): granted once per account
+    // on the first Starter purchase from any store; lifts an ACTIVE Starter
+    // to Pro until endsAt (entitlementService.resolveTier). Absent = never had.
+    proTaste: {
+      type: new mongoose.Schema(
+        {
+          startsAt: { type: Date, required: true },
+          endsAt: { type: Date, required: true },
+          source: { type: String, enum: ["razorpay", "google_play", "app_store"], required: true },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     // 7-day premium trial. Layered on top of subscriptionStatus — isPremium()
     // returns true whenever trial.endsAt is in the future, regardless of plan.
     // trial.used prevents a second trial after expiry; admins can extend via

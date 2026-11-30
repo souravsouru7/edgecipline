@@ -28,6 +28,7 @@ import DeleteAccountSection from "@/components/DeleteAccountSection";
 // "Upgrade plan" / "Change plan" open the Plans page (/pricing), which shows
 // all three tiers and buys through PricingModal → PaywallGate, so every
 // platform keeps its own checkout.
+import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
 const PLANS_PAGE = "/pricing";
 
 // Pill colours are design-system tokens so they hold contrast in both themes.
@@ -387,6 +388,12 @@ export default function SettingsPage() {
                 )}
                 {profile?.isPremium && (
                   <div className="st-access"><Check size={16} strokeWidth={2.6} /> Full access enabled</div>
+                )}
+                {proTasteBanner(profile?.proTaste) && (
+                  <div className="st-notice" style={{ background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)" }}>
+                    {proTasteBanner(profile.proTaste).title}{" "}
+                    <Link href={PLANS_PAGE} style={{ fontWeight: 700, color: "inherit" }}>Keep Pro</Link>
+                  </div>
                 )}
                 {(playActions || appStoreActions || canShowPurchaseUI()) && (
                   <div className="st-actions">

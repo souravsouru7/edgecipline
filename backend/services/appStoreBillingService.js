@@ -264,6 +264,8 @@ async function recomputeAppStoreEntitlement(userId) {
   // app_store windows (never another source's).
   const { sourceWindowsStage } = require("./entitlementService");
   await User.updateOne({ _id: userId }, [sourceWindowsStage("app_store", windows)], { updatePipeline: true });
+  // First Starter purchase on any store: 7 days of Pro (once per account).
+  await require("./proTasteService").maybeGrantProTaste(userId, "app_store");
   await invalidateAuthCache(userId);
   return { entitled: Boolean(entitledExpiry), expiry: appStoreEntitlementExpiry, product };
 }

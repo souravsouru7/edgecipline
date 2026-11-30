@@ -15,6 +15,7 @@ import PageHeader from "@/features/shared/components/PageHeader";
 import { Placeholder as Skeleton } from "@/features/shared/components/ui";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { planCardAction } from "@/features/premium/utils/planCardAction.mjs";
+import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
 import { getPaywallContext } from "@/services/api";
 import { canShowPurchaseUI } from "@/config/payments";
 import { getNativePlatform } from "@/utils/platform";
@@ -78,6 +79,7 @@ export default function PricingPage() {
   const platform = useSyncExternalStore(NEVER_CHANGES, getNativePlatform, UNKNOWN_PLATFORM);
   const [openPlanType, setOpenPlanType] = useState(null);
   const purchaseAllowed = canShowPurchaseUI();
+  const tasteBanner = proTasteBanner(trialStatus.proTaste);
 
   const contextQuery = useQuery({
     queryKey: ["paywall", "context"],
@@ -108,6 +110,9 @@ export default function PricingPage() {
         .pr-title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
         .pr-sub { margin: 6px 0 22px; font-size: 15px; color: var(--ec-text-2); }
         .pr-current { margin: 0 0 18px; font-size: 14px; color: var(--ec-text-2); }
+        .pr-taste { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; background: var(--ec-accent-soft); border: 1px solid var(--ec-accent); }
+        .pr-taste-title { font-size: 15px; font-weight: 800; color: var(--ec-accent-text); }
+        .pr-taste-text { font-size: 13px; color: var(--ec-text-2); margin-top: 2px; }
         .pr-current b { color: var(--ec-text); }
         .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
         .pr-card { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 16px; box-shadow: var(--ec-shadow-1); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
@@ -142,7 +147,19 @@ export default function PricingPage() {
         <h1 className="pr-title">Choose your plan</h1>
         <p className="pr-sub">Your emotions are costing you money. Pick the plan that helps you stop it.</p>
 
-        {trialStatus.tier && trialStatus.tier !== "free" && (
+        {tasteBanner ? (
+          <div className="pr-taste" role="status">
+            <div>
+              <div className="pr-taste-title">{tasteBanner.title}</div>
+              <div className="pr-taste-text">{tasteBanner.text}</div>
+            </div>
+            {purchaseAllowed && (
+              <button type="button" className="pr-btn pr-btn--primary" style={{ width: "auto", marginTop: 0, padding: "0 18px" }} onClick={() => setOpenPlanType("pro_monthly")}>
+                {tasteBanner.cta}
+              </button>
+            )}
+          </div>
+        ) : trialStatus.tier && trialStatus.tier !== "free" && (
           <p className="pr-current">You&apos;re on <b>{trialStatus.tierLabel}</b>.</p>
         )}
 

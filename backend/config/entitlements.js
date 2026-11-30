@@ -143,4 +143,12 @@ const UPGRADE_PROMPTS = Object.freeze({
   perKindPerDay: 1,
 });
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, UPGRADE_PROMPTS, buildMatrix };
+// 7-day Pro taste (Strategy PDF Section 5 #2): a new Starter buyer uses Pro
+// free for `days`, once per account. Only lifts an active `forTier`.
+const PRO_TASTE = Object.freeze({
+  forTier: "starter",
+  grantsTier: "pro",
+  days: 7,
+});
+
+module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

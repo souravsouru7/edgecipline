@@ -12,7 +12,7 @@ const Payment = require('../../models/Payment');
 const EntitlementAdjustment = require('../../models/EntitlementAdjustment');
 const { appConfig } = require('../../config');
 const { syncRazorpayEntitlement } = require('../../services/entitlementLedgerService');
-const { getUserTier } = require('../../services/entitlementService');
+const { getPaidTier, getUserTier } = require('../../services/entitlementService');
 
 const DAY = 86400000;
 const originalMode = appConfig.entitlementLedger.mode;
@@ -67,7 +67,10 @@ test('enforce mode: upgrade then refund of the upgrade resolves back to Starter'
   await Payment.collection.updateOne({ _id: elite.insertedId }, { $set: { status: 'refunded' } });
   await syncRazorpayEntitlement(user, { source: 'test' });
   const doc = await User.findById(user).lean();
-  expect(getUserTier(doc)).toBe('starter');
+  // Back to the Starter they paid for (the first Starter also unlocked the
+  // 7-day Pro taste, which is what the effective tier shows meanwhile).
+  expect(getPaidTier(doc)).toBe('starter');
+  expect(getUserTier(doc)).toBe(doc.proTaste ? 'pro' : 'starter');
   expect(doc.entitlements.filter((w) => w.source === 'razorpay').map((w) => w.tier)).toEqual(['starter']);
 });
 
