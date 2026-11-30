@@ -54,3 +54,11 @@ export const runLeakScan = async ({ files, marketType }) => {
 // call on the server.
 export const getPremarketPlan = async (market = "Forex") =>
   apiClient.get(`/premarket-plan?market=${encodeURIComponent(market)}`, { timeout: 35000 });
+
+// AI Monthly Coach Letter (Elite). The first read of a month may make one AI
+// call on the server.
+export const getCoachLetter = async ({ month, marketType = "Forex" } = {}) => {
+  const qs = new URLSearchParams({ marketType });
+  if (month) qs.set("month", month);
+  return apiClient.get(`/reports/coach-letter?${qs.toString()}`, { timeout: 65000 });
+};

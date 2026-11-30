@@ -117,6 +117,9 @@ export default function ReportCardPage() {
       <main className="rc-main">
         <h1 className="rc-title">Monthly Report Card</h1>
         <p className="rc-sub">Your month in one image — Mind Score, discipline and what emotions cost you. Share it on Instagram.</p>
+        <p style={{ margin: "-8px 0 16px" }}>
+          <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "#8B5CF6", textDecoration: "none" }}>Your monthly coach letter →</Link>
+        </p>
 
         <div className="rc-bar">
           <select className="rc-select" aria-label="Month" value={month} onChange={(e) => { setStatus({ kind: null, message: "" }); setMonth(e.target.value); }} disabled={locked}>

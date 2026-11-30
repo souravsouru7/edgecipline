@@ -11,6 +11,7 @@ const {
 } = require("../controllers/weeklyReportController");
 const { getExecutionReport } = require("../controllers/executionReportController");
 const { getReportCard } = require("../controllers/reportCardController");
+const { getCoachLetter } = require("../controllers/coachLetterController");
 const { generateMonthlyReview, getMonthlyReview } = require("../controllers/monthlyReviewController");
 const cacheMiddleware = require("../middleware/cacheMiddleware");
 
@@ -50,6 +51,8 @@ const monthlyGenerateLimiter = createRedisRateLimiter({
   maxRequests: 5,
   message: "Too many generate attempts. Please slow down.",
 });
+// AI Monthly Coach Letter (Elite; a saved letter stays readable).
+router.get("/coach-letter", protect, getCoachLetter);
 router.get("/monthly", protect, getMonthlyReview);
 router.post("/monthly", protect, monthlyGenerateLimiter, generateMonthlyReview);
 

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, TrendingUp, TrendingDown, Target, AlertTriangle, CheckSquare, Lightbulb, Sparkles, Brain } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -596,6 +597,7 @@ function WeeklyReportsContent() {
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Weekly reports</h1>
             <p className="ec-log__sub">{isIndian ? "Indian market" : "Forex"} · an AI review of each week&apos;s discipline, mistakes and what to work on next</p>
+            <Link href="/coach-letter" style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none" }}>Your monthly coach letter →</Link>
           </div>
           {/* Always keeps a visible text label: the empty state points at it. */}
           <Button

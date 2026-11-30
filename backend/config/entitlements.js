@@ -42,6 +42,8 @@ const FEATURE_LEVELS = Object.freeze({
   pdfExport: [false, true],
   // 30-Day Discipline Programme: 4 guided weeks + badge (Elite).
   disciplineProgramme: [false, true],
+  // AI Monthly Coach Letter: a personal letter on the month (Elite).
+  coachLetter: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -63,6 +65,7 @@ const STARTER_FEATURES = Object.freeze({
   premarketPlan: false,
   pdfExport: false,
   disciplineProgramme: false,
+  coachLetter: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -128,6 +131,7 @@ function buildMatrix() {
         premarketPlan: true,
         pdfExport: false,
         disciplineProgramme: false,
+        coachLetter: false,
       }),
     }),
     elite: Object.freeze({
@@ -156,6 +160,7 @@ function buildMatrix() {
         premarketPlan: true,
         pdfExport: true,
         disciplineProgramme: true,
+        coachLetter: true,
       }),
     }),
   });
@@ -271,4 +276,12 @@ const DISCIPLINE_PROGRAMME = Object.freeze({
   ]),
 });
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+// AI Monthly Coach Letter (build-plan job 28): one letter per user, market
+// and finished month, saved once. At most `maxAttemptsPerDay` AI calls a day
+// per user (failed calls are given back); each letter section is capped.
+const COACH_LETTER = Object.freeze({
+  maxAttemptsPerDay: 3,
+  maxSectionChars: 450,
+});
+
+module.exports = { COACH_LETTER, ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

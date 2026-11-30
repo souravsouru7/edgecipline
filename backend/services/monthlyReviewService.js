@@ -293,5 +293,5 @@ module.exports = {
   generateMonthlyReview,
   getMonthlyReview,
   listMonthlyReviews,
-  _internals: { buildPrompt, normalizeSummary, generateAiSummary },
+  _internals: { buildPrompt, normalizeSummary, generateAiSummary, loadMonthData },
 };

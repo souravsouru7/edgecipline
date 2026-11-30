@@ -25,6 +25,8 @@ const FEATURES = [
   "loss_debrief",
   // AI Pre-market Plan: one short plan per user, market and day (Pro and up).
   "premarket_plan",
+  // AI Monthly Coach Letter: one letter per user, market and month (Elite).
+  "coach_letter",
 ];
 
 // metered:   provider usage metadata x price table
