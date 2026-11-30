@@ -18,6 +18,7 @@ const {
   tiltGuardBounded,
   upgradePromptBounded,
 } = require("../utils/postCommit");
+const { debriefSavedTrades } = require("../services/lossDebriefService");
 
 // Official NSE lot sizes for the major indices, most-specific name first so
 // "BANKNIFTY"/"FINNIFTY"/"MIDCPNIFTY" don't get matched by the plain "NIFTY"
@@ -436,6 +437,8 @@ exports.createTrade = asyncHandler(async (req, res) => {
     tiltGuardBounded({ user: req.user, market: "Indian_Market", trades: saved }),
   ]);
   res.status(201).json(withQuota(trade, funnel, upgradePrompt, tiltGuard));
+  // AI Loss Debrief (Pro and up) — after the response, never slows the save.
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Indian_Market", trades: saved }));
 });
 
 exports.createTradesBatch = asyncHandler(async (req, res) => {
@@ -602,6 +605,7 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     count: createdTrades.length,
     trades: createdTrades,
   }, funnel, upgradePrompt, tiltGuard));
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Indian_Market", trades: createdTrades || [] }));
 });
 
 // Same maths as tradeRepository.summarizeForexTradesByUser and the client's

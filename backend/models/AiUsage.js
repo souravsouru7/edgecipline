@@ -21,6 +21,8 @@ const FEATURES = [
   "trade_text_openai",
   // Free AI Leak Scan (one vision call per screenshot, nothing saved).
   "leak_scan",
+  // AI Loss Debrief: 2 lines after a losing trade (Pro and up).
+  "loss_debrief",
 ];
 
 // metered:   provider usage metadata x price table

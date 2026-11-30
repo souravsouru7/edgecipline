@@ -198,6 +198,20 @@ const indianTradeSchema = new mongoose.Schema(
       default: "",
     },
 
+    // AI Loss Debrief (Pro and up): 2 lines saved once per losing trade,
+    // so reopening the trade never costs another AI call. Absent until made.
+    lossDebrief: {
+      type: new mongoose.Schema(
+        {
+          why: { type: String, maxlength: 300 },
+          next: { type: String, maxlength: 300 },
+          model: { type: String, maxlength: 100 },
+          createdAt: { type: Date },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     deletedAt: {
       type: Date,
       default: null,

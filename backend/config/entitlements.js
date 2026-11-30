@@ -34,6 +34,8 @@ const FEATURE_LEVELS = Object.freeze({
   leakScanDetails: [false, true],
   // Tilt Guard: a warning right after losses in a row (Pro and up).
   tiltGuard: [false, true],
+  // AI Loss Debrief: 2 lines after every losing trade (Pro and up).
+  lossDebrief: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -51,6 +53,7 @@ const STARTER_FEATURES = Object.freeze({
   monthlyReportCard: true,
   leakScanDetails: false,
   tiltGuard: false,
+  lossDebrief: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -74,6 +77,7 @@ function buildMatrix() {
           unsaved: Number(ai.freeUnsavedExtractionLimit ?? 5),
           mode: String(ai.freeUploadCapMode || "observe"),
         }),
+        lossDebrief: null,
       }),
       features: FREE_FEATURES,
     }),
@@ -82,6 +86,7 @@ function buildMatrix() {
         tradesLifetimePerMarket: null,
         coach: Object.freeze({ period: "day", weekly: null, daily: 10, monthly: 150 }),
         ocr: Object.freeze({ daily: 20, monthly: 300, unsaved: null, mode: "enforce" }),
+        lossDebrief: null,
       }),
       features: STARTER_FEATURES,
     }),
@@ -92,6 +97,8 @@ function buildMatrix() {
         // working for PRO so an operator tweak is not silently dropped.
         coach: Object.freeze({ period: "day", weekly: null, daily: Number(ai.coachPremiumDailyLimit ?? 40), monthly: 400 }),
         ocr: Object.freeze({ daily: Number(ai.uploadPremiumDailyLimit ?? 50), monthly: 750, unsaved: null, mode: "enforce" }),
+        // AI Loss Debrief (one Gemini call per losing trade, saved on the trade).
+        lossDebrief: Object.freeze({ daily: 15, monthly: 200 }),
       }),
       features: Object.freeze({
         psychologyCost: "full",
@@ -108,6 +115,7 @@ function buildMatrix() {
         monthlyReportCard: true,
         leakScanDetails: true,
         tiltGuard: true,
+        lossDebrief: true,
       }),
     }),
     elite: Object.freeze({
@@ -115,6 +123,7 @@ function buildMatrix() {
         tradesLifetimePerMarket: null,
         coach: Object.freeze({ period: "day", weekly: null, daily: 80, monthly: 700 }),
         ocr: Object.freeze({ daily: 75, monthly: 1100, unsaved: null, mode: "enforce" }),
+        lossDebrief: Object.freeze({ daily: 25, monthly: 350 }),
       }),
       features: Object.freeze({
         psychologyCost: "deep",
@@ -131,6 +140,7 @@ function buildMatrix() {
         monthlyReportCard: true,
         leakScanDetails: true,
         tiltGuard: true,
+        lossDebrief: true,
       }),
     }),
   });

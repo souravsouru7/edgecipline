@@ -13,6 +13,7 @@ const {
     restoreTrade,
 } = require("../controllers/tradeController");
 
+const { getForexLossDebrief } = require("../controllers/lossDebriefController");
 const { protect } = require("../middleware/authMiddleware");
 const { statusRateLimiter } = require("../middleware/rateLimiter");
 const { validateRequest } = require("../middleware/validateRequest");
@@ -31,6 +32,9 @@ router.post("/batch", protect, validateRequest(tradeSchemas.batchCreate), idempo
 router.get("/", protect, validateRequest(tradeSchemas.list), getTrades);
 
 router.get("/status/:id", protect, statusRateLimiter, validateRequest(tradeSchemas.getById), getTradeStatus);
+
+// AI Loss Debrief (Pro and up): two lines on a losing trade.
+router.get("/:id/debrief", protect, validateRequest(tradeSchemas.getById), getForexLossDebrief);
 
 router.get("/:id", protect, validateRequest(tradeSchemas.getById), getTrade);
 

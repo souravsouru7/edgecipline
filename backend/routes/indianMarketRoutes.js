@@ -12,6 +12,7 @@ const {
   restoreTrade
 } = require("../controllers/indianTradeController");
 
+const { getIndianLossDebrief } = require("../controllers/lossDebriefController");
 const { protect } = require("../middleware/authMiddleware");
 const cacheMiddleware = require("../middleware/cacheMiddleware");
 const { validateNumbers } = require("../middleware/validateNumbers");
@@ -35,6 +36,8 @@ router.get(
   }),
   getTrades
 );
+// AI Loss Debrief (Pro and up): two lines on a losing trade.
+router.get("/:id/debrief", protect, validateObjectId("id"), getIndianLossDebrief);
 router.get("/:id", protect, validateObjectId("id"), getTrade);
 router.put("/:id", protect, validateObjectId("id"), validateNumbers, validateRequest(indianTradeSchemas.update), updateTrade);
 router.post("/:id/restore", protect, validateObjectId("id"), restoreTrade);

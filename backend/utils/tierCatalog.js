@@ -32,6 +32,7 @@ const FEATURE_PERKS = Object.freeze({
   monthlyReportCard: { true: "Monthly Report Card" },
   leakScanDetails: { true: "Full Leak Scan breakdown" },
   tiltGuard: { true: "Tilt Guard — a warning after losses in a row" },
+  lossDebrief: { true: "AI Loss Debrief after every losing trade" },
 });
 
 function perksFor(tier) {
@@ -88,6 +89,7 @@ const TIER_CARD_COPY = Object.freeze({
     features: () => [
       "P&L without mistakes — what you'd make without revenge, FOMO and broken rules",
       "Tilt Guard — after 2 losses in a row, see what your next trade usually does",
+      "AI Loss Debrief — 2 lines after every loss: why it happened, what to do next",
       "Full psychology cost (every emotion and mistake) + all pattern modules",
       `Full Trading DNA and weekly report (refresh every ${cooldownHoursFor("full")}h)`,
       "Personalised Morning Mentor, reflection score breakdown",

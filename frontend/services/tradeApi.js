@@ -135,6 +135,13 @@ export const getTrade = async (id, marketType = 'Forex') => {
   return await apiClient.get(`${path}/trades/${id}`);
 };
 
+// AI Loss Debrief (Pro and up): two lines on a losing trade. May make one AI
+// call on the server the first time, so it gets a longer timeout.
+export const getLossDebrief = async (id, marketType = 'Forex') => {
+  const path = getMarketPath(marketType);
+  return await apiClient.get(`${path}/trades/${id}/debrief`, { timeout: 35000 });
+};
+
 export const getTradeStatus = async (id) => {
   return await apiClient.get(`/trade/status/${id}`);
 };

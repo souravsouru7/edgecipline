@@ -4,7 +4,8 @@ const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const { paginated, success } = require("../utils/apiResponse");
 const { withQuota } = require("../utils/tradeQuotaResponse");
-const { recordFunnelBounded, tiltGuardBounded, upgradePromptBounded } = require("../utils/postCommit");
+const { recordFunnelBounded, runAfterResponse, tiltGuardBounded, upgradePromptBounded } = require("../utils/postCommit");
+const { debriefSavedTrades } = require("../services/lossDebriefService");
 
 exports.getTradeQuota = asyncHandler(async (req, res) => {
   const quota = await tradeQuotaService.getQuota({
@@ -61,6 +62,8 @@ exports.createTrade = asyncHandler(async (req, res) => {
     tiltGuardBounded({ user: req.user, market: "Forex", trades: saved }),
   ]);
   success(res, withQuota(trade, funnel, upgradePrompt, tiltGuard), { statusCode: 201, message: "Trade created" });
+  // AI Loss Debrief (Pro and up) — after the response, never slows the save.
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Forex", trades: saved }));
 });
 
 exports.createTradesBatch = asyncHandler(async (req, res) => {
@@ -95,6 +98,7 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     tiltGuardBounded({ user: req.user, market: "Forex", trades: result?.trades || [] }),
   ]);
   success(res, withQuota(result, funnel, upgradePrompt, tiltGuard), { statusCode: 201, message: "Trades created" });
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Forex", trades: result?.trades || [] }));
 });
 
 exports.getTrades = asyncHandler(async (req, res) => {
