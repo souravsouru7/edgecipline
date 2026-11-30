@@ -62,7 +62,7 @@ export function isNavActive(pathname, href) {
 export const CHROMELESS_PREFIXES = [
   "/login", "/register", "/forgot-password", "/reset-password", "/verify-otp",
   "/accept-terms", "/onboarding", "/admin", "/terms", "/privacy-policy",
-  "/delete-account", "/r", "/trading-dna/share",
+  "/delete-account", "/r", "/trading-dna/share", "/mentor",
 ];
 
 export function isChromeless(pathname) {

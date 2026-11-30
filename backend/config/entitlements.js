@@ -44,6 +44,8 @@ const FEATURE_LEVELS = Object.freeze({
   disciplineProgramme: [false, true],
   // AI Monthly Coach Letter: a personal letter on the month (Elite).
   coachLetter: [false, true],
+  // Mentor Share: a read-only link to the journal and reports (Elite).
+  mentorShare: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -66,6 +68,7 @@ const STARTER_FEATURES = Object.freeze({
   pdfExport: false,
   disciplineProgramme: false,
   coachLetter: false,
+  mentorShare: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -132,6 +135,7 @@ function buildMatrix() {
         pdfExport: false,
         disciplineProgramme: false,
         coachLetter: false,
+        mentorShare: false,
       }),
     }),
     elite: Object.freeze({
@@ -161,6 +165,7 @@ function buildMatrix() {
         pdfExport: true,
         disciplineProgramme: true,
         coachLetter: true,
+        mentorShare: true,
       }),
     }),
   });
@@ -284,4 +289,17 @@ const COACH_LETTER = Object.freeze({
   maxSectionChars: 450,
 });
 
-module.exports = { COACH_LETTER, ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+// Mentor Share (build-plan job 29): read-only links an Elite trader gives a
+// mentor. At most `maxActiveLinks` live links; each lasts one of
+// `expiryDays`. The shared view covers the last `lookbackDays`, up to
+// `maxTrades` trades and the last `weeklyReports` weekly reports.
+const MENTOR_SHARE = Object.freeze({
+  maxActiveLinks: 3,
+  expiryDays: Object.freeze([7, 30, 90]),
+  defaultDays: 30,
+  lookbackDays: 90,
+  maxTrades: 100,
+  weeklyReports: 4,
+});
+
+module.exports = { COACH_LETTER, MENTOR_SHARE, ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

@@ -64,6 +64,8 @@ const PUBLIC_PATH_PREFIXES = [
   "/r",
   // Shared Trading DNA links are opened by people who aren't signed in.
   "/trading-dna/share",
+  // Mentor Share: a mentor opens the trader's read-only journal, no account.
+  "/mentor",
 ];
 
 export default function AuthSessionBootstrap({ children }) {

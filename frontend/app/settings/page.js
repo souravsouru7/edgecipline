@@ -11,7 +11,7 @@ import AppearancePicker from "@/features/settings/components/AppearancePicker";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
 import { useMarket, MARKETS } from "@/context/MarketContext";
-import { BarChart3, Bell, Check, ChevronRight, ClipboardList, Download, GraduationCap, Globe2, LifeBuoy, ShieldCheck, Upload, BellRing, Brain } from "lucide-react";
+import { BarChart3, Bell, Check, ChevronRight, ClipboardList, Download, GraduationCap, Globe2, LifeBuoy, Link2, ShieldCheck, Upload, BellRing, Brain } from "lucide-react";
 import { useToast } from "@/features/shared/components/ui";
 import { exportFilename, fetchAllTrades, saveCsv, tradesToCsv } from "@/features/export/exportTrades";
 import { canShowPurchaseUI } from "@/config/payments";
@@ -518,6 +518,12 @@ export default function SettingsPage() {
               Icon={Download}
               label={exportLabel("Indian_Market", "Indian market")}
               hint="Every Indian market trade as a spreadsheet (CSV)"
+            />
+            <NavRow
+              href="/mentor-share"
+              Icon={Link2}
+              label="Share with your mentor"
+              hint="A read-only link to your journal and reports (Elite)"
             />
           </div>
         </section>

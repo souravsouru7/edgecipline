@@ -111,6 +111,7 @@ const USER_OWNED_COLLECTIONS = [
   ["user",   require("../models/PremarketPlan")],
   ["user",   require("../models/DisciplineProgramme")],
   ["user",   require("../models/CoachLetter")],
+  ["user",   require("../models/MentorShare")],
   ["ownerUser", require("../models/MissionTemplate")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],

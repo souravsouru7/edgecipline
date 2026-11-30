@@ -37,6 +37,7 @@ const FEATURE_PERKS = Object.freeze({
   pdfExport: { true: "Download reports as PDF" },
   disciplineProgramme: { true: "30-Day Discipline Programme" },
   coachLetter: { true: "AI Monthly Coach Letter" },
+  mentorShare: { true: "Mentor Share link" },
 });
 
 function perksFor(tier) {
@@ -114,6 +115,7 @@ const TIER_CARD_COPY = Object.freeze({
       "Download reports as PDF — keep them or send to a mentor",
       "30-Day Discipline Programme — 4 guided weeks and a badge",
       "AI Monthly Coach Letter — a personal letter on your progress",
+      "Mentor Share — a read-only link to your journal and reports",
       `${coachLine(TIERS.ELITE)} · screenshots ${ENTITLEMENT_MATRIX.elite.limits.ocr.daily}/day`,
     ],
   },

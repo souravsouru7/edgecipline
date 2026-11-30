@@ -452,6 +452,8 @@ app.use("/api/upload", require("./routes/uploadRoutes"));
 app.use("/api/leak-scan", require("./routes/leakScanRoutes"));
 // AI Pre-market Plan (build-plan job 25, Pro and up).
 app.use("/api/premarket-plan", require("./routes/premarketPlanRoutes"));
+// Mentor Share (build-plan job 29, Elite): owner links + public read-only view.
+app.use("/api/mentor-share", require("./routes/mentorShareRoutes"));
 app.use("/api/reports", require("./routes/weeklyReportRoutes"));
 app.use("/api/trading-dna", require("./routes/tradingDnaRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));
