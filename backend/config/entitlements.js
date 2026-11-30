@@ -40,6 +40,8 @@ const FEATURE_LEVELS = Object.freeze({
   premarketPlan: [false, true],
   // Download reports as PDF (weekly report, analytics): Elite only.
   pdfExport: [false, true],
+  // 30-Day Discipline Programme: 4 guided weeks + badge (Elite).
+  disciplineProgramme: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -60,6 +62,7 @@ const STARTER_FEATURES = Object.freeze({
   lossDebrief: false,
   premarketPlan: false,
   pdfExport: false,
+  disciplineProgramme: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -124,6 +127,7 @@ function buildMatrix() {
         lossDebrief: true,
         premarketPlan: true,
         pdfExport: false,
+        disciplineProgramme: false,
       }),
     }),
     elite: Object.freeze({
@@ -151,6 +155,7 @@ function buildMatrix() {
         lossDebrief: true,
         premarketPlan: true,
         pdfExport: true,
+        disciplineProgramme: true,
       }),
     }),
   });
@@ -250,4 +255,20 @@ const PREMARKET_PLAN = Object.freeze({
   overtradeAfter: Object.freeze([3, 4, 5]),
 });
 
-module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+// 30-Day Discipline Programme (build-plan job 27): four guided weeks, each one
+// habit tracked by the existing mission engine (validation types it already
+// supports). Week N opens on its `day`; unfinished weeks stay open. All four
+// done -> the badge. Not done by `days + graceDays` -> the programme ends.
+const DISCIPLINE_PROGRAMME = Object.freeze({
+  days: 30,
+  graceDays: 15,
+  badge: Object.freeze({ key: "discipline_30", label: "30-Day Discipline", color: "#B7791F" }),
+  weeks: Object.freeze([
+    Object.freeze({ week: 1, day: 1, title: "Protect your capital", habit: "Set a stop loss on 10 trades", category: "risk_management", validationType: "stop_loss_required", progressMode: "total_trades", target: 10, unit: "trades" }),
+    Object.freeze({ week: 2, day: 8, title: "Follow your plan", habit: "Complete your checklist on 10 trades", category: "discipline", validationType: "checklist_every_trade", progressMode: "total_trades", target: 10, unit: "trades" }),
+    Object.freeze({ week: 3, day: 15, title: "Stay calm after losses", habit: "5 days with no revenge trade", category: "psychology", validationType: "no_revenge_trade", progressMode: "total_days", target: 5, unit: "days" }),
+    Object.freeze({ week: 4, day: 22, title: "Close every day", habit: "Write your daily reflection on 5 days", category: "journal", validationType: "daily_reflection", progressMode: "total_days", target: 5, unit: "days" }),
+  ]),
+});
+
+module.exports = { ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

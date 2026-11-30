@@ -13,6 +13,7 @@ const {
   getBehaviorProfile,
   createCustomMission,
 } = require("../controllers/missionController");
+const { getProgramme, leaveProgramme, startProgramme } = require("../controllers/disciplineProgrammeController");
 const { createRedisRateLimiter } = require("../middleware/rateLimiter");
 
 const customMissionLimiter = createRedisRateLimiter({
@@ -36,6 +37,11 @@ router.post("/recommend", protect, getRecommendations);
 
 // Elite custom missions (before /:id)
 router.post("/custom", protect, customMissionLimiter, createCustomMission);
+
+// 30-Day Discipline Programme (Elite) — before /:id
+router.get("/programme", protect, getProgramme);
+router.post("/programme/start", protect, customMissionLimiter, startProgramme);
+router.post("/programme/leave", protect, customMissionLimiter, leaveProgramme);
 
 // Single mission
 router.get("/:id", protect, getMission);

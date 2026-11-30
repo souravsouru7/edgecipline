@@ -35,6 +35,7 @@ const FEATURE_PERKS = Object.freeze({
   lossDebrief: { true: "AI Loss Debrief after every losing trade" },
   premarketPlan: { true: "AI Pre-market Plan every trading day" },
   pdfExport: { true: "Download reports as PDF" },
+  disciplineProgramme: { true: "30-Day Discipline Programme" },
 });
 
 function perksFor(tier) {
@@ -110,6 +111,7 @@ const TIER_CARD_COPY = Object.freeze({
       "Trade-by-trade drill-down of costliest mistakes and execution",
       "Custom missions, personalised weekly goals, priority support",
       "Download reports as PDF — keep them or send to a mentor",
+      "30-Day Discipline Programme — 4 guided weeks and a badge",
       `${coachLine(TIERS.ELITE)} · screenshots ${ENTITLEMENT_MATRIX.elite.limits.ocr.daily}/day`,
     ],
   },

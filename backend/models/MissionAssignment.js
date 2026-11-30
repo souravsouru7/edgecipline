@@ -4,7 +4,8 @@ const mongoose = require("mongoose");
 // available → accepted → active → completed
 //                      ↘ archived (user gives up or mission expires)
 const STATUSES = ["available", "accepted", "active", "completed", "archived", "expired"];
-const RECOMMENDED_BY = ["ai", "system", "admin"];
+// "programme": a week of the 30-Day Discipline Programme (Elite).
+const RECOMMENDED_BY = ["ai", "system", "admin", "programme"];
 
 // ─── Progress event schema (embedded, capped at 200 events) ──────────────────
 // Used for audit trail and rollback when a trade is deleted or modified.
@@ -92,6 +93,8 @@ const missionAssignmentSchema = new mongoose.Schema(
     personalisation: { type: mongoose.Schema.Types.Mixed, default: null },
     // Elite custom mission (created by the user).
     isCustom: { type: Boolean, default: false },
+    // 30-Day Discipline Programme week (1-4), or null.
+    programmeWeek: { type: Number, default: null },
 
     // Lifecycle timestamps
     acceptedAt:   { type: Date, default: null },

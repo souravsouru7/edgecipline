@@ -259,6 +259,8 @@ async function acceptUnlocked(userId, assignmentId, level, doc) {
     user: userId,
     status: { $in: ["accepted", "active"] },
     _id: { $ne: assignmentId },
+    // Discipline Programme weeks never use up the user's own mission slots.
+    recommendedBy: { $ne: "programme" },
   });
   if (activeCount >= MAX_ACTIVE_MISSIONS) {
     throw new ApiError(
@@ -488,6 +490,7 @@ async function seedMissionTemplates() {
 
 module.exports = {
   // Helpers
+  buildSnapshot,
   progressPercent,
   formatAssignment,
   // Templates

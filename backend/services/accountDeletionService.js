@@ -109,6 +109,7 @@ const USER_OWNED_COLLECTIONS = [
   ["user",   require("../models/MonthlyReview")],
   ["user",   require("../models/LeakScan")],
   ["user",   require("../models/PremarketPlan")],
+  ["user",   require("../models/DisciplineProgramme")],
   ["ownerUser", require("../models/MissionTemplate")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],

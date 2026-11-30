@@ -37,3 +37,11 @@ export const archiveMission = (id) =>
 
 export const getRecommendations = ({ lookback = 30 } = {}) =>
   apiClient.post(`/missions/recommend?lookback=${lookback}`, {});
+
+// 30-Day Discipline Programme (Elite). These answer the plain payload.
+export const getProgramme = (signal) =>
+  apiClient.get("/missions/programme", signal ? { signal } : undefined);
+
+export const startProgramme = () => apiClient.post("/missions/programme/start");
+
+export const leaveProgramme = () => apiClient.post("/missions/programme/leave");

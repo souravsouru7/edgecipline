@@ -7,6 +7,8 @@ import { Button, Card, EmptyState, Placeholder, SegmentedControl } from "@/featu
 import { useActiveMissions, useMissionStats, useGetRecommendations, useMissionTemplates } from "@/features/missions/hooks/useMissions";
 import MissionCard from "@/features/missions/components/MissionCard";
 import MissionHistory from "@/features/missions/components/MissionHistory";
+import DisciplineProgrammeCard from "@/features/missions/components/DisciplineProgrammeCard";
+import { ownActiveMissions } from "@/features/missions/utils/programme.mjs";
 import { CategoryBadge, DifficultyDot } from "@/features/missions/components/MissionProgress";
 
 const CATEGORIES = [
@@ -44,7 +46,8 @@ export default function MissionsPage() {
   const templates = (templatesData?.data || []).filter((t) => !category || t.category === category);
   const counts = stats?.data || {};
 
-  const analyzeCta = availableMissions.length === 0 && activeMissions.length < 3 && (
+  // Programme weeks don't use the user's own 3 active mission slots.
+  const analyzeCta = availableMissions.length === 0 && ownActiveMissions(allMissions).length < 3 && (
     <Card>
       <div className="ec-mission__cta">
         <span className="ec-mission__cta-icon" aria-hidden="true"><Sparkles size={18} /></span>
@@ -74,6 +77,8 @@ export default function MissionsPage() {
           <div><strong className="ec-tone--warn">{counts.active ?? 0}</strong><span>Active</span></div>
           <div><strong>{counts.archived ?? 0}</strong><span>Archived</span></div>
         </div>
+
+        <DisciplineProgrammeCard />
 
         {analyzeCta}
 
