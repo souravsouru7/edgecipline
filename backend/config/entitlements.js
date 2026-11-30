@@ -38,6 +38,8 @@ const FEATURE_LEVELS = Object.freeze({
   lossDebrief: [false, true],
   // AI Pre-market Plan: today's danger hours/rules from own losses (Pro+).
   premarketPlan: [false, true],
+  // Download reports as PDF (weekly report, analytics): Elite only.
+  pdfExport: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -57,6 +59,7 @@ const STARTER_FEATURES = Object.freeze({
   tiltGuard: false,
   lossDebrief: false,
   premarketPlan: false,
+  pdfExport: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -120,6 +123,7 @@ function buildMatrix() {
         tiltGuard: true,
         lossDebrief: true,
         premarketPlan: true,
+        pdfExport: false,
       }),
     }),
     elite: Object.freeze({
@@ -146,6 +150,7 @@ function buildMatrix() {
         tiltGuard: true,
         lossDebrief: true,
         premarketPlan: true,
+        pdfExport: true,
       }),
     }),
   });

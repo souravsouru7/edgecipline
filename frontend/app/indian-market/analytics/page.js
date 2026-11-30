@@ -7,6 +7,7 @@ import {
   getAnalyticsSnapshot
 } from "@/services/analyticsApi";
 import PageHeader from "@/features/shared/components/PageHeader";
+import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import { Placeholder, SegmentedControl } from "@/features/shared/components/ui";
 import { MARKETS } from "@/context/MarketContext";
 import CalendarPnL from "@/features/analytics/components/CalendarPnL";
@@ -362,6 +363,8 @@ export default function IndianAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const lastMonthNavAtRef = useRef(0);
+  // PDF export (Elite): the analytics page as shown.
+  const pdfRef = useRef(null);
   const shiftCalendarMonth = (amount) => {
     const now = Date.now();
     if (now - lastMonthNavAtRef.current < 220) return;
@@ -446,7 +449,10 @@ export default function IndianAnalyticsPage() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher title="Analytics" />
 
-      <main className="ec-page ec-analytics">
+      <main className="ec-page ec-analytics" ref={pdfRef}>
+        <div data-pdf-ignore="" style={{ display: "flex", justifyContent: "flex-end" }}>
+          <DownloadPdfButton targetRef={pdfRef} kind="indian-analytics" title="Indian market analytics" subtitle={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} />
+        </div>
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Analytics</h1>

@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, TrendingUp, TrendingDown, Target, AlertTriangle, CheckSquare, Lightbulb, Sparkles, Brain } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -9,6 +9,7 @@ import { useMarket } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Button } from "@/features/shared/components/ui";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
+import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", blue: "#3B82F6", purple: "#8B5CF6", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
@@ -539,6 +540,8 @@ function WeeklyReportsContent() {
   const [busy, setBusy]         = useState(false);
   const [error, setError]       = useState("");
   const [info, setInfo]         = useState("");
+  // PDF export (Elite): the open report is captured as shown.
+  const reportRef = useRef(null);
 
   const fetchReports = async () => {
     const data = await listWeeklyReports(20, currentMarket);
@@ -592,7 +595,7 @@ function WeeklyReportsContent() {
         <div className="ec-log__head" style={{ marginBottom: 0 }}>
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Weekly reports</h1>
-            <p className="ec-log__sub">{isIndian ? "Indian market" : "Forex"} · an AI review of each week's discipline, mistakes and what to work on next</p>
+            <p className="ec-log__sub">{isIndian ? "Indian market" : "Forex"} · an AI review of each week&apos;s discipline, mistakes and what to work on next</p>
           </div>
           {/* Always keeps a visible text label: the empty state points at it. */}
           <Button
@@ -683,7 +686,17 @@ function WeeklyReportsContent() {
               <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.6 }}>Pick a week from your report history to read its full breakdown.</div>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <>
+            <div data-pdf-ignore="" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+              <DownloadPdfButton
+                targetRef={reportRef}
+                kind="weekly-report"
+                title="Weekly report"
+                subtitle={`${snap?.week?.label?.replace(" (Last 7 days)", "") || "Last 7 days"} · ${currentMarket === "Indian_Market" ? "Indian market" : "Forex"}`}
+                date={selected?.weekEnd ? new Date(selected.weekEnd) : undefined}
+              />
+            </div>
+            <div ref={reportRef} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
               {/* -- Week header ------------------------------------ */}
               <div style={{ background: "var(--lg-card, #FFFFFF)", borderRadius: 14, border: "1px solid var(--lg-line, #E8EDF2)", padding: "16px 18px", boxShadow: "0 2px 12px rgba(15,25,35,0.04)" }}>
@@ -836,6 +849,7 @@ function WeeklyReportsContent() {
               )}
 
             </div>
+            </>
           )}
         </main>
       </div>

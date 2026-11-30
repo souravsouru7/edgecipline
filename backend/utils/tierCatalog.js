@@ -34,6 +34,7 @@ const FEATURE_PERKS = Object.freeze({
   tiltGuard: { true: "Tilt Guard — a warning after losses in a row" },
   lossDebrief: { true: "AI Loss Debrief after every losing trade" },
   premarketPlan: { true: "AI Pre-market Plan every trading day" },
+  pdfExport: { true: "Download reports as PDF" },
 });
 
 function perksFor(tier) {
@@ -108,6 +109,7 @@ const TIER_CARD_COPY = Object.freeze({
       "Trading DNA compare 30 / 90 / 365 days — \"how you changed\"",
       "Trade-by-trade drill-down of costliest mistakes and execution",
       "Custom missions, personalised weekly goals, priority support",
+      "Download reports as PDF — keep them or send to a mentor",
       `${coachLine(TIERS.ELITE)} · screenshots ${ENTITLEMENT_MATRIX.elite.limits.ocr.daily}/day`,
     ],
   },

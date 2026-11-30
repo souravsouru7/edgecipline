@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { markOnboardingStep } from "@/services/api";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import PageHeader            from "@/features/shared/components/PageHeader";
+import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import StatCard              from "@/features/analytics/components/StatCard";
 import SectionCard           from "@/features/analytics/components/SectionCard";
 import ProgressBar           from "@/features/analytics/components/ProgressBar";
@@ -536,6 +537,8 @@ function buildPsychologyAnalyticsInterpretation({ moodRows, confRows, tagRows, w
 }
 
 function AnalyticsContent({ section = "overview" }) {
+  // PDF export (Elite): the analytics page as shown.
+  const pdfRef = useRef(null);
   const isOverview = section === "overview";
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -649,7 +652,10 @@ function AnalyticsContent({ section = "overview" }) {
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
         <PageHeader themed showMarketSwitcher title="Analytics" />
 
-        <main className="ec-page ec-analytics">
+        <main className="ec-page ec-analytics" ref={pdfRef}>
+          <div data-pdf-ignore="" style={{ display: "flex", justifyContent: "flex-end" }}>
+            <DownloadPdfButton targetRef={pdfRef} kind="forex-analytics" title="Forex analytics" subtitle={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} />
+          </div>
 
           {/* -- Page title --------------------------------------- */}
           <div className="ec-log__head">
