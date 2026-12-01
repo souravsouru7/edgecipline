@@ -453,7 +453,7 @@ function IndianOptionsAddTradeContent() {
 
   return (
     <div className="ec-app ec-home">
-      <PageHeader themed showMarketSwitcher title="Log trade" />
+      <PageHeader themed showMarketSwitcher={false} title="Log trade" />
 
       <TradeLimitDialog
         open={Boolean(limitBlock)}

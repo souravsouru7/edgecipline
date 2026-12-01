@@ -1245,7 +1245,7 @@ function UploadTradeContent() {
       />
 
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-        <PageHeader themed showMarketSwitcher title="Log trade" />
+        <PageHeader themed showMarketSwitcher={false} title="Log trade" />
 
         <main className="ec-page ec-log ec-log--wide">
           <RiskLimitsPrompt market={onboardingMarket} disabled={onboardingMode || isDemo} />

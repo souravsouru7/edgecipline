@@ -99,7 +99,7 @@ function AddTradeContent() {
 
   return (
     <div className="ec-app ec-home">
-      <PageHeader themed showMarketSwitcher title="Log trade" />
+      <PageHeader themed showMarketSwitcher={false} title="Log trade" />
 
       <main className="ec-page ec-log" style={{ opacity: mounted ? 1 : 0, transition: "opacity 0.3s ease" }}>
         <RiskLimitsPrompt market="Forex" disabled={onboardingMode} />
