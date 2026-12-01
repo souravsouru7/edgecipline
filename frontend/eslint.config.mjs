@@ -1,6 +1,13 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { readFileSync } from "node:fs";
+import ec, { RULES as EC_RULES } from "./eslint-rules/index.mjs";
+
+// Files that already broke the design rules when they landed: warnings, not
+// errors, until cleaned (then remove them from the list). Everything else,
+// including every new file, gets errors. Regenerate: see eslint-rules/README.md.
+const ecBaseline = JSON.parse(readFileSync(new URL("./eslint-rules/baseline.json", import.meta.url), "utf8"));
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -44,6 +51,18 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Design-system guardrails (CLAUDE.md): tokens only, no outline:none, kit buttons.
+  {
+    files: ["app/**/*.{js,jsx,ts,tsx}", "features/**/*.{js,jsx,ts,tsx}", "components/**/*.{js,jsx,ts,tsx}"],
+    ignores: ["app/admin/**", "components/Admin*", "**/*.test.*"],
+    plugins: { ec },
+    rules: Object.fromEntries(EC_RULES.map((r) => [`ec/${r}`, "error"])),
+  },
+  { files: ["features/shared/components/ui/**"], rules: { "ec/no-raw-button": "off" } },
+  ...EC_RULES.filter((r) => ecBaseline[r]?.length).map((r) => ({
+    files: ecBaseline[r],
+    rules: { [`ec/${r}`]: "warn" },
+  })),
 ]);
 
 export default eslintConfig;

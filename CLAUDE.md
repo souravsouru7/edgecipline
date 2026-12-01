@@ -64,5 +64,6 @@ Plans: Free / Starter / Pro / Elite. Never "Premium". Never "unlimited" unless i
 ## Working rules
 - Don't change business logic or API calls unless the fix needs it.
 - One commit per fix. Run lint and build after each.
+- `npm run lint` + `npm run lint:css` enforce colours, focus rings and kit buttons (`frontend/eslint-rules/README.md`). New code: zero `ec/` errors. Never add files to the baselines.
 - Ask before deleting any file.
 - After each task, list what to test by hand: phone width, laptop width (1024–1279px), dark mode.
