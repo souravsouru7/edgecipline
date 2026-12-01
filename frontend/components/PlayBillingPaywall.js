@@ -131,7 +131,6 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
 
         if (result?.entitled) {
           setCelebrating({
-            planLabel: "Premium",
             expiresAt: result?.subscription?.expiresAt || null,
           });
           return;
@@ -185,7 +184,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
       markPremium();
 
       if (result?.entitled) {
-        setCelebrating({ planLabel: "Premium", expiresAt: result?.subscription?.expiresAt || null });
+        setCelebrating({ expiresAt: result?.subscription?.expiresAt || null });
         return;
       }
 
@@ -468,7 +467,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
   const headline = ctx?.headline || "Unlock your full edge";
   const subheadline =
     ctx?.subheadline ||
-    "Unlimited AI insights, weekly reports, and the full coach — billed securely through Google Play.";
+    "AI insights, weekly reports and the coach — billed securely through Google Play.";
 
   return (
     <div
@@ -488,7 +487,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Upgrade to Edgecipline Premium"
+          aria-label="See plans"
           style={{
             background: "#FFFFFF",
             borderRadius: 28,
@@ -588,7 +587,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
               <StatusPanel
                 tone="info"
                 title="Waiting for Google Play"
-                body="Your payment is still being processed by Google. Premium unlocks automatically as soon as it clears — there's nothing else to do, and you won't be charged twice."
+                body="Your payment is still being processed by Google. Your plan unlocks automatically as soon as it clears — there's nothing else to do, and you won't be charged twice."
               />
             )}
 

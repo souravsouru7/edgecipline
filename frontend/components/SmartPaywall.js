@@ -239,8 +239,8 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
         currency: order.currency,
         name: "Edgecipline",
         description: selectedPlan
-          ? `Edgecipline Premium — ${selectedPlan.label}`
-          : (ctx?.cta?.orderableLabel || "3 Months Premium Access"),
+          ? `Edgecipline ${selectedPlan.tierLabel || selectedPlan.label}`
+          : (ctx?.cta?.orderableLabel || "Edgecipline plan"),
         image: "/mainlogo1.webp",
         order_id: order.id,
         handler: async (response) => {
@@ -276,7 +276,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               setCelebrating({
                 planLabel: selectedPlan?.tierLabel
                   ? `${selectedPlan.tierLabel} · Monthly`
-                  : selectedPlan?.label ? `Premium · ${selectedPlan.label}` : "Premium",
+                  : selectedPlan?.label || undefined,
                 expiresAt: result.expiryDate || null,
               });
               return;
@@ -340,7 +340,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
     (variant === "trade-limit" ? "You've used your free trades" : "Unlock your full edge");
   const subheadline =
     ctx?.subheadline ||
-    "Continue improving with unlimited AI insights, weekly reports, and the full coach.";
+    "Keep improving with AI insights, weekly reports and the coach.";
 
   const tiles = METRIC_TILES
     .map((t) => ({ ...t, payload: formatTile(t.key, ctx?.metrics) }))
@@ -369,7 +369,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Upgrade to Edgecipline Premium"
+          aria-label="See plans"
           style={{
             background: "#FFFFFF",
             // The dialog is a light design; stop the dark app theme from
@@ -798,8 +798,8 @@ function ColdStartCallout() {
       fontSize: 13,
       lineHeight: 1.55,
     }}>
-      You haven&apos;t logged enough data yet — but Premium unlocks the moment you do:
-      unlimited AI screenshot extractions, weekly behavioral recaps, and your personal
+      You haven&apos;t logged enough data yet — but a paid plan unlocks the moment you do:
+      AI screenshot extractions, weekly behavioral recaps, and your personal
       Trading DNA. Start with a single trade and see the difference.
     </div>
   );

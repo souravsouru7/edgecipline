@@ -37,12 +37,12 @@ function seededParticles(count) {
 }
 
 const PERKS = [
-  "Unlimited trade logging on both markets",
+  "Trade logging on both markets",
   "Full analytics, psychology and Trading DNA",
   "AI coach with your complete history",
 ];
 
-export default function PremiumWelcome({ open, onClose, planLabel = "Premium", expiresAt = null }) {
+export default function PremiumWelcome({ open, onClose, planLabel = "your new plan", expiresAt = null }) {
   const reduceMotion = useReducedMotion();
   // A first Starter purchase also unlocks Pro for 7 days (server decides;
   // the status is refetched right after every purchase).
@@ -178,8 +178,8 @@ export default function PremiumWelcome({ open, onClose, planLabel = "Premium", e
               transition={{ delay: 0.4 }}
               style={{ margin: "0 0 22px", fontSize: 13.5, lineHeight: 1.6, color: "#94A3B8" }}
             >
-              Every limit is lifted. Your journal, your analytics and your coach are
-              now working with the full picture.
+              Your journal, your analytics and your coach now work with more of
+              your data. See Settings for what your plan includes.
             </motion.p>
             {proTaste?.active && (
               <p style={{ margin: "-10px 0 20px", fontSize: 14, fontWeight: 800, color: "#22C78E" }}>

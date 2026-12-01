@@ -42,8 +42,8 @@ const TONE = {
 
 const PLAN_CONFIG = {
   free: { label: "Free", ...TONE.neutral },
-  monthly: { label: "Monthly Pro", ...TONE.accent },
-  yearly: { label: "Annual Pro", ...TONE.warning },
+  monthly: { label: "Pro · Monthly", ...TONE.accent },
+  yearly: { label: "Pro · Yearly", ...TONE.warning },
 };
 
 const STATUS_CONFIG = {
@@ -208,7 +208,7 @@ export default function SettingsPage() {
   // to the local table only for a server that predates `planLabel`.
   const basePlanCfg = PLAN_CONFIG[subscription.plan] || PLAN_CONFIG.free;
   const planCfg = onTrial
-    ? { label: "Premium Trial", ...TONE.accent }
+    ? { label: profile?.trial?.tierLabel ? `${profile.trial.tierLabel} trial` : "Trial", ...TONE.accent }
     : subscription.planLabel
       ? { ...basePlanCfg, label: subscription.planLabel, ...(subscription.planLabel === "Free" ? PLAN_CONFIG.free : {}) }
       : basePlanCfg;

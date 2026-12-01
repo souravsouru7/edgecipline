@@ -209,7 +209,11 @@ export default function CoachChat({
                 // Phones: the pill squeezed the title to "Why do I…", so the
                 // quota moves into this line instead.
                 <span className="cc-sub-quota">
-                  {quota.premium ? "Premium · unlimited questions" : `${quota.remaining} of ${quota.limit} free questions left this week`}
+                  {quota.premium
+                    ? (quota.daily
+                      ? `${quota.tierLabel || "Your plan"} · ${quota.daily.remaining} of ${quota.daily.limit} questions left today`
+                      : quota.tierLabel || "Paid plan")
+                    : `${quota.remaining} of ${quota.limit} free questions left this week`}
                 </span>
               )}
             </div>

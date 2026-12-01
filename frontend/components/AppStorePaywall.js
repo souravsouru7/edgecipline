@@ -109,7 +109,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
         if (!mountedRef.current) return;
         markPremium();
         if (result?.premium || result?.subscription?.entitled) {
-          setCelebrating({ planLabel: "Premium", expiresAt: result?.expiresAt || null });
+          setCelebrating({ expiresAt: result?.expiresAt || null });
           return;
         }
         setPhase(PHASE.ERROR);
@@ -144,7 +144,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
       if (!mountedRef.current) return;
       markPremium();
       if (result?.premium) {
-        setCelebrating({ planLabel: "Premium", expiresAt: result?.expiresAt || null });
+        setCelebrating({ expiresAt: result?.expiresAt || null });
         return;
       }
       setPhase(PHASE.READY);
@@ -323,7 +323,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
   const busy = phase === PHASE.PURCHASING || phase === PHASE.VERIFYING || phase === PHASE.RESTORING;
   const headline = ctx?.headline || "Unlock your full edge";
   const subheadline =
-    ctx?.subheadline || "Unlimited AI insights, weekly reports, and the full coach.";
+    ctx?.subheadline || "AI insights, weekly reports and the coach.";
 
   return (
     <div
@@ -342,7 +342,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Upgrade to Edgecipline Premium"
+          aria-label="See plans"
           style={{
             background: "#FFFFFF",
             borderRadius: 28,
@@ -425,7 +425,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               <StatusPanel
                 tone="info"
                 title="Waiting for approval"
-                body="This purchase needs approval (for example Ask to Buy). Premium unlocks automatically once it's approved — you won't be charged twice."
+                body="This purchase needs approval (for example Ask to Buy). Your plan unlocks automatically once it's approved — you won't be charged twice."
               />
             )}
 
