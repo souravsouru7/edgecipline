@@ -1392,9 +1392,9 @@ function AnalyticsContent({ section = "overview" }) {
 
       <style jsx global>{`
         @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
-        * { box-sizing: border-box; }
+        .ec-analytics * { box-sizing: border-box; }
         @media (max-width: 640px) {
-          main { padding: 14px !important; }
+          main.ec-analytics { padding: 14px !important; }
           .analytics-kpi-grid   { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
           .analytics-section-grid { grid-template-columns: 1fr !important; }
           .analytics-psych-grid { grid-template-columns: repeat(2, 1fr) !important; }

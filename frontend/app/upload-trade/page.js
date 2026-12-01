@@ -1523,12 +1523,12 @@ function UploadTradeContent() {
         @keyframes fadeUp       { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
         @keyframes shimmer      { 0%{transform:translateX(-100%)} 100%{transform:translateX(200%)} }
         @keyframes fadeSlideUp  { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
-        * { box-sizing:border-box; margin:0; padding:0; }
-        textarea { resize:vertical; }
+        .ec-log * { box-sizing:border-box; margin:0; padding:0; }
+        .ec-log textarea { resize:vertical; }
         .ec-log input::placeholder, .ec-log textarea::placeholder { color:var(--lg-line-strong, #CBD5E1); font-size:12px; }
         @media (max-width:640px) {
           /* No tab bar on this route, so clear the phone's system nav bar here. */
-          main { padding:14px 12px calc(32px + env(safe-area-inset-bottom, 0px)) !important; }
+          main.ec-log { padding:14px 12px calc(32px + env(safe-area-inset-bottom, 0px)) !important; }
           .form-2col  { grid-template-columns: 1fr !important; }
           .mood-grid  { grid-template-columns: repeat(5,1fr) !important; gap: 6px !important; }
         }
