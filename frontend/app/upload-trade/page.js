@@ -28,28 +28,10 @@ import { getOnboardingUploadPath } from "@/features/onboarding/utils/onboardingM
 import { isTradeLimitError, tradeLimitQuota, marketLabel } from "@/features/trade/lib/tradeLimit";
 
 // ── shared form constants ─────────────────────────────────────────────────────
-const ENTRY_BASIS  = ["Plan", "Impulsive", "Emotion", "Custom"];
-const MOODS        = [
-  { v: 1, e: "😤", label: "Stressed"   },
-  { v: 2, e: "😟", label: "Anxious"    },
-  { v: 3, e: "😐", label: "Neutral"    },
-  { v: 4, e: "🙂", label: "Confident"  },
-  { v: 5, e: "😄", label: "Peak"       },
-];
-const EMOTIONS = [
-  { tag: "FOMO",         emoji: "😱" },
-  { tag: "Revenge",      emoji: "😤" },
-  { tag: "Fear",         emoji: "😨" },
-  { tag: "Greed",        emoji: "🤑" },
-  { tag: "Calm",         emoji: "😌" },
-  { tag: "Bored",        emoji: "😑" },
-  { tag: "Focused",      emoji: "🎯" },
-  { tag: "Frustrated",   emoji: "😠" },
-  { tag: "Disciplined",  emoji: "💪" },
-  { tag: "Rushed",       emoji: "⚡" },
-];
-const MISTAKE_TAGS = ["Early Entry", "Late Entry", "No SL", "Sized Too Big", "Chased Price", "Broke Rules", "Overleveraged", "News Trade"];
-const CONFIDENCE_OPTS = ["Low", "Medium", "High", "Overconfident"].map(v => ({ value: v, label: v }));
+import { CONFIDENCE, EMOTIONS, ENTRY_BASIS, MOODS as MOOD_LIST, mistakeOptions } from "@/features/trade/data/tradeTags.mjs";
+// One shared list for every trade form (features/trade/data/tradeTags.mjs).
+const MOODS = MOOD_LIST.map((m) => ({ v: m.value, e: m.emoji, label: m.label }));
+const CONFIDENCE_OPTS = CONFIDENCE;
 const BROKER_OPTIONS   = [
   { value: "AUTO", label: "Select broker..." },
   { value: "Zerodha",     label: "Zerodha (Kite)"   },
@@ -912,7 +894,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
 
         {/* Entry basis */}
         <div style={{ marginBottom: 16 }}>
-          <FormSelect label="Entry basis" name="entryBasis" value={trade?.entryBasis} onChange={onChange} options={ENTRY_BASIS.map(v => ({ value: v, label: v }))} />
+          <FormSelect label="Entry basis" name="entryBasis" value={trade?.entryBasis} onChange={onChange} options={ENTRY_BASIS} />
           {/* Without this input, picking "Custom" made the trade impossible to save. */}
           {trade?.entryBasis === "Custom" && (
             <div style={{ marginTop: 12 }}>
@@ -981,7 +963,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
                 onClick={() => onChange({ target: { name: "mood", value: trade?.mood === m.v ? null : m.v } })}
                 style={{ padding: "10px 4px", borderRadius: 12, cursor: "pointer", minHeight: 70, border: trade?.mood === m.v ? "2px solid var(--ec-accent)" : "1px solid var(--lg-line, #E2E8F0)", background: trade?.mood === m.v ? "var(--ec-accent-soft)" : "var(--lg-card, #FFF)", transition: "all 0.2s", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                 <div style={{ fontSize: 22, marginBottom: 4 }}>{m.e}</div>
-                <div style={{ fontSize: "var(--fs-2xs)", color: trade?.mood === m.v ? "var(--ec-accent-text)" : "var(--lg-muted, #94A3B8)", fontWeight: 800, letterSpacing: "0.02em" }}>{m.label.toUpperCase()}</div>
+                <div style={{ fontSize: "var(--fs-2xs)", color: trade?.mood === m.v ? "var(--ec-accent-text)" : "var(--lg-muted, #94A3B8)", fontWeight: 800, letterSpacing: "0.02em" }}>{m.label}</div>
               </button>
             ))}
           </div>
@@ -1050,13 +1032,13 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
             <div style={{ marginBottom: 16 }}>
               <label style={labelSt}>Mistake tag</label>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {MISTAKE_TAGS.map(tag => {
+                {mistakeOptions({ market: "Indian_Market", instrumentType: trade?.instrumentType || "OPTION" }).map(({ value: tag, label }) => {
                   const sel = trade?.mistakeTag === tag;
                   return (
                     <button key={tag} type="button"
                       onClick={() => onChange({ target: { name: "mistakeTag", value: sel ? "" : tag } })}
                       style={{ padding: "7px 14px", borderRadius: 99, fontSize: 11, fontWeight: 700, cursor: "pointer", border: sel ? "2px solid var(--lg-red, #D63B3B)" : "1.5px solid var(--lg-line, #E2E8F0)", background: sel ? "rgba(214,59,59,0.08)" : "var(--lg-card, #FFF)", color: sel ? "var(--lg-red, #D63B3B)" : "var(--lg-muted, #94A3B8)", transition: "all 0.2s" }}>
-                      {tag}
+                      {label}
                     </button>
                   );
                 })}
