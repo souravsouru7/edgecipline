@@ -1,4 +1,6 @@
 const ChecklistTracking = require("../models/ChecklistTracking");
+// Kept here (not read off the model) so tests that mock the model still validate.
+const CHECKLIST_DECISIONS = ["took", "took_anyway", "skipped"];
 const User = require("../models/Users");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
@@ -27,12 +29,15 @@ function validateChecklistNumbers({ totalRules, followedRules, score }) {
 }
 
 const logChecklistResult = asyncHandler(async (req, res) => {
-  const { market, strategyName, totalRules, followedRules, score, isAPlus, setupSimilarity } = req.body;
+  const { market, strategyName, totalRules, followedRules, score, isAPlus, setupSimilarity, decision } = req.body;
 
   if (!strategyName || totalRules === undefined || followedRules === undefined || score === undefined || isAPlus === undefined) {
     throw new ApiError(400, "All fields are required", "VALIDATION_ERROR");
   }
   const numbers = validateChecklistNumbers({ totalRules, followedRules, score });
+  if (decision !== undefined && !CHECKLIST_DECISIONS.includes(decision)) {
+    throw new ApiError(400, `decision must be one of ${CHECKLIST_DECISIONS.join(", ")}`, "VALIDATION_ERROR");
+  }
 
   const trackingRecord = await ChecklistTracking.create({
     user: req.user._id,
@@ -43,6 +48,7 @@ const logChecklistResult = asyncHandler(async (req, res) => {
     score: numbers.score,
     isAPlus: Boolean(isAPlus),
     setupSimilarity: typeof setupSimilarity === "string" ? setupSimilarity : "",
+    decision: decision || "took",
   });
 
   // Flag today as a checklist day. The day's actual checklist streak only

@@ -116,18 +116,25 @@ export function ReferenceImages({ setup, similarity, onSimilarity, onOpenImage }
   );
 }
 
-export function ConfidencePanel({ score, checkedCount, totalRules, onTakeTrade, onReset, submitting, compact = false }) {
+export function ConfidencePanel({ score, checkedCount, totalRules, onTakeTrade, onLogAnyway, onSkip, onReset, submitting, compact = false }) {
   const level = confidenceLevel(score);
   const LevelIcon = level.Icon;
   const canTrade = score >= 80;
+  // Below 80% the trader can still log a trade they took (so the journal
+  // isn't only A+ trades) or skip on purpose — both are recorded.
   const primary = canTrade ? (
     <Button icon={<Check size={16} />} onClick={onTakeTrade} loading={submitting} block={!compact}>
       Take trade
     </Button>
   ) : (
-    <Button variant="secondary" disabled block={!compact} aria-label={score >= 50 ? "Review your rules" : "Skip this trade"}>
-      {score >= 50 ? "Review rules" : "Skip this trade"}
-    </Button>
+    <>
+      <Button variant="ghost" onClick={onSkip} disabled={submitting} block={!compact}>
+        {compact ? "Skip" : "Skip this trade"}
+      </Button>
+      <Button variant="secondary" onClick={onLogAnyway} loading={submitting} block={!compact}>
+        Log anyway
+      </Button>
+    </>
   );
 
   if (compact) {

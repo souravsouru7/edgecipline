@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 
+const CHECKLIST_DECISIONS = ["took", "took_anyway", "skipped"];
+
 const checklistTrackingSchema = new mongoose.Schema(
   {
     user: {
@@ -36,6 +38,13 @@ const checklistTrackingSchema = new mongoose.Schema(
       type: String,
       enum: ["yes", "partly", "no", ""],
       default: "",
+    },
+    // What the trader did after the checklist. "skipped" = sat out on
+    // purpose (a discipline win); "took_anyway" = logged below 80%.
+    decision: {
+      type: String,
+      enum: CHECKLIST_DECISIONS,
+      default: "took",
     },
   },
   {

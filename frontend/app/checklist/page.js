@@ -134,19 +134,22 @@ export default function PreTradeChecklistPage() {
 
   const goToUpload = useCallback(() => router.push(routes.uploadTrade), [router, routes.uploadTrade]);
 
+  const logEvent = (decision) => logChecklistEvent({
+    market: currentMarket,
+    strategyName: selected.name,
+    totalRules,
+    followedRules: checkedCount,
+    score,
+    isAPlus: score >= 80,
+    setupSimilarity,
+    decision,
+  });
+
   const handleTakeTrade = async () => {
     if (!selected || isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await logChecklistEvent({
-        market: currentMarket,
-        strategyName: selected.name,
-        totalRules,
-        followedRules: checkedCount,
-        score,
-        isAPlus: score >= 80,
-        setupSimilarity,
-      });
+      await logEvent("took");
       setShowSuccess(true);
       redirectTimer.current = setTimeout(goToUpload, REDIRECT_DELAY_MS);
     } catch {
@@ -158,10 +161,42 @@ export default function PreTradeChecklistPage() {
     }
   };
 
+  // Below 80%: the trade still gets logged, so the journal isn't only A+ trades.
+  const handleLogAnyway = async () => {
+    if (!selected || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await logEvent("took_anyway");
+    } catch {
+      // Best effort: never block logging a trade.
+    } finally {
+      setIsSubmitting(false);
+      goToUpload();
+    }
+  };
+
+  // Sitting out on purpose is a rule followed — record it and stay here.
+  const handleSkip = async () => {
+    if (!selected || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await logEvent("skipped");
+      void tapLight();
+      addToast("Skipped. Sitting out is a rule followed too.", "success");
+      setChecked({});
+      setSetupSimilarity("");
+    } catch {
+      addToast("Couldn't save the skip. Try again.", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const showPanel = !loading && !loadError && selected && totalRules > 0;
   const panelProps = {
     score, checkedCount, totalRules,
-    onTakeTrade: handleTakeTrade, onReset: clearAll, submitting: isSubmitting,
+    onTakeTrade: handleTakeTrade, onLogAnyway: handleLogAnyway, onSkip: handleSkip,
+    onReset: clearAll, submitting: isSubmitting,
   };
 
   return (
