@@ -167,15 +167,15 @@ export default function TradeEvidenceGallery({
 
       {active && (
         <div className="teg-viewer" onClick={closeViewer}>
-          <button type="button" className="teg-viewer-close" onClick={(e) => { e.stopPropagation(); closeViewer(); }}>
+          <button type="button" className="teg-viewer-close" aria-label="Close" onClick={(e) => { e.stopPropagation(); closeViewer(); }}>
             <X size={20} />
           </button>
           {merged.length > 1 && (
             <>
-              <button type="button" className="teg-viewer-nav prev" onClick={(e) => { e.stopPropagation(); prev(); }}>
+              <button type="button" className="teg-viewer-nav prev" aria-label="Previous image" onClick={(e) => { e.stopPropagation(); prev(); }}>
                 <ChevronLeft size={24} />
               </button>
-              <button type="button" className="teg-viewer-nav next" onClick={(e) => { e.stopPropagation(); next(); }}>
+              <button type="button" className="teg-viewer-nav next" aria-label="Next image" onClick={(e) => { e.stopPropagation(); next(); }}>
                 <ChevronRight size={24} />
               </button>
             </>

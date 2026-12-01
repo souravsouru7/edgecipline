@@ -179,6 +179,14 @@
   outline-offset: 2px;
 }
 
+/* One focus ring for everything. ~40 older rules set `outline: none`
+   (some inline); this keeps keyboard focus visible anyway. :focus-visible
+   only matches keyboard focus, so mouse and touch taps show no ring. */
+:focus-visible {
+  outline: 2px solid var(--ec-focus, currentColor) !important;
+  outline-offset: 2px;
+}
+
 /* ── Button ─────────────────────────────────────────────────────────── */
 .ec-btn {
   display: inline-flex;

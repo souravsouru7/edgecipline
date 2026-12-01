@@ -230,8 +230,10 @@ export default function PageHeader({
 
         {/* Mobile avatar */}
         <button
+          type="button"
           className="hdr-mobile"
           onClick={() => setDrawerOpen(true)}
+          aria-label="Open menu"
           style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))", color: "var(--color-surface)", border: "none", cursor: "pointer", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-plus-jakarta-sans)", boxShadow: "0 4px 10px var(--color-primary-shadow)", flexShrink: 0 }}
         >
           {getInitials(profile?.name)}
