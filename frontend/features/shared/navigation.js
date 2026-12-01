@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, BookOpen, CheckSquare, FileText, Home, MessageCircle, Settings, Sparkles, Target,
+  BarChart3, Bell, BookOpen, CheckSquare, FileText, Flag, Home, MessageCircle, Settings, Sparkles, Target,
 } from "lucide-react";
 import { MARKETS } from "@/context/MarketContext";
 
@@ -23,6 +23,7 @@ export function marketRoutes(market) {
     insights: indian ? "/indian-market/intelligence" : "/intelligence",
     coach: "/coach",
     reports: `/weekly-reports?market=${indian ? "Indian_Market" : "Forex"}`,
+    missions: "/missions",
     settings: "/settings",
     notifications: "/notifications",
     help: "/support",
@@ -40,6 +41,8 @@ export function primaryNav(market) {
     { key: "insights", href: r.insights, label: "Insights", Icon: Sparkles, hint: "AI findings: strengths, leaks, next focus" },
     { key: "coach", href: r.coach, label: "Coach", Icon: MessageCircle, hint: "Ask the AI coach about your trading" },
     { key: "reports", href: r.reports, label: "Reports", Icon: FileText, hint: "Weekly review of your discipline" },
+    // Missions had no link anywhere; it only opened from a push.
+    { key: "missions", href: r.missions, label: "Missions", Icon: Flag, hint: "Small daily goals that build discipline" },
   ];
 }
 
