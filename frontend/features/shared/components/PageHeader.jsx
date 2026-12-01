@@ -29,10 +29,9 @@ export default function PageHeader({
   showClock = false,
   clock = "",
   rightSlot = null,
-  // Redesigned screens (wrapped in .ec-app) pass `themed` so the header
-  // follows the design-system tokens and the dark/light preference. Legacy
-  // screens keep the original light header until they are migrated.
-  themed = false,
+  // Follows the design-system tokens and the dark/light preference. Every
+  // screen is themed now; `themed={false}` keeps the old light bar.
+  themed = true,
   // Page name shown in place of the logo when the desktop sidebar is present.
   title = "",
 }) {

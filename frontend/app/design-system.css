@@ -1616,12 +1616,29 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
   .ec-setup__name-input { height: 44px; }
 }
 
-/* ── Legacy-component bridge ─────────────────────────────────────────────
-   Older shared components (trade forms, screenshot gallery, setup
-   checklist) colour themselves with var(--lg-*, <light literal>). Outside
-   .ec-app the variables are unset and they keep their light look; inside a
-   migrated screen they follow the theme. */
-.ec-app {
+/* ── Legacy-token bridge ─────────────────────────────────────────────────
+   Older code colours itself with var(--lg-*, <light literal>) and
+   var(--color-*). Mapped on the root (not only inside .ec-app) so toasts,
+   root-level modals and un-migrated pages follow the theme too. New code
+   uses --ec-* directly. */
+:root[data-theme] {
+  --background: var(--ec-bg);
+  --foreground: var(--ec-text);
+  --color-surface: var(--ec-surface);
+  --color-surface-hover: var(--ec-surface-2);
+  --color-dark: var(--ec-text);
+  --color-primary: var(--ec-accent);
+  --color-primary-light: var(--ec-accent);
+  --color-primary-bg: var(--ec-accent-soft);
+  --color-error: var(--ec-loss);
+  --color-error-bg: var(--ec-loss-soft);
+  --color-error-border: var(--ec-loss-soft);
+  --color-gold: var(--ec-warning);
+  --color-text-secondary: var(--ec-text-2);
+  --color-text-muted: var(--ec-text-3);
+  --color-text-disabled: var(--ec-text-3);
+  --color-border: var(--ec-border);
+  --color-border-subtle: var(--ec-border);
   --lg-card: var(--ec-surface);
   --lg-soft: var(--ec-surface-2);
   --lg-soft-2: var(--ec-surface-3);
