@@ -23,6 +23,7 @@ import { invalidateTradeDependentQueries } from "@/utils/queryInvalidation";
 import { sanitizeNumericField } from "@/features/trade/lib/numericInput";
 import { focusTradeField, riskRewardPayload, validateTradeRules } from "@/features/trade/lib/tradeValidation";
 import { announceJournalSaved } from "@/features/mind-progress/rewardBus";
+import { readLogDefaults, rememberLogDefaults } from "@/features/trade/lib/logDefaults.mjs";
 import { getUserMessage } from "@/utils/userMessage";
 import { newIdempotencyKey } from "@/utils/idempotency";
 import { markOnboardingStep } from "@/services/api";
@@ -1028,10 +1029,11 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     return null;
   };
 
-  // ─ apply default setup (first saved strategy) ─
+  // ─ apply default setup: the one used last time (smart defaults), else the first saved ─
   const applyDefaultSetup = (tradeObj, savedStrategies) => {
     if (!savedStrategies?.length) return tradeObj;
-    const first = savedStrategies[0];
+    const remembered = readLogDefaults(marketType).strategy;
+    const first = savedStrategies.find((s) => s.name === remembered) || savedStrategies[0];
     const rules = first.rules?.length
       ? first.rules.map((r, i) => ({ id: r.id ?? i + 1, label: r.label, followed: false }))
       : [];
@@ -1397,6 +1399,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
       invalidateTradeDependentQueries(queryClient);
 
       addToast("Trade saved to your Journal!", "success");
+      rememberLogDefaults(marketType, res && typeof res === "object" && res.pair ? res : t);
       announceJournalSaved("trade");
 
       if (idx !== null) {

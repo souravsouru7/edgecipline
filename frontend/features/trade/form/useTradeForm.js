@@ -26,6 +26,7 @@ import {
 } from "./tradeFormState.mjs";
 import { firstErrorField, validateTradeForm } from "./validateTradeForm.mjs";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
+import { formDefaultsFrom, readLogDefaults, rememberLogDefaults } from "@/features/trade/lib/logDefaults.mjs";
 
 const journalPath = (market) => (isIndian(market) ? "/indian-market/trades" : "/trades");
 const homePath = (market) => (isIndian(market) ? "/indian-market/dashboard" : "/dashboard");
@@ -45,7 +46,7 @@ export function focusField(field) {
  * State and save logic for the one trade form.
  * @param {{ market: string, mode: "add"|"edit", tradeId?: string, initialInstrumentType?: string, onboardingMode?: boolean }} opts
  */
-export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentType = "OPTION", onboardingMode = false }) {
+export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentType, onboardingMode = false }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { addToast } = useToast();
@@ -53,9 +54,15 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   const { accountCreatedDate } = useUserProfile();
   const editing = mode === "edit";
 
-  const [trade, setTrade] = useState(() => emptyTrade(market));
+  // Smart defaults (Add only): last instrument, size and setup for this market.
+  // The pages render client-side (Suspense + useSearchParams), so reading
+  // localStorage here can't cause a hydration mismatch.
+  const [remembered] = useState(() => (editing ? {} : readLogDefaults(market)));
+  const [trade, setTrade] = useState(() => emptyTrade(market, { defaults: formDefaultsFrom(market, remembered) }));
   const [setupRules, setSetupRules] = useState([]);
-  const [instrumentType, setInstrumentTypeState] = useState(initialInstrumentType === "EQUITY" ? "EQUITY" : "OPTION");
+  const [instrumentType, setInstrumentTypeState] = useState(
+    (initialInstrumentType || remembered.instrumentType) === "EQUITY" ? "EQUITY" : "OPTION"
+  );
   const [errors, setErrors] = useState({});
   const [dirty, setDirty] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState(null);
@@ -100,6 +107,15 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
     enabled: ready,
     ...TRADE_QUERY_FRESHNESS_OPTIONS,
   });
+
+  // The remembered setup's rules arrive with the setups list; load them once.
+  const seededRules = useRef(editing);
+  useEffect(() => {
+    if (seededRules.current || !strategies.length || !trade.strategy) return;
+    seededRules.current = true;
+    const selected = strategies.find((s) => s.name === trade.strategy);
+    if (selected?.rules?.length) setSetupRules(selected.rules.map((r, i) => ({ id: r.id ?? i + 1, label: r.label, followed: false })));
+  }, [strategies, trade.strategy]);
 
   const clearError = useCallback((field) => {
     setErrors((prev) => {
@@ -181,8 +197,9 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
 
   const save = useMutation({
     mutationFn: (payload) => (editing ? updateTrade(tradeId, payload, market) : createTrade(payload, market)),
-    onSuccess: (res) => {
+    onSuccess: (res, payload) => {
       invalidateTradeDependentQueries(queryClient);
+      if (!editing) rememberLogDefaults(market, res && typeof res === "object" && res.pair ? res : payload);
       setDirty(false);
       if (editing) {
         addToast("Changes saved", "success");

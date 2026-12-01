@@ -14,7 +14,7 @@ function AddTradeContent() {
       key={currentMarket}
       market={currentMarket}
       mode="add"
-      initialInstrumentType={searchParams?.get("type") === "EQUITY" ? "EQUITY" : "OPTION"}
+      initialInstrumentType={searchParams?.get("type") || undefined}
       onboardingMode={searchParams?.get("onboarding") === "1"}
     />
   );

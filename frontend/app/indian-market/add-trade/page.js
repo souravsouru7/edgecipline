@@ -12,7 +12,7 @@ function IndianAddTradeContent() {
     <TradeForm
       market={MARKETS.INDIAN_MARKET}
       mode="add"
-      initialInstrumentType={searchParams?.get("type") === "EQUITY" ? "EQUITY" : "OPTION"}
+      initialInstrumentType={searchParams?.get("type") || undefined}
       onboardingMode={searchParams?.get("onboarding") === "1"}
     />
   );
