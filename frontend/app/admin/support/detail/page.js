@@ -584,7 +584,7 @@ function ContextPanel({ context, canSeeBilling }) {
         }
         .cx-ocr-label {
           color: #64748b !important;
-          font-family: var(--font-plus-jakarta-sans);
+          font-family: var(--ec-font-sans);
           font-weight: 600;
         }
         .cx-ocr-changed td {

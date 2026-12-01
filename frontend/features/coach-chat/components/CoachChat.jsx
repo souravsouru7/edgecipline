@@ -348,8 +348,8 @@ export default function CoachChat({
           width: 32px;
           height: 32px;
           border-radius: 10px;
-          background: rgba(139, 92, 246, 0.14);
-          color: #7C3AED;
+          background: var(--ec-accent-soft);
+          color: var(--ec-accent-text);
           flex-shrink: 0;
         }
         .cc-titles { flex: 1; min-width: 0; }
@@ -415,7 +415,7 @@ export default function CoachChat({
           border-radius: 999px;
           border: 1px solid var(--lg-line, #E2E8F0);
           background: var(--lg-card, #FFFFFF);
-          color: #7C3AED;
+          color: var(--ec-accent-text);
           font: inherit;
           font-size: 12.5px;
           font-weight: 800;
@@ -544,7 +544,7 @@ function EmptyState({ anchor }) {
       margin: "auto 0", textAlign: "center", color: "var(--lg-muted, #94A3B8)",
       fontSize: 13, lineHeight: 1.6, padding: "30px 12px",
     }}>
-      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 42, height: 42, borderRadius: 14, background: "rgba(139,92,246,0.12)", color: "#7C3AED", marginBottom: 10 }}>
+      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 42, height: 42, borderRadius: 14, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", marginBottom: 10 }}>
         <Sparkles size={20} />
       </div>
       <div style={{ fontSize: 14, fontWeight: 700, color: "var(--lg-ink, #0F1923)", marginBottom: 4 }}>Edgecipline Coach</div>
@@ -561,8 +561,8 @@ function CoachLimitBanner({ copy }) {
       margin: "0 14px 10px",
       padding: "12px 14px",
       borderRadius: 12,
-      background: "rgba(139,92,246,0.06)",
-      border: "1px solid rgba(139,92,246,0.25)",
+      background: "var(--ec-accent-soft)",
+      border: "1px solid var(--ec-accent-soft)",
       display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
     }}>
       <div style={{ minWidth: 0, flex: 1 }}>
@@ -571,7 +571,7 @@ function CoachLimitBanner({ copy }) {
       </div>
       <Link
         href="/pricing"
-        style={{ padding: "8px 14px", borderRadius: 10, background: "#8B5CF6", color: "#FFFFFF", textDecoration: "none", fontWeight: 800, fontSize: 12 }}
+        style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#FFFFFF", textDecoration: "none", fontWeight: 800, fontSize: 12 }}
       >
         {copy.cta}
       </Link>

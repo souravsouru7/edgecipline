@@ -12,7 +12,7 @@ import { Button } from "@/features/shared/components/ui";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 
-const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", blue: "#3B82F6", purple: "#8B5CF6", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
+const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", blue: "#3B82F6", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
 // aiModel is set to one of these placeholder values whenever the shown
 // feedback isn't genuine model output (Gemini failed, the response didn't
@@ -597,7 +597,7 @@ function WeeklyReportsContent() {
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Weekly reports</h1>
             <p className="ec-log__sub">{isIndian ? "Indian market" : "Forex"} · an AI review of each week&apos;s discipline, mistakes and what to work on next</p>
-            <Link href="/coach-letter" style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none" }}>Your monthly coach letter →</Link>
+            <Link href="/coach-letter" style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Your monthly coach letter →</Link>
           </div>
           {/* Always keeps a visible text label: the empty state points at it. */}
           <Button

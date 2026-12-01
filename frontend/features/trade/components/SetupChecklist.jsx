@@ -37,7 +37,7 @@ export default function SetupChecklist({ rules, onToggle, onUpdateLabel, onAdd, 
             </div>
           )}
           <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--ec-font-sans)" }}>
               {score !== null ? `${followedCount}/${activeRules.length} Rules Followed` : "No rules defined"}
             </div>
             {score !== null && (
@@ -61,7 +61,7 @@ export default function SetupChecklist({ rules, onToggle, onUpdateLabel, onAdd, 
 
       {/* Rules list */}
       {rules.length === 0 ? (
-        <div style={{ padding: "16px", textAlign: "center", color: "var(--lg-muted, #94A3B8)", fontSize: 11, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", background: "var(--lg-soft, #F8FAFC)", borderRadius: 8, border: "1px dashed var(--lg-line, #E2E8F0)" }}>
+        <div style={{ padding: "16px", textAlign: "center", color: "var(--lg-muted, #94A3B8)", fontSize: 11, fontFamily: "var(--ec-font-sans)", background: "var(--lg-soft, #F8FAFC)", borderRadius: 8, border: "1px dashed var(--lg-line, #E2E8F0)" }}>
           Select a strategy above to load its rules, or click + RULE to add manually.
         </div>
       ) : (
@@ -88,7 +88,7 @@ export default function SetupChecklist({ rules, onToggle, onUpdateLabel, onAdd, 
                 value={rule.label}
                 onChange={e => onUpdateLabel(rule.id, e.target.value)}
                 placeholder="Describe this rule..."
-                style={{ flex: 1, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", fontSize: 12, color: "var(--lg-ink, #0F1923)", background: "transparent", border: "none", outline: "none", textDecoration: rule.followed ? "line-through" : "none", opacity: rule.followed ? 0.6 : 1 }}
+                style={{ flex: 1, fontFamily: "var(--ec-font-sans)", fontSize: 12, color: "var(--lg-ink, #0F1923)", background: "transparent", border: "none", outline: "none", textDecoration: rule.followed ? "line-through" : "none", opacity: rule.followed ? 0.6 : 1 }}
               />
 
               {/* Status badge */}

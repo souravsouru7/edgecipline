@@ -13,7 +13,7 @@ function seededParticles(count, seedBase) {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  const palette = ["#22C78E", "#0D9E6E", "#F5D272", "#E9B44C", "#38BDF8", "#A78BFA"];
+  const palette = ["#22C78E", "#0D9E6E", "#F5D272", "#E9B44C", "#38BDF8", "var(--ec-accent)"];
   return Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * Math.PI * 2 + next() * 0.6;
     const distance = 110 + next() * 170;

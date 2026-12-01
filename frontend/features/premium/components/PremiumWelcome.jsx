@@ -19,7 +19,7 @@ function seededParticles(count) {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  const palette = ["#0D9E6E", "#22C78E", "#B8860B", "#F5D272", "#7C3AED", "#38BDF8"];
+  const palette = ["#0D9E6E", "#22C78E", "#B8860B", "#F5D272", "var(--ec-accent)", "#38BDF8"];
   return Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * Math.PI * 2 + next() * 0.5;
     const distance = 120 + next() * 190;
@@ -116,7 +116,7 @@ export default function PremiumWelcome({ open, onClose, planLabel = "your new pl
               border: "1px solid rgba(34,199,142,0.35)",
               boxShadow: "0 40px 120px -24px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.04) inset",
               overflow: "hidden",
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
+              fontFamily: "var(--ec-font-sans)",
             }}
           >
             {/* Slow breathing glow behind the crown. */}

@@ -217,7 +217,7 @@ export default function DailyThought({
                 style={{
                   fontSize: 18,
                   lineHeight: 1.45,
-                  fontFamily: "'Plus Jakarta Sans',sans-serif",
+                  fontFamily: "var(--ec-font-sans)",
                   fontWeight: 900,
                   color: ink,
                   letterSpacing: "-0.015em",
@@ -231,7 +231,7 @@ export default function DailyThought({
                   marginTop: 10,
                   fontSize: 11,
                   color: muted,
-                  fontFamily: "'Plus Jakarta Sans',sans-serif",
+                  fontFamily: "var(--ec-font-sans)",
                 }}
               >
                 This shows once per day when you open the dashboard.

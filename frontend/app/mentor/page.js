@@ -117,7 +117,7 @@ function MentorViewContent() {
   return (
     <div className="mv-root">
       <style>{`
-        .mv-root { min-height: 100vh; background: #F4F6F9; color: #0F1923; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+        .mv-root { min-height: 100vh; background: #F4F6F9; color: #0F1923; font-family: var(--ec-font-sans); }
         .mv-root *, .mv-root *::before, .mv-root *::after { box-sizing: border-box; }
         .mv-main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
         .mv-brand { font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0D9E6E; }

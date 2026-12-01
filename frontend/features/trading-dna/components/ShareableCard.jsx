@@ -12,7 +12,7 @@ const ARCHETYPE_ACCENTS = {
   "Range Hunter": "#10B981",
   "Breakout Hunter": "#F59E0B",
   "Risk Curator": "#3B82F6",
-  "Mean Reversion Specialist": "#8B5CF6",
+  "Mean Reversion Specialist": "var(--ec-accent)",
   "Trend Follower": "#0EA5E9",
   Scalper: "#EC4899",
   "Swing Builder": "#22C55E",
@@ -58,7 +58,7 @@ const ShareableCard = forwardRef(function ShareableCard(
           width: 700,
           height: 700,
           borderRadius: "50%",
-          background: `radial-gradient(circle, ${accent}55 0%, transparent 60%)`,
+          background: `radial-gradient(circle, color-mix(in srgb, ${accent} 33%, transparent) 0%, transparent 60%)`,
           pointerEvents: "none",
         }}
       />
@@ -71,7 +71,7 @@ const ShareableCard = forwardRef(function ShareableCard(
           width: 600,
           height: 600,
           borderRadius: "50%",
-          background: `radial-gradient(circle, ${accent}25 0%, transparent 70%)`,
+          background: `radial-gradient(circle, color-mix(in srgb, ${accent} 15%, transparent) 0%, transparent 70%)`,
           pointerEvents: "none",
         }}
       />
@@ -194,7 +194,7 @@ const ShareableCard = forwardRef(function ShareableCard(
           justifyContent: "space-between",
           alignItems: "flex-end",
           paddingTop: 32,
-          borderTop: `1px solid ${accent}33`,
+          borderTop: `1px solid color-mix(in srgb, ${accent} 20%, transparent)`,
         }}
       >
         <div>

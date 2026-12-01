@@ -135,7 +135,7 @@ export default function LastFreeTradeSheet({ open, quota, onClose, onUpgraded })
             maxHeight: "88vh",
             overflowY: "auto",
             boxShadow: "0 -20px 60px -20px rgba(0,0,0,0.35)",
-            fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+            fontFamily: "var(--ec-font-sans)",
           }}
         >
           <div aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 999, background: "var(--lg-line, #E2E8F0)", margin: "0 auto 16px" }} />

@@ -65,9 +65,9 @@ function stylesFor(variant, size) {
     lg: { padding: "10px 16px", borderRadius: 12, fontSize: 13 },
   };
   const variantMap = {
-    primary: { background: "#7C3AED", color: "var(--lg-card, #FFFFFF)" },
-    ghost:   { background: "transparent", color: "#7C3AED", border: "1px solid rgba(139,92,246,0.35)" },
-    link:    { background: "transparent", color: "#7C3AED", padding: 0, border: "none" },
+    primary: { background: "var(--ec-accent)", color: "var(--lg-card, #FFFFFF)" },
+    ghost:   { background: "transparent", color: "var(--ec-accent-text)", border: "1px solid var(--ec-accent-soft)" },
+    link:    { background: "transparent", color: "var(--ec-accent-text)", padding: 0, border: "none" },
   };
   return { ...base, ...sizeMap[size], ...variantMap[variant] };
 }

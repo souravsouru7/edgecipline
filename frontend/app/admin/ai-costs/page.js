@@ -215,7 +215,7 @@ export default function AiCostsPage() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#F0EEE9", fontFamily: "'Plus Jakarta Sans',sans-serif", color: "#0F1923" }}>
+    <div style={{ minHeight: "100vh", background: "#F0EEE9", fontFamily: "var(--ec-font-sans)", color: "#0F1923" }}>
       <header style={{
         display: "flex", alignItems: "center", justifyContent: "space-between",
         padding: "0 28px", height: 60, background: "rgba(255,255,255,0.92)",

@@ -468,8 +468,8 @@ function EditTradePageContent() {
                   onChange={handleChange}
                 />
 
-                <div style={{ marginBottom: 18, border: "1px solid rgba(124,58,237,0.22)", borderRadius: 10, overflow: "hidden", background: "rgba(124,58,237,0.04)" }}>
-                  <div style={{ padding: "11px 14px", borderBottom: "1px solid rgba(124,58,237,0.14)", color: "#7C3AED", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
+                <div style={{ marginBottom: 18, border: "1px solid var(--ec-accent-soft)", borderRadius: 10, overflow: "hidden", background: "var(--ec-accent-soft)" }}>
+                  <div style={{ padding: "11px 14px", borderBottom: "1px solid var(--ec-accent-soft)", color: "var(--ec-accent-text)", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                     PSYCHOLOGY
                   </div>
                   <div style={{ padding: 14 }}>
@@ -507,7 +507,7 @@ function EditTradePageContent() {
                               key={mood.value}
                               type="button"
                               onClick={() => setFormData((prev) => ({ ...prev, mood: active ? null : mood.value }))}
-                              style={{ minHeight: 62, padding: "8px 4px", borderRadius: 8, border: active ? "2px solid #7C3AED" : "1px solid var(--lg-line, #E2E8F0)", background: active ? "rgba(124,58,237,0.1)" : "var(--lg-card, #FFFFFF)", color: active ? "#7C3AED" : "var(--lg-sub, #64748B)", cursor: "pointer", fontSize: "var(--fs-2xs)", fontWeight: 800 }}
+                              style={{ minHeight: 62, padding: "8px 4px", borderRadius: 8, border: active ? "2px solid var(--ec-accent)" : "1px solid var(--lg-line, #E2E8F0)", background: active ? "var(--ec-accent-soft)" : "var(--lg-card, #FFFFFF)", color: active ? "var(--ec-accent-text)" : "var(--lg-sub, #64748B)", cursor: "pointer", fontSize: "var(--fs-2xs)", fontWeight: 800 }}
                             >
                               <div style={{ fontSize: 13, marginBottom: 4 }}>{mood.value}</div>
                               <div>{mood.label}</div>
@@ -543,7 +543,7 @@ function EditTradePageContent() {
                               key={tag}
                               type="button"
                               onClick={() => toggleEmotionalTag(tag)}
-                              style={{ padding: "7px 12px", borderRadius: 999, border: selected ? "2px solid #7C3AED" : "1px solid var(--lg-line, #E2E8F0)", background: selected ? "rgba(124,58,237,0.1)" : "var(--lg-card, #FFFFFF)", color: selected ? "#7C3AED" : "var(--lg-sub, #64748B)", cursor: "pointer", fontSize: 11, fontWeight: 800 }}
+                              style={{ padding: "7px 12px", borderRadius: 999, border: selected ? "2px solid var(--ec-accent)" : "1px solid var(--lg-line, #E2E8F0)", background: selected ? "var(--ec-accent-soft)" : "var(--lg-card, #FFFFFF)", color: selected ? "var(--ec-accent-text)" : "var(--lg-sub, #64748B)", cursor: "pointer", fontSize: 11, fontWeight: 800 }}
                             >
                               {tag}
                             </button>

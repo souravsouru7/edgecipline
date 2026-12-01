@@ -13,7 +13,7 @@ export default function OnboardingCompleteDialog({ onDashboard, onClose }) {
       alignItems: "center",
       justifyContent: "center",
       padding: 20,
-      fontFamily: "var(--font-plus-jakarta-sans)",
+      fontFamily: "var(--ec-font-sans)",
     }}>
       <FocusTrap>
         <div role="dialog" aria-modal="true" aria-label="Onboarding complete" style={{

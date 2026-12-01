@@ -390,7 +390,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
             position: "relative",
             overflow: "hidden",
             animation: "modalFadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
-            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontFamily: "var(--ec-font-sans)",
           }}
         >
           <button

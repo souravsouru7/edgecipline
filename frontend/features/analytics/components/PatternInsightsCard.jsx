@@ -6,7 +6,7 @@ const C = {
   bull:    "var(--lg-green, #0D9E6E)",
   bear:    "var(--lg-red, #D63B3B)",
   gold:    "var(--lg-gold, #B8860B)",
-  purple:  "#8B5CF6",
+  purple:  "var(--ec-accent)",
   primary: "var(--lg-ink, #0F1923)",
   muted:   "var(--lg-muted, #94A3B8)",
   border:  "var(--lg-line, #E2E8F0)",
@@ -72,7 +72,7 @@ function PatternRow({ label, winRate, netPnl, count, confidence, accent }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
           fontSize: 12, fontWeight: 600, color: C.primary,
-          fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+          fontFamily: "var(--ec-font-sans)",
           whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
         }}>
           {label}
@@ -119,7 +119,7 @@ function SectionHeading({ icon, title, subtitle }) {
     <div style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
         <span style={{ fontSize: 14 }}>{icon}</span>
-        <span style={{ fontSize: 13, fontWeight: 700, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>{title}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: C.primary, fontFamily: "var(--ec-font-sans)" }}>{title}</span>
       </div>
       {subtitle && <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>{subtitle}</div>}
     </div>
@@ -150,7 +150,7 @@ function InsightBanner({ text, color = C.info }) {
       background: `color-mix(in srgb, ${color} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 19%, transparent)`,
       borderRadius: 8, padding: "8px 12px", marginTop: 10,
       fontSize: 11, color: C.primary, lineHeight: 1.5,
-      fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+      fontFamily: "var(--ec-font-sans)",
     }}>
       <span style={{ color, fontWeight: 700 }}>Insight: </span>{text}
     </div>
@@ -163,7 +163,7 @@ function NotEnoughData({ message }) {
   return (
     <div style={{
       textAlign: "center", padding: "32px 20px",
-      color: C.muted, fontSize: 13, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+      color: C.muted, fontSize: 13, fontFamily: "var(--ec-font-sans)",
     }}>
       <div style={{ fontSize: 28, marginBottom: 8 }}>🔍</div>
       <div style={{ fontWeight: 600, color: C.primary, marginBottom: 4 }}>No Patterns Yet</div>
@@ -203,7 +203,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
           {summary.topPositivePattern && (
             <Card accentColor={C.bull} delay={delay}>
               <SectionHeading icon="✅" title="Top Positive Pattern" subtitle={`${summary.topPositivePattern.confidence?.toUpperCase()} CONFIDENCE · ${summary.topPositivePattern.count} TRADES`} />
-              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", marginBottom: 6 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--ec-font-sans)", marginBottom: 6 }}>
                 {summary.topPositivePattern.description}
               </div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -225,7 +225,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
           {summary.topNegativePattern && (
             <Card accentColor={C.bear} delay={delay + 0.05}>
               <SectionHeading icon="⚠️" title="Top Negative Pattern" subtitle={`${summary.topNegativePattern.confidence?.toUpperCase()} CONFIDENCE · ${summary.topNegativePattern.count} TRADES`} />
-              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", marginBottom: 6 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--ec-font-sans)", marginBottom: 6 }}>
                 {summary.topNegativePattern.description}
               </div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -458,7 +458,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
                 padding: "10px 0", borderBottom: `1px solid ${C.border}`,
               }}>
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: C.primary, fontFamily: "var(--ec-font-sans)" }}>
                     {r.rule}
                   </div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, marginTop: 2 }}>

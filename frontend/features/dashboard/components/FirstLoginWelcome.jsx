@@ -56,7 +56,7 @@ const overlay = {
   background: "rgba(5, 10, 18, 0.88)",
   display: "flex", alignItems: "center", justifyContent: "center",
   padding: 20,
-  fontFamily: "var(--font-plus-jakarta-sans)",
+  fontFamily: "var(--ec-font-sans)",
   animation: "flwFadeIn 0.3s ease-out",
 };
 
@@ -185,7 +185,7 @@ export default function FirstLoginWelcome({ onClose }) {
                     border: `1.5px solid ${selected ? "#22C78E" : "rgba(255,255,255,0.1)"}`,
                     display: "flex", gap: 12, alignItems: "center",
                     transition: "background 0.2s, border-color 0.2s",
-                    fontFamily: "'Plus Jakarta Sans', sans-serif",
+                    fontFamily: "var(--ec-font-sans)",
                     opacity: submitting && !selected ? 0.55 : 1,
                   }}
                 >

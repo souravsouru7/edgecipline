@@ -171,7 +171,7 @@ export default function PageHeader({
                     color: active ? "var(--color-primary)" : "var(--color-text-secondary)",
                     textDecoration: "none",
                     padding: "6px 12px", borderRadius: 6,
-                    fontFamily: "var(--font-plus-jakarta-sans)",
+                    fontFamily: "var(--ec-font-sans)",
                     transition: "all 0.15s",
                     background: active ? "var(--color-primary-bg)" : "transparent",
                   }}>
@@ -208,7 +208,7 @@ export default function PageHeader({
                 background: "var(--color-dark)", border: "1px solid var(--color-dark)",
                 borderRadius: 8, cursor: "pointer", color: "var(--color-surface)",
                 fontSize: 12, fontWeight: 700,
-                fontFamily: "var(--font-plus-jakarta-sans)",
+                fontFamily: "var(--ec-font-sans)",
               }}
             >
               <CreditCard size={15} />
@@ -233,7 +233,7 @@ export default function PageHeader({
           className="hdr-mobile"
           onClick={() => setDrawerOpen(true)}
           aria-label="Open menu"
-          style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))", color: "var(--color-surface)", border: "none", cursor: "pointer", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-plus-jakarta-sans)", boxShadow: "0 4px 10px var(--color-primary-shadow)", flexShrink: 0 }}
+          style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))", color: "var(--color-surface)", border: "none", cursor: "pointer", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--ec-font-sans)", boxShadow: "0 4px 10px var(--color-primary-shadow)", flexShrink: 0 }}
         >
           {getInitials(profile?.name)}
         </button>
@@ -259,7 +259,7 @@ export default function PageHeader({
               display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
               background: "var(--color-dark)", border: "none", color: "var(--color-surface)",
               borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer",
-              fontFamily: "var(--font-plus-jakarta-sans)",
+              fontFamily: "var(--ec-font-sans)",
             }}
           >
             <CreditCard size={16} />

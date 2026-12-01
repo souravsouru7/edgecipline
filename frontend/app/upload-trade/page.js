@@ -271,7 +271,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 3 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>Continue with Edgecipline Pro</span>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--ec-font-sans)" }}>Continue with Edgecipline Pro</span>
                   <span style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, background: "linear-gradient(90deg,var(--lg-gold, #B8860B),#D4A917)", color: "var(--lg-card, #fff)", padding: "2px 7px", borderRadius: 20, letterSpacing: "0.08em", ...monoStyle }}>PRO</span>
                 </div>
                 <p style={{ margin: 0, fontSize: 11, color: "var(--lg-sub, #64748B)", lineHeight: 1.6 }}>
@@ -935,7 +935,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         <div>
           <label style={labelSt}>NOTES</label>
           <textarea name="notes" value={trade?.notes || ""} onChange={onChange} placeholder="What went well? What to improve?" rows={3}
-            style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
+            style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--ec-font-sans)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
         </div>
       </SectionCard>
 
@@ -970,7 +970,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
       </SectionCard>
 
       {/* ── Psychology ── */}
-      <SectionCard accentColor="#8B5CF6" title="Psychology" subtitle="HOW WERE YOU FEELING?" delay={0.14} cardRef={!isMulti ? psychologyRef : null}>
+      <SectionCard accentColor="var(--ec-accent)" title="Psychology" subtitle="HOW WERE YOU FEELING?" delay={0.14} cardRef={!isMulti ? psychologyRef : null}>
 
         {/* Mood */}
         <div style={{ marginBottom: 24 }}>
@@ -979,9 +979,9 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
             {MOODS.map(m => (
               <button key={m.v} type="button"
                 onClick={() => onChange({ target: { name: "mood", value: trade?.mood === m.v ? null : m.v } })}
-                style={{ padding: "10px 4px", borderRadius: 12, cursor: "pointer", minHeight: 70, border: trade?.mood === m.v ? "2px solid #8B5CF6" : "1px solid var(--lg-line, #E2E8F0)", background: trade?.mood === m.v ? "rgba(139,92,246,0.08)" : "var(--lg-card, #FFF)", transition: "all 0.2s", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                style={{ padding: "10px 4px", borderRadius: 12, cursor: "pointer", minHeight: 70, border: trade?.mood === m.v ? "2px solid var(--ec-accent)" : "1px solid var(--lg-line, #E2E8F0)", background: trade?.mood === m.v ? "var(--ec-accent-soft)" : "var(--lg-card, #FFF)", transition: "all 0.2s", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                 <div style={{ fontSize: 22, marginBottom: 4 }}>{m.e}</div>
-                <div style={{ fontSize: "var(--fs-2xs)", color: trade?.mood === m.v ? "#8B5CF6" : "var(--lg-muted, #94A3B8)", fontWeight: 800, letterSpacing: "0.02em" }}>{m.label.toUpperCase()}</div>
+                <div style={{ fontSize: "var(--fs-2xs)", color: trade?.mood === m.v ? "var(--ec-accent-text)" : "var(--lg-muted, #94A3B8)", fontWeight: 800, letterSpacing: "0.02em" }}>{m.label.toUpperCase()}</div>
               </button>
             ))}
           </div>
@@ -1000,7 +1000,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
               const sel = trade?.emotionalTags?.includes(tag);
               return (
                 <button key={tag} type="button" onClick={() => toggleEmotion(tag)}
-                  style={{ padding: "7px 14px", borderRadius: 99, fontSize: 12, fontWeight: 700, cursor: "pointer", border: sel ? "2px solid #8B5CF6" : "1.5px solid var(--lg-line, #E2E8F0)", background: sel ? "rgba(139,92,246,0.1)" : "var(--lg-card, #FFF)", color: sel ? "#8B5CF6" : "var(--lg-sub, #64748B)", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 5 }}>
+                  style={{ padding: "7px 14px", borderRadius: 99, fontSize: 12, fontWeight: 700, cursor: "pointer", border: sel ? "2px solid var(--ec-accent)" : "1.5px solid var(--lg-line, #E2E8F0)", background: sel ? "var(--ec-accent-soft)" : "var(--lg-card, #FFF)", color: sel ? "var(--ec-accent-text)" : "var(--lg-sub, #64748B)", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 5 }}>
                   <span style={{ fontSize: 15 }}>{emoji}</span>{tag}
                 </button>
               );
@@ -1015,7 +1015,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
             {["Yes", "No"].map(v => (
               <button key={v} type="button"
                 onClick={() => onChange({ target: { name: "wouldRetake", value: trade?.wouldRetake === v ? "" : v } })}
-                style={{ flex: 1, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", border: trade?.wouldRetake === v ? "2px solid #8B5CF6" : "1.5px solid var(--lg-line, #E2E8F0)", background: trade?.wouldRetake === v ? "rgba(139,92,246,0.1)" : "var(--lg-card, #FFF)", color: trade?.wouldRetake === v ? "#8B5CF6" : "var(--lg-muted, #94A3B8)", transition: "all 0.2s" }}>
+                style={{ flex: 1, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", border: trade?.wouldRetake === v ? "2px solid var(--ec-accent)" : "1.5px solid var(--lg-line, #E2E8F0)", background: trade?.wouldRetake === v ? "var(--ec-accent-soft)" : "var(--lg-card, #FFF)", color: trade?.wouldRetake === v ? "var(--ec-accent-text)" : "var(--lg-muted, #94A3B8)", transition: "all 0.2s" }}>
                 {v}
               </button>
             ))}
@@ -1065,7 +1065,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
             <div>
               <label style={labelSt}>LESSON LEARNED</label>
               <textarea name="lesson" value={trade?.lesson || ""} onChange={onChange} placeholder="What will you do differently next time?" rows={2}
-                style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
+                style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--ec-font-sans)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
             </div>
           </>
         )}
@@ -1189,7 +1189,7 @@ function UploadTradeContent() {
 
   if (!mounted) {
     return (
-      <main className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", color: "var(--lg-ink, #0F1923)" }}>
+      <main className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--ec-font-sans)", color: "var(--lg-ink, #0F1923)" }}>
         <div style={{ textAlign: "center" }}>
           <div style={{ width: 32, height: 32, margin: "0 auto 12px", border: "2.5px solid var(--lg-line, #E2E8F0)", borderTopColor: "var(--lg-gold, #B8860B)", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--lg-muted, #94A3B8)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.08em" }}>LOADING AI EXTRACTOR...</div>
@@ -1201,7 +1201,7 @@ function UploadTradeContent() {
 
   if (isRedirecting) {
     return (
-      <div className="ec-app" style={{ minHeight: "100vh", background: "var(--lg-soft, #F0EEE9)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>
+      <div className="ec-app" style={{ minHeight: "100vh", background: "var(--lg-soft, #F0EEE9)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--ec-font-sans)" }}>
         <div style={{ textAlign: "center", padding: 40 }}>
           {/* Animated checkmark circle */}
           <div style={{ width: 72, height: 72, borderRadius: "50%", background: "linear-gradient(135deg,var(--lg-green, #0D9E6E),var(--lg-green, #22C78E))", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px", boxShadow: "0 12px 32px rgba(13,158,110,0.35)", animation: "journalPop 0.5s cubic-bezier(0.22,1,0.36,1) both" }}>
@@ -1542,7 +1542,7 @@ function UploadTradeContent() {
 
 function UploadErrorFallback({ error, resetError }) {
   return (
-    <div className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", padding: 24 }}>
+    <div className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--ec-font-sans)", padding: 24 }}>
       <div style={{ maxWidth: 420, width: "100%", background: "var(--lg-card, #FFFFFF)", borderRadius: 14, border: "1px solid var(--lg-red-soft, #FCA5A5)", overflow: "hidden", boxShadow: "0 4px 24px rgba(15,25,35,0.08)" }}>
         <div style={{ height: 3, background: "linear-gradient(90deg,var(--lg-red, #D63B3B),var(--lg-red-soft, #FCA5A5))" }} />
         <div style={{ padding: "24px 24px 20px" }}>

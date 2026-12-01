@@ -6,12 +6,12 @@ import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
 // ── Category config ──────────────────────────────────────────────────────────
 
 const CATEGORY_CONFIG = {
-  Psychology:     { color: "#7C3AED", bg: "var(--lg-soft, #F5F3FF)", label: "Psychology",     icon: "🧠" },
+  Psychology:     { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Psychology",     icon: "🧠" },
   Confidence:     { color: "#2563EB", bg: "var(--lg-soft, #EFF6FF)", label: "Confidence",     icon: "💡" },
   Discipline:     { color: "var(--lg-red, #DC2626)", bg: "var(--lg-red-soft, #FEF2F2)", label: "Discipline",     icon: "🎯" },
   Pattern:        { color: "#D97706", bg: "var(--lg-gold-soft, #FFFBEB)", label: "Pattern",        icon: "📊" },
   TradingDNA:     { color: "var(--lg-green, #059669)", bg: "var(--lg-green-soft, #ECFDF5)", label: "Trading DNA",    icon: "🧬" },
-  SelfAwareness:  { color: "#6366F1", bg: "var(--lg-soft, #EEF2FF)", label: "Self Awareness", icon: "🔍" },
+  SelfAwareness:  { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Self Awareness", icon: "🔍" },
   Improvement:    { color: "var(--lg-green, #0D9E6E)", bg: "var(--lg-green-soft, #F0FDF4)", label: "Improvement",    icon: "📈" },
 };
 

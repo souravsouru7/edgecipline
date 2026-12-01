@@ -84,12 +84,12 @@ export default function ReflectionCard({ data, loading }) {
           marginBottom: 20,
         }}
       >
-        <div style={{ height: 3, background: "linear-gradient(90deg, #8B5CF6, transparent)" }} />
+        <div style={{ height: 3, background: "linear-gradient(90deg, var(--ec-accent), transparent)" }} />
         <div style={{ padding: "16px 20px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
-                <Moon size={14} color="#8B5CF6" />
+                <Moon size={14} color="var(--ec-accent)" />
                 <span style={{ fontSize: 14, fontWeight: 800, color: "var(--lg-ink, #0F1923)" }}>End-of-Day Reflection</span>
               </div>
               <div style={{ fontSize: 11, color: "var(--lg-muted, #94A3B8)" }}>
@@ -108,7 +108,7 @@ export default function ReflectionCard({ data, loading }) {
               </button>
               <Link
                 href="/reflection"
-                style={{ fontSize: 11, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 2, whiteSpace: "nowrap" }}
+                style={{ fontSize: 11, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 2, whiteSpace: "nowrap" }}
               >
                 History <ChevronRight size={12} />
               </Link>
@@ -177,18 +177,18 @@ export default function ReflectionCard({ data, loading }) {
                 marginTop: 14,
                 padding: "10px 12px",
                 borderRadius: 10,
-                background: "rgba(139, 92, 246, 0.06)",
-                border: "1px solid rgba(139, 92, 246, 0.18)",
+                background: "var(--ec-accent-soft)",
+                border: "1px solid var(--ec-accent-soft)",
                 display: "flex",
                 gap: 10,
                 alignItems: "flex-start",
               }}
             >
-              <div style={{ width: 26, height: 26, borderRadius: 8, background: "rgba(139, 92, 246, 0.18)", color: "#7C3AED", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <div style={{ width: 26, height: 26, borderRadius: 8, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                 <Sparkles size={14} />
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: "var(--fs-2xs)", color: "#7C3AED", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 2 }}>
+                <div style={{ fontSize: "var(--fs-2xs)", color: "var(--ec-accent-text)", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 2 }}>
                   AI coach{latestInsight.fallback ? " · offline" : ""}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--lg-ink, #1E293B)", lineHeight: 1.55, fontWeight: 600, marginBottom: 8 }}>
@@ -232,7 +232,7 @@ const GUIDE_STEPS = [
     n: "3",
     title: "Do it 7 days, get a score + a coach",
     body: "Each day builds the weekly score (plan adherence 40%, would-repeat 20%, mood & confidence 20%, showing up 20%). The AI coach reads your answers with your trades and tells you what to fix tomorrow.",
-    accent: "#8B5CF6",
+    accent: "var(--ec-accent-text)",
   },
 ];
 

@@ -14,7 +14,7 @@ export const STATUS_STYLE = {
   open:            { fg: "#B8860B", bg: "rgba(184,134,11,0.12)",  label: "Open" },
   in_progress:     { fg: "#0D9E6E", bg: "rgba(13,158,110,0.12)",  label: "In Progress" },
   waiting_on_user: { fg: "#3B82F6", bg: "rgba(59,130,246,0.12)",  label: "Waiting for You" },
-  pending:         { fg: "#8B5CF6", bg: "rgba(139,92,246,0.12)",  label: "Pending" },
+  pending:         { fg: "var(--ec-accent-text)", bg: "var(--ec-accent-soft)",  label: "Pending" },
   resolved:        { fg: "#0D9E6E", bg: "rgba(13,158,110,0.16)",  label: "Resolved" },
   closed:          { fg: "#64748B", bg: "rgba(100,116,139,0.12)", label: "Closed" },
 };

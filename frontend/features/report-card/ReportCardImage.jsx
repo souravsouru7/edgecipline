@@ -17,7 +17,7 @@ const COLORS = {
   panel: "rgba(255,255,255,0.06)",
   line: "rgba(255,255,255,0.12)",
 };
-const FONT = "'Plus Jakarta Sans',sans-serif";
+const FONT = "var(--ec-font-sans)";
 const MONO = "'JetBrains Mono',monospace";
 
 const toneColor = (tone) => (tone === "up" ? COLORS.bull : tone === "mid" ? COLORS.gold : tone === "down" ? COLORS.bear : COLORS.ink);
@@ -45,7 +45,7 @@ const ReportCardImage = forwardRef(function ReportCardImage({ card }, ref) {
       }}
     >
       <div aria-hidden style={{ position: "absolute", top: -260, right: -220, width: 760, height: 760, borderRadius: "50%", background: "radial-gradient(circle, rgba(34,199,142,0.22) 0%, transparent 62%)" }} />
-      <div aria-hidden style={{ position: "absolute", bottom: -260, left: -240, width: 700, height: 700, borderRadius: "50%", background: "radial-gradient(circle, rgba(139,92,246,0.18) 0%, transparent 62%)" }} />
+      <div aria-hidden style={{ position: "absolute", bottom: -260, left: -240, width: 700, height: 700, borderRadius: "50%", background: "radial-gradient(circle, var(--ec-accent-soft) 0%, transparent 62%)" }} />
 
       <div style={{ position: "relative" }}>
         <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: COLORS.bull }}>

@@ -52,7 +52,7 @@ export default function TradeLimitDialog({ open, onClose, quota, requested = nul
           width: "100%", maxWidth: 460,
           border: "1px solid rgba(226,232,240,0.8)",
           boxShadow: "0 40px 100px -20px rgba(0,0,0,0.35)",
-          fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+          fontFamily: "var(--ec-font-sans)",
         }}
       >
         <div style={{

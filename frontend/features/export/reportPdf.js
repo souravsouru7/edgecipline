@@ -83,11 +83,11 @@ export async function makeReportPdf(node, { title = "Report", subtitle = "" } = 
     const top = i === 0 ? HEADER : 0;
     if (i === 0) {
       ctx.fillStyle = ink;
-      ctx.font = "700 30px 'Plus Jakarta Sans', Arial, sans-serif";
+      ctx.font = "700 30px Inter, Arial, sans-serif";
       ctx.fillText(`Edgecipline · ${title}`, 40, 50);
       if (subtitle) {
         ctx.globalAlpha = 0.7;
-        ctx.font = "500 20px 'Plus Jakarta Sans', Arial, sans-serif";
+        ctx.font = "500 20px Inter, Arial, sans-serif";
         ctx.fillText(subtitle, 40, 78);
         ctx.globalAlpha = 1;
       }
@@ -95,7 +95,7 @@ export async function makeReportPdf(node, { title = "Report", subtitle = "" } = 
     ctx.drawImage(shot, 0, slice.y / scale, shot.width, slice.height / scale, 0, top, PAGE_WIDTH, slice.height);
     ctx.globalAlpha = 0.6;
     ctx.fillStyle = ink;
-    ctx.font = "500 18px 'Plus Jakarta Sans', Arial, sans-serif";
+    ctx.font = "500 18px Inter, Arial, sans-serif";
     ctx.fillText(`Page ${i + 1} of ${slices.length} · edgecipline.com`, 40, pageHeight - 20);
     ctx.globalAlpha = 1;
     pages.push({ bytes: dataUrlToBytes(canvas.toDataURL("image/jpeg", JPEG_QUALITY)), width: PAGE_WIDTH, height: pageHeight });

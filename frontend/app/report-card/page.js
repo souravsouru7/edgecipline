@@ -118,7 +118,7 @@ export default function ReportCardPage() {
         <h1 className="rc-title">Monthly Report Card</h1>
         <p className="rc-sub">Your month in one image — Mind Score, discipline and what emotions cost you. Share it on Instagram.</p>
         <p style={{ margin: "-8px 0 16px" }}>
-          <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "#8B5CF6", textDecoration: "none" }}>Your monthly coach letter →</Link>
+          <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Your monthly coach letter →</Link>
         </p>
 
         <div className="rc-bar">

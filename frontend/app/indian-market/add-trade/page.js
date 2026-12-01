@@ -500,7 +500,7 @@ function IndianOptionsAddTradeContent() {
                   fontWeight: 700,
                   cursor: "pointer",
                   transition: "all 0.15s",
-                  fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+                  fontFamily: "var(--ec-font-sans)",
                   letterSpacing: "0.04em"
                 }}
               >
@@ -903,13 +903,13 @@ function IndianOptionsAddTradeContent() {
 
             {/* Psychology Section */}
             <div style={{ background: "var(--lg-card, #FFFFFF)", borderRadius: 12, padding: 20, border: "1px solid var(--lg-line, #E2E8F0)" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--lg-ink, #0F1923)", marginBottom: 16, display: "flex", alignItems: "center", gap: 8, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--lg-ink, #0F1923)", marginBottom: 16, display: "flex", alignItems: "center", gap: 8, fontFamily: "var(--ec-font-sans)" }}>
                 <span>PSY</span> TRADE PSYCHOLOGY
                 <span style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-red, #D63B3B)", fontWeight: 700, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.08em", background: "#FFF0F0", padding: "2px 6px", borderRadius: 4 }}>REQUIRED</span>
               </div>
 
               <div style={{ marginBottom: 18 }}>
-                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", letterSpacing: "0.05em" }}>HOW ARE YOU FEELING? <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></label>
+                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--ec-font-sans)", letterSpacing: "0.05em" }}>HOW ARE YOU FEELING? <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></label>
                 <div style={{ display: "flex", gap: 8 }}>
                   {[
                     { score: "1", val: 1, label: "Stressed" },
@@ -935,14 +935,14 @@ function IndianOptionsAddTradeContent() {
                       }}
                     >
                       <div style={{ fontSize: 20, fontWeight: 800 }}>{m.score}</div>
-                      <div style={{ fontSize: "var(--fs-2xs)", color: trade.mood === m.val ? "var(--lg-green, #0D9E6E)" : "var(--lg-sub, #64748B)", fontWeight: 700, marginTop: 4, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>{m.label}</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", color: trade.mood === m.val ? "var(--lg-green, #0D9E6E)" : "var(--lg-sub, #64748B)", fontWeight: 700, marginTop: 4, fontFamily: "var(--ec-font-sans)" }}>{m.label}</div>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div style={{ marginBottom: 18 }}>
-                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 6, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", letterSpacing: "0.05em" }}>CONFIDENCE LEVEL <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></label>
+                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 6, fontFamily: "var(--ec-font-sans)", letterSpacing: "0.05em" }}>CONFIDENCE LEVEL <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></label>
                 <select
                   name="confidence"
                   value={trade.confidence}
@@ -958,7 +958,7 @@ function IndianOptionsAddTradeContent() {
               </div>
 
               <div style={{ marginBottom: 18 }}>
-                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", letterSpacing: "0.05em" }}>EMOTIONAL TAGS <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></label>
+                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--ec-font-sans)", letterSpacing: "0.05em" }}>EMOTIONAL TAGS <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></label>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   {["FOMO", "Revenge", "Fear", "Greed", "Calm", "Bored", "Focused", "Frustrated"].map(tag => {
                     const selected = (trade.emotionalTags || []).includes(tag);
@@ -979,7 +979,7 @@ function IndianOptionsAddTradeContent() {
                           fontWeight: 600,
                           cursor: "pointer",
                           transition: "all 0.15s",
-                          fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+                          fontFamily: "var(--ec-font-sans)",
                           border: selected ? "1px solid var(--lg-green, #0D9E6E)" : "1px solid var(--lg-line, #E2E8F0)",
                           background: selected ? "rgba(13,158,110,0.08)" : "var(--lg-card, #FFFFFF)",
                           color: selected ? "var(--lg-green, #0D9E6E)" : "var(--lg-sub, #64748B)"
@@ -993,7 +993,7 @@ function IndianOptionsAddTradeContent() {
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", letterSpacing: "0.05em" }}>WOULD YOU RETAKE THIS TRADE?</label>
+                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--ec-font-sans)", letterSpacing: "0.05em" }}>WOULD YOU RETAKE THIS TRADE?</label>
                 <div style={{ display: "flex", gap: 10 }}>
                   {["Yes", "No"].map(option => (
                     <button
@@ -1008,7 +1008,7 @@ function IndianOptionsAddTradeContent() {
                         fontSize: 12,
                         fontWeight: 700,
                         transition: "all 0.2s",
-                        fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+                        fontFamily: "var(--ec-font-sans)",
                         border: trade.wouldRetake === option ? `1.5px solid ${option === "Yes" ? "var(--lg-green, #0D9E6E)" : "var(--lg-red, #D63B3B)"}` : "1px solid var(--lg-line, #E2E8F0)",
                         background: trade.wouldRetake === option ? (option === "Yes" ? "rgba(13,158,110,0.06)" : "rgba(214,59,59,0.06)") : "var(--lg-soft, #F8FAFC)",
                         color: trade.wouldRetake === option ? (option === "Yes" ? "var(--lg-green, #0D9E6E)" : "var(--lg-red, #D63B3B)") : "var(--lg-sub, #64748B)"
@@ -1021,7 +1021,7 @@ function IndianOptionsAddTradeContent() {
               </div>
 
               <div style={{ marginTop: 18 }}>
-                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", letterSpacing: "0.05em" }}>TRADE QUALITY (EXECUTION)</label>
+                <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 8, fontFamily: "var(--ec-font-sans)", letterSpacing: "0.05em" }}>TRADE QUALITY (EXECUTION)</label>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 8 }}>
                   {[
                     { val: "Great", color: "var(--lg-green, #0D9E6E)", desc: "Followed the plan" },
@@ -1042,8 +1042,8 @@ function IndianOptionsAddTradeContent() {
                         transition: "all 0.2s",
                       }}
                     >
-                      <div style={{ fontSize: 12, fontWeight: 800, color: trade.tradeQuality === q.val ? q.color : "var(--lg-ink, #0F1923)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>{q.val}</div>
-                      <div style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", marginTop: 2, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>{q.desc}</div>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: trade.tradeQuality === q.val ? q.color : "var(--lg-ink, #0F1923)", fontFamily: "var(--ec-font-sans)" }}>{q.val}</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", marginTop: 2, fontFamily: "var(--ec-font-sans)" }}>{q.desc}</div>
                     </button>
                   ))}
                 </div>

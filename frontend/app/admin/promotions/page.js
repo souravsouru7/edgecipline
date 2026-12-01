@@ -173,7 +173,7 @@ export default function AdminPromotionsPage() {
   ];
 
   return (
-    <div style={{ minHeight: "100vh", background: "#F0EEE9", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: "#F0EEE9", fontFamily: "var(--ec-font-sans)" }}>
       <AdminHeader title="Promotions" subtitle="Campaigns, coupons, and influencer attribution" />
       <div style={{ padding: 28, maxWidth: 1200, margin: "0 auto" }}>
         {error && (

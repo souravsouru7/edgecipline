@@ -289,7 +289,7 @@ export default function ReflectionSheet({ open, onClose }) {
                 value={mood}
                 onChange={setMood}
                 levels={MOOD_LEVELS}
-                accent="#8B5CF6"
+                accent="var(--ec-accent)"
               />
             </section>
 

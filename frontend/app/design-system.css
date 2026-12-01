@@ -1998,7 +1998,7 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-dna__hero { position: relative; overflow: hidden; }
 .ec-dna__hero::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--dna-accent, #8B5CF6) 22%, transparent) 0%, transparent 60%);
+  background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--dna-accent, var(--ec-accent)) 22%, transparent) 0%, transparent 60%);
 }
 .ec-dna__hero > * { position: relative; }
 .ec-dna__eyebrow { margin: 0 0 var(--ec-s-2); font-size: var(--ec-fs-1); font-weight: 600; color: var(--dna-accent, var(--ec-text-3)); }

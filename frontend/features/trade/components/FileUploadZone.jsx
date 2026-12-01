@@ -85,7 +85,7 @@ export default function FileUploadZone({ onFileSelect, selectedFile, onClear }) 
       )}
 
       {reading ? (
-        <div style={{ fontSize: 13, fontWeight: 600, color: "var(--lg-sub, #64748B)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", padding: "20px 0" }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: "var(--lg-sub, #64748B)", fontFamily: "var(--ec-font-sans)", padding: "20px 0" }}>
           Reading image…
         </div>
       ) : selectedFile ? (
@@ -98,7 +98,7 @@ export default function FileUploadZone({ onFileSelect, selectedFile, onClear }) 
             </svg>
           </div>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", marginBottom: 4 }}>{selectedFile.name}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--ec-font-sans)", marginBottom: 4 }}>{selectedFile.name}</div>
             <div style={{ fontSize: 11, color: "var(--lg-muted, #94A3B8)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>{(selectedFile.size / 1024).toFixed(1)} KB · Ready to extract</div>
           </div>
           <button
@@ -119,8 +119,8 @@ export default function FileUploadZone({ onFileSelect, selectedFile, onClear }) 
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
           </div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", marginBottom: 6 }}>Drop your trade screenshot here</div>
-          <div style={{ fontSize: 12, color: "var(--lg-muted, #94A3B8)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", marginBottom: 12 }}>or click to browse</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--ec-font-sans)", marginBottom: 6 }}>Drop your trade screenshot here</div>
+          <div style={{ fontSize: 12, color: "var(--lg-muted, #94A3B8)", fontFamily: "var(--ec-font-sans)", marginBottom: 12 }}>or click to browse</div>
           <div style={{ display: "inline-flex", gap: 6 }}>
             {["PNG", "JPG", "JPEG", "WEBP"].map(f => (
               <span key={f} style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-gold, #B8860B)", background: "rgba(184,134,11,0.08)", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 4, padding: "2px 8px", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", fontWeight: 600 }}>{f}</span>

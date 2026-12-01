@@ -100,7 +100,7 @@ function CoachMessage({ message, streaming, onRetry }) {
           justify-content: center;
           flex-shrink: 0;
         }
-        .cm-assistant .cm-avatar { background: rgba(139, 92, 246, 0.14); color: #7C3AED; }
+        .cm-assistant .cm-avatar { background: var(--ec-accent-soft); color: var(--ec-accent-text); }
         .cm-user .cm-avatar { background: rgba(13, 158, 110, 0.12); color: var(--lg-green, #0D9E6E); }
 
         .cm-bubble {
@@ -171,7 +171,7 @@ function CoachMessage({ message, streaming, onRetry }) {
           width: 6px;
           height: 13px;
           margin-left: 4px;
-          background: #7C3AED;
+          background: var(--ec-accent);
           vertical-align: -2px;
           animation: coachblink 0.9s infinite;
         }
@@ -180,7 +180,7 @@ function CoachMessage({ message, streaming, onRetry }) {
           width: 6px;
           height: 6px;
           border-radius: 50%;
-          background: #A78BFA;
+          background: var(--ec-accent);
           animation: coachdot 1.2s infinite ease-in-out;
         }
         .cm-typing i:nth-child(2) { animation-delay: 0.15s; }
@@ -217,7 +217,7 @@ function CoachMessage({ message, streaming, onRetry }) {
             margin-bottom: 4px;
             font-size: 12px;
             font-weight: 800;
-            color: #7C3AED;
+            color: var(--ec-accent-text);
           }
           .cm-bubble-user {
             max-width: 85%;

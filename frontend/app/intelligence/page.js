@@ -13,7 +13,7 @@ const C = {
   bull: "var(--lg-green, #0D9E6E)",
   bear: "var(--lg-red, #D63B3B)",
   gold: "var(--lg-gold, #B8860B)",
-  purple: "#8B5CF6",
+  purple: "var(--ec-accent)",
   blue: "#2563EB",
   primary: "var(--lg-ink, #0F1923)",
   muted: "var(--lg-muted, #94A3B8)",
@@ -136,7 +136,7 @@ function IntelligenceContent() {
                 <div style={{ fontSize: 11, fontWeight: 900, color: C.purple, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>Data to action loop</div>
                 <div className="intel-loop" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
                   {["Data", "Analytics", "Insight", "Action", "Improvement"].map((step, i) => (
-                    <div key={step} style={{ borderRadius: 10, background: i >= 2 ? "var(--lg-soft, #F5F3FF)" : "var(--lg-soft, #F8FAFC)", border: `1px solid ${i >= 2 ? "#8B5CF633" : C.border}`, padding: "10px 12px", textAlign: "center" }}>
+                    <div key={step} style={{ borderRadius: 10, background: i >= 2 ? "var(--lg-soft, var(--ec-accent-soft))" : "var(--lg-soft, #F8FAFC)", border: `1px solid ${i >= 2 ? "var(--ec-accent-soft)" : C.border}`, padding: "10px 12px", textAlign: "center" }}>
                       <div style={{ fontSize: 11, fontWeight: 900, color: i >= 2 ? C.purple : C.primary }}>{step}</div>
                     </div>
                   ))}

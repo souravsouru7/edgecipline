@@ -33,15 +33,15 @@ export default function TradeStep({ market }) {
         <ArrowRight size={16} color="#0EA5E9" />
       </Link>
 
-      <Link href={`${marketRoot}/add-trade?onboarding=1`} style={ctaCard("#8B5CF6")}>
-        <span aria-hidden style={iconBubble("#8B5CF6")}>
+      <Link href={`${marketRoot}/add-trade?onboarding=1`} style={ctaCard("var(--ec-accent)")}>
+        <span aria-hidden style={iconBubble("var(--ec-accent)")}>
           <FilePenLine size={18} />
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={titleStyle}>Enter trade manually</div>
           <div style={subStyle}>No screenshot? Add entry, exit, P&amp;L, and setup yourself.</div>
         </div>
-        <ArrowRight size={16} color="#8B5CF6" />
+        <ArrowRight size={16} color="var(--ec-accent)" />
       </Link>
 
       <p style={{ margin: "4px 0 0", fontSize: 11, color: "var(--ec-text-3)", lineHeight: 1.55, textAlign: "center" }}>
@@ -58,8 +58,8 @@ function ctaCard(accent) {
     alignItems: "center",
     padding: "14px 14px",
     borderRadius: 12,
-    background: `${accent}10`,
-    border: `1px solid ${accent}40`,
+    background: `color-mix(in srgb, ${accent} 6%, transparent)`,
+    border: `1px solid color-mix(in srgb, ${accent} 25%, transparent)`,
     textDecoration: "none",
     color: "inherit",
   };
@@ -70,7 +70,7 @@ function iconBubble(accent) {
     width: 36,
     height: 36,
     borderRadius: 10,
-    background: `${accent}22`,
+    background: `color-mix(in srgb, ${accent} 13%, transparent)`,
     color: accent,
     display: "inline-flex",
     alignItems: "center",

@@ -45,7 +45,7 @@ const card = {
   borderRadius: 18,
   boxShadow: "0 24px 60px -18px rgba(15,25,35,0.45)",
   padding: "16px 18px",
-  fontFamily: "var(--ec-font-sans, 'Plus Jakarta Sans', sans-serif)",
+  fontFamily: "var(--ec-font-sans)",
 };
 
 const btn = {
@@ -152,7 +152,7 @@ export default function TiltGuardHost() {
         fontSize: 13,
         fontWeight: 700,
         color: "var(--ec-text, #0F1923)",
-        fontFamily: "var(--ec-font-sans, 'Plus Jakarta Sans', sans-serif)",
+        fontFamily: "var(--ec-font-sans)",
       }}
     >
       <span>Break · {left} left</span>

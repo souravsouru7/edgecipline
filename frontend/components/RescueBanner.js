@@ -31,7 +31,7 @@ const TONE_STYLES = {
   urgent:        { bg: "linear-gradient(90deg,#FEE2E2 0%,#FECACA 100%)", accent: "#DC2626", text: "#991B1B", icon: "⏰" },
   graceful:      { bg: "linear-gradient(90deg,#FFE4D6 0%,#FED7AA 100%)", accent: "#EA580C", text: "#9A3412", icon: "🪄" },
   we_miss_you:   { bg: "linear-gradient(90deg,#E0F2FE 0%,#BAE6FD 100%)", accent: "#0284C7", text: "#075985", icon: "👋" },
-  dna_fading:    { bg: "linear-gradient(90deg,#E0E7FF 0%,#C7D2FE 100%)", accent: "#4F46E5", text: "#3730A3", icon: "🧬" },
+  dna_fading:    { bg: "linear-gradient(90deg,#E0E7FF 0%,#C7D2FE 100%)", accent: "var(--ec-accent-text)", text: "#3730A3", icon: "🧬" },
   last_call:     { bg: "linear-gradient(90deg,#F1F5F9 0%,#E2E8F0 100%)", accent: "#475569", text: "#1E293B", icon: "✉️" },
 };
 
@@ -162,7 +162,7 @@ export default function RescueBanner({ onUpgrade }) {
         className={stacked ? "rb-clamp rb-clamp-2" : undefined}
         style={{
           fontSize: stacked ? 11.5 : 12,
-          color: `${tone.text}cc`,
+          color: `color-mix(in srgb, ${tone.text} 80%, transparent)`,
           marginTop: stacked ? 1 : 2,
           lineHeight: stacked ? 1.25 : 1.4,
           overflowWrap: "anywhere",
@@ -184,7 +184,7 @@ export default function RescueBanner({ onUpgrade }) {
       justifyContent: "center",
       padding: stacked ? "3px 9px" : "6px 12px",
       background: "rgba(255,255,255,0.55)",
-      border: `1px solid ${tone.accent}33`,
+      border: `1px solid color-mix(in srgb, ${tone.accent} 20%, transparent)`,
       borderRadius: 10,
       flexShrink: 0,
     }}>
@@ -268,14 +268,14 @@ export default function RescueBanner({ onUpgrade }) {
         background: tone.bg,
         color: tone.text,
         display: "flex",
-        fontFamily: "'Plus Jakarta Sans', sans-serif",
-        borderBottom: `1px solid ${tone.accent}22`,
+        fontFamily: "var(--ec-font-sans)",
+        borderBottom: `1px solid color-mix(in srgb, ${tone.accent} 13%, transparent)`,
         // Tone colours handed to the <style jsx> rules below, which cannot read
         // the tone object. Keeps the close button's hover/active/focus states
         // tone-aware without hardcoding one palette.
         "--rb-accent": tone.accent,
         "--rb-text": tone.text,
-        "--rb-text-muted": `${tone.text}99`,
+        "--rb-text-muted": `color-mix(in srgb, ${tone.text} 60%, transparent)`,
         ...(stacked ? {
           flexDirection: "column",
           // The 96px budget, stacked: 10 padding + 45 of clamped copy + 4 gap

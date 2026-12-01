@@ -61,7 +61,7 @@ export default function UpgradePromptHost() {
         borderRadius: 18,
         boxShadow: "0 24px 60px -18px rgba(15,25,35,0.45)",
         padding: "16px 18px",
-        fontFamily: "var(--ec-font-sans, 'Plus Jakarta Sans', sans-serif)",
+        fontFamily: "var(--ec-font-sans)",
       }}
     >
       <div style={{ fontSize: 17, fontWeight: 800, color: "var(--ec-danger, #D63B3B)" }}>{prompt.title}</div>

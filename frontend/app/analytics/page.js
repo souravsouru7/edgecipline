@@ -21,7 +21,7 @@ import { Skeleton }          from "@/features/shared";
 import { Button, EmptyState } from "@/features/shared/components/ui";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
 
-const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "#8B5CF6", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
+const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
 // Mirrors MIN_CALIBRATED_REVIEWS in backend/utils/tradeEvaluation.js — below
 // this a self-awareness score is one or two reviews and means nothing.
@@ -877,7 +877,7 @@ function AnalyticsContent({ section = "overview" }) {
                   <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.7, maxWidth: 760 }}>
                     Use Analytics for performance, sessions, pairs, strategies, risk, calendar, and psychology data exploration. Use Intelligence when you want Edgecipline to explain what the data means and what to improve next.
                   </div>
-                  <Link href="/intelligence" style={{ fontSize: 11, fontWeight: 900, color: C.purple, textDecoration: "none", border: "1px solid #8B5CF633", background: "#8B5CF608", borderRadius: 8, padding: "9px 12px", whiteSpace: "nowrap" }}>
+                  <Link href="/intelligence" style={{ fontSize: 11, fontWeight: 900, color: C.purple, textDecoration: "none", border: "1px solid var(--ec-accent-soft)", background: "var(--ec-accent-soft)", borderRadius: 8, padding: "9px 12px", whiteSpace: "nowrap" }}>
                     Open Intelligence -&gt;
                   </Link>
                 </div>
@@ -1058,7 +1058,7 @@ function AnalyticsContent({ section = "overview" }) {
                               onClick={() => setPsychologyCostDays(range.value)}
                               style={{
                                 border: `1px solid ${psychologyCostDays === range.value ? C.purple : "var(--lg-line, #E2E8F0)"}`,
-                                background: psychologyCostDays === range.value ? "var(--lg-soft, #F5F3FF)" : "var(--lg-card, #FFFFFF)",
+                                background: psychologyCostDays === range.value ? "var(--lg-soft, var(--ec-accent-soft))" : "var(--lg-card, #FFFFFF)",
                                 color: psychologyCostDays === range.value ? C.purple : C.muted,
                                 borderRadius: 8,
                                 padding: "6px 10px",
@@ -1099,10 +1099,10 @@ function AnalyticsContent({ section = "overview" }) {
                         </div>
                       )}
                       <WithoutMistakesCard data={psychologyCost.withoutMistakes} currency="$" />
-                      <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 10 }}>
+                      <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10 }}>
                         Monthly Report Card — share your month →
                       </Link>{" "}
-                      <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
+                      <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
                         Free Leak Scan — upload last month&apos;s P&amp;L →
                       </Link>
                       <InterpretationGrid items={psychologyCostInterpretation} accent={C.bear} />

@@ -46,7 +46,7 @@ const theme = {
 
 const monoStyle = { fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.06em" };
 const fieldLabel = { display: "block", fontSize: 11, fontWeight: 700, color: theme.muted, marginBottom: 6 };
-const fieldInput = { width: "100%", padding: "12px 14px", borderRadius: 10, border: `1px solid ${theme.border}`, background: theme.card, fontSize: 14, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" };
+const fieldInput = { width: "100%", padding: "12px 14px", borderRadius: 10, border: `1px solid ${theme.border}`, background: theme.card, fontSize: 14, fontFamily: "var(--ec-font-sans)" };
 
 function Field({ label, required, children }) {
   return (
@@ -148,7 +148,7 @@ function AddTradeContent() {
                     background: tradeSubType === v ? theme.primary : theme.card,
                     color: tradeSubType === v ? "var(--lg-card, #FFFFFF)" : theme.muted,
                     fontSize: 13, fontWeight: 700, cursor: "pointer", transition: "all 0.15s",
-                    fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", letterSpacing: "0.04em",
+                    fontFamily: "var(--ec-font-sans)", letterSpacing: "0.04em",
                   }}
                 >
                   {label}

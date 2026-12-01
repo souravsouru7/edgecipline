@@ -11,7 +11,7 @@ import { withoutMistakesView } from "@/features/analytics/utils/withoutMistakes.
 
 const C = {
   bull: "var(--lg-green, #0D9E6E)",
-  purple: "#8B5CF6",
+  purple: "var(--ec-accent)",
   primary: "var(--lg-ink, #0F1923)",
   muted: "var(--lg-muted, #94A3B8)",
 };

@@ -34,7 +34,7 @@ const C = {
   bear: "var(--lg-red, #D63B3B)",
   gold: "var(--lg-gold, #B8860B)",
   blue: "#2563EB",
-  purple: "#7C3AED",
+  purple: "var(--ec-accent)",
   bg: "var(--lg-soft, #F0EEE9)",
   card: "var(--lg-card, #FFFFFF)",
   border: "var(--lg-line, #E2E8F0)",
@@ -42,7 +42,7 @@ const C = {
   ink: "var(--lg-ink, #0F1923)",
   ink2: "var(--lg-sub, #334155)",
   mono: "var(--lg-mono, 'JetBrains Mono', monospace)",
-  sans: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+  sans: "var(--ec-font-sans)",
 };
 
 // "STRIKE PRICE" → "Strike price" (labels were written for the old all-caps style).

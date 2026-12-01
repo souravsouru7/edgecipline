@@ -26,7 +26,7 @@ function ProfileRedirect() {
         display: "grid",
         placeItems: "center",
         background: "var(--ec-bg, #F0EEE9)",
-        fontFamily: "'Plus Jakarta Sans',sans-serif",
+        fontFamily: "var(--ec-font-sans)",
         fontSize: 13,
         color: "var(--ec-text-3, #64748B)",
       }}

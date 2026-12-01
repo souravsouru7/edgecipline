@@ -16,7 +16,7 @@ export default function CoachQuickPrompts({ prompts = [], onSelect, disabled }) 
           onClick={() => onSelect?.(p)}
           disabled={disabled}
         >
-          <Sparkles size={12} color="#7C3AED" aria-hidden />
+          <Sparkles size={12} color="var(--ec-accent)" aria-hidden />
           {p.label}
         </button>
       ))}
@@ -56,8 +56,8 @@ export default function CoachQuickPrompts({ prompts = [], onSelect, disabled }) 
           touch-action: manipulation;
           transition: background 0.12s ease, border-color 0.12s ease;
         }
-        .cqp-chip:hover:not(:disabled) { border-color: rgba(139, 92, 246, 0.45); }
-        .cqp-chip:active:not(:disabled) { background: rgba(139, 92, 246, 0.08); }
+        .cqp-chip:hover:not(:disabled) { border-color: var(--ec-accent-soft); }
+        .cqp-chip:active:not(:disabled) { background: var(--ec-accent-soft); }
         .cqp-chip:disabled { opacity: 0.55; cursor: default; }
       `}</style>
     </div>

@@ -110,14 +110,14 @@ export default function ReflectionHistoryList({ items = [], loading }) {
               <div style={{
                 marginTop: 10,
                 padding: "8px 10px",
-                background: "rgba(139, 92, 246, 0.07)",
-                border: "1px solid rgba(139, 92, 246, 0.18)",
+                background: "var(--ec-accent-soft)",
+                border: "1px solid var(--ec-accent-soft)",
                 borderRadius: 8,
                 display: "flex",
                 gap: 8,
                 alignItems: "flex-start",
               }}>
-                <Sparkles size={13} color="#7C3AED" style={{ marginTop: 1, flexShrink: 0 }} />
+                <Sparkles size={13} color="var(--ec-accent)" style={{ marginTop: 1, flexShrink: 0 }} />
                 <span style={{ fontSize: 11, color: "var(--lg-ink, #1E293B)", lineHeight: 1.5 }}>
                   {r.aiInsight}
                 </span>

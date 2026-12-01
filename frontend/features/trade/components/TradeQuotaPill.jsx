@@ -42,7 +42,7 @@ export default function TradeQuotaPill({ marketType, style }) {
         color: colour,
         background: `color-mix(in srgb, ${colour} 8%, transparent)`,
         border: `1px solid color-mix(in srgb, ${colour} 20%, transparent)`,
-        fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+        fontFamily: "var(--ec-font-sans)",
         whiteSpace: "nowrap",
         ...style,
       }}

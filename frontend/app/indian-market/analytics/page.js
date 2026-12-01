@@ -1254,11 +1254,11 @@ export default function IndianAnalyticsPage() {
               />
             )}
             {hasAnyTrades && (
-              <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 24 }}>
+              <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24 }}>
                 Monthly Report Card — share your month →
               </Link>
             )}
-            <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", marginBottom: 24, marginLeft: hasAnyTrades ? 12 : 0 }}>
+            <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24, marginLeft: hasAnyTrades ? 12 : 0 }}>
               Free Leak Scan — upload last month&apos;s P&amp;L →
             </Link>
 
@@ -1546,7 +1546,7 @@ export default function IndianAnalyticsPage() {
                     });
                     return psychInsights.length > 0 ? (
                       <div style={{ marginTop: 20 }}>
-                        <div style={{ fontSize: "var(--fs-2xs)", color: "#8B5CF6", fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>
+                        <div style={{ fontSize: "var(--fs-2xs)", color: "var(--ec-accent-text)", fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>
                           PSYCHOLOGY INSIGHTS — WHAT TO DO WITH THIS DATA
                         </div>
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 10 }}>

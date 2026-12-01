@@ -61,7 +61,7 @@ export default function MindScoreNudge() {
       style={{
         display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
         padding: "12px 14px", marginBottom: 14, borderRadius: 14,
-        background: "rgba(139,92,246,0.07)", border: "1px solid rgba(139,92,246,0.25)",
+        background: "var(--ec-accent-soft)", border: "1px solid var(--ec-accent-soft)",
       }}
     >
       <div style={{ flex: 1, minWidth: 200 }}>
@@ -77,7 +77,7 @@ export default function MindScoreNudge() {
       </button>
       <Link
         href="/pricing"
-        style={{ minHeight: 36, display: "inline-flex", alignItems: "center", padding: "0 14px", borderRadius: 10, background: "#8B5CF6", color: "#FFFFFF", fontWeight: 800, fontSize: 13, textDecoration: "none" }}
+        style={{ minHeight: 36, display: "inline-flex", alignItems: "center", padding: "0 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#FFFFFF", fontWeight: 800, fontSize: 13, textDecoration: "none" }}
       >
         {MIND_NUDGE_COPY.cta}
       </Link>

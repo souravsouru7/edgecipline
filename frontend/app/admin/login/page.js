@@ -107,7 +107,7 @@ export default function AdminLoginPage() {
     <div style={{
       minHeight: "100vh", background: "#F0EEE9",
       display: "flex", flexDirection: "column",
-      fontFamily: "'Plus Jakarta Sans',sans-serif",
+      fontFamily: "var(--ec-font-sans)",
       color: "#0F1923", position: "relative", overflow: "hidden",
     }}>
 
@@ -202,7 +202,7 @@ export default function AdminLoginPage() {
             <div style={{ padding: "26px 28px 20px", borderBottom: "1px solid #F1F5F9" }}>
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
                 <div>
-                  <h2 style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontSize: 24, fontWeight: 800, color: "#0F1923", lineHeight: 1.15, margin: 0, marginBottom: 6, letterSpacing: "-0.02em" }}>
+                  <h2 style={{ fontFamily: "var(--ec-font-sans)", fontSize: 24, fontWeight: 800, color: "#0F1923", lineHeight: 1.15, margin: 0, marginBottom: 6, letterSpacing: "-0.02em" }}>
                     Admin<br />
                     <span style={{ color: "#B8860B" }}>Access</span>
                   </h2>
@@ -226,7 +226,7 @@ export default function AdminLoginPage() {
                   { label: "Analytics", icon: "📊" },
                 ].map(f => (
                   <div key={f.label} style={{
-                    fontSize: 10, color: "#B8860B", fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 600,
+                    fontSize: 10, color: "#B8860B", fontFamily: "var(--ec-font-sans)", fontWeight: 600,
                     background: "#FFF7ED", border: "1px solid #FDE68A",
                     borderRadius: 20, padding: "4px 10px", display: "flex", alignItems: "center", gap: 5,
                   }}>
@@ -265,7 +265,7 @@ export default function AdminLoginPage() {
                     display: "block", fontSize: 11, fontWeight: 600, marginBottom: 7,
                     color: focused === field.name ? "#B8860B" : "#4A5568",
                     transition: "color 0.2s",
-                    fontFamily: "'Plus Jakarta Sans',sans-serif",
+                    fontFamily: "var(--ec-font-sans)",
                     letterSpacing: "0.01em",
                   }}>
                     {field.label}
@@ -382,7 +382,7 @@ export default function AdminLoginPage() {
               </button>
 
               {/* Back to user login */}
-              <div style={{ textAlign: "center", marginTop: 20, fontSize: 12, color: "#94A3B8", fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
+              <div style={{ textAlign: "center", marginTop: 20, fontSize: 12, color: "#94A3B8", fontFamily: "var(--ec-font-sans)" }}>
                 Not an admin?{" "}
                 <span
                   style={{ color: "#0D9E6E", cursor: "pointer", fontWeight: 700, borderBottom: "1px solid rgba(13,158,110,0.3)", paddingBottom: 1 }}

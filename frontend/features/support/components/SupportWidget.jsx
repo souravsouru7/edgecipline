@@ -637,7 +637,7 @@ export default function SupportWidget() {
           border-radius: 999px;
           background: var(--ec-surface-2);
           color: var(--ec-text);
-          font-family: var(--font-plus-jakarta-sans);
+          font-family: var(--ec-font-sans);
           font-size: 14px;
           font-weight: 700;
           letter-spacing: 0.01em;
@@ -698,7 +698,7 @@ export default function SupportWidget() {
           background: var(--color-surface);
           box-shadow: 0 30px 70px -18px rgba(15, 25, 35, 0.45), 0 2px 8px rgba(15, 25, 35, 0.08);
           overflow: hidden;
-          font-family: var(--font-plus-jakarta-sans);
+          font-family: var(--ec-font-sans);
           transform-origin: bottom right;
           animation: sw-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }

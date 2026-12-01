@@ -65,7 +65,7 @@ export default function TrialCountdownBanner({ initial = null, onUpgrade }) {
         display: "flex",
         alignItems: "center",
         gap: 12,
-        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontFamily: "var(--ec-font-sans)",
         fontSize: 13,
         fontWeight: 600,
         boxShadow: "0 2px 8px rgba(0,0,0,0.04)",

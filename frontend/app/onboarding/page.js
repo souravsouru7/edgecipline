@@ -304,7 +304,7 @@ function ShellLoading({ label = "Getting your setup ready" }) {
         minHeight: "100vh",
         background: "var(--ec-bg)",
         color: "var(--ec-text)",
-        fontFamily: "var(--font-plus-jakarta-sans)",
+        fontFamily: "var(--ec-font-sans)",
         display: "flex",
         flexDirection: "column",
       }}

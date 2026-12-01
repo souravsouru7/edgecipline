@@ -78,7 +78,7 @@ function IssueDetailInner() {
   const currentStepIndex = issue ? STATUS_STEPS.indexOf(issue.status) : -1;
 
   return (
-    <div style={{ minHeight: "100vh", background: theme.bg, fontFamily: "'Plus Jakarta Sans',sans-serif", color: theme.text }}>
+    <div style={{ minHeight: "100vh", background: theme.bg, fontFamily: "var(--ec-font-sans)", color: theme.text }}>
       <PageHeader />
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "28px 20px 48px" }}>
         <button

@@ -504,7 +504,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
             boxShadow: "0 40px 100px -20px rgba(0,0,0,0.35)",
             position: "relative",
             overflow: "hidden",
-            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontFamily: "var(--ec-font-sans)",
           }}
         >
           <button

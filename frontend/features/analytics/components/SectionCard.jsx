@@ -15,7 +15,7 @@ export default function SectionCard({ title, subtitle, children, delay = 0, acce
     }}>
       <div style={{ height: 3, background: `linear-gradient(90deg, ${accentColor}, color-mix(in srgb, ${accentColor} 13%, transparent))` }} />
       <div style={{ padding: "16px 20px", borderBottom: `1px solid ${colors.border}` }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: colors.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>{title}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: colors.primary, fontFamily: "var(--ec-font-sans)" }}>{title}</div>
         {subtitle && <div style={{ fontSize: "var(--fs-2xs)", color: colors.muted, marginTop: 2, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>{subtitle}</div>}
       </div>
       <div style={{ padding: "16px 20px" }}>{children}</div>

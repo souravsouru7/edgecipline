@@ -250,7 +250,7 @@ export default function WelcomeGuide({ onClose }) {
               <h2 style={{
                 fontSize: 19, fontWeight: 800, color: "#0F1923",
                 margin: 0, lineHeight: 1.25,
-                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                fontFamily: "var(--ec-font-sans)",
               }}>
                 {current.title}
               </h2>
