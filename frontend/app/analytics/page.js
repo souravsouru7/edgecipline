@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { markOnboardingStep } from "@/services/api";
 import Link from "next/link";
+import { AlertTriangle, CloudRain, Compass, Flame, RefreshCw, ShieldCheck, Smile, Sparkles, Target } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import PageHeader            from "@/features/shared/components/PageHeader";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
@@ -141,7 +142,7 @@ function classifyInsight(text) {
   return "info";
 }
 
-// Convert distribution.byPair / byStrategy (object) ? sorted array
+// Convert distribution.byPair / byStrategy (object) → sorted array
 function objToRows(obj, keyName = "name", limit = 6) {
   return Object.entries(obj || {})
     .filter(([k]) => k && k !== "Unspecified" && k !== "undefined")
@@ -181,10 +182,10 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
     const best = sorted[0];
     const worst = sorted[sorted.length - 1];
     if (best && parseFloat(best.avgProfit) > 0) {
-      insights.push({ type: "success", icon: "??", title: `Trade best when ${best.label}`, body: `${best.winRate}% win rate · avg +$${parseFloat(best.avgProfit).toFixed(2)} per trade. Prioritize setups in this mental state.` });
+      insights.push({ type: "success", icon: Smile, title: `Trade best when ${best.label}`, body: `${best.winRate}% win rate · avg +$${parseFloat(best.avgProfit).toFixed(2)} per trade. Prioritize setups in this mental state.` });
     }
     if (worst && parseFloat(worst.avgProfit) < 0 && worst.trades >= 2) {
-      insights.push({ type: "danger", icon: "??", title: `Avoid trading when ${worst.label}`, body: `${worst.winRate}% win rate · avg $${parseFloat(worst.avgProfit).toFixed(2)} per trade across ${worst.trades} trades. Step away or reduce size.` });
+      insights.push({ type: "danger", icon: CloudRain, title: `Avoid trading when ${worst.label}`, body: `${worst.winRate}% win rate · avg $${parseFloat(worst.avgProfit).toFixed(2)} per trade across ${worst.trades} trades. Step away or reduce size.` });
     }
   }
 
@@ -192,24 +193,24 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
   const highConf = confRows.find(c => c.level === "High" || c.level === "Overconfident");
   const lowConf  = confRows.find(c => c.level === "Low");
   if (highConf && parseFloat(highConf.avgProfit) < 0 && highConf.trades >= 2) {
-    insights.push({ type: "warning", icon: "??", title: "High confidence ? losing trades", body: `Your "High" confidence trades average $${parseFloat(highConf.avgProfit).toFixed(2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
+    insights.push({ type: "warning", icon: AlertTriangle, title: "High confidence trades are losing", body: `Your "High" confidence trades average $${parseFloat(highConf.avgProfit).toFixed(2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
   }
   if (lowConf && parseFloat(lowConf.avgProfit) > 0 && lowConf.trades >= 2) {
-    insights.push({ type: "success", icon: "??", title: "Low confidence trades are profitable", body: `Cautious entries average +$${parseFloat(lowConf.avgProfit).toFixed(2)}. Your hesitation signals good instincts — trust them.` });
+    insights.push({ type: "success", icon: ShieldCheck, title: "Low confidence trades are profitable", body: `Cautious entries average +$${parseFloat(lowConf.avgProfit).toFixed(2)}. Your hesitation signals good instincts — trust them.` });
   }
 
   // Dangerous emotional tags
   const dangerTags = ["FOMO", "Revenge", "Fear", "Greed", "Rushed", "Frustrated"];
   tagRows.forEach(t => {
     if (dangerTags.includes(t.tag) && parseFloat(t.avgProfit) < 0 && t.trades >= 1) {
-      insights.push({ type: "danger", icon: t.emoji || "?", title: `${t.tag} trades cost you money`, body: `${t.trades} trade${t.trades > 1 ? "s" : ""} · ${t.winRate}% WR · avg $${parseFloat(t.avgProfit).toFixed(2)}. Rule: when you feel ${t.tag.toLowerCase()}, close the platform.` });
+      insights.push({ type: "danger", icon: Flame, title: `${t.tag} trades cost you money`, body: `${t.trades} trade${t.trades > 1 ? "s" : ""} · ${t.winRate}% WR · avg $${parseFloat(t.avgProfit).toFixed(2)}. Rule: when you feel ${t.tag.toLowerCase()}, close the platform.` });
     }
   });
 
   // Positive emotional tags
   tagRows.forEach(t => {
     if (!dangerTags.includes(t.tag) && parseFloat(t.avgProfit) > 5 && parseFloat(t.winRate) >= 70 && t.trades >= 2) {
-      insights.push({ type: "success", icon: t.emoji || "?", title: `${t.tag} state is your edge`, body: `${t.trades} trades · ${t.winRate}% WR · avg +$${parseFloat(t.avgProfit).toFixed(2)}. Seek more trades in this mindset.` });
+      insights.push({ type: "success", icon: Sparkles, title: `${t.tag} state is your edge`, body: `${t.trades} trades · ${t.winRate}% WR · avg +$${parseFloat(t.avgProfit).toFixed(2)}. Seek more trades in this mindset.` });
     }
   });
 
@@ -220,18 +221,18 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
     const yesPnl = parseFloat(yes.avgProfit);
     const noPnl  = parseFloat(no.avgProfit);
     if (yesPnl > 0 && noPnl < 0) {
-      insights.push({ type: "success", icon: "??", title: "Your trade instincts are calibrated", body: `Trades you'd retake avg +$${yesPnl.toFixed(2)} vs trades you'd skip avg $${noPnl.toFixed(2)}. Your gut is telling you the right thing — listen to it before entry.` });
+      insights.push({ type: "success", icon: Compass, title: "Your trade instincts are calibrated", body: `Trades you'd retake avg +$${yesPnl.toFixed(2)} vs trades you'd skip avg $${noPnl.toFixed(2)}. Your gut is telling you the right thing — listen to it before entry.` });
     } else if (yesPnl < 0 && no.trades > 0) {
-      insights.push({ type: "warning", icon: "??", title: "Retake instinct may need recalibration", body: `Even trades you'd retake are losing (avg $${yesPnl.toFixed(2)}). Review your entry criteria — the setups themselves may be flawed.` });
+      insights.push({ type: "warning", icon: RefreshCw, title: "Retake instinct may need recalibration", body: `Even trades you'd retake are losing (avg $${yesPnl.toFixed(2)}). Review your entry criteria — the setups themselves may be flawed.` });
     }
   }
 
   // Discipline score interpretation
   if (typeof disciplineScore === "number" && disciplineScore > 0) {
     if (disciplineScore >= 80) {
-      insights.push({ type: "success", icon: "??", title: `Strong discipline score: ${disciplineScore}%`, body: "You're following your rules consistently. Keep protecting this score — it's your moat against emotional trading." });
+      insights.push({ type: "success", icon: ShieldCheck, title: `Strong discipline score: ${disciplineScore}%`, body: "You're following your rules consistently. Keep protecting this score — it's your moat against emotional trading." });
     } else if (disciplineScore < 50) {
-      insights.push({ type: "danger", icon: "??", title: `Discipline score at ${disciplineScore}%`, body: "Less than half your trades follow your plan. Focus on process over outcome: one disciplined loss beats one undisciplined win." });
+      insights.push({ type: "danger", icon: Target, title: `Discipline score at ${disciplineScore}%`, body: "Less than half your trades follow your plan. Focus on process over outcome: one disciplined loss beats one undisciplined win." });
     }
   }
 
@@ -239,7 +240,7 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
 }
 
 // -- Psychology insight card ----------------------------------------------------
-function PsychInsightCard({ icon, title, body, type }) {
+function PsychInsightCard({ icon: Icon, title, body, type }) {
   const colors = {
     success: { bg: "var(--lg-green-soft, #F0FDF4)", border: "#BBF7D0", title: "var(--lg-green, #166534)" },
     danger:  { bg: "var(--lg-red-soft, #FFF8F8)", border: "var(--lg-red-soft, #FED7D7)", title: "var(--lg-red, #9B1C1C)" },
@@ -249,7 +250,7 @@ function PsychInsightCard({ icon, title, body, type }) {
   const s = colors[type] || colors.info;
   return (
     <div style={{ borderRadius: 12, border: `1px solid ${s.border}`, background: s.bg, padding: "14px 16px", display: "flex", gap: 12, alignItems: "flex-start" }}>
-      <div style={{ fontSize: 18, flexShrink: 0, lineHeight: 1.2 }}>{icon}</div>
+      <div style={{ flexShrink: 0, lineHeight: 0, color: s.title }}>{Icon && <Icon size={18} aria-hidden="true" />}</div>
       <div>
         <div style={{ fontSize: 12, fontWeight: 800, color: s.title, marginBottom: 4 }}>{title}</div>
         <div style={{ fontSize: 11, color: "var(--lg-sub, #374151)", lineHeight: 1.65 }}>{body}</div>
@@ -1243,8 +1244,8 @@ function AnalyticsContent({ section = "overview" }) {
                           const weekLabel = w.week.replace(/^\d{4}-/, "");
                           const isLatest = i === arr.length - 1;
                           const prevPct = i > 0 ? arr[i - 1].planAdherencePct : null;
-                          const trend = prevPct !== null ? (pct > prevPct ? "?" : pct < prevPct ? "?" : "—") : "";
-                          const trendColor = trend === "?" ? C.bull : trend === "?" ? C.bear : C.muted;
+                          const trend = prevPct !== null ? (pct > prevPct ? "↑" : pct < prevPct ? "↓" : "—") : "";
+                          const trendColor = trend === "↑" ? C.bull : trend === "↓" ? C.bear : C.muted;
                           return (
                             <div key={w.week} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                               <div style={{ fontSize: "var(--fs-2xs)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", color: isLatest ? C.primary : C.muted, width: 48, flexShrink: 0, fontWeight: isLatest ? 700 : 400 }}>{weekLabel}</div>
@@ -1267,7 +1268,7 @@ function AnalyticsContent({ section = "overview" }) {
                         if (Math.abs(delta) < 5) return null;
                         return (
                           <div style={{ marginTop: 12, padding: "8px 12px", borderRadius: 8, background: delta > 0 ? "var(--lg-green-soft, #F0FDF4)" : "var(--lg-red-soft, #FFF8F8)", border: `1px solid ${delta > 0 ? "#BBF7D0" : "var(--lg-red-soft, #FED7D7)"}`, fontSize: 11, color: delta > 0 ? "var(--lg-green, #166534)" : "var(--lg-red, #9B1C1C)" }}>
-                            {delta > 0 ? "?" : "?"} Discipline {delta > 0 ? "improving" : "declining"} {Math.abs(delta).toFixed(0)}pp over last 4 weeks
+                            {delta > 0 ? "↑" : "↓"} Discipline {delta > 0 ? "improving" : "declining"} {Math.abs(delta).toFixed(0)}pp over last 4 weeks
                           </div>
                         );
                       })()}
