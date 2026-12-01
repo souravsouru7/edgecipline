@@ -612,17 +612,17 @@ select.ec-input {
   border-radius: 50%; border: 1px solid var(--ec-border-strong); cursor: pointer;
   background: var(--ec-surface-3); color: var(--ec-text); font: 700 var(--ec-fs-2) var(--ec-font-sans);
 }
-@media (max-width: 1279px) { .app-sidebar__user { justify-content: center; } }
+/* Compact rail (1024–1279px): avatar, theme and logout stack so all stay reachable. */
+@media (max-width: 1279px) { .app-sidebar__user { flex-direction: column; justify-content: center; gap: var(--ec-s-1); } }
 .app-sidebar__who { flex: 1; min-width: 0; }
 .app-sidebar__who strong { display: block; font-size: var(--ec-fs-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-sidebar__who small { display: block; font-size: var(--ec-fs-1); color: var(--ec-text-3); }
 .app-sidebar__iconbtn {
-  place-items: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 0; min-width: 0;
+  display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 0; min-width: 0;
   border: 0; border-radius: var(--ec-r-sm); background: transparent; color: var(--ec-text-3); cursor: pointer;
 }
 .app-sidebar__iconbtn:hover { background: var(--ec-surface-2); color: var(--ec-text); }
 .app-sidebar__logout:hover { background: var(--ec-loss-soft); color: var(--ec-loss); }
-@media (min-width: 1280px) { .app-sidebar .app-sidebar__iconbtn { display: grid; } }
 
 /* ── Page container for redesigned screens ──────────────────────────── */
 .ec-home { display: flex; flex-direction: column; }

@@ -12,6 +12,8 @@ import PricingModal from "@/components/PricingModal";
 import { canShowPurchaseUI } from "@/config/payments";
 import { hasValidAuthToken } from "@/utils/auth";
 import { useTheme } from "@/utils/theme";
+import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
+import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
 import { isChromeless, isNavActive, marketRoutes, primaryNav, secondaryNav } from "@/features/shared/navigation";
 
 // Desktop/laptop navigation (≥1024px). Full 248px at ≥1280px, a 72px icon
@@ -59,6 +61,9 @@ function SidebarPanel({ pathname }) {
 
   const routes = marketRoutes(currentMarket);
   const showUpgrade = canShowPurchaseUI() && profile && !profile.isPremium;
+  // The real tier (Starter / Pro / Elite), not "Pro" for every paying user.
+  const { entitlements } = useTrialStatus();
+  const planName = TIER_LABELS[entitlements?.tier] || (profile?.isPremium ? "Paid plan" : "Free");
 
   return (
     <aside className="app-sidebar" aria-label="Main navigation">
@@ -80,11 +85,11 @@ function SidebarPanel({ pathname }) {
 
       <div className="app-sidebar__footer">
         {showUpgrade && (
-          <button type="button" className="app-sidebar__upgrade ec-focusable" onClick={() => setPricingOpen(true)} title="Upgrade to Pro">
+          <button type="button" className="app-sidebar__upgrade ec-focusable" onClick={() => setPricingOpen(true)} title="See plans" aria-label="See plans">
             <CreditCard size={18} aria-hidden="true" />
             <span className="app-sidebar__label">
-              <strong>Upgrade to Pro</strong>
-              <small>Unlimited trades and coaching</small>
+              <strong>See plans</strong>
+              <small>Starter, Pro and Elite</small>
             </span>
           </button>
         )}
@@ -99,18 +104,18 @@ function SidebarPanel({ pathname }) {
           </button>
           <span className="app-sidebar__label app-sidebar__who">
             <strong>{profile?.name || "Trader"}</strong>
-            <small>{profile?.isPremium ? "Pro" : "Free plan"}</small>
+            <small>{planName}</small>
           </span>
           <button
             type="button"
-            className="app-sidebar__iconbtn app-sidebar__label ec-focusable"
+            className="app-sidebar__iconbtn ec-focusable"
             onClick={() => setPreference(nextTheme)}
             aria-label={`Switch to ${nextTheme} mode`}
             title={`Switch to ${nextTheme} mode`}
           >
             {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           </button>
-          <button type="button" className="app-sidebar__logout app-sidebar__iconbtn app-sidebar__label ec-focusable" onClick={logout} aria-label="Log out" title="Log out">
+          <button type="button" className="app-sidebar__logout app-sidebar__iconbtn ec-focusable" onClick={logout} aria-label="Log out" title="Log out">
             <LogOut size={16} />
           </button>
         </div>
