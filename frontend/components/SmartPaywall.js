@@ -292,7 +292,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
           name:  (typeof window !== "undefined" && localStorage.getItem("userName"))  || "",
           email: (typeof window !== "undefined" && localStorage.getItem("userEmail")) || "",
         },
-        theme: { color: "#0D9E6E" },
+        theme: { color: "var(--ec-accent-text)" },
         modal: {
           ondismiss: () => setLoading(false),
         },
@@ -357,7 +357,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
       style={{
         position: "fixed", inset: 0, zIndex: 1000,
         display: "flex", alignItems: "center", justifyContent: "center",
-        background: "rgba(10, 15, 20, 0.78)",
+        background: "var(--ec-overlay)",
         // max(), not a sum: the 20px gutter is already most of what a notch
         // needs, so adding the inset on top would over-pad. This keeps the
         // dialog clear of the Island when it is tall enough to reach the edge
@@ -371,7 +371,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
           aria-modal="true"
           aria-label="See plans"
           style={{
-            background: "#FFFFFF",
+            background: "var(--ec-surface)",
             // The dialog is a light design; stop the dark app theme from
             // turning its native fields dark (dark text on dark box).
             colorScheme: "light",
@@ -385,7 +385,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
             maxHeight: "min(680px, calc(100vh - 40px))",
             display: "flex",
             flexDirection: "column",
-            border: "1px solid rgba(226, 232, 240, 0.8)",
+            border: "1px solid var(--ec-border)",
             boxShadow: "0 40px 100px -20px rgba(0,0,0,0.35)",
             position: "relative",
             overflow: "hidden",
@@ -399,10 +399,10 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
             aria-label="Close"
             style={{
               position: "absolute", top: 20, right: 20,
-              background: "#F1F5F9", border: "none",
+              background: "var(--ec-surface-2)", border: "none",
               width: 34, height: 34, borderRadius: "50%",
               display: "flex", alignItems: "center", justifyContent: "center",
-              cursor: "pointer", color: "#64748B", zIndex: 10,
+              cursor: "pointer", color: "var(--ec-text-3)", zIndex: 10,
             }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -417,8 +417,8 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
             <div style={{
               display: "inline-block",
               padding: "6px 12px",
-              background: ctx?.trialEnded ? "rgba(220,38,38,0.1)" : "rgba(13,158,110,0.1)",
-              color: ctx?.trialEnded ? "#DC2626" : "#0D9E6E",
+              background: ctx?.trialEnded ? "var(--ec-loss-soft)" : "var(--ec-accent-soft)",
+              color: ctx?.trialEnded ? "var(--ec-loss)" : "var(--ec-accent-text)",
               borderRadius: 99,
               fontSize: 11,
               fontWeight: 800,
@@ -432,7 +432,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
             <h2 style={{
               fontSize: 26,
               fontWeight: 800,
-              color: "#0F1923",
+              color: "var(--ec-text)",
               margin: 0,
               letterSpacing: "-0.03em",
               lineHeight: 1.2,
@@ -441,7 +441,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
             </h2>
             <p style={{
               fontSize: 14,
-              color: "#64748B",
+              color: "var(--ec-text-3)",
               lineHeight: 1.55,
               marginTop: 10,
               marginBottom: 24,
@@ -488,11 +488,11 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                       textAlign: "left",
                       cursor: "pointer",
                       background: isSelected
-                        ? "linear-gradient(135deg, #F0FDF9 0%, #ECFDF5 100%)"
-                        : "linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%)",
+                        ? "var(--ec-accent-soft)"
+                        : "var(--ec-surface-2)",
                       borderRadius: 16,
                       padding: "14px 16px",
-                      border: isSelected ? "2px solid #0D9E6E" : "1px solid #E2E8F0",
+                      border: isSelected ? "2px solid var(--ec-accent)" : "1px solid var(--ec-border)",
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
@@ -502,7 +502,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                   >
                     <div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ fontSize: 13, fontWeight: 800, color: "#0F1923", letterSpacing: "0.01em" }}>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-text)", letterSpacing: "0.01em" }}>
                           {plan.tierLabel || plan.label}
                         </span>
                         {(() => {
@@ -512,8 +512,8 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                           return (
                             <span style={{
                               fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.04em",
-                              color: isCurrent ? "#475569" : "#1D4ED8",
-                              background: isCurrent ? "#E2E8F0" : "#DBEAFE",
+                              color: isCurrent ? "var(--ec-text-2)" : "var(--ec-text-2)",
+                              background: isCurrent ? "var(--ec-surface-3)" : "var(--ec-surface-2)",
                               borderRadius: 999, padding: "2px 8px",
                             }}>
                               {badge.toUpperCase()}
@@ -523,7 +523,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                         {plan.savingsPct > 0 && (
                           <span style={{
                             fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.04em",
-                            color: "#0D9E6E", background: "rgba(13,158,110,0.12)",
+                            color: "var(--ec-accent-text)", background: "var(--ec-accent-soft)",
                             borderRadius: 999, padding: "2px 8px",
                           }}>
                             SAVE {plan.savingsPct}%
@@ -531,39 +531,39 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                         )}
                       </div>
                       {plan.promise && (
-                        <div style={{ fontSize: 13, fontWeight: 700, color: "#0D9E6E", marginTop: 2 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ec-accent-text)", marginTop: 2 }}>
                           {plan.promise}
                         </div>
                       )}
                       <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 4 }}>
                         {plan.listPerMonth && (
-                          <span style={{ fontSize: 14, color: "#94A3B8", fontWeight: 600, textDecoration: "line-through" }}>
+                          <span style={{ fontSize: 14, color: "var(--ec-text-3)", fontWeight: 600, textDecoration: "line-through" }}>
                             ₹{plan.listPerMonth}
                           </span>
                         )}
-                        <span style={{ fontSize: 26, fontWeight: 800, color: "#0F1923", letterSpacing: "-0.02em" }}>
+                        <span style={{ fontSize: 26, fontWeight: 800, color: "var(--ec-text)", letterSpacing: "-0.02em" }}>
                           ₹{plan.perMonth}
                         </span>
-                        <span style={{ fontSize: 13, color: "#64748B", fontWeight: 600 }}>/month</span>
+                        <span style={{ fontSize: 13, color: "var(--ec-text-3)", fontWeight: 600 }}>/month</span>
                       </div>
-                      <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>
+                      <div style={{ fontSize: 11, color: "var(--ec-text-3)", marginTop: 2 }}>
                         {plan.listAmount && (
                           <span style={{ textDecoration: "line-through", marginRight: 5 }}>₹{plan.listAmount}</span>
                         )}
                         Billed ₹{plan.amount} {plan.days === 30 ? "monthly" : `every ${plan.label}`} · Cancel anytime
                       </div>
                       {plan.valueLine && (
-                        <div style={{ fontSize: 11, color: "#475569", marginTop: 4, fontStyle: "italic" }}>
+                        <div style={{ fontSize: 11, color: "var(--ec-text-2)", marginTop: 4, fontStyle: "italic" }}>
                           {plan.valueLine}
                         </div>
                       )}
                     </div>
                     <div aria-hidden="true" style={{
                       width: 24, height: 24, borderRadius: 999, flexShrink: 0,
-                      border: isSelected ? "none" : "2px solid #CBD5E1",
-                      background: isSelected ? "#0D9E6E" : "transparent",
+                      border: isSelected ? "none" : "2px solid var(--ec-border)",
+                      background: isSelected ? "var(--ec-accent)" : "transparent",
                       display: "flex", alignItems: "center", justifyContent: "center",
-                      color: "#FFFFFF",
+                      color: "var(--ec-on-accent)",
                     }}>
                       {isSelected && (
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
@@ -579,18 +579,18 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
             {/* What the selected plan includes (Strategy PDF Section 3). */}
             {Array.isArray(selectedPlan?.features) && selectedPlan.features.length > 0 && (
               <div style={{
-                background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 14,
+                background: "var(--ec-surface-2)", border: "1px solid var(--ec-border)", borderRadius: 14,
                 padding: "12px 14px", marginBottom: 18,
               }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: "#0F1923", marginBottom: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ec-text)", marginBottom: 6 }}>
                   {selectedPlan.everythingInLabel
                     ? `Everything in ${selectedPlan.everythingInLabel}, plus:`
                     : `${selectedPlan.tierLabel || selectedPlan.label} includes:`}
                 </div>
                 <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
                   {selectedPlan.features.map((line) => (
-                    <li key={line} style={{ display: "flex", gap: 8, fontSize: 12, color: "#334155", lineHeight: 1.4 }}>
-                      <span aria-hidden="true" style={{ color: "#0D9E6E", fontWeight: 800 }}>✓</span>
+                    <li key={line} style={{ display: "flex", gap: 8, fontSize: 12, color: "var(--ec-text-2)", lineHeight: 1.4 }}>
+                      <span aria-hidden="true" style={{ color: "var(--ec-accent-text)", fontWeight: 800 }}>✓</span>
                       <span>{line}</span>
                     </li>
                   ))}
@@ -632,8 +632,8 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                 aria-label="Promotion code"
                 style={{
                   flex: 1, padding: "10px 12px", borderRadius: 10,
-                  border: "1px solid #E2E8F0", fontSize: 13, fontWeight: 600,
-                  background: "#F8FAFC", color: "#0F1923", outline: "none",
+                  border: "1px solid var(--ec-border)", fontSize: 13, fontWeight: 600,
+                  background: "var(--ec-surface-2)", color: "var(--ec-text)", outline: "none",
                 }}
               />
               <button
@@ -641,7 +641,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
                 disabled={couponBusy || !couponInput.trim()}
                 style={{
                   padding: "10px 14px", borderRadius: 10, border: "none",
-                  background: "#0F1923", color: "#fff", fontSize: 12, fontWeight: 800,
+                  background: "var(--ec-accent)", color: "var(--ec-on-accent)", fontSize: 12, fontWeight: 800,
                   cursor: couponBusy ? "wait" : "pointer", opacity: couponBusy || !couponInput.trim() ? 0.6 : 1,
                 }}
               >
@@ -649,25 +649,25 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               </button>
             </form>
             {couponError && (
-              <div style={{ color: "#D63B3B", fontSize: 12, fontWeight: 600, marginTop: -8, marginBottom: 12 }}>
+              <div style={{ color: "var(--ec-loss)", fontSize: 12, fontWeight: 600, marginTop: -8, marginBottom: 12 }}>
                 {couponError}
               </div>
             )}
             {couponDiscount > 0 && (
-              <div style={{ color: "#0D9E6E", fontSize: 12, fontWeight: 700, marginTop: -8, marginBottom: 12 }}>
+              <div style={{ color: "var(--ec-accent-text)", fontSize: 12, fontWeight: 700, marginTop: -8, marginBottom: 12 }}>
                 Code {appliedQuote.code} saves ₹{couponDiscount} — you pay ₹{payableAmount}
               </div>
             )}
 
             {error && (
               <div style={{
-                color: "#D63B3B",
+                color: "var(--ec-loss)",
                 fontSize: 12,
                 marginBottom: 14,
                 padding: 10,
-                background: "#FEF2F2",
+                background: "var(--ec-loss-soft)",
                 borderRadius: 10,
-                border: "1px solid #FEE2E2",
+                border: "1px solid var(--ec-loss-soft)",
                 fontWeight: 600,
               }}>
                 {error}
@@ -676,13 +676,13 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
 
             {selectedAction.note && !error && (
               <div role="status" style={{
-                color: selectedAction.disabled ? "#92400E" : "#334155",
+                color: selectedAction.disabled ? "var(--ec-warning)" : "var(--ec-text-2)",
                 fontSize: 12,
                 marginBottom: 14,
                 padding: 10,
-                background: selectedAction.disabled ? "#FFFBEB" : "#F8FAFC",
+                background: selectedAction.disabled ? "var(--ec-warning-soft)" : "var(--ec-surface-2)",
                 borderRadius: 10,
-                border: `1px solid ${selectedAction.disabled ? "#FDE68A" : "#E2E8F0"}`,
+                border: `1px solid ${selectedAction.disabled ? "var(--ec-warning-soft)" : "var(--ec-border)"}`,
                 fontWeight: 600,
               }}>
                 {selectedAction.note}
@@ -696,8 +696,8 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               style={{
                 width: "100%",
                 padding: 18,
-                background: "linear-gradient(135deg, #0F1923 0%, #1e293b 100%)",
-                color: "#22C78E",
+                background: "linear-gradient(135deg, var(--ec-accent) 0%, var(--ec-accent) 100%)",
+                color: "var(--ec-accent-text)",
                 border: "none",
                 borderRadius: 14,
                 fontSize: 15,
@@ -725,7 +725,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               alignItems: "center",
               justifyContent: "center",
               gap: 6,
-              color: "#94A3B8",
+              color: "var(--ec-text-3)",
               fontSize: 11,
             }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -751,19 +751,19 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
 function MetricTile({ label, value, sub }) {
   return (
     <div style={{
-      background: "#FAFAFA",
-      border: "1px solid #EEF2F6",
+      background: "var(--ec-surface)",
+      border: "1px solid var(--ec-border)",
       borderRadius: 14,
       padding: "12px 14px",
     }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ec-text-3)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
         {label}
       </div>
-      <div style={{ fontSize: 22, fontWeight: 800, color: "#0F1923", marginTop: 2, letterSpacing: "-0.02em" }}>
+      <div style={{ fontSize: 22, fontWeight: 800, color: "var(--ec-text)", marginTop: 2, letterSpacing: "-0.02em" }}>
         {value}
       </div>
       {sub && (
-        <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{sub}</div>
+        <div style={{ fontSize: 11, color: "var(--ec-text-3)", marginTop: 2 }}>{sub}</div>
       )}
     </div>
   );
@@ -774,7 +774,7 @@ function MetricsSkeleton() {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, marginBottom: 24 }}>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} style={{
-          height: 70, borderRadius: 14, background: "linear-gradient(90deg, #F1F5F9 0%, #E2E8F0 50%, #F1F5F9 100%)",
+          height: 70, borderRadius: 14, background: "linear-gradient(90deg, var(--ec-surface-2) 0%, var(--ec-surface-3) 50%, var(--ec-surface-2) 100%)",
           backgroundSize: "200% 100%", animation: "shimmer 1.4s linear infinite",
         }} />
       ))}
@@ -789,12 +789,12 @@ function MetricsSkeleton() {
 function ColdStartCallout() {
   return (
     <div style={{
-      background: "#F8FAFC",
-      border: "1px dashed #CBD5E1",
+      background: "var(--ec-surface-2)",
+      border: "1px dashed var(--ec-border)",
       borderRadius: 14,
       padding: 16,
       marginBottom: 24,
-      color: "#475569",
+      color: "var(--ec-text-2)",
       fontSize: 13,
       lineHeight: 1.55,
     }}>
