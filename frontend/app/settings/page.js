@@ -251,7 +251,7 @@ export default function SettingsPage() {
 
         .st-card { background: var(--ec-surface); border: 1px solid var(--st-line); border-radius: 16px; box-shadow: var(--ec-shadow-1); overflow: hidden; }
         .st-section { margin-top: 28px; }
-        .st-section-title { margin: 0 0 8px 4px; font-size: 12px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; color: var(--st-faint); }
+        .st-section-title { margin: 0 0 8px 4px; font-size: 12px; font-weight: 500; color: var(--st-faint); }
 
         .st-profile { display: flex; align-items: center; gap: 16px; padding: 20px; }
         .st-avatar { width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--ec-accent-soft); color: var(--ec-accent-text); font-size: 20px; font-weight: 600; }

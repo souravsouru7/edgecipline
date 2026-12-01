@@ -86,7 +86,7 @@ function CategoryBadge({ category }) {
       borderRadius: 999,
       border: `1px solid color-mix(in srgb, ${cfg.color} 20%, transparent)`,
       letterSpacing: "0.05em",
-      textTransform: "uppercase",
+
       flexShrink: 0,
     }}>
       <cfg.icon size={12} aria-hidden="true" />
@@ -340,7 +340,7 @@ export default function AICoachFeedWidget({
               borderRadius: 999,
               letterSpacing: "0.05em",
             }}>
-              PERSONALIZED
+              For you
             </div>
           </div>
           <div style={{ fontSize: 11, color: "var(--lg-muted, #94A3B8)" }}>

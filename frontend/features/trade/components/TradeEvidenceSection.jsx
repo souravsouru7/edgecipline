@@ -245,7 +245,7 @@ const TradeEvidenceSection = forwardRef(function TradeEvidenceSection(
       `}</style>
 
       <div className="evidence-head">
-        <div className="evidence-label">TRADE EVIDENCE</div>
+        <div className="evidence-label">Trade evidence</div>
         {totalImgs > 0 && <div className="evidence-count">{totalImgs}/{MAX_IMAGES}</div>}
       </div>
 

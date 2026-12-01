@@ -40,7 +40,7 @@ function ModuleLink({ href, title, eyebrow, summary, action, accent }) {
         boxShadow: "0 2px 10px rgba(15,25,35,0.04)",
       }}
     >
-      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: accent, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6 }}>{eyebrow}</div>
+      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: accent, marginBottom: 6 }}>{eyebrow}</div>
       <div style={{ fontSize: 14, fontWeight: 900, color: C.primary, marginBottom: 5 }}>{title}</div>
       <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6, marginBottom: 10 }}>{summary}</div>
       <div style={{ fontSize: 11, fontWeight: 800, color: accent }}>{action}</div>
@@ -133,7 +133,7 @@ function IntelligenceContent() {
           ) : (
             <>
               <div style={{ background: "var(--lg-card, #FFFFFF)", border: `1px solid ${C.border}`, borderRadius: 14, padding: "16px 18px", marginBottom: 22 }}>
-                <div style={{ fontSize: 11, fontWeight: 900, color: C.purple, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>Data to action loop</div>
+                <div style={{ fontSize: 11, fontWeight: 900, color: C.purple, marginBottom: 8 }}>What to do next</div>
                 <div className="intel-loop" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
                   {["Data", "Analytics", "Insight", "Action", "Improvement"].map((step, i) => (
                     <div key={step} style={{ borderRadius: 10, background: i >= 2 ? "var(--lg-soft, var(--ec-accent-soft))" : "var(--lg-soft, #F8FAFC)", border: `1px solid ${i >= 2 ? "var(--ec-accent-soft)" : C.border}`, padding: "10px 12px", textAlign: "center" }}>
@@ -147,10 +147,10 @@ function IntelligenceContent() {
                 {tradingDNA && !tradingDNA.insufficient ? (
                   <ModuleLink
                     href={analyticsPath("/analytics/trading-dna")}
-                    eyebrow="Trading DNA Engine"
+                    eyebrow="Trading DNA"
                     title="Your Trading Identity"
                     summary={identity || "Your behavioral fingerprint is forming from sessions, instruments, emotions, and setup quality."}
-                    action="Open Trading DNA ->"
+                    action="Open Trading DNA →"
                     accent={C.purple}
                   />
                 ) : (
@@ -159,9 +159,9 @@ function IntelligenceContent() {
                 <ModuleLink
                   href={analyticsPath("/analytics/patterns")}
                   eyebrow="Best Patterns"
-                  title={bestPattern ? "Best Repeatable Pattern" : "Pattern Detection Engine"}
+                  title={bestPattern ? "Best Repeatable Pattern" : "Patterns"}
                   summary={bestPattern ? `${bestPattern.description} is showing ${bestPattern.winRate}% win rate across ${bestPattern.count} trades.` : "Find repeated conditions that produce better win rate, cleaner entries, and stronger P&L."}
-                  action="Open Pattern Detection ->"
+                  action="Open Pattern Detection →"
                   accent={C.gold}
                 />
               </IntelligenceGroup>
@@ -172,7 +172,7 @@ function IntelligenceContent() {
                   eyebrow="Psychology Cost Calculator"
                   title={topLeak ? `Biggest Leak: ${topLeak.name || topLeak.type}` : "Behavioral P&L Cost"}
                   summary={topLeak ? `This behavior is associated with ${moneyText(topLeak.cost ?? topLeak.netPnL ?? topLeak.profit, currencySymbol)} in the tracked sample.` : "Quantifies how emotions, confidence, and review gaps affect your P&L."}
-                  action="Open Psychology Cost ->"
+                  action="Open Psychology Cost →"
                   accent={C.bear}
                 />
                 <ModuleLink
@@ -180,7 +180,7 @@ function IntelligenceContent() {
                   eyebrow="Risk Patterns"
                   title={riskPattern ? "Highest Risk Pattern" : "Risk Pattern Detection"}
                   summary={riskPattern ? `${riskPattern.description} is showing ${riskPattern.winRate}% win rate. Add a guardrail before this trigger repeats.` : "Detects repeated loss clusters, tilt conditions, and dangerous combinations."}
-                  action="Open Risk Patterns ->"
+                  action="Open Risk Patterns →"
                   accent={C.bear}
                 />
               </IntelligenceGroup>
@@ -188,10 +188,10 @@ function IntelligenceContent() {
               <IntelligenceGroup title="What Should I Improve?" subtitle="Turn scores into the next concrete behavior to practice.">
                 <ModuleLink
                   href={analyticsPath("/analytics/self-awareness")}
-                  eyebrow="Self Awareness Engine"
+                  eyebrow="Self-awareness"
                   title="Review Calibration"
                   summary={selfAwareness && !selfAwareness.insufficient ? `${selfAwareness.matchCount || 0}/${selfAwareness.trackedCount || selfAwareness.totalTrackedTrades || 0} post-trade reviews matched actual quality.` : "Shows whether you judge your trades accurately or change rules after noisy outcomes."}
-                  action="Open Self Awareness ->"
+                  action="Open Self Awareness →"
                   accent={C.purple}
                 />
                 <ModuleLink
@@ -199,7 +199,7 @@ function IntelligenceContent() {
                   eyebrow="Discipline Analytics"
                   title="Rule Follow-Through"
                   summary={psychology?.scoreBreakdown?.planAdherencePct ? `Current plan adherence is ${parseFloat(psychology.scoreBreakdown.planAdherencePct).toFixed(0)}%. Improve this before adding more strategy complexity.` : "Shows which setup rules you follow, break, and how much violations cost."}
-                  action="Open Discipline Analytics ->"
+                  action="Open Discipline Analytics →"
                   accent={C.blue}
                 />
               </IntelligenceGroup>
@@ -210,15 +210,15 @@ function IntelligenceContent() {
                   eyebrow="Psychology Timeline"
                   title="Mindset Evolution"
                   summary="Tracks psychology score, self-awareness, discipline, mood, milestones, and P&L together over time."
-                  action="Open Timeline ->"
+                  action="Open Timeline →"
                   accent={C.purple}
                 />
                 <ModuleLink
                   href={`/weekly-reports?market=${encodeURIComponent(linkedMarket)}`}
                   eyebrow="Weekly Reports"
-                  title="Review Cycle"
+                  title="Weekly report"
                   summary="Turns the week into a coaching summary with mistakes, improvements, and next-week checklist actions."
-                  action="Open Weekly Reports ->"
+                  action="Open Weekly report →"
                   accent={C.bull}
                 />
               </IntelligenceGroup>
@@ -229,7 +229,7 @@ function IntelligenceContent() {
                   eyebrow="AI Coach Feed"
                   title={latestCoach?.title || "Personalized Coach Feed"}
                   summary={latestCoach?.action || latestCoach?.insight || "Your coach feed will prioritize specific observations, evidence, actions, and expected outcomes once enough data is available."}
-                  action="Open on Home ->"
+                  action="Open on Home →"
                   accent={C.bull}
                 />
                 <ModuleLink
@@ -237,7 +237,7 @@ function IntelligenceContent() {
                   eyebrow="Pre-Trade Checklist"
                   title="Convert Insight Into Execution"
                   summary="Run setup rules before taking the next trade so intelligence becomes a real behavior, not just a chart."
-                  action="Run Checklist ->"
+                  action="Run Checklist →"
                   accent={C.gold}
                 />
               </IntelligenceGroup>
@@ -256,7 +256,7 @@ function IntelligenceContent() {
 
 export default function IntelligencePage() {
   return (
-    <ErrorBoundary fallback={<div style={{ padding: "2rem", textAlign: "center" }}>Intelligence Hub failed to load. Please refresh.</div>}>
+    <ErrorBoundary fallback={<div style={{ padding: "2rem", textAlign: "center" }}>Insights failed to load. Please refresh.</div>}>
       <Suspense>
         <IntelligenceContent />
       </Suspense>

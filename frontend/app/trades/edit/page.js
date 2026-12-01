@@ -306,8 +306,8 @@ function EditTradePageContent() {
   };
 
   const typeOptions = [
-    { value: "BUY",  label: "LONG (BUY)"  },
-    { value: "SELL", label: "SHORT (SELL)" },
+    { value: "BUY",  label: "Long (buy)"  },
+    { value: "SELL", label: "Short (sell)" },
   ];
 
   return (
@@ -347,14 +347,14 @@ function EditTradePageContent() {
 
               <form onSubmit={handleSubmit} style={{ padding: "24px 20px" }}>
                 <InputField
-                  label="PAIR"
+                  label="Pair"
                   name="pair"
                   value={formData.pair}
                   onChange={handleChange}
                 />
 
                 <InputField
-                  label="TYPE"
+                  label="Type"
                   name="type"
                   value={formData.type}
                   onChange={handleChange}
@@ -362,7 +362,7 @@ function EditTradePageContent() {
                 />
 
                 <InputField
-                  label="TRADE DATE"
+                  label="Trade date"
                   name="tradeDate"
                   type="date"
                   value={formData.tradeDate}
@@ -383,42 +383,42 @@ function EditTradePageContent() {
                 )}
 
                 <InputField
-                  label="LOT SIZE"
+                  label="Lot size"
                   name="lotSize"
                   value={formData.lotSize}
                   onChange={handleChange}
                 />
 
                 <InputField
-                  label="ENTRY PRICE"
+                  label="Entry price"
                   name="entryPrice"
                   value={formData.entryPrice}
                   onChange={handleChange}
                 />
 
                 <InputField
-                  label="EXIT PRICE"
+                  label="Exit price"
                   name="exitPrice"
                   value={formData.exitPrice}
                   onChange={handleChange}
                 />
 
                 <InputField
-                  label="STOP LOSS"
+                  label="Stop loss"
                   name="stopLoss"
                   value={formData.stopLoss}
                   onChange={handleChange}
                 />
 
                 <InputField
-                  label="TAKE PROFIT"
+                  label="Take profit"
                   name="takeProfit"
                   value={formData.takeProfit}
                   onChange={handleChange}
                 />
 
                 <InputField
-                  label="PROFIT"
+                  label="Profit"
                   name="profit"
                   value={formData.profit}
                   onChange={handleChange}
@@ -430,7 +430,7 @@ function EditTradePageContent() {
                   </div>
                   <div style={{ padding: 14 }}>
                     <InputField
-                      label="SETUP"
+                      label="Setup"
                       name="strategy"
                       value={formData.strategy}
                       onChange={handleStrategyChange}
@@ -445,7 +445,7 @@ function EditTradePageContent() {
                     />
                     {formData.strategy === "Custom" && (
                       <InputField
-                        label="CUSTOM SETUP"
+                        label="Custom setup"
                         name="strategyCustom"
                         value={formData.strategyCustom}
                         onChange={handleChange}
@@ -462,7 +462,7 @@ function EditTradePageContent() {
                 </div>
 
                 <InputField
-                  label="SESSION"
+                  label="Session"
                   name="session"
                   value={formData.session}
                   onChange={handleChange}
@@ -470,11 +470,11 @@ function EditTradePageContent() {
 
                 <div style={{ marginBottom: 18, border: "1px solid var(--ec-accent-soft)", borderRadius: 10, overflow: "hidden", background: "var(--ec-accent-soft)" }}>
                   <div style={{ padding: "11px 14px", borderBottom: "1px solid var(--ec-accent-soft)", color: "var(--ec-accent-text)", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
-                    PSYCHOLOGY
+                    Psychology
                   </div>
                   <div style={{ padding: 14 }}>
                     <InputField
-                      label="ENTRY BASIS"
+                      label="Entry basis"
                       name="entryBasis"
                       value={formData.entryBasis}
                       onChange={handleChange}
@@ -488,7 +488,7 @@ function EditTradePageContent() {
                     />
                     {formData.entryBasis === "Custom" && (
                       <InputField
-                        label="ENTRY BASIS CUSTOM"
+                        label="Entry basis custom"
                         name="entryBasisCustom"
                         value={formData.entryBasisCustom}
                         onChange={handleChange}
@@ -497,7 +497,7 @@ function EditTradePageContent() {
 
                     <div style={{ marginBottom: 16 }}>
                       <label style={{ display: "block", fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 8, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", fontWeight: 500 }}>
-                        MOOD
+                        Mood
                       </label>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8 }}>
                         {MOOD_OPTIONS.map((mood) => {
@@ -518,7 +518,7 @@ function EditTradePageContent() {
                     </div>
 
                     <InputField
-                      label="CONFIDENCE"
+                      label="Confidence"
                       name="confidence"
                       value={formData.confidence}
                       onChange={handleChange}
@@ -533,7 +533,7 @@ function EditTradePageContent() {
 
                     <div style={{ marginBottom: 16 }}>
                       <label style={{ display: "block", fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 8, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", fontWeight: 500 }}>
-                        EMOTIONAL TAGS
+                        Emotional tags
                       </label>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                         {EMOTIONAL_TAGS.map((tag) => {
@@ -553,7 +553,7 @@ function EditTradePageContent() {
                     </div>
 
                     <InputField
-                      label="WOULD RETAKE?"
+                      label="Would retake?"
                       name="wouldRetake"
                       value={formData.wouldRetake}
                       onChange={handleChange}
@@ -566,7 +566,7 @@ function EditTradePageContent() {
 
                     <div style={{ marginTop: 16 }}>
                       <label style={{ display: "block", fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 8, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", fontWeight: 500 }}>
-                        TRADE QUALITY (EXECUTION)
+                        Trade quality (execution)
                       </label>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 8 }}>
                         {[
@@ -602,7 +602,7 @@ function EditTradePageContent() {
                     fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
                     fontWeight: 500,
                   }}>
-                    RISK : REWARD RATIO
+                    Risk : reward ratio
                   </label>
                   <select
                     name="riskRewardRatio"
@@ -654,7 +654,7 @@ function EditTradePageContent() {
                     fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
                     fontWeight: 500,
                   }}>
-                    TRADE SCREENSHOT
+                    Trade screenshot
                   </label>
                   <input
                     type="file"
@@ -764,7 +764,7 @@ function EditTradePageContent() {
                     fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
                     fontWeight: 500,
                   }}>
-                    NOTES
+                    Notes
                   </label>
                   <textarea
                     name="notes"

@@ -106,7 +106,7 @@ export default function LoadingSpinner({
         color: "#64748B",
         letterSpacing: "0.12em",
         fontFamily: "'JetBrains Mono', monospace",
-        textTransform: "uppercase",
+
       }}>
         {message}
       </div>

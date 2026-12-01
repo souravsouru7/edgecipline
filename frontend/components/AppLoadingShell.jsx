@@ -101,7 +101,7 @@ function Header({ colors, showMarketTape }) {
                   whiteSpace: "nowrap",
                 }}
               >
-                {label} <span style={{ color: "#A5D6A7" }}>SYNCING</span>
+                {label} <span style={{ color: "#A5D6A7" }}>Syncing</span>
               </span>
             ))}
           </div>

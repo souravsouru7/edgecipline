@@ -115,10 +115,10 @@ export default function ReportCardPage() {
       <PageHeader themed title="Report Card" />
 
       <main className="rc-main">
-        <h1 className="rc-title">Monthly Report Card</h1>
+        <h1 className="rc-title">Report Card</h1>
         <p className="rc-sub">Your month in one image — Mind Score, discipline and what emotions cost you. Share it on Instagram.</p>
         <p style={{ margin: "-8px 0 16px" }}>
-          <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Your monthly coach letter →</Link>
+          <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>
         </p>
 
         <div className="rc-bar">
@@ -133,7 +133,7 @@ export default function ReportCardPage() {
             <ScaledCard card={SAMPLE} blurred />
             <div className="rc-lock-panel">
               <div className="rc-lock-box">
-                <div style={{ fontWeight: 800, fontSize: 16 }}>Your Monthly Report Card</div>
+                <div style={{ fontWeight: 800, fontSize: 16 }}>Your Report Card</div>
                 <div style={{ fontSize: 13, color: "var(--ec-text-2)", margin: "6px 0 12px" }}>See what your emotions cost you each month and share it. Included from Starter.</div>
                 <Link href="/pricing" className="rc-btn rc-btn--primary" style={{ textDecoration: "none" }}>Unlock with Starter</Link>
               </div>

@@ -384,12 +384,12 @@ function IndianEditTradeContent() {
           <form onSubmit={handleSubmit} style={{ padding: "24px 20px" }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
               {equityTrade ? (
-                <InputField label="STOCK SYMBOL" name="stockSymbol" value={formData.stockSymbol || formData.pair} onChange={handleChange} required />
+                <InputField label="Stock symbol" name="stockSymbol" value={formData.stockSymbol || formData.pair} onChange={handleChange} required />
               ) : (
-                <InputField label="UNDERLYING / SYMBOL" name="underlying" value={formData.underlying} onChange={handleChange} />
+                <InputField label="Underlying / symbol" name="underlying" value={formData.underlying} onChange={handleChange} />
               )}
               <div>
-                <InputField label="TRADE DATE" name="tradeDate" type="date" value={formData.tradeDate} onChange={handleChange} required min={accountCreatedDate || undefined} max={getTodayInputValue()} />
+                <InputField label="Trade date" name="tradeDate" type="date" value={formData.tradeDate} onChange={handleChange} required min={accountCreatedDate || undefined} max={getTodayInputValue()} />
                 {dateError ? (
                   <div style={{ fontSize: 11, color: "var(--lg-red, #D63B3B)", marginTop: -10, marginBottom: 8, fontFamily: C.mono }}>
                     {dateError}
@@ -405,97 +405,97 @@ function IndianEditTradeContent() {
             {equityTrade ? (
               <>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="TYPE" name="type" value={formData.type} onChange={handleChange} options={[{ value: "BUY", label: "BUY" }, { value: "SELL", label: "SELL" }]} />
-                  <InputField label="EXCHANGE" name="exchange" value={formData.exchange || "NSE"} onChange={handleChange} options={[{ value: "NSE", label: "NSE" }, { value: "BSE", label: "BSE" }]} />
+                  <InputField label="Type" name="type" value={formData.type} onChange={handleChange} options={[{ value: "BUY", label: "BUY" }, { value: "SELL", label: "SELL" }]} />
+                  <InputField label="Exchange" name="exchange" value={formData.exchange || "NSE"} onChange={handleChange} options={[{ value: "NSE", label: "NSE" }, { value: "BSE", label: "BSE" }]} />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="SHARES QTY" name="sharesQty" type="number" value={formData.sharesQty} onChange={handleChange} />
-                  <InputField label="PROFIT / LOSS" name="profit" type="number" value={formData.profit} onChange={handleChange} />
+                  <InputField label="Shares qty" name="sharesQty" type="number" value={formData.sharesQty} onChange={handleChange} />
+                  <InputField label="Profit / loss" name="profit" type="number" value={formData.profit} onChange={handleChange} />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="AVG BUY PRICE" name="entryPrice" type="number" value={formData.entryPrice} onChange={handleChange} />
-                  <InputField label="AVG SELL PRICE" name="exitPrice" type="number" value={formData.exitPrice} onChange={handleChange} />
+                  <InputField label="Avg buy price" name="entryPrice" type="number" value={formData.entryPrice} onChange={handleChange} />
+                  <InputField label="Avg sell price" name="exitPrice" type="number" value={formData.exitPrice} onChange={handleChange} />
                 </div>
 
-                <InputField label="SECTOR" name="sector" value={formData.sector} onChange={handleChange} />
+                <InputField label="Sector" name="sector" value={formData.sector} onChange={handleChange} />
               </>
             ) : (
               <>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="TYPE" name="type" value={formData.type} onChange={handleChange} options={[{ value: "BUY", label: "BUY" }, { value: "SELL", label: "SELL" }]} />
-                  <InputField label="OPTION TYPE" name="optionType" value={formData.optionType} onChange={handleChange} options={[{ value: "CE", label: "CE" }, { value: "PE", label: "PE" }]} />
+                  <InputField label="Type" name="type" value={formData.type} onChange={handleChange} options={[{ value: "BUY", label: "BUY" }, { value: "SELL", label: "SELL" }]} />
+                  <InputField label="Option type" name="optionType" value={formData.optionType} onChange={handleChange} options={[{ value: "CE", label: "CE" }, { value: "PE", label: "PE" }]} />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="STRIKE PRICE" name="strikePrice" type="number" value={formData.strikePrice} onChange={handleChange} />
-                  <InputField label="LOT SIZE" name="lotSize" type="number" value={formData.lotSize} onChange={handleChange} />
+                  <InputField label="Strike price" name="strikePrice" type="number" value={formData.strikePrice} onChange={handleChange} />
+                  <InputField label="Lot size" name="lotSize" type="number" value={formData.lotSize} onChange={handleChange} />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="QUANTITY (LOTS)" name="quantity" type="number" value={formData.quantity} onChange={handleChange} />
-                  <InputField label="PROFIT / LOSS" name="profit" type="number" value={formData.profit} onChange={handleChange} />
+                  <InputField label="Quantity (lots)" name="quantity" type="number" value={formData.quantity} onChange={handleChange} />
+                  <InputField label="Profit / loss" name="profit" type="number" value={formData.profit} onChange={handleChange} />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="ENTRY PRICE (PREMIUM)" name="entryPrice" type="number" value={formData.entryPrice} onChange={handleChange} />
-                  <InputField label="EXIT PRICE (PREMIUM)" name="exitPrice" type="number" value={formData.exitPrice} onChange={handleChange} />
+                  <InputField label="Entry price (premium)" name="entryPrice" type="number" value={formData.entryPrice} onChange={handleChange} />
+                  <InputField label="Exit price (premium)" name="exitPrice" type="number" value={formData.exitPrice} onChange={handleChange} />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-                  <InputField label="STOP LOSS" name="stopLoss" type="number" value={formData.stopLoss} onChange={handleChange} />
-                  <InputField label="TAKE PROFIT" name="takeProfit" type="number" value={formData.takeProfit} onChange={handleChange} />
+                  <InputField label="Stop loss" name="stopLoss" type="number" value={formData.stopLoss} onChange={handleChange} />
+                  <InputField label="Take profit" name="takeProfit" type="number" value={formData.takeProfit} onChange={handleChange} />
                 </div>
               </>
             )}
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-              <InputField label="TRADE TYPE" name="tradeType" value={formData.tradeType} onChange={handleChange} options={[{ value: "INTRADAY", label: "INTRADAY" }, { value: "DELIVERY", label: "DELIVERY" }, { value: "SWING", label: "SWING" }]} />
-              <InputField label="ENTRY BASIS" name="entryBasis" value={formData.entryBasis} onChange={handleChange} options={[{ value: "Plan", label: "Plan" }, { value: "Emotion", label: "Emotion" }, { value: "Impulsive", label: "Impulsive" }, { value: "Custom", label: "Custom" }, { value: "", label: "None" }]} />
+              <InputField label="Trade type" name="tradeType" value={formData.tradeType} onChange={handleChange} options={[{ value: "INTRADAY", label: "Intraday" }, { value: "DELIVERY", label: "Delivery" }, { value: "SWING", label: "Swing" }]} />
+              <InputField label="Entry basis" name="entryBasis" value={formData.entryBasis} onChange={handleChange} options={[{ value: "Plan", label: "Plan" }, { value: "Emotion", label: "Emotion" }, { value: "Impulsive", label: "Impulsive" }, { value: "Custom", label: "Custom" }, { value: "", label: "None" }]} />
             </div>
 
             {!equityTrade && (
-              <InputField label="EXPIRY DATE" name="expiryDate" type="date" value={formData.expiryDate} onChange={handleChange} />
+              <InputField label="Expiry date" name="expiryDate" type="date" value={formData.expiryDate} onChange={handleChange} />
             )}
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
               {formData.entryBasis === "Custom" && (
-                <InputField label="DESCRIBE YOUR ENTRY BASIS" name="entryBasisCustom" value={formData.entryBasisCustom} onChange={handleChange} />
+                <InputField label="Describe your entry basis" name="entryBasisCustom" value={formData.entryBasisCustom} onChange={handleChange} />
               )}
-              <InputField label="TRADING SETUP" name="strategy" value={formData.strategy} onChange={handleChange} />
+              <InputField label="Setup" name="strategy" value={formData.strategy} onChange={handleChange} />
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-              <InputField label="RISK : REWARD" name="riskRewardRatio" value={formData.riskRewardRatio} onChange={handleChange} options={[{ value: "", label: "Select…" }, { value: "1:1", label: "1:1" }, { value: "1:1.5", label: "1:1.5" }, { value: "1:2", label: "1:2" }, { value: "1:3", label: "1:3" }, { value: "1:4", label: "1:4" }, { value: "1:5", label: "1:5" }, { value: "custom", label: "Custom" }]} required />
+              <InputField label="Risk : reward" name="riskRewardRatio" value={formData.riskRewardRatio} onChange={handleChange} options={[{ value: "", label: "Select…" }, { value: "1:1", label: "1:1" }, { value: "1:1.5", label: "1:1.5" }, { value: "1:2", label: "1:2" }, { value: "1:3", label: "1:3" }, { value: "1:4", label: "1:4" }, { value: "1:5", label: "1:5" }, { value: "custom", label: "Custom" }]} required />
               {formData.riskRewardRatio === "custom" && (
-                <InputField label="CUSTOM R:R" name="riskRewardCustom" value={formData.riskRewardCustom} onChange={handleChange} placeholder="e.g. 1:2.5" />
+                <InputField label="Custom R:R" name="riskRewardCustom" value={formData.riskRewardCustom} onChange={handleChange} placeholder="e.g. 1:2.5" />
               )}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-              <InputField label="BROKERAGE" name="brokerage" type="number" value={formData.brokerage} onChange={handleChange} />
-              <InputField label="STT / TAXES" name="sttTaxes" type="number" value={formData.sttTaxes} onChange={handleChange} />
+              <InputField label="Brokerage" name="brokerage" type="number" value={formData.brokerage} onChange={handleChange} />
+              <InputField label="STT / taxes" name="sttTaxes" type="number" value={formData.sttTaxes} onChange={handleChange} />
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 16 }}>
-              <InputField label="SETUP NAME" name="setup" value={formData.setup} onChange={handleChange} />
-              <InputField label="MISTAKE TAG" name="mistakeTag" value={formData.mistakeTag} onChange={handleChange} />
+              <InputField label="Setup name" name="setup" value={formData.setup} onChange={handleChange} />
+              <InputField label="Mistake tag" name="mistakeTag" value={formData.mistakeTag} onChange={handleChange} />
             </div>
 
             {/* ── Psychology Section ── */}
             <div style={{ marginBottom: 18, border: `1px solid color-mix(in srgb, ${C.purple} 19%, transparent)`, borderRadius: 12, overflow: "hidden", background: `color-mix(in srgb, ${C.purple} 2%, transparent)` }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid color-mix(in srgb, ${C.purple} 13%, transparent)`, background: `color-mix(in srgb, ${C.purple} 3%, transparent)` }}>
                 <span style={{ fontSize: 15 }}>🧠</span>
-                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", color: C.purple, fontFamily: C.mono }}>PSYCHOLOGY</span>
-                <span style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-red, #D63B3B)", fontWeight: 700, fontFamily: C.mono, letterSpacing: "0.08em", background: "#FFF0F0", padding: "2px 6px", borderRadius: 4 }}>REQUIRED</span>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", color: C.purple, fontFamily: C.mono }}>Psychology</span>
+                <span style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-red, #D63B3B)", fontWeight: 700, fontFamily: C.mono, letterSpacing: "0.08em", background: "#FFF0F0", padding: "2px 6px", borderRadius: 4 }}>Required</span>
               </div>
 
               <div style={{ padding: "16px" }}>
                 {/* Mood */}
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 10, fontFamily: C.mono, fontWeight: 600 }}>
-                    MOOD <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span>
+                    Mood <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span>
                   </div>
                   {(() => {
                     const moodLabels = ["", "Stressed", "Anxious", "Neutral", "Focused", "Peak Focus"];
@@ -539,7 +539,7 @@ function IndianEditTradeContent() {
 
                 {/* Confidence */}
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 10, fontFamily: C.mono, fontWeight: 600 }}>CONFIDENCE <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></div>
+                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 10, fontFamily: C.mono, fontWeight: 600 }}>Confidence <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {[
                       { value: "Low",           color: C.bear   },
@@ -571,7 +571,7 @@ function IndianEditTradeContent() {
 
                 {/* Would Retake */}
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 10, fontFamily: C.mono, fontWeight: 600 }}>WOULD RETAKE?</div>
+                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 10, fontFamily: C.mono, fontWeight: 600 }}>Would retake?</div>
                   <div style={{ display: "flex", gap: 10 }}>
                     {[
                       { value: "Yes", color: C.bull, icon: "✓" },
@@ -602,7 +602,7 @@ function IndianEditTradeContent() {
 
                 {/* Trade Quality */}
                 <div>
-                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 8, fontFamily: C.mono, fontWeight: 600 }}>TRADE QUALITY (EXECUTION)</div>
+                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 8, fontFamily: C.mono, fontWeight: 600 }}>Trade quality (execution)</div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 8 }}>
                     {[
                       { val: "Great", color: C.bull },
@@ -625,7 +625,7 @@ function IndianEditTradeContent() {
 
                 {/* Emotional Tags */}
                 <div>
-                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 10, fontFamily: C.mono, fontWeight: 600 }}>EMOTIONAL TAGS <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></div>
+                  <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 10, fontFamily: C.mono, fontWeight: 600 }}>Emotional tags <span style={{ color: "var(--lg-red, #D63B3B)" }}>*</span></div>
                   {/* Quick-tap common tags */}
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
                     {["FOMO", "Revenge", "Fear", "Greed", "Calm", "Rushed", "Focused", "Frustrated", "Disciplined", "Impulsive"].map(tag => {
@@ -671,7 +671,7 @@ function IndianEditTradeContent() {
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
                 <div>
                   <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", fontFamily: C.mono, fontWeight: 600 }}>
-                    SETUP CHECKLIST
+                    Setup checklist
                   </div>
                   <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
                     Score updates automatically from followed rules.
@@ -714,7 +714,7 @@ function IndianEditTradeContent() {
               </div>
             </div>
 
-            <InputField label="SCREENSHOT URL" name="screenshot" value={formData.screenshot} onChange={handleChange} placeholder="https://..." />
+            <InputField label="Screenshot URL" name="screenshot" value={formData.screenshot} onChange={handleChange} placeholder="https://..." />
             {formData.screenshot ? (
               <div style={{ marginBottom: 16 }}>
                 <a href={formData.screenshot} target="_blank" rel="noopener noreferrer" style={{ color: C.blue, textDecoration: "none", fontSize: 12, fontWeight: 700 }}>
@@ -735,7 +735,7 @@ function IndianEditTradeContent() {
 
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: "block", fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 8, fontFamily: C.mono, fontWeight: 600 }}>
-                NOTES
+                Notes
               </label>
               <textarea
                 name="notes"
@@ -748,7 +748,7 @@ function IndianEditTradeContent() {
 
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: "block", fontSize: "var(--fs-2xs)", letterSpacing: "0.14em", color: "var(--lg-sub, #4A5568)", marginBottom: 8, fontFamily: C.mono, fontWeight: 600 }}>
-                LESSON LEARNED
+                Lesson learned
               </label>
               <textarea
                 name="lesson"

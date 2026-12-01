@@ -232,7 +232,7 @@ function Page() {
       <OnboardingShell
         funnel={funnel}
         title="Import your first trade."
-        subtitle="Use a broker screenshot or manual entry. Once it saves, we will open your trade log."
+        subtitle="Use a broker screenshot or manual entry. Once it saves, we will open your Journal."
         skipLabel="Skip onboarding"
         onSkip={handleSkip}
         secondaryLabel="← Back"
@@ -255,11 +255,11 @@ function Page() {
     return (
       <OnboardingShell
         funnel={funnel}
-        title="Review your trade log."
-        subtitle="Your first trade is saved. Open your trade log to confirm it and finish activation."
+        title="Review your Journal."
+        subtitle="Your first trade is saved. Open your Journal to confirm it and finish activation."
         secondaryLabel="← Back"
         onSecondary={gotoPrev}
-        primaryLabel="Open trade log"
+        primaryLabel="Open Journal"
         primaryLoading={navigating}
         onPrimary={() => navigateTo(`${marketRoot}/trades?onboarding=1`)}
       >
@@ -272,7 +272,7 @@ function Page() {
           fontSize: 12,
           lineHeight: 1.6,
         }}>
-          Your trade log is where every saved trade lives. This final step confirms the loop: setup, import, review.
+          Your Journal is where every saved trade lives. This final step confirms the loop: setup, import, review.
         </div>
       </OnboardingShell>
     );

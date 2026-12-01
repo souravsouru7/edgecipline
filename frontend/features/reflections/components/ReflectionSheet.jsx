@@ -228,7 +228,7 @@ export default function ReflectionSheet({ open, onClose }) {
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--lg-muted, #94A3B8)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--lg-muted, #94A3B8)",}}>
               End of day
             </div>
             <h2 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 800, color: "var(--lg-ink, #0F1923)" }}>

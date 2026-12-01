@@ -17,7 +17,7 @@ const INTRO_SLIDE = {
   bullets: [
     "Add a setup - the pattern you trade",
     "Upload a broker screenshot - AI fills the trade for you",
-    "Review your trade log - see what works",
+    "Review your Journal — see what works",
   ],
   cta: "Start",
 };

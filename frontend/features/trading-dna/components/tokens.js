@@ -34,7 +34,7 @@ export const sectionLabel = {
   fontWeight: 800,
   color: C.muted,
   letterSpacing: "0.1em",
-  textTransform: "uppercase",
+
   marginBottom: 12,
 };
 

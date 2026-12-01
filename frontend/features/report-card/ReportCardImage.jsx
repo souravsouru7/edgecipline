@@ -48,8 +48,8 @@ const ReportCardImage = forwardRef(function ReportCardImage({ card }, ref) {
       <div aria-hidden style={{ position: "absolute", bottom: -260, left: -240, width: 700, height: 700, borderRadius: "50%", background: "radial-gradient(circle, var(--ec-accent-soft) 0%, transparent 62%)" }} />
 
       <div style={{ position: "relative" }}>
-        <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: COLORS.bull }}>
-          Monthly Report Card
+        <div style={{ fontSize: 30, fontWeight: 800, color: COLORS.bull }}>
+          Report Card
         </div>
         <div style={{ fontSize: 46, fontWeight: 800, marginTop: 10 }}>{v.title}</div>
       </div>
@@ -69,7 +69,7 @@ const ReportCardImage = forwardRef(function ReportCardImage({ card }, ref) {
       <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 24 }}>
         {v.stats.map((s) => (
           <div key={s.key} style={{ background: COLORS.panel, border: `2px solid ${COLORS.line}`, borderRadius: 28, padding: "34px 28px" }}>
-            <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: COLORS.muted }}>{s.label}</div>
+            <div style={{ fontSize: 26, fontWeight: 800, color: COLORS.muted }}>{s.label}</div>
             <div style={{ fontSize: 76, fontWeight: 900, fontFamily: MONO, marginTop: 10, color: toneColor(s.key === "mind" ? "flat" : s.tone) }}>{s.value}</div>
             {s.sub && <div style={{ fontSize: 24, color: s.key === "mind" ? toneColor(s.tone) : COLORS.muted, marginTop: 8, fontWeight: 600 }}>{s.sub}</div>}
           </div>

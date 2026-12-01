@@ -1396,7 +1396,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
       clearSubmissionKey(t?._rowId ? `row:${t._rowId}` : idx !== null ? `idx:${idx}` : "single");
       invalidateTradeDependentQueries(queryClient);
 
-      addToast("Trade saved to your trade log!", "success");
+      addToast("Trade saved to your Journal!", "success");
       announceJournalSaved("trade");
 
       if (idx !== null) {
@@ -1790,7 +1790,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     // just uploaded via TradeEvidenceSection) that bypasses setState's async
     // closure — mirrors the tradeOverrides pattern in useAddTrade.
     saveTrade: (overrides) => {
-      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your trade log.", "info"); return; }
+      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your Journal.", "info"); return; }
       if (saveTradeMutation.isPending || saved) return;
       const tradeToSave = overrides ? { ...trade, ...overrides } : trade;
       if (!canSaveTrade(tradeToSave)) return;
@@ -1802,7 +1802,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
       });
     },
     saveExtractedTrade: (idx, overrides) => {
-      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your trade log.", "info"); return; }
+      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your Journal.", "info"); return; }
       if (saveTradeMutation.isPending || savedTrades[idx]) return;
       const row = overrides ? { ...trades[idx], ...overrides } : trades[idx];
       if (!canSaveTrade(row)) return;
@@ -1818,7 +1818,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     // map — same async-closure workaround as saveExtractedTrade above, applied
     // per-row for the batch path.
     saveAllTrades: async (evidenceOverridesByIdx) => {
-      if (isDemo) { addToast("Demo trades — not saved. Upload your own screenshot to save real trades to your trade log.", "info"); return; }
+      if (isDemo) { addToast("Demo trades — not saved. Upload your own screenshot to save real trades to your Journal.", "info"); return; }
       // Edge #1: prevent double-tap from creating duplicate trades
       if (saveAllLockRef.current || saveTradeMutation.isPending) return;
       saveAllLockRef.current = true;

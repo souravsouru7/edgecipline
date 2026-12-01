@@ -210,7 +210,7 @@ export default function DailyThought({
                   marginBottom: 8,
                 }}
               >
-                DAILY THOUGHT
+                Daily thought
               </div>
 
               <div
@@ -271,7 +271,7 @@ export default function DailyThought({
               e.currentTarget.style.color = muted;
             }}
           >
-            GOT IT
+            Got IT
           </button>
         </div>
         </div>

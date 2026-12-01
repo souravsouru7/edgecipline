@@ -29,10 +29,10 @@ const MIN_CALIBRATED_REVIEWS = 3;
 
 const ANALYTICS_SECTIONS = [
   { section: "psychology", href: "/analytics/psychology", title: "Psychology Analytics", subtitle: "Mood, confidence, emotions, and retake review", accent: C.purple },
-  { section: "self-awareness", href: "/analytics/self-awareness", title: "Self Awareness Engine", subtitle: "Trade review calibration", accent: C.purple },
+  { section: "self-awareness", href: "/analytics/self-awareness", title: "Self-awareness", subtitle: "Trade review calibration", accent: C.purple },
   { section: "psychology-cost", href: "/analytics/psychology-cost", title: "Psychology Cost Calculator", subtitle: "Behavioral P&L cost", accent: C.bear },
-  { section: "trading-dna", href: "/analytics/trading-dna", title: "Trading DNA Engine", subtitle: "Your behavioral fingerprint", accent: C.purple },
-  { section: "patterns", href: "/analytics/patterns", title: "Pattern Detection Engine", subtitle: "Repeated strengths and risk patterns", accent: C.gold },
+  { section: "trading-dna", href: "/analytics/trading-dna", title: "Trading DNA", subtitle: "Your behavioral fingerprint", accent: C.purple },
+  { section: "patterns", href: "/analytics/patterns", title: "Patterns", subtitle: "Repeated strengths and risk patterns", accent: C.gold },
   { section: "ai-coach", href: "/analytics/ai-coach", title: "AI Coach Feed", subtitle: "Personalized coaching insights", accent: C.bull },
   { section: "mistakes", href: "/analytics/mistakes", title: "Repeated Mistakes", subtitle: "Costliest recurring issues", accent: C.bear },
   { section: "discipline", href: "/analytics/discipline", title: "Discipline Trend", subtitle: "Plan adherence and tilt alerts", accent: C.gold },
@@ -295,7 +295,7 @@ function InterpretationGrid({ items, accent = C.purple }) {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10, marginTop: 14 }}>
       {visible.map((item) => (
         <div key={item.label} style={{ borderRadius: 10, border: `1px solid color-mix(in srgb, ${accent} 14%, transparent)`, background: `color-mix(in srgb, ${accent} 3%, transparent)`, padding: "12px 14px" }}>
-          <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: accent, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>{item.label}</div>
+          <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: accent, marginBottom: 6 }}>{item.label}</div>
           <div style={{ fontSize: 12, color: "var(--lg-sub, #334155)", lineHeight: 1.65 }}>{item.text}</div>
         </div>
       ))}
@@ -677,10 +677,10 @@ function AnalyticsContent({ section = "overview" }) {
           {!isOverview && (
             <div style={{ marginBottom: 20, border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-card, #FFFFFF)", borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
               <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6 }}>
-                This premium intelligence module keeps its full analysis here. Use the Intelligence Hub for discovery across modules.
+                The full detail for this section. Insights shows everything in one place.
               </div>
               <Link href="/intelligence" style={{ fontSize: 11, fontWeight: 900, color: C.purple, textDecoration: "none", whiteSpace: "nowrap" }}>
-                Intelligence Hub -&gt;
+                Insights →
               </Link>
             </div>
           )}
@@ -771,7 +771,7 @@ function AnalyticsContent({ section = "overview" }) {
               <div className="analytics-section-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 20 }}>
 
                 {/* Long vs Short */}
-                <SectionCard title="Trade Direction" subtitle="LONG VS SHORT" delay={0.2} accentColor={C.bull}>
+                <SectionCard title="Trade Direction" subtitle="Long vs short" delay={0.2} accentColor={C.bull}>
                   {(() => {
                     // Derive long/short from byType.BUY / byType.SELL if top-level fields are missing
                     const longT  = distribution?.longTrades  ?? distribution?.byType?.BUY?.total  ?? 0;
@@ -799,7 +799,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </SectionCard>
 
                 {/* Strategy Breakdown — FIX: was quality?.byStrategy (doesn't exist), now using distribution.byStrategy */}
-                <SectionCard title="Strategy Breakdown" subtitle="PERFORMANCE BY SETUP" delay={0.25} accentColor={C.gold}>
+                <SectionCard title="Strategy Breakdown" subtitle="Performance by setup" delay={0.25} accentColor={C.gold}>
                   {strategyRows.length > 0 ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                       {strategyRows.map((s, i) => (
@@ -810,7 +810,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </SectionCard>
 
                 {/* Currency Pair Performance — NEW: data was collected but never shown */}
-                <SectionCard title="Pair Performance" subtitle="BY CURRENCY PAIR" delay={0.3} accentColor={C.gold}>
+                <SectionCard title="Pair Performance" subtitle="By currency pair" delay={0.3} accentColor={C.gold}>
                   {pairRows.length > 0 ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                       {pairRows.map((s, i) => (
@@ -823,7 +823,7 @@ function AnalyticsContent({ section = "overview" }) {
 
               {/* -- R:R Analysis ------------------------------------ */}
               <div className="analytics-section-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 20 }}>
-                <SectionCard title="Risk / Reward" subtitle="RR DISTRIBUTION" delay={0.35} accentColor={C.bear}>
+                <SectionCard title="Risk / Reward" subtitle="RR distribution" delay={0.35} accentColor={C.bear}>
                   {riskReward ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                       {riskRewardRows(riskReward, performance).map(r => (
@@ -841,7 +841,7 @@ function AnalyticsContent({ section = "overview" }) {
 
                 {/* Session cards */}
                 {timeAnalysis && (
-                  <SectionCard title="Session Performance" subtitle="BEST & WORST SESSIONS" delay={0.4} accentColor={C.primary}>
+                  <SectionCard title="Session Performance" subtitle="Best & worst sessions" delay={0.4} accentColor={C.primary}>
                     {timeAnalysis.bestSession ? (
                       <div>
                         <ListItem label="Best Session"    value={`$${timeAnalysis.bestSession.profit || 0}`}  color={C.bull} sub={`${timeAnalysis.bestSession.name} · ${timeAnalysis.bestSession.winRate}% WR`} />
@@ -853,7 +853,7 @@ function AnalyticsContent({ section = "overview" }) {
                 )}
 
                 {/* Timing Insights */}
-                <SectionCard title="Timing Insights" subtitle="OPTIMAL WINDOWS" delay={0.45} accentColor={C.gold}>
+                <SectionCard title="Timing Insights" subtitle="Optimal windows" delay={0.45} accentColor={C.gold}>
                   {timeAnalysis ? (
                     <div>
                       <ListItem label="Best Day"    value={timingMoney(timeAnalysis.bestDay, "best")} color={C.bull} sub={timingName(timeAnalysis.bestDay)} />
@@ -867,12 +867,12 @@ function AnalyticsContent({ section = "overview" }) {
 
               {/* -- Calendar ---------------------------------------- */}
               <div style={{ marginBottom: 24 }}>
-                <SectionCard title="Calendar Performance" subtitle="DAILY P&L HEATMAP" delay={0.5} accentColor={C.bull}>
+                <SectionCard title="Calendar Performance" subtitle="Daily P&L heatmap" delay={0.5} accentColor={C.bull}>
                   <CalendarPnL byDate={timeAnalysis?.byDate || {}} activeMonth={calendarMonth} onPrevMonth={prevMonth} onNextMonth={nextMonth} currency="$" />
                 </SectionCard>
               </div>
 
-              <SectionCard title="Analytics Scope" subtitle="RAW PERFORMANCE EXPLORATION" delay={0.52} accentColor={C.primary}>
+              <SectionCard title="Analytics Scope" subtitle="Your numbers" delay={0.52} accentColor={C.primary}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
                   <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.7, maxWidth: 760 }}>
                     Use Analytics for performance, sessions, pairs, strategies, risk, calendar, and psychology data exploration. Use Intelligence when you want Edgecipline to explain what the data means and what to improve next.
@@ -890,7 +890,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Psychology -------------------------------------- */}
               {section === "psychology" && (
               <div id="psychology-analytics" style={{ marginBottom: 24, scrollMarginTop: 90 }}>
-                <SectionCard title="Psychology Analytics" subtitle="MOOD, CONFIDENCE, EMOTIONS & RETAKE REVIEW" delay={0.55} accentColor={C.purple}>
+                <SectionCard title="Psychology Analytics" subtitle="Mood, confidence, emotions & retake review" delay={0.55} accentColor={C.purple}>
 
                     {/* Top scores */}
                     <div className="analytics-psych-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 16 }}>
@@ -927,7 +927,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Confidence breakdown */}
                       {confRows.length > 0 && (
                         <div>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>CONFIDENCE LEVEL</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>Confidence level</div>
                           {confRows.map(c => {
                             const confColor = { Low: C.bear, Medium: C.gold, High: C.bull, Overconfident: C.bear };
                             return <PsychRow key={c.level} label={c.level} winRate={c.winRate} trades={c.trades} avgProfit={c.avgProfit} color={confColor[c.level]} />;
@@ -938,7 +938,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Emotional tag impact */}
                       {tagRows.length > 0 && (
                         <div>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>EMOTIONAL TAG IMPACT</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>Emotional tag impact</div>
                           {tagRows.slice(0, 6).map(t => (
                             <PsychRow key={t.tag} label={`${t.emoji} ${t.tag}`} winRate={t.winRate} trades={t.trades} avgProfit={t.avgProfit}
                               color={["FOMO","Revenge","Fear","Frustrated","Greed"].includes(t.tag) ? C.bear : C.bull} />
@@ -949,7 +949,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Would Retake */}
                       {(psychology?.wouldRetakeAnalysis?.yes || psychology?.wouldRetakeAnalysis?.no) && (
                         <div>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>WOULD YOU RETAKE?</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>Would you retake?</div>
                           {psychology?.wouldRetakeAnalysis?.yes && (
                             <PsychRow label="Yes — retake" winRate={psychology.wouldRetakeAnalysis.yes.winRate}
                               trades={psychology.wouldRetakeAnalysis.yes.trades} avgProfit={psychology.wouldRetakeAnalysis.yes.avgProfit} color={C.bull} />
@@ -1007,7 +1007,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Self Awareness Engine ------------------------- */}
               {section === "self-awareness" && (
               <div style={{ marginBottom: 24 }}>
-                <SectionCard title="Self Awareness Engine" subtitle="TRADE REVIEW CALIBRATION" delay={0.57} accentColor={C.purple}>
+                <SectionCard title="Self-awareness" subtitle="How well you grade your trades" delay={0.57} accentColor={C.purple}>
                   {/* trackedCount guard as well as the flag: older backends return
                       no `insufficient` on an empty sample, which would render a
                       meaningless 0% score instead of the unlock state. */}
@@ -1035,12 +1035,12 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Psychology Cost Calculator -------------------- */}
               {section === "psychology-cost" && (
               <div style={{ marginBottom: 24 }}>
-                <SectionCard title="Psychology Cost Calculator" subtitle="HOW MUCH BEHAVIOR IS COSTING YOU" delay={0.58} accentColor={C.bear}>
+                <SectionCard title="Psychology Cost Calculator" subtitle="How much behavior is costing you" delay={0.58} accentColor={C.bear}>
                   {psychologyCost && !psychologyCost.insufficient ? (
                     <>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
                         <div>
-                          <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>PSYCHOLOGY COST SCORE</div>
+                          <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Psychology cost score</div>
                           <div style={{ fontSize: 28, fontWeight: 900, color: (psychologyCost.psychologyCostScore || 0) >= 70 ? C.bull : (psychologyCost.psychologyCostScore || 0) >= 40 ? C.gold : C.bear, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                             {psychologyCost.psychologyCostScore ?? 0}/100
                           </div>
@@ -1082,7 +1082,7 @@ function AnalyticsContent({ section = "overview" }) {
                                a broken rule need different fixes, and the list
                                previously rendered them identically. */
                             <div key={leak.name} style={{ borderRadius: 10, border: "1px solid var(--lg-red-soft, #FED7D7)", background: "var(--lg-red-soft, #FFF8F8)", padding: "10px 12px" }}>
-                              <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--lg-red, #B45B5B)", marginBottom: 3 }}>
+                              <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: "var(--lg-red, #B45B5B)", marginBottom: 3 }}>
                                 {LEAK_KIND_LABEL[leak.type] || "Behavior"}
                               </div>
                               <div style={{ fontSize: 12, fontWeight: 800, color: C.primary }}>{leak.name}</div>
@@ -1100,10 +1100,10 @@ function AnalyticsContent({ section = "overview" }) {
                       )}
                       <WithoutMistakesCard data={psychologyCost.withoutMistakes} currency="$" />
                       <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10 }}>
-                        Monthly Report Card — share your month →
+                        Report Card — share your month →
                       </Link>{" "}
                       <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
-                        Free Leak Scan — upload last month&apos;s P&amp;L →
+                        Leak Scan (free) — upload last month&apos;s P&amp;L →
                       </Link>
                       <InterpretationGrid items={psychologyCostInterpretation} accent={C.bear} />
                     </>
@@ -1121,7 +1121,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Trading DNA Engine ----------------------------- */}
               {section === "trading-dna" && (
               <div id="trading-dna" style={{ marginBottom: 24, scrollMarginTop: 90 }}>
-                <SectionCard title="Trading DNA Engine" subtitle="YOUR BEHAVIORAL FINGERPRINT" delay={0.59} accentColor={C.purple}>
+                <SectionCard title="Trading DNA" subtitle="Your trading habits" delay={0.59} accentColor={C.purple}>
                   {tradingDNA && !tradingDNA.insufficient ? (
                     <>
                       {tradingDNA.dnaSummary?.tradingIdentity && (
@@ -1157,7 +1157,7 @@ function AnalyticsContent({ section = "overview" }) {
                     href="/trading-dna"
                     style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 14, fontSize: 13, fontWeight: 700, color: "var(--lg-green, #0D9E6E)", textDecoration: "none" }}
                   >
-                    Read your full AI Trading DNA report →
+                    Read your full Trading DNA →
                   </Link>
                 </SectionCard>
               </div>
@@ -1168,11 +1168,11 @@ function AnalyticsContent({ section = "overview" }) {
               <div style={{ marginBottom: 24 }}>
                 <PatternInsightsCard patterns={patterns} delay={0.6} />
                 {patternInterpretation ? (
-                  <SectionCard title="Pattern Interpretation" subtitle="WHAT THE ENGINE IS TELLING YOU" delay={0.61} accentColor={C.gold}>
+                  <SectionCard title="Pattern Interpretation" subtitle="What your data is telling you" delay={0.61} accentColor={C.gold}>
                     <InterpretationGrid items={patternInterpretation} accent={C.gold} />
                   </SectionCard>
                 ) : (
-                  <SectionCard title="Pattern Interpretation" subtitle="WHAT WILL UNLOCK NEXT" delay={0.61} accentColor={C.gold}>
+                  <SectionCard title="Pattern Interpretation" subtitle="What will unlock next" delay={0.61} accentColor={C.gold}>
                     <UnlockState
                       title="Add more trades to unlock pattern interpretation"
                       text={patterns?.message || "Add at least 10 trades with setup, session, confidence, emotion, and rule data to detect reliable repeated patterns."}
@@ -1189,7 +1189,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Repeated Mistakes Feed ------------------------- */}
               {section === "mistakes" && aiInsights?.mistakeFeed?.length > 0 && (
                 <div style={{ marginBottom: 24 }}>
-                  <SectionCard title="Repeated Mistakes" subtitle="YOUR MOST COSTLY PATTERNS" delay={0.6} accentColor={C.bear}>
+                  <SectionCard title="Repeated Mistakes" subtitle="Your most costly patterns" delay={0.6} accentColor={C.bear}>
                     <div style={{ fontSize: 11, color: C.muted, marginBottom: 14, lineHeight: 1.6 }}>
                       These are your self-tagged mistakes ranked by total P&L cost. Fixing the top one is worth more than finding new setups.
                     </div>
@@ -1219,7 +1219,7 @@ function AnalyticsContent({ section = "overview" }) {
                             </div>
                             {m.lessons?.length > 0 && (
                               <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid color-mix(in srgb, ${rankColor} 13%, transparent)` }}>
-                                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: rankColor, letterSpacing: "0.1em", marginBottom: 6 }}>LESSON LOGGED</div>
+                                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: rankColor, letterSpacing: "0.1em", marginBottom: 6 }}>Lesson logged</div>
                                 <div style={{ fontSize: 11, color: "var(--lg-sub, #374151)", fontStyle: "italic", lineHeight: 1.6 }}>{m.lessons[0]}</div>
                               </div>
                             )}
@@ -1231,7 +1231,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </div>
               )}
               {section === "mistakes" && !aiInsights?.mistakeFeed?.length && (
-                <SectionCard title="Repeated Mistakes" subtitle="YOUR MOST COSTLY PATTERNS" delay={0.6} accentColor={C.bear}>
+                <SectionCard title="Repeated Mistakes" subtitle="Your most costly patterns" delay={0.6} accentColor={C.bear}>
                   <UnlockState
                     title="Add mistake tags to unlock this page"
                     text="Tag mistakes on completed trades. Once repeated mistakes appear, this page ranks them by P&L cost and shows what to fix first."
@@ -1246,7 +1246,7 @@ function AnalyticsContent({ section = "overview" }) {
                   <div className="analytics-section-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
 
                     {/* Discipline Trend */}
-                    <SectionCard title="Discipline Trend" subtitle="WEEKLY PLAN ADHERENCE" delay={0.62} accentColor={C.gold}>
+                    <SectionCard title="Discipline Trend" subtitle="Weekly plan adherence" delay={0.62} accentColor={C.gold}>
                       <div style={{ fontSize: 11, color: C.muted, marginBottom: 12 }}>% of trades following your plan each week</div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         {aiInsights.weeklyDisciplineTrend.slice(-8).map((w, i, arr) => {
@@ -1286,11 +1286,11 @@ function AnalyticsContent({ section = "overview" }) {
                     </SectionCard>
 
                     {/* Revenge / Tilt Alerts */}
-                    <SectionCard title="Revenge & Tilt Alerts" subtitle="EMOTIONAL SPIRAL DETECTION" delay={0.64} accentColor={C.bear}>
+                    <SectionCard title="Revenge & Tilt Alerts" subtitle="Emotional spiral detection" delay={0.64} accentColor={C.bear}>
                       {/* Revenge trades */}
                       <div style={{ marginBottom: 16 }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>REVENGE TRADES</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Revenge trades</div>
                           <div style={{
                             fontSize: 18, fontWeight: 900, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
                             color: (aiInsights.behaviorDiscipline?.revengeTradesCount || 0) > 0 ? C.bear : C.bull,
@@ -1325,7 +1325,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Tilt days */}
                       <div style={{ borderTop: "1px solid var(--lg-soft, #F4F2EE)", paddingTop: 14 }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>TILT DAYS</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Tilt days</div>
                           <div style={{
                             fontSize: 18, fontWeight: 900, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
                             color: (aiInsights.psychologicalPatterns?.tiltDays?.length || 0) > 0 ? C.bear : C.bull,
@@ -1358,7 +1358,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </div>
               )}
               {section === "discipline" && !(aiInsights?.weeklyDisciplineTrend?.length > 1) && (
-                <SectionCard title="Discipline Trend" subtitle="WEEKLY PLAN ADHERENCE" delay={0.62} accentColor={C.gold}>
+                <SectionCard title="Discipline Trend" subtitle="Weekly plan adherence" delay={0.62} accentColor={C.gold}>
                   <UnlockState
                     title="Add rule and plan adherence data"
                     text="Log setup rules and whether you followed the plan across multiple weeks to unlock discipline trend, revenge, and tilt analysis."
@@ -1370,7 +1370,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- AI Insights ------------------------------------- */}
               {section === "ai-insights" && aiInsights?.insights?.length > 0 && (
                 <div style={{ marginBottom: 24 }}>
-                  <SectionCard title="AI Insights" subtitle="AUTOMATED ANALYSIS" delay={0.7} accentColor={C.bull}>
+                  <SectionCard title="AI Insights" subtitle="From your trades" delay={0.7} accentColor={C.bull}>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 0 }}>
                       {aiInsights.insights.slice(0, 6).map((insight, i) => (
                         <InsightTag key={i} text={insight} type={classifyInsight(insight)} />
@@ -1380,7 +1380,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </div>
               )}
               {section === "ai-insights" && !aiInsights?.insights?.length && (
-                <SectionCard title="AI Insights" subtitle="AUTOMATED ANALYSIS" delay={0.7} accentColor={C.bull}>
+                <SectionCard title="AI Insights" subtitle="From your trades" delay={0.7} accentColor={C.bull}>
                   <UnlockState
                     title="Keep logging trades to unlock AI insights"
                     text="AI insights appear once there is enough performance, setup, psychology, and discipline data to avoid generic advice."

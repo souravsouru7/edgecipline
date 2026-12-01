@@ -145,7 +145,7 @@ export default function LastFreeTradeSheet({ open, quota, onClose, onUpgraded })
             color: "var(--lg-green, #0D9E6E)", background: "rgba(13,158,110,0.12)",
             borderRadius: 999, padding: "4px 10px", marginBottom: 12,
           }}>
-            TRADE SAVED
+            Trade saved
           </div>
 
           <h2 id="last-free-trade-title" style={{ fontSize: 20, fontWeight: 800, color: "var(--lg-ink, #0F1923)", margin: "0 0 6px", letterSpacing: "-0.02em" }}>

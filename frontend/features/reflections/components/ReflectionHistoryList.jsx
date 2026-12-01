@@ -83,7 +83,7 @@ export default function ReflectionHistoryList({ items = [], loading }) {
                 background: r.skipped ? "var(--lg-line, #F1F5F9)" : `color-mix(in srgb, ${planColor} 9%, transparent)`,
                 color: r.skipped ? "var(--lg-sub, #64748B)" : planColor,
                 letterSpacing: "0.04em",
-                textTransform: "uppercase",
+
               }}>
                 {r.skipped ? <Minus size={10} style={{ verticalAlign: -1, marginRight: 3 }} /> : null}
                 {planLabel}

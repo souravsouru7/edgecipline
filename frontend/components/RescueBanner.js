@@ -193,7 +193,7 @@ export default function RescueBanner({ onUpgrade }) {
         fontSize: "var(--fs-2xs)",
         fontWeight: 700,
         color: tone.text,
-        textTransform: "uppercase",
+
         letterSpacing: "0.05em",
         whiteSpace: "nowrap",
         lineHeight: stacked ? 1.15 : 1.3,

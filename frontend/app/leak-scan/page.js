@@ -125,7 +125,7 @@ export default function LeakScanPage() {
         .ls-title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
         .ls-sub { margin: 6px 0 20px; font-size: 15px; color: var(--ec-text-2); }
         .ls-card { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 16px; box-shadow: var(--ec-shadow-1); padding: 20px; margin-bottom: 18px; }
-        .ls-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ec-text-3); }
+        .ls-kicker { font-size: 12px; font-weight: 700; color: var(--ec-text-3); }
         .ls-big { margin-top: 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: var(--ec-danger, #D63B3B); overflow-wrap: anywhere; }
         .ls-big--ok { color: var(--ec-success, #16A34A); }
         .ls-basis { margin-top: 4px; font-size: 13px; color: var(--ec-text-2); }
@@ -159,7 +159,7 @@ export default function LeakScanPage() {
       <PageHeader themed title="Leak Scan" />
 
       <main className="ls-main">
-        <h1 className="ls-title">Free AI Leak Scan</h1>
+        <h1 className="ls-title">Leak Scan</h1>
         <p className="ls-sub">Upload last month&apos;s P&amp;L screenshots. We find the trades your emotions made — and what they cost you.</p>
 
         {!ready || query.isLoading ? (

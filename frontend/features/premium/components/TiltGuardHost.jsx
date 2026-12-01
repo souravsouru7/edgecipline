@@ -118,7 +118,7 @@ export default function TiltGuardHost() {
     const extra = lostLine(warning);
     return (
       <div role="dialog" aria-label="Tilt Guard" className="ec-float-card" style={card}>
-        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: "var(--ec-warning, #D97706)" }}>Tilt Guard</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ec-warning, #D97706)" }}>Tilt Guard</div>
         <div style={{ fontSize: 17, fontWeight: 800, marginTop: 4 }}>{warning.title}</div>
         <div style={{ fontSize: 14, marginTop: 4, color: "var(--ec-text-2, #475569)" }}>{warning.text}</div>
         {extra && <div style={{ fontSize: 12, marginTop: 4, color: "var(--ec-text-3, #94A3B8)" }}>{extra}</div>}

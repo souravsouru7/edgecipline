@@ -423,7 +423,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               fontSize: 11,
               fontWeight: 800,
               letterSpacing: "0.06em",
-              textTransform: "uppercase",
+
               marginBottom: 16,
             }}>
               {ctx?.trialEnded ? "Trial Ended" : variant === "trade-limit" ? "Free plan limit" : "Keep your edge"}
@@ -756,7 +756,7 @@ function MetricTile({ label, value, sub }) {
       borderRadius: 14,
       padding: "12px 14px",
     }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ec-text-3)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ec-text-3)",}}>
         {label}
       </div>
       <div style={{ fontSize: 22, fontWeight: 800, color: "var(--ec-text)", marginTop: 2, letterSpacing: "-0.02em" }}>

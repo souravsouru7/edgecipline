@@ -111,10 +111,10 @@ function AddTradeContent() {
             marginBottom: 18,
           }}>
             <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.12em", color: theme.primary, ...monoStyle, marginBottom: 4 }}>
-              STEP 2 OF 3 · LOG YOUR FIRST TRADE
+              Step 2 of 3 · Log your first trade
             </div>
             <div style={{ fontSize: 13, color: theme.secondary, lineHeight: 1.55 }}>
-              Pick the setup you just created, fill the basics (pair, entry, exit, P&amp;L), and hit <strong>Commit</strong>. You can attach a screenshot now or skip and add it later.
+              Pick the setup you just created, fill the basics (pair, entry, exit, P&amp;L), and tap <strong>Save trade</strong>. You can attach a screenshot now or skip and add it later.
             </div>
           </div>
         )}
@@ -163,7 +163,7 @@ function AddTradeContent() {
               isEquity ? (
                 <>
                   <Field label="Stock Symbol" required>
-                    <input name="stockSymbol" placeholder="e.g. RELIANCE, TCS, HDFC" value={trade.stockSymbol} onChange={handleChange} style={{ ...fieldInput, textTransform: "uppercase" }} />
+                    <input name="stockSymbol" placeholder="e.g. RELIANCE, TCS, HDFC" value={trade.stockSymbol} onChange={handleChange} style={{ ...fieldInput,}} />
                   </Field>
                   <div className="form-2col" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
                     <Field label="Exchange">
@@ -238,7 +238,7 @@ function AddTradeContent() {
             ) : (
               <>
                 <Field label="Pair" required>
-                  <input name="pair" placeholder="XAUUSD" value={trade.pair} onChange={handleChange} style={{ ...fieldInput, textTransform: "uppercase" }} />
+                  <input name="pair" placeholder="XAUUSD" value={trade.pair} onChange={handleChange} style={{ ...fieldInput,}} />
                 </Field>
                 <div className="form-2col" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
                   <Field label="Action">
@@ -336,7 +336,7 @@ function AddTradeContent() {
               )}
             </div>
             <SetupChecklist rules={setupRules} onToggle={toggleSetupRule} onUpdateLabel={updateSetupRuleLabel} onAdd={addSetupRule} onClear={clearSetupRules} />
-            <Field label="Setup / Pattern">
+            <Field label="Setup">
               <input name="setup" placeholder={isIndianMarket ? "e.g. Breakout above 26200" : "e.g. Breakout above 1.0950"} value={trade.setup} onChange={handleChange} style={fieldInput} />
             </Field>
             {isIndianMarket && !isEquity && (
@@ -452,8 +452,8 @@ function AddTradeContent() {
           {/* ── Psychology ── */}
           <div style={{ background: theme.card, borderRadius: 12, padding: 20, border: `1px solid ${theme.border}` }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: theme.secondary, marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
-              TRADE PSYCHOLOGY
-              <span style={{ fontSize: "var(--fs-2xs)", color: theme.bear, fontWeight: 700, ...monoStyle, background: "#FFF0F0", padding: "2px 6px", borderRadius: 4 }}>REQUIRED</span>
+              Trade psychology
+              <span style={{ fontSize: "var(--fs-2xs)", color: theme.bear, fontWeight: 700, ...monoStyle, background: "#FFF0F0", padding: "2px 6px", borderRadius: 4 }}>Required</span>
             </div>
 
             <div style={{ marginBottom: 18 }}>

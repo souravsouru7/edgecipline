@@ -549,7 +549,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
                 fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: "0.06em",
-                textTransform: "uppercase",
+
                 marginBottom: 16,
               }}
             >
@@ -644,7 +644,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
                               fontSize: "var(--fs-2xs)",
                               fontWeight: 800,
                               letterSpacing: "0.08em",
-                              textTransform: "uppercase",
+
                               color: GREEN,
                               background: "var(--ec-accent-soft)",
                               borderRadius: 999,

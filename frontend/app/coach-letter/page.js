@@ -75,7 +75,7 @@ export default function CoachLetterPage() {
       <PageHeader themed title="Coach Letter" />
 
       <main className="cl-main">
-        <h1 className="cl-title"><Mail size={24} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 8 }} />Your monthly coach letter</h1>
+        <h1 className="cl-title"><Mail size={24} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 8 }} />Coach Letter</h1>
         <p className="cl-sub">A personal letter on your month — what improved, what still costs you, and one focus for next month.</p>
 
         <div className="cl-bar">

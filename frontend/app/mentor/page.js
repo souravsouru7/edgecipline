@@ -120,7 +120,7 @@ function MentorViewContent() {
         .mv-root { min-height: 100vh; background: #F4F6F9; color: #0F1923; font-family: var(--ec-font-sans); }
         .mv-root *, .mv-root *::before, .mv-root *::after { box-sizing: border-box; }
         .mv-main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
-        .mv-brand { font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0D9E6E; }
+        .mv-brand { font-size: 13px; font-weight: 800; color: #0D9E6E; }
         .mv-title { margin: 6px 0 4px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
         .mv-sub { margin: 0 0 18px; font-size: 14px; color: #475569; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
         .mv-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -139,7 +139,7 @@ function MentorViewContent() {
         .mv-list em { color: #64748B; font-style: normal; font-size: 12.5px; }
         .mv-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .mv-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
-        .mv-table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #64748B; padding: 8px; border-bottom: 1px solid #E2E8F0; }
+        .mv-table th { text-align: left; font-size: 11.5px; color: #64748B; padding: 8px; border-bottom: 1px solid #E2E8F0; }
         .mv-table td { padding: 8px; border-bottom: 1px solid #F1F5F9; vertical-align: top; }
         .mv-dim { color: #64748B; font-size: 12px; }
         .mv-note { color: #334155; font-size: 12px; margin-top: 4px; max-width: 260px; white-space: pre-wrap; }

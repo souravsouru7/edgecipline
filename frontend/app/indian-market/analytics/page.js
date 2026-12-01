@@ -59,7 +59,7 @@ function StatCard({ label, value, sub, color, delay = 0, tooltip }) {
         overflow: "visible"
       }}
     >
-      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, letterSpacing: "0.12em", marginBottom: 10, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 4 }}>
+      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 10, display: "flex", alignItems: "center", gap: 4 }}>
         {label}
         {tooltip && (
           <span style={{ width: 13, height: 13, borderRadius: "50%", background: "var(--lg-line, #E2E8F0)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--fs-2xs)", fontWeight: 900, color: "var(--lg-sub, #64748B)", cursor: "help", flexShrink: 0 }}>?</span>
@@ -106,7 +106,7 @@ function SmallStat({ label, value, color, sub, tooltip }) {
       onMouseLeave={() => setShowTip(false)}
       style={{ flex: "1 1 140px", background: theme.card, borderRadius: 12, border: `1px solid ${theme.border}`, padding: "14px 16px", position: "relative", cursor: "default" }}
     >
-      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 6, display: "flex", alignItems: "center", gap: 4 }}>
+      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, marginBottom: 6, display: "flex", alignItems: "center", gap: 4 }}>
         {label}
         {tooltip && <span style={{ width: 12, height: 12, borderRadius: "50%", background: "var(--lg-line, #E2E8F0)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--fs-2xs)", fontWeight: 900, color: "var(--lg-sub, #64748B)", cursor: "help", flexShrink: 0 }}>?</span>}
       </div>
@@ -195,7 +195,7 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
   const highConf = confRows.find(c => c.level === "High" || c.level === "Overconfident");
   const lowConf  = confRows.find(c => c.level === "Low");
   if (highConf && parseFloat(highConf.avgProfit) < 0 && highConf.trades >= 2)
-    insights.push({ type: "warning", icon: "!", title: "High confidence -> losing trades", body: `Your "High" confidence trades average ${currency}${parseFloat(highConf.avgProfit).toFixed(2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
+    insights.push({ type: "warning", icon: "!", title: "High confidence trades are losing", body: `Your "High" confidence trades average ${currency}${parseFloat(highConf.avgProfit).toFixed(2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
   if (lowConf && parseFloat(lowConf.avgProfit) > 0 && lowConf.trades >= 2)
     insights.push({ type: "success", icon: "IDEA", title: "Low confidence trades are profitable", body: `Cautious entries average +${currency}${parseFloat(lowConf.avgProfit).toFixed(2)}. Your hesitation signals good instincts - trust them.` });
   const dangerTags = ["FOMO", "Revenge", "Fear", "Greed", "Rushed", "Frustrated"];
@@ -498,20 +498,20 @@ export default function IndianAnalyticsPage() {
                 lineHeight: 1.6,
                 fontWeight: 650
               }}>
-                {tradesMissingPnl} trade{tradesMissingPnl === 1 ? "" : "s"} need P&L details before analytics can calculate win rate, net P&L, and charts. Open the trade log, edit those trades, and fill quantity, lot size, entry, exit, P&L, mood, confidence, and trade quality.
+                {tradesMissingPnl} trade{tradesMissingPnl === 1 ? "" : "s"} need P&L details before analytics can calculate win rate, net P&L, and charts. Open the Journal, edit those trades, and fill quantity, lot size, entry, exit, P&L, mood, confidence, and trade quality.
               </div>
             )}
             {/* TOP SUMMARY ROW */}
             <div className="indian-analytics-kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12, marginBottom: 14 }}>
               <StatCard
-                label="TOTAL P&L"
+                label="Total P&L"
                 value={hasPnlData ? `${currency}${parseFloat(data.summary?.totalProfit || 0).toLocaleString("en-IN")}` : "—"}
                 color={hasPnlData ? (parseFloat(data.summary?.totalProfit || 0) >= 0 ? theme.bull : theme.bear) : theme.secondary}
                 sub={hasPnlData ? `${pnlReadyTrades} trade${pnlReadyTrades === 1 ? "" : "s"} analyzed` : "Fill P&L details to compute"}
                 tooltip="Sum of all your trade profits and losses (gross, before brokerage and taxes). Green = net profitable, Red = net loss."
               />
               <StatCard
-                label="NET AFTER COSTS"
+                label="Net after costs"
                 value={hasPnlData ? `${currency}${parseFloat(data.summary?.netProfit || 0).toLocaleString("en-IN")}` : "—"}
                 color={hasPnlData ? (parseFloat(data.summary?.netProfit || 0) >= 0 ? theme.bull : theme.bear) : theme.secondary}
                 sub={
@@ -522,14 +522,14 @@ export default function IndianAnalyticsPage() {
                 tooltip="Your real take-home P&L after deducting brokerage, STT, GST, and other trading costs. This is what actually hits your account."
               />
               <StatCard
-                label="WIN RATE"
+                label="Win rate"
                 value={hasPnlData ? `${data.summary?.winRate || 0}%` : "—"}
                 color={hasPnlData ? (parseFloat(data.summary?.winRate || 0) >= 50 ? theme.bull : theme.bear) : theme.secondary}
                 sub={hasPnlData ? `${data.summary?.winningTrades || 0} Wins / ${data.summary?.losingTrades || 0} Losses` : "Fill P&L details to compute win rate"}
                 tooltip="Percentage of trades that closed in profit. A win rate above 50% is green. Remember: high win rate alone doesn't mean profitability — R:R matters too."
               />
               <StatCard
-                label="TOTAL TRADES"
+                label="Total trades"
                 value={String(totalTrades)}
                 color={theme.secondary}
                 sub="trades logged"
@@ -540,12 +540,12 @@ export default function IndianAnalyticsPage() {
             {/* SECONDARY STATS ROW */}
             {hasAnyTrades && (
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 24 }}>
-                <SmallStat label="AVG WIN" value={`${currency}${parseFloat(data.perf?.avgWin || 0).toLocaleString("en-IN")}`} color={theme.bull} tooltip="Average profit per winning trade. Compare this with Avg Loss to understand your R:R in practice." />
-                <SmallStat label="AVG LOSS" value={`${currency}${Math.abs(parseFloat(data.perf?.avgLoss || 0)).toLocaleString("en-IN")}`} color={theme.bear} tooltip="Average loss per losing trade. Ideally Avg Win should be at least 1.5× your Avg Loss." />
-                <SmallStat label="AVG TRADE" value={`${currency}${parseFloat(data.summary?.avgTrade || 0).toFixed(2)}`} color={parseFloat(data.summary?.avgTrade || 0) >= 0 ? theme.bull : theme.bear} tooltip="Average P&L across every trade (wins + losses combined). Must be positive to be consistently profitable." />
-                <SmallStat label="EXPECTANCY" value={`${data.rr?.expectancy || "0.00"} R`} color={parseFloat(data.rr?.expectancy || 0) >= 0 ? theme.bull : theme.bear} tooltip="Expected profit per trade in R units. Formula: (WinRate × AvgWin) − (LossRate × AvgLoss). Positive = you have an edge." />
-                <SmallStat label="SETUP SCORE" value={data.summary?.avgSetupScore == null ? "—" : `${data.summary.avgSetupScore}/100`} color={theme.gold} tooltip="Average quality score across all your setups (0–100). Higher score = better pre-trade preparation and rule following." />
-                <SmallStat label="COST-HIT TRADES" value={`${data.quality?.costImpactedTrades || 0}`} color={theme.bear} sub="Costs > gross profit" tooltip="Number of winning trades where brokerage + STT/taxes actually exceeded your gross profit. These trades hurt despite showing a 'win'." />
+                <SmallStat label="Avg win" value={`${currency}${parseFloat(data.perf?.avgWin || 0).toLocaleString("en-IN")}`} color={theme.bull} tooltip="Average profit per winning trade. Compare this with Avg Loss to understand your R:R in practice." />
+                <SmallStat label="Avg loss" value={`${currency}${Math.abs(parseFloat(data.perf?.avgLoss || 0)).toLocaleString("en-IN")}`} color={theme.bear} tooltip="Average loss per losing trade. Ideally Avg Win should be at least 1.5× your Avg Loss." />
+                <SmallStat label="Avg trade" value={`${currency}${parseFloat(data.summary?.avgTrade || 0).toFixed(2)}`} color={parseFloat(data.summary?.avgTrade || 0) >= 0 ? theme.bull : theme.bear} tooltip="Average P&L across every trade (wins + losses combined). Must be positive to be consistently profitable." />
+                <SmallStat label="Expectancy" value={`${data.rr?.expectancy || "0.00"} R`} color={parseFloat(data.rr?.expectancy || 0) >= 0 ? theme.bull : theme.bear} tooltip="Expected profit per trade in R units. Formula: (WinRate × AvgWin) − (LossRate × AvgLoss). Positive = you have an edge." />
+                <SmallStat label="Setup score" value={data.summary?.avgSetupScore == null ? "—" : `${data.summary.avgSetupScore}/100`} color={theme.gold} tooltip="Average quality score across all your setups (0–100). Higher score = better pre-trade preparation and rule following." />
+                <SmallStat label="Cost-hit trades" value={`${data.quality?.costImpactedTrades || 0}`} color={theme.bear} sub="Costs > gross profit" tooltip="Number of winning trades where brokerage + STT/taxes actually exceeded your gross profit. These trades hurt despite showing a 'win'." />
               </div>
             )}
 
@@ -645,7 +645,7 @@ export default function IndianAnalyticsPage() {
                                 gap: 4
                               }}
                             >
-                              <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>{label}</div>
+                              <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted, fontWeight: 700,}}>{label}</div>
                               <div style={{ fontSize: 22, fontWeight: 900, color: val >= 0 ? theme.bull : theme.bear }}>
                                 {val >= 0 ? "+" : "-"}₹{Math.abs(val).toLocaleString("en-IN")}
                               </div>
@@ -801,14 +801,14 @@ export default function IndianAnalyticsPage() {
                 <div>
                   <div style={{ fontSize: 16, fontWeight: 900 }}>Trade Quality</div>
                   <div style={{ fontSize: 11, color: theme.muted, marginTop: 4 }}>
-                    RR distribution + breakeven calibration from your trade log.
+                    RR distribution + breakeven calibration from your Journal.
                   </div>
                 </div>
               </div>
 
               <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
                 <StatCard
-                  label="QUALITY SCORE"
+                  label="Quality score"
                   value={hasRRFields ? `${data.quality?.qualityScore || 0}/100` : "—"}
                   color={
                     hasRRFields
@@ -823,14 +823,14 @@ export default function IndianAnalyticsPage() {
                   tooltip="Composite score (0–100) measuring how well you plan and execute trades. Factors in R:R ratios, SL/TP discipline, and entry quality. Score ≥ 70 = good trader."
                 />
                 <StatCard
-                  label="BREAKEVEN RATE"
+                  label="Breakeven rate"
                   value={hasRRFields ? `${data.quality?.breakevenRate || 0}%` : "—"}
                   color={hasRRFields ? (parseFloat(data.quality?.breakevenRate || 0) <= 30 ? theme.bull : theme.bear) : theme.muted}
                   sub={hasRRFields ? "Trades near flat (|P&L| < 5)" : rrGateReason}
                   tooltip="Percentage of trades where P&L is near zero (within ₹5). A lower breakeven rate is better — it means you're letting winners run and cutting losers clean."
                 />
                 <StatCard
-                  label="TRADES WITH RR"
+                  label="Trades with RR"
                   value={tradesWithRR > 0 ? tradesWithRR : "—"}
                   color={tradesWithRR > 0 ? theme.primary : theme.muted}
                   sub={tradesWithRR > 0 ? "Has SL/TP + entryPrice" : "Add entry price, stop loss and take profit"}
@@ -879,7 +879,7 @@ export default function IndianAnalyticsPage() {
                   <div>
                     <div style={{ fontSize: 14, fontWeight: 900 }}>Timing Edge</div>
                     <div style={{ fontSize: 11, color: theme.muted, marginTop: 4, lineHeight: 1.5 }}>
-                      Best-performing day/hour/session from your NIFTY / BANKNIFTY trade log.
+                      Best-performing day/hour/session from your NIFTY / BANKNIFTY trades.
                     </div>
                   </div>
                   <div style={{ background: `color-mix(in srgb, ${theme.bull} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${theme.bull} 27%, transparent)`, color: theme.primary, fontSize: "var(--fs-2xs)", fontWeight: 900, padding: "6px 10px", borderRadius: 999 }}>
@@ -890,7 +890,7 @@ export default function IndianAnalyticsPage() {
                 {data.time ? (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
                     <HoverBox tip="The weekday (Mon–Fri) where your average profit and win rate is highest. Focus more trades on this day to maximise your edge." style={{ background: "var(--lg-soft, #F8FAFC)", border: `1px solid ${theme.border}`, borderRadius: 12, padding: 12, minHeight: 106 }}>
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted, letterSpacing: "0.08em", textTransform: "uppercase" }}>Best Day</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted,}}>Best Day</div>
                       <div style={{ fontSize: 18, fontWeight: 900, color: theme.primary, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", marginTop: 6 }}>
                         {data.time.bestDay?.name || "—"}
                       </div>
@@ -904,7 +904,7 @@ export default function IndianAnalyticsPage() {
                     </HoverBox>
 
                     <HoverBox tip="The hour (IST, 24h) where your profit and win rate is highest. E.g., '10h' = trades entered 10:00–10:59 IST performed best. Concentrate entries in this window." style={{ background: "var(--lg-soft, #F8FAFC)", border: `1px solid ${theme.border}`, borderRadius: 12, padding: 12, minHeight: 106 }}>
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted, letterSpacing: "0.08em", textTransform: "uppercase" }}>Best Hour</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted,}}>Best Hour</div>
                       <div style={{ fontSize: 18, fontWeight: 900, color: theme.primary, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", marginTop: 6 }}>
                         {data.time.bestHour?.hour != null ? `${data.time.bestHour.hour}h` : "—"}
                       </div>
@@ -918,7 +918,7 @@ export default function IndianAnalyticsPage() {
                     </HoverBox>
 
                     <HoverBox tip="Market session (Opening 9:15–10:30 / Midday 10:30–13:00 / Closing 13:00–15:30) where you performed best. Identifies your strongest time window." style={{ background: "var(--lg-soft, #F8FAFC)", border: `1px solid ${theme.border}`, borderRadius: 12, padding: 12, minHeight: 106 }}>
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted, letterSpacing: "0.08em", textTransform: "uppercase" }}>Best Session</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted,}}>Best Session</div>
                       <div style={{ fontSize: 18, fontWeight: 900, color: theme.primary, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", marginTop: 6 }}>
                         {data.time.bestSession?.name || "—"}
                       </div>
@@ -931,7 +931,7 @@ export default function IndianAnalyticsPage() {
                     </HoverBox>
 
                     <HoverBox tip="The weekday where your average profit is lowest or most negative. Consider reducing size or skipping trades on this day entirely." style={{ background: `color-mix(in srgb, ${theme.bear} 3%, transparent)`, border: `1px solid color-mix(in srgb, ${theme.bear} 27%, transparent)`, borderRadius: 12, padding: 12, minHeight: 106 }}>
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted, letterSpacing: "0.08em", textTransform: "uppercase" }}>Worst Day</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: theme.muted,}}>Worst Day</div>
                       <div style={{ fontSize: 18, fontWeight: 900, color: theme.bear, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", marginTop: 6 }}>
                         {data.time.worstDay?.name || "—"}
                       </div>
@@ -1052,24 +1052,24 @@ export default function IndianAnalyticsPage() {
               <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20 }}>Performance Deep Dive</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 24 }}>
                 <div title="Total winning P&L divided by total losing P&L. Profit Factor > 1 = system earns more than it loses. ≥ 1.5 is solid; ≥ 2.0 is excellent for options.">
-                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>PROFIT FACTOR</div>
+                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>Profit factor</div>
                   <div style={{ fontSize: 20, fontWeight: 800, color: theme.gold }}>{data.perf?.profitFactor || "0.00"}</div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>Gross Profit / Gross Loss</div>
                 </div>
                 <div title="Your longest back-to-back winning run and back-to-back losing run. High loss streaks signal risk management or strategy issues to investigate.">
-                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>MAX STREAKS</div>
+                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>Max streaks</div>
                   <div style={{ fontSize: 14, fontWeight: 700 }}>
                     <span style={{ color: theme.bull }}>{data.perf?.maxWinStreak || 0} Wins</span> / <span style={{ color: theme.bear }}>{data.perf?.maxLossStreak || 0} Losses</span>
                   </div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>Consecutive wins vs losses</div>
                 </div>
-                <div title="The single most profitable trade in your trade log. Useful to know if your overall profit is driven by one lucky trade or spread across many.">
-                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>LARGEST WIN</div>
+                <div title="The single most profitable trade in your Journal. Useful to know if your overall profit is driven by one lucky trade or spread across many.">
+                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>Largest win</div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: theme.bull }}>₹{parseFloat(data.perf?.largestWin || 0).toLocaleString()}</div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>Single best trade</div>
                 </div>
-                <div title="The single most damaging trade in your trade log. If this is much larger than your average loss, it suggests you didn't respect your stop loss on that trade.">
-                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>LARGEST LOSS</div>
+                <div title="The single most damaging trade in your Journal. If this is much larger than your average loss, it suggests you didn't respect your stop loss on that trade.">
+                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>Largest loss</div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: theme.bear }}>₹{parseFloat(data.perf?.largestLoss || 0).toLocaleString()}</div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>Single worst trade</div>
                 </div>
@@ -1160,13 +1160,13 @@ export default function IndianAnalyticsPage() {
             {data.time?.byDate && Object.keys(data.time.byDate).length > 0 && (
               <div style={{ background: theme.card, borderRadius: 14, border: `1px solid ${theme.border}`, padding: 24, marginBottom: 24, boxShadow: "0 2px 10px rgba(15,23,42,0.05)" }}>
                 <div style={{ fontSize: 16, fontWeight: 900, marginBottom: 4 }}>Calendar Performance</div>
-                <div style={{ fontSize: 11, color: theme.muted, marginBottom: 16 }}>DAILY P&L HEATMAP</div>
+                <div style={{ fontSize: 11, color: theme.muted, marginBottom: 16 }}>Daily P&L heatmap</div>
                 <CalendarPnL byDate={data.time.byDate || {}} activeMonth={calendarMonth} onPrevMonth={prevMonth} onNextMonth={nextMonth} currency="₹" />
               </div>
             )}
 
             {/* Distribution by new Indian form fields */}
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 16, marginTop: 8 }}>Performance by your trade log fields</div>
+            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 16, marginTop: 8 }}>Performance by your Journal fields</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16, marginBottom: 24 }}>
               {data.distribution?.byStrategy && Object.keys(data.distribution.byStrategy).length > 0 && (
                 <div style={{ background: theme.card, borderRadius: 14, border: `1px solid ${theme.border}`, padding: 20 }}>
@@ -1191,7 +1191,7 @@ export default function IndianAnalyticsPage() {
                   {data.distribution?.byStockSymbol && Object.keys(data.distribution.byStockSymbol).filter(k => data.distribution.byStockSymbol[k].total > 0).length > 0 && (
                     <div style={{ background: theme.card, borderRadius: 14, border: `1px solid ${theme.border}`, padding: 20 }}>
                       <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4, color: theme.primary }}>By Stock</div>
-                      <div style={{ fontSize: 11, color: theme.muted, marginBottom: 12 }}>Best and worst performing stocks in your trade log.</div>
+                      <div style={{ fontSize: 11, color: theme.muted, marginBottom: 12 }}>Best and worst performing stocks in your Journal.</div>
                       <DistList title="" data={data.distribution.byStockSymbol} currency={currency} maxItems={8} />
                     </div>
                   )}
@@ -1239,7 +1239,7 @@ export default function IndianAnalyticsPage() {
               {instrumentType !== "EQUITY" && data.distribution?.byPair && Object.keys(data.distribution.byPair).filter(k => data.distribution.byPair[k].total > 0).length > 0 && (
                 <div style={{ background: theme.card, borderRadius: 14, border: `1px solid ${theme.border}`, padding: 20 }}>
                   <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4, color: theme.primary }}>By Symbol</div>
-                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 12 }}>Top performing options symbols in your trade log.</div>
+                  <div style={{ fontSize: 11, color: theme.muted, marginBottom: 12 }}>Top performing options symbols in your Journal.</div>
                   <DistList title="" data={data.distribution.byPair} currency={currency} maxItems={6} />
                 </div>
               )}
@@ -1255,24 +1255,24 @@ export default function IndianAnalyticsPage() {
             )}
             {hasAnyTrades && (
               <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24 }}>
-                Monthly Report Card — share your month →
+                Report Card — share your month →
               </Link>
             )}
             <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24, marginLeft: hasAnyTrades ? 12 : 0 }}>
-              Free Leak Scan — upload last month&apos;s P&amp;L →
+              Leak Scan (free) — upload last month&apos;s P&amp;L →
             </Link>
 
             {/* BEHAVIORAL PATTERNS */}
             {hasEnoughTrades && data.ai?.psychologicalPatterns && (
               <div style={{ background: theme.card, borderRadius: 14, border: `1px solid ${theme.border}`, padding: 24, marginBottom: 24, boxShadow: "0 2px 10px rgba(15,23,42,0.05)" }}>
                 <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4 }}>Behavioral Patterns</div>
-                <div style={{ fontSize: 11, color: theme.muted, marginBottom: 18 }}>How your trading behavior shifts after extreme outcomes — detected from your trade log.</div>
+                <div style={{ fontSize: 11, color: theme.muted, marginBottom: 18 }}>How your trading behavior shifts after extreme outcomes — detected from your Journal.</div>
                 <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
 
                   {/* After Big Win */}
                   {data.ai.psychologicalPatterns.afterBigWin?.trades > 0 && (
                     <div style={{ flex: "1 1 180px", background: `color-mix(in srgb, ${theme.bull} 3%, transparent)`, border: `1px solid color-mix(in srgb, ${theme.bull} 27%, transparent)`, borderRadius: 12, padding: 16 }} title="Tracks how you perform on the trade immediately following one of your largest winning trades. Overconfidence often leads to worse next-trade results.">
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: theme.muted, letterSpacing: "0.08em", marginBottom: 8 }}>AFTER BIG WIN</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: theme.muted, letterSpacing: "0.08em", marginBottom: 8 }}>After big win</div>
                       <div style={{ display: "flex", gap: 16 }}>
                         <div>
                           <div style={{ fontSize: 20, fontWeight: 900, color: parseFloat(data.ai.psychologicalPatterns.afterBigWin.avgProfit) >= 0 ? theme.bull : theme.bear }}>
@@ -1298,7 +1298,7 @@ export default function IndianAnalyticsPage() {
                   {/* After Big Loss */}
                   {data.ai.psychologicalPatterns.afterBigLoss?.trades > 0 && (
                     <div style={{ flex: "1 1 180px", background: `color-mix(in srgb, ${theme.bear} 3%, transparent)`, border: `1px solid color-mix(in srgb, ${theme.bear} 27%, transparent)`, borderRadius: 12, padding: 16 }} title="Tracks how you perform immediately after one of your biggest losses. Fear or revenge can heavily distort next-trade decisions.">
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: theme.muted, letterSpacing: "0.08em", marginBottom: 8 }}>AFTER BIG LOSS</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: theme.muted, letterSpacing: "0.08em", marginBottom: 8 }}>After big loss</div>
                       <div style={{ display: "flex", gap: 16 }}>
                         <div>
                           <div style={{ fontSize: 20, fontWeight: 900, color: parseFloat(data.ai.psychologicalPatterns.afterBigLoss.avgProfit) >= 0 ? theme.bull : theme.bear }}>
@@ -1323,7 +1323,7 @@ export default function IndianAnalyticsPage() {
 
                   {/* Tilt Days */}
                   <div style={{ flex: "1 1 180px", background: data.ai.psychologicalPatterns.tiltDays?.length > 0 ? `color-mix(in srgb, ${theme.bear} 3%, transparent)` : `color-mix(in srgb, ${theme.bull} 3%, transparent)`, border: `1px solid ${data.ai.psychologicalPatterns.tiltDays?.length > 0 ? `color-mix(in srgb, ${theme.bear} 27%, transparent)` : `color-mix(in srgb, ${theme.bull} 27%, transparent)`}`, borderRadius: 12, padding: 16 }} title="A tilt day is detected when you had 3+ consecutive losses AND kept increasing position size — a classic emotional spiral. Each tilt day logged shows the date, streak length, and total loss.">
-                    <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: theme.muted, letterSpacing: "0.08em", marginBottom: 8 }}>TILT DAYS DETECTED</div>
+                    <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: theme.muted, letterSpacing: "0.08em", marginBottom: 8 }}>Tilt days detected</div>
                     {data.ai.psychologicalPatterns.tiltDays?.length > 0 ? (
                       <>
                         <div style={{ fontSize: 28, fontWeight: 900, color: theme.bear, marginBottom: 4 }}>{data.ai.psychologicalPatterns.tiltDays.length}</div>
@@ -1361,7 +1361,7 @@ export default function IndianAnalyticsPage() {
                 <div>
                   <div style={{ fontSize: 16, fontWeight: 900 }}>Psychology Analytics</div>
                   <div style={{ fontSize: 11, color: theme.muted, marginTop: 4 }}>
-                    Discipline + mood calibration from your option trade log.
+                    Discipline + mood calibration from your options trades.
                   </div>
                 </div>
                 {data.psychology?.totalTrackedTrades ? (
@@ -1375,7 +1375,7 @@ export default function IndianAnalyticsPage() {
                 <>
                   <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
                     <StatCard
-                      label="PSYCHOLOGY SCORE"
+                      label="Psychology score"
                       value={`${data.psychology.psychologyScore}/100`}
                       color={
                         parseFloat(data.psychology.psychologyScore || 0) >= 70
@@ -1388,7 +1388,7 @@ export default function IndianAnalyticsPage() {
                       tooltip="Overall mental discipline score (0–100) combining plan adherence, emotional control, calm trading frequency, and revenge trade avoidance. Score ≥ 70 = strong mindset."
                     />
                     <StatCard
-                      label="PLAN ADHERENCE"
+                      label="Plan adherence"
                       value={`${data.psychology.scoreBreakdown?.planAdherencePct || 0}%`}
                       color={parseFloat(data.psychology.scoreBreakdown?.planAdherencePct || 0) >= 70 ? theme.bull : theme.bear}
                       sub="Trades executed from plan"
@@ -1396,7 +1396,7 @@ export default function IndianAnalyticsPage() {
                       tooltip="% of trades where your entry was based on a pre-defined plan (not emotion). Higher is better — ideally ≥ 70%. Trades marked as 'Planned' count here."
                     />
                     <StatCard
-                      label="CALM TRADING"
+                      label="Calm trading"
                       value={`${data.psychology.scoreBreakdown?.calmTradingPct || 0}%`}
                       color={parseFloat(data.psychology.scoreBreakdown?.calmTradingPct || 0) >= 50 ? theme.bull : theme.gold}
                       sub="Calm / focused behavior"
@@ -1597,7 +1597,7 @@ export default function IndianAnalyticsPage() {
                         </div>
                         {m.lessons?.length > 0 && (
                           <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid color-mix(in srgb, ${rankColor} 13%, transparent)` }}>
-                            <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: rankColor, letterSpacing: "0.1em", marginBottom: 6 }}>LESSON LOGGED</div>
+                            <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: rankColor, letterSpacing: "0.1em", marginBottom: 6 }}>Lesson logged</div>
                             <div style={{ fontSize: 11, color: "var(--lg-sub, #374151)", fontStyle: "italic", lineHeight: 1.6 }}>&quot;{m.lessons[0]}&quot;</div>
                           </div>
                         )}
@@ -1658,7 +1658,7 @@ export default function IndianAnalyticsPage() {
                   {/* Revenge */}
                   <div style={{ marginBottom: 16 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, letterSpacing: "0.08em" }}>REVENGE TRADES</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, letterSpacing: "0.08em" }}>Revenge trades</div>
                       <div style={{ fontSize: 22, fontWeight: 900, color: (data.ai.behaviorDiscipline?.revengeTradesCount || 0) > 0 ? theme.bear : theme.bull, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                         {data.ai.behaviorDiscipline?.revengeTradesCount || 0}
                       </div>
@@ -1690,7 +1690,7 @@ export default function IndianAnalyticsPage() {
                   {/* Tilt */}
                   <div style={{ borderTop: `1px solid ${theme.border}`, paddingTop: 14 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, letterSpacing: "0.08em" }}>TILT DAYS</div>
+                      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: theme.muted, letterSpacing: "0.08em" }}>Tilt days</div>
                       <div style={{ fontSize: 22, fontWeight: 900, color: (data.ai.psychologicalPatterns?.tiltDays?.length || 0) > 0 ? theme.bear : theme.bull, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                         {data.ai.psychologicalPatterns?.tiltDays?.length || 0}
                       </div>

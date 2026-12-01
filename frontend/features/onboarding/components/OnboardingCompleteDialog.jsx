@@ -41,7 +41,7 @@ export default function OnboardingCompleteDialog({ onDashboard, onClose }) {
               fontSize: 12,
               fontWeight: 900,
               letterSpacing: "0.08em",
-              textTransform: "uppercase",
+
             }}>
               Done
             </div>
@@ -51,7 +51,7 @@ export default function OnboardingCompleteDialog({ onDashboard, onClose }) {
               color: "var(--ec-accent)",
               letterSpacing: "0.12em",
               fontFamily: "'JetBrains Mono', monospace",
-              textTransform: "uppercase",
+
               marginBottom: 8,
             }}>
               Setup finished

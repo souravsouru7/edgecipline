@@ -160,7 +160,7 @@ function IssueDetailInner() {
                 marginBottom: 16,
               }}
             >
-              <h2 style={{ margin: "0 0 14px", fontSize: 13, fontWeight: 800, color: theme.text, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+              <h2 style={{ margin: "0 0 14px", fontSize: 13, fontWeight: 800, color: theme.text,}}>
                 Timeline
               </h2>
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -231,7 +231,7 @@ function IssueDetailInner() {
                   padding: 18,
                 }}
               >
-                <h3 style={{ margin: "0 0 12px", color: theme.text, fontSize: 13, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                <h3 style={{ margin: "0 0 12px", color: theme.text, fontSize: 13, fontWeight: 800,}}>
                   Screenshots
                 </h3>
                 <div

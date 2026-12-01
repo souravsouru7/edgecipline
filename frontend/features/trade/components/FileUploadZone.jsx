@@ -107,7 +107,7 @@ export default function FileUploadZone({ onFileSelect, selectedFile, onClear }) 
             onMouseEnter={e => e.currentTarget.style.background = "var(--lg-red-soft, #FEE2E2)"}
             onMouseLeave={e => e.currentTarget.style.background = "var(--lg-red-soft, #FEF2F2)"}
           >
-            REMOVE
+            Remove
           </button>
         </div>
       ) : (

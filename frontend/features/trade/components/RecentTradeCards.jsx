@@ -121,7 +121,7 @@ export function LockedInsightTeaser({ teaser, compact = false }) {
     >
       <span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1 }}>🔒</span>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", color: "#B8860B", textTransform: "uppercase" }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: "#B8860B",}}>
           Your trades share a pattern
         </div>
         <div style={{ fontSize: 13, color: "#475569", lineHeight: 1.5, marginTop: 2 }}>{text}</div>

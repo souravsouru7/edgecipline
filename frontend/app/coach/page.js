@@ -368,8 +368,6 @@ function Page() {
           font-size: 11px;
           color: var(--lg-muted, #94A3B8);
           font-weight: 700;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
         }
         .coach-list-heading h1 { margin: 2px 0 0; font-size: 16px; font-weight: 800; color: var(--lg-ink, #0F1923); }
 

@@ -31,7 +31,7 @@ export default function WithoutMistakesCard({ data, currency = "$", style }) {
   if (view.state === "locked") {
     return (
       <div style={{ position: "relative", borderRadius: 12, border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-card, #FFFFFF)", padding: "14px 16px", marginBottom: 10, overflow: "hidden", ...style }}>
-        <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: C.purple, marginBottom: 4 }}>
+        <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: C.purple, marginBottom: 4 }}>
           P&L without mistakes · Pro
         </div>
         <div aria-hidden="true" style={{ fontSize: 22, fontWeight: 900, color: C.bull, filter: "blur(7px)", userSelect: "none", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
@@ -51,7 +51,7 @@ export default function WithoutMistakesCard({ data, currency = "$", style }) {
 
   return (
     <div style={{ borderRadius: 12, border: "1px solid var(--lg-green-soft, #C6F6D5)", background: "var(--lg-green-soft, #F0FFF4)", padding: "14px 16px", marginBottom: 10, ...style }}>
-      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: C.bull, marginBottom: 4 }}>
+      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: C.bull, marginBottom: 4 }}>
         P&L without mistakes
       </div>
       <div style={{ fontSize: 16, fontWeight: 900, color: C.primary, lineHeight: 1.35 }}>{view.headline}</div>

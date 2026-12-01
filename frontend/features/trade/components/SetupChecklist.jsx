@@ -50,7 +50,7 @@ export default function SetupChecklist({ rules, onToggle, onUpdateLabel, onAdd, 
             type="button"
             onClick={onClear}
             style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", background: "none", border: "1px solid var(--lg-line, #E2E8F0)", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.08em" }}
-          >CLEAR</button>
+          >Clear</button>
           <button
             type="button"
             onClick={onAdd}

@@ -38,7 +38,7 @@ export default function TradeQuotaPill({ marketType, style }) {
         fontSize: 11,
         fontWeight: 800,
         letterSpacing: "0.04em",
-        textTransform: "uppercase",
+
         color: colour,
         background: `color-mix(in srgb, ${colour} 8%, transparent)`,
         border: `1px solid color-mix(in srgb, ${colour} 20%, transparent)`,

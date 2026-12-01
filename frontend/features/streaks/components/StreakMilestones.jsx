@@ -39,7 +39,7 @@ export default function StreakMilestones({ milestones = [], current = 0, longest
             <div style={{
               fontSize: "var(--fs-2xs)", letterSpacing: 0.1, marginTop: 4,
               color: earned ? "var(--lg-gold, #7A3E0B)" : "var(--lg-muted, #94A3B8)",
-              fontWeight: 700, textTransform: "uppercase",
+              fontWeight: 700,
             }}>
               {earned ? "Earned" : isNext ? `${Math.round(progress * 100)}%` : "Next"}
             </div>
@@ -51,7 +51,7 @@ export default function StreakMilestones({ milestones = [], current = 0, longest
         background: "var(--lg-soft, #F8FAFC)", border: "1px dashed var(--lg-line-strong, #CBD5E1)",
       }}>
         <div style={{ fontSize: 20, fontWeight: 800, color: "var(--lg-ink, #475569)", lineHeight: 1 }}>{longest}</div>
-        <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: 0.1, marginTop: 4, color: "var(--lg-muted, #94A3B8)", fontWeight: 700, textTransform: "uppercase" }}>
+        <div style={{ fontSize: "var(--fs-2xs)", letterSpacing: 0.1, marginTop: 4, color: "var(--lg-muted, #94A3B8)", fontWeight: 700,}}>
           Personal best
         </div>
       </div>

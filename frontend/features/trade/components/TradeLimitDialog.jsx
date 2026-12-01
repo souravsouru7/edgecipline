@@ -60,7 +60,7 @@ export default function TradeLimitDialog({ open, onClose, quota, requested = nul
           color: "var(--lg-gold, #B8860B)", background: "rgba(184,134,11,0.12)",
           borderRadius: 999, padding: "4px 10px", marginBottom: 12,
         }}>
-          FREE PLAN LIMIT
+          Free plan limit
         </div>
 
         <h2 id="trade-limit-title" style={{ fontSize: 19, fontWeight: 800, color: "var(--lg-ink, #0F1923)", margin: "0 0 8px" }}>

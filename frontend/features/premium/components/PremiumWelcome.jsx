@@ -156,7 +156,7 @@ export default function PremiumWelcome({ open, onClose, planLabel = "your new pl
               transition={{ delay: 0.28 }}
               style={{
                 margin: "0 0 8px", fontSize: 11, fontWeight: 800, letterSpacing: "0.16em",
-                color: "#22C78E", textTransform: "uppercase",
+                color: "#22C78E",
               }}
             >
               You&apos;re in

@@ -398,7 +398,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
                 fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: "0.06em",
-                textTransform: "uppercase",
+
                 marginBottom: 16,
               }}
             >
@@ -463,7 +463,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
                           </span>
                           {product.productId === currentProductId && (
                             <span style={{
-                              fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase",
+                              fontSize: "var(--fs-2xs)", fontWeight: 800,
                               color: GREEN, background: "var(--ec-accent-soft)", borderRadius: 999, padding: "3px 8px", whiteSpace: "nowrap",
                             }}>
                               Current plan
