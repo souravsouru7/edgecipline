@@ -194,7 +194,7 @@ export default function LeakScanPage() {
                       <ImagePlus size={18} /> Add screenshots
                     </button>
                     <button type="button" className="ls-btn ls-btn--primary" onClick={onScan} disabled={busy || files.length === 0}>
-                      {busy ? "Scanning… (up to a minute)" : "Scan my trades"}
+                      {busy ? "Scanning… up to 3 minutes. You can leave this page." : "Scan my trades"}
                     </button>
                   </div>
                 </>

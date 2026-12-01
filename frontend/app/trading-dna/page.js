@@ -226,7 +226,7 @@ function TradingDnaContent() {
 
         {isRegenerating && hasReport ? (
           <Notice tone="info" icon={<RefreshCw size={16} className="ec-spin" />}>
-            Rebuilding from your latest trades. This can take up to a minute.
+            Rebuilding from your latest trades. This can take up to 2 minutes; you can leave this page and come back.
           </Notice>
         ) : null}
 

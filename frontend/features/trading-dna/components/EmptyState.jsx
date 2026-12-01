@@ -18,7 +18,7 @@ export default function EmptyState({ onGenerate, isGenerating, market, periodLab
         <StateEmpty
           icon={<Dna size={22} />}
           title="Reading your trades…"
-          body="The coach is working through your trades for this window. This can take up to a minute; you can leave this page and come back."
+          body="The coach is working through your trades for this window. This can take up to 2 minutes; you can leave this page and come back."
         />
       </div>
     );

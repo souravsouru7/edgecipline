@@ -499,7 +499,7 @@ function EmptyReportsState({ onGenerate, busy }) {
         </button>
 
         <div style={{ fontSize: 11.5, color: C.muted, marginTop: 12, lineHeight: 1.5 }}>
-          Takes a few seconds · Refreshes once every 7 days
+          Takes up to 2 minutes · Refreshes once every 7 days
         </div>
       </div>
 
