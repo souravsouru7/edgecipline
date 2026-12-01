@@ -13,3 +13,4 @@ export { default as ResponsiveModal } from "./ResponsiveModal";
 export { EmptyState, ErrorState, Placeholder } from "./StateView";
 export { Spinner } from "./Spinner";
 export { ToastProvider, useToast } from "./Toast";
+export { Chip, ChipGroup } from "./Chip";

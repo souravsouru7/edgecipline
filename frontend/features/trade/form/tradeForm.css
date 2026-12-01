@@ -1,0 +1,51 @@
+/* The one trade form (features/trade/form/TradeForm.jsx). Scoped to .ec-tform;
+   tokens only, works in dark and light. */
+.ec-tform__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ec-s-4); }
+.ec-tform__quota { margin-top: var(--ec-s-2); }
+.ec-tform__form { display: flex; flex-direction: column; gap: var(--ec-s-4); }
+.ec-tform__loading { display: flex; flex-direction: column; gap: var(--ec-s-3); }
+
+.ec-tform__section { padding: 0; overflow: hidden; }
+.ec-tform__summary {
+  display: flex; align-items: center; gap: var(--ec-s-3);
+  min-height: 56px; padding: var(--ec-s-3) var(--ec-s-4);
+  cursor: pointer; list-style: none; user-select: none;
+}
+.ec-tform__summary::-webkit-details-marker { display: none; }
+.ec-tform__summary-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ec-tform__summary-title { font-size: var(--ec-fs-4); font-weight: 700; color: var(--ec-text); }
+.ec-tform__summary-sub { font-size: var(--ec-fs-1); color: var(--ec-text-3); }
+.ec-tform__summary-err {
+  padding: 2px var(--ec-s-2); border-radius: 999px;
+  font-size: var(--ec-fs-1); font-weight: 600; color: var(--ec-loss); background: var(--ec-loss-soft);
+}
+.ec-tform__chev { flex-shrink: 0; color: var(--ec-text-3); transition: transform var(--ec-dur-1); }
+.ec-tform__section[open] .ec-tform__chev { transform: rotate(180deg); }
+.ec-tform__body {
+  display: flex; flex-direction: column; gap: var(--ec-s-4);
+  padding: var(--ec-s-1) var(--ec-s-4) var(--ec-s-4);
+  border-top: 1px solid var(--ec-border);
+  padding-top: var(--ec-s-4);
+}
+
+.ec-tform__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--ec-s-3); align-items: start; }
+.ec-tform .ec-field { margin: 0; }
+
+.ec-tform__pnl { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ec-tform__pnl[readonly] { background: var(--ec-surface-2); }
+.ec-tform__pnl--profit { color: var(--ec-profit); }
+.ec-tform__pnl--loss { color: var(--ec-loss); }
+
+.ec-tform__moods .ec-chip { flex: 1 1 88px; }
+
+.ec-tform__shot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ec-s-3); }
+.ec-tform__shot-img { width: 100%; max-height: 280px; object-fit: contain; border-radius: var(--ec-r-md); border: 1px solid var(--ec-border); background: var(--ec-surface-2); }
+
+.ec-tform__summary-line { margin: 0; font-size: var(--ec-fs-2); color: var(--ec-loss); }
+.ec-tform__actions { margin-top: 0; }
+
+@media (max-width: 640px) {
+  .ec-tform__head { flex-direction: column; }
+  .ec-tform__summary { padding: var(--ec-s-3); }
+  .ec-tform__body { padding: var(--ec-s-3); }
+}
