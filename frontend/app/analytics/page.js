@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { markOnboardingStep } from "@/services/api";
 import Link from "next/link";
-import { AlertTriangle, CloudRain, Compass, Flame, RefreshCw, ShieldCheck, Smile, Sparkles, Target } from "lucide-react";
+import { AlertTriangle, BarChart3, CloudRain, Compass, Flame, RefreshCw, ShieldCheck, Smile, Sparkles, Target } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import PageHeader            from "@/features/shared/components/PageHeader";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
@@ -18,6 +18,7 @@ import { useAnalytics }      from "@/features/analytics/hooks/useAnalytics";
 import PatternInsightsCard   from "@/features/analytics/components/PatternInsightsCard";
 import AICoachFeedWidget     from "@/features/ai-coach/components/AICoachFeedWidget";
 import { Skeleton }          from "@/features/shared";
+import { Button, EmptyState } from "@/features/shared/components/ui";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "#8B5CF6", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
@@ -684,7 +685,17 @@ function AnalyticsContent({ section = "overview" }) {
             </div>
           )}
 
-          {isOverview && (
+          {/* -- No trades yet: one empty state, not a wall of blank cards -- */}
+          {!has && !loading && (
+            <EmptyState
+              icon={<BarChart3 size={22} />}
+              title="No trades yet"
+              body="Log your first trade to see your numbers here."
+              action={<Button as={Link} href="/add-trade">Log your first trade</Button>}
+            />
+          )}
+
+          {isOverview && (has || loading) && (
             <>
 
           {/* -- Row 1: Core KPIs --------------------------------- */}
@@ -1377,16 +1388,6 @@ function AnalyticsContent({ section = "overview" }) {
                   />
                 </SectionCard>
               )}
-          {/* -- No data state ------------------------------------ */}
-          {!has && !loading && (
-            <div style={{ textAlign: "center", padding: "80px 20px", color: C.muted }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: C.primary, marginBottom: 8 }}>No trades yet</div>
-              <div style={{ fontSize: 13, marginBottom: 24 }}>Upload your first trade to unlock analytics.</div>
-              <Link href="/upload-trade" style={{ display: "inline-block", background: C.bull, color: "var(--lg-card, #FFFFFF)", padding: "12px 24px", borderRadius: 10, textDecoration: "none", fontSize: 13, fontWeight: 700 }}>
-                Upload First Trade
-              </Link>
-            </div>
-          )}
         </main>
       </div>
 
