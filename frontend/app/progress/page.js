@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Brain, Lock, Plus, Target } from "lucide-react";
+import { Brain, Hourglass, Lock, LockOpen, Plus, Target, X } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Button, Card, CardHeader, EmptyState, ErrorState, Placeholder } from "@/features/shared/components/ui";
 import { useMindProgressPage } from "@/features/mind-progress/hooks/useMindProgress";
@@ -46,7 +46,7 @@ function ScoreChart({ series, startingScore, personalBest }) {
     }));
   }, [series]);
   if (pts.length < 2) {
-    return <p className="ec-mind__chart-empty">Your graph starts drawing after a couple more journal days 📈</p>;
+    return <p className="ec-mind__chart-empty">Your graph starts drawing after a couple more journal days.</p>;
   }
   const line = pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   const area = `${line} L${pts[pts.length - 1].x.toFixed(1)},${H - pad} L${pts[0].x.toFixed(1)},${H - pad} Z`;
@@ -107,7 +107,7 @@ export default function MindProgressPage() {
     body = (
       <Card>
         <div className="ec-mind__locked ec-mind__locked--page">
-          <div className="ec-mind__locked-emoji" aria-hidden="true">🧠</div>
+          <div className="ec-mind__locked-emoji" aria-hidden="true"><Brain size={32} /></div>
           <UnlockDots have={data.journaledDays} need={data.unlockDays} />
           <h2 className="ec-mind__locked-title">{data.lockedLine}</h2>
           <p className="ec-mind__locked-sub">
@@ -135,7 +135,7 @@ export default function MindProgressPage() {
             <div className="ec-mind__story">
               {stale ? <p className="ec-mind__headline">{data.staleLine}</p> : data.headline && <p className="ec-mind__headline">{data.headline}</p>}
               {!stale && <ReasonList reasons={data.reasons} />}
-              {data.insight && <blockquote className="ec-mind__insight">💬 {data.insight}</blockquote>}
+              {data.insight && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
             </div>
           </div>
           <ScoreChart series={data.series} startingScore={data.startingScore} personalBest={data.personalBest} />
@@ -148,7 +148,7 @@ export default function MindProgressPage() {
               const current = data.level?.level === l.level;
               return (
                 <li key={l.level} className={`${l.reached ? "is-reached" : ""} ${current ? "is-current" : ""}`}>
-                  <span className="ec-mind__ladder-emoji" aria-hidden="true">{l.reached ? l.emoji : "🔒"}</span>
+                  <span className="ec-mind__ladder-emoji" aria-hidden="true">{l.reached ? l.emoji : <Lock size={14} />}</span>
                   <span className="ec-mind__ladder-name">Lv {l.level} · {l.name}</span>
                   <span className="ec-mind__ladder-min">{l.min}+</span>
                   {current && <span className="ec-mind__ladder-you">You</span>}
@@ -171,7 +171,7 @@ export default function MindProgressPage() {
                     <span className="ec-mind__comp-value">{locked ? <Lock size={13} aria-label="locked" /> : Math.round(value)}</span>
                   </div>
                   <div className="ec-mind__bar ec-mind__bar--thin" aria-hidden="true"><span style={{ width: `${locked ? 0 : Math.round(value)}%` }} /></div>
-                  <p className="ec-mind__comp-what">{locked ? `🔓 ${UNLOCK_HINT[c.key]}` : c.what}</p>
+                  <p className="ec-mind__comp-what">{locked ? <><LockOpen size={12} aria-hidden="true" style={{ verticalAlign: "-1px" }} /> {UNLOCK_HINT[c.key]}</> : c.what}</p>
                 </li>
               );
             })}
@@ -201,13 +201,13 @@ export default function MindProgressPage() {
               <p className="ec-mind__focus-count">{target.cleanDays} of {target.goal} clean days · ends {formatDay(target.endDay)}</p>
             </div>
           ) : (
-            <p className="ec-mind__muted">No focus this week. Pick one built from your own trades and earn a Mind Win when you hit it 🎯</p>
+            <p className="ec-mind__muted">No focus this week. Pick one built from your own trades and earn a Mind Win when you hit it.</p>
           )}
           {data.targetHistory?.length > 0 && (
             <ul className="ec-mind__history">
               {data.targetHistory.map((t) => (
                 <li key={t.id}>
-                  <span>{t.status === "completed" ? "🎯" : t.status === "expired" ? "⏳" : "✖️"} {t.label}</span>
+                  <span>{t.status === "completed" ? <Target size={14} aria-label="Done" /> : t.status === "expired" ? <Hourglass size={14} aria-label="Expired" /> : <X size={14} aria-label="Missed" />} {t.label}</span>
                   <span>{t.cleanDays}/{t.goal}</span>
                 </li>
               ))}
@@ -226,7 +226,7 @@ export default function MindProgressPage() {
             ))}
             {(data.lockedWins || []).map((w) => (
               <li key={w.key} className="is-locked">
-                <strong>🔒 ???</strong>
+                <strong><Lock size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Locked</strong>
                 <span>{w.hint}</span>
               </li>
             ))}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { AlarmClock, Gift, Hourglass } from "lucide-react";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { recordTrialEvent } from "@/services/api";
 import { canShowPurchaseUI } from "@/config/payments";
@@ -72,8 +73,8 @@ export default function TrialCountdownBanner({ initial = null, onUpgrade }) {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
-        <span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1 }}>
-          {daysLeft <= 1 ? "⏰" : daysLeft <= 3 ? "⌛" : "🎁"}
+        <span aria-hidden="true" style={{ display: "inline-flex", lineHeight: 0 }}>
+          {daysLeft <= 1 ? <AlarmClock size={16} /> : daysLeft <= 3 ? <Hourglass size={16} /> : <Gift size={16} />}
         </span>
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>

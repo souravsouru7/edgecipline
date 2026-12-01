@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Brain, ChevronRight, Target } from "lucide-react";
+import { Brain, ChevronRight, LockOpen, Target } from "lucide-react";
 import { Button, Card, Placeholder } from "@/features/shared/components/ui";
 import { useMindCard } from "@/features/mind-progress/hooks/useMindProgress";
 import { enqueueCelebrations } from "@/features/mind-progress/rewardBus";
@@ -52,7 +52,7 @@ export default function MindScoreCard({ onLogTrade }) {
     return (
       <Card className="ec-mind">
         {header}
-        <p className="ec-mind__locked-line">Reading your journal to build your Mind Score… 🧠</p>
+        <p className="ec-mind__locked-line">Reading your journal to build your Mind Score…</p>
         <Placeholder height={14} width="60%" />
       </Card>
     );
@@ -108,9 +108,9 @@ export default function MindScoreCard({ onLogTrade }) {
             </>
           )}
           {data.earlyRead && data.earlyReadHint && (
-            <p className="ec-mind__hint">🔓 {data.earlyReadHint}</p>
+            <p className="ec-mind__hint"><LockOpen size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> {data.earlyReadHint}</p>
           )}
-          {data.insight && <blockquote className="ec-mind__insight">💬 {data.insight}</blockquote>}
+          {data.insight && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
         </div>
 
         <div className="ec-mind__focus">

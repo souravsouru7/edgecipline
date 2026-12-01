@@ -1,18 +1,19 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { BarChart3, BookOpen, Bot, Brain, Dna, Lightbulb, Pin, Search, Target, TrendingUp } from "lucide-react";
 import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
 
 // ── Category config ──────────────────────────────────────────────────────────
 
 const CATEGORY_CONFIG = {
-  Psychology:     { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Psychology",     icon: "🧠" },
-  Confidence:     { color: "#2563EB", bg: "var(--lg-soft, #EFF6FF)", label: "Confidence",     icon: "💡" },
-  Discipline:     { color: "var(--lg-red, #DC2626)", bg: "var(--lg-red-soft, #FEF2F2)", label: "Discipline",     icon: "🎯" },
-  Pattern:        { color: "#D97706", bg: "var(--lg-gold-soft, #FFFBEB)", label: "Pattern",        icon: "📊" },
-  TradingDNA:     { color: "var(--lg-green, #059669)", bg: "var(--lg-green-soft, #ECFDF5)", label: "Trading DNA",    icon: "🧬" },
-  SelfAwareness:  { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Self Awareness", icon: "🔍" },
-  Improvement:    { color: "var(--lg-green, #0D9E6E)", bg: "var(--lg-green-soft, #F0FDF4)", label: "Improvement",    icon: "📈" },
+  Psychology:     { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Psychology",     icon: Brain },
+  Confidence:     { color: "#2563EB", bg: "var(--lg-soft, #EFF6FF)", label: "Confidence",     icon: Lightbulb },
+  Discipline:     { color: "var(--lg-red, #DC2626)", bg: "var(--lg-red-soft, #FEF2F2)", label: "Discipline",     icon: Target },
+  Pattern:        { color: "#D97706", bg: "var(--lg-gold-soft, #FFFBEB)", label: "Pattern",        icon: BarChart3 },
+  TradingDNA:     { color: "var(--lg-green, #059669)", bg: "var(--lg-green-soft, #ECFDF5)", label: "Trading DNA",    icon: Dna },
+  SelfAwareness:  { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Self Awareness", icon: Search },
+  Improvement:    { color: "var(--lg-green, #0D9E6E)", bg: "var(--lg-green-soft, #F0FDF4)", label: "Improvement",    icon: TrendingUp },
 };
 
 const DISMISSED_KEY = "aiCoachFeed:dismissed";
@@ -71,7 +72,7 @@ function dismissInsight(id) {
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function CategoryBadge({ category }) {
-  const cfg = CATEGORY_CONFIG[category] || { color: "var(--lg-sub, #64748B)", bg: "var(--lg-soft, #F8FAFC)", label: category, icon: "📌" };
+  const cfg = CATEGORY_CONFIG[category] || { color: "var(--lg-sub, #64748B)", bg: "var(--lg-soft, #F8FAFC)", label: category, icon: Pin };
   return (
     <span style={{
       display: "inline-flex",
@@ -88,7 +89,7 @@ function CategoryBadge({ category }) {
       textTransform: "uppercase",
       flexShrink: 0,
     }}>
-      <span style={{ fontSize: 11 }}>{cfg.icon}</span>
+      <cfg.icon size={12} aria-hidden="true" />
       {cfg.label}
     </span>
   );
@@ -242,7 +243,7 @@ function EmptyState({ message, reason }) {
       padding: "32px 20px",
       color: "var(--lg-muted, #94A3B8)",
     }}>
-      <div style={{ fontSize: 32, marginBottom: 8 }}>{isNoTrades ? "📓" : "📊"}</div>
+      <div style={{ marginBottom: 8 }} aria-hidden="true">{isNoTrades ? <BookOpen size={28} /> : <BarChart3 size={28} />}</div>
       <div style={{ fontSize: 13, fontWeight: 600, color: "var(--lg-sub, #64748B)", marginBottom: 4 }}>
         {isNoTrades ? "No Trading Data Yet" : "Building Your Coach Profile"}
       </div>
@@ -328,7 +329,7 @@ export default function AICoachFeedWidget({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <span style={{ fontSize: 18 }}>🤖</span>
+            <Bot size={18} aria-hidden="true" />
             <div style={{ fontSize: 16, fontWeight: 800, color: "var(--lg-ink, #0F172A)" }}>AI Coach Feed</div>
             <div style={{
               background: "var(--lg-soft, #EFF6FF)",

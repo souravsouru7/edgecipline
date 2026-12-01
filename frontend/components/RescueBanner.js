@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AlarmClock, Dna, Hand, Hourglass, Mail, Target, Wand2 } from "lucide-react";
 import { useRescueBanner } from "@/features/shared/hooks/useRescueBanner";
 import useIsNarrow from "@/features/shared/hooks/useIsNarrow";
 import { recordRescueEvent } from "@/services/api";
@@ -26,13 +27,13 @@ import { canShowPurchaseUI } from "@/config/payments";
 //   last_call                    → soft slate (no pressure)
 
 const TONE_STYLES = {
-  celebrate:     { bg: "linear-gradient(90deg,#D1FAE5 0%,#A7F3D0 100%)", accent: "#059669", text: "#065F46", icon: "🎯" },
-  loss_aversion: { bg: "linear-gradient(90deg,#FEF3C7 0%,#FDE68A 100%)", accent: "#D97706", text: "#92400E", icon: "⌛" },
-  urgent:        { bg: "linear-gradient(90deg,#FEE2E2 0%,#FECACA 100%)", accent: "#DC2626", text: "#991B1B", icon: "⏰" },
-  graceful:      { bg: "linear-gradient(90deg,#FFE4D6 0%,#FED7AA 100%)", accent: "#EA580C", text: "#9A3412", icon: "🪄" },
-  we_miss_you:   { bg: "linear-gradient(90deg,#E0F2FE 0%,#BAE6FD 100%)", accent: "#0284C7", text: "#075985", icon: "👋" },
-  dna_fading:    { bg: "linear-gradient(90deg,#E0E7FF 0%,#C7D2FE 100%)", accent: "var(--ec-accent-text)", text: "#3730A3", icon: "🧬" },
-  last_call:     { bg: "linear-gradient(90deg,#F1F5F9 0%,#E2E8F0 100%)", accent: "#475569", text: "#1E293B", icon: "✉️" },
+  celebrate:     { bg: "linear-gradient(90deg,#D1FAE5 0%,#A7F3D0 100%)", accent: "#059669", text: "#065F46", icon: Target },
+  loss_aversion: { bg: "linear-gradient(90deg,#FEF3C7 0%,#FDE68A 100%)", accent: "#D97706", text: "#92400E", icon: Hourglass },
+  urgent:        { bg: "linear-gradient(90deg,#FEE2E2 0%,#FECACA 100%)", accent: "#DC2626", text: "#991B1B", icon: AlarmClock },
+  graceful:      { bg: "linear-gradient(90deg,#FFE4D6 0%,#FED7AA 100%)", accent: "#EA580C", text: "#9A3412", icon: Wand2 },
+  we_miss_you:   { bg: "linear-gradient(90deg,#E0F2FE 0%,#BAE6FD 100%)", accent: "#0284C7", text: "#075985", icon: Hand },
+  dna_fading:    { bg: "linear-gradient(90deg,#E0E7FF 0%,#C7D2FE 100%)", accent: "var(--ec-accent-text)", text: "#3730A3", icon: Dna },
+  last_call:     { bg: "linear-gradient(90deg,#F1F5F9 0%,#E2E8F0 100%)", accent: "#475569", text: "#1E293B", icon: Mail },
 };
 
 // Event names per funnel. Both go through the same allowlisted endpoint.
@@ -132,10 +133,10 @@ export default function RescueBanner({ onUpgrade }) {
 
   const iconEl = (
     <div
-      style={{ fontSize: stacked ? 18 : 22, lineHeight: 1, flexShrink: 0 }}
+      style={{ lineHeight: 0, flexShrink: 0, color: tone.accent }}
       aria-hidden="true"
     >
-      {tone.icon}
+      <tone.icon size={stacked ? 18 : 22} />
     </div>
   );
 
