@@ -36,13 +36,9 @@ function writeBreak(value) {
   }
 }
 
+// Position lives in .ec-float-card (design-system.css) so phones lift it
+// above the tab bar.
 const card = {
-  position: "fixed",
-  left: "50%",
-  bottom: "max(16px, env(safe-area-inset-bottom, 0px))",
-  transform: "translateX(-50%)",
-  width: "min(440px, calc(100vw - 32px))",
-  zIndex: 900,
   background: "var(--ec-surface, #FFFFFF)",
   color: "var(--ec-text, #0F1923)",
   border: "1px solid var(--ec-warning, #D97706)",
@@ -121,7 +117,7 @@ export default function TiltGuardHost() {
   if (warning) {
     const extra = lostLine(warning);
     return (
-      <div role="dialog" aria-label="Tilt Guard" style={card}>
+      <div role="dialog" aria-label="Tilt Guard" className="ec-float-card" style={card}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: "var(--ec-warning, #D97706)" }}>Tilt Guard</div>
         <div style={{ fontSize: 17, fontWeight: 800, marginTop: 4 }}>{warning.title}</div>
         <div style={{ fontSize: 14, marginTop: 4, color: "var(--ec-text-2, #475569)" }}>{warning.text}</div>
@@ -143,11 +139,8 @@ export default function TiltGuardHost() {
     <div
       role="status"
       aria-label="Break timer"
+      className="ec-float-pill"
       style={{
-        position: "fixed",
-        right: 16,
-        bottom: "max(16px, env(safe-area-inset-bottom, 0px))",
-        zIndex: 850,
         display: "flex",
         alignItems: "center",
         gap: 8,

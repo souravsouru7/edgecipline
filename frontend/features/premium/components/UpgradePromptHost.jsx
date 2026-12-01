@@ -53,13 +53,8 @@ export default function UpgradePromptHost() {
     <div
       role="dialog"
       aria-label="Upgrade suggestion"
+      className="ec-float-card"
       style={{
-        position: "fixed",
-        left: "50%",
-        bottom: "max(16px, env(safe-area-inset-bottom, 0px))",
-        transform: "translateX(-50%)",
-        width: "min(440px, calc(100vw - 32px))",
-        zIndex: 900,
         background: "var(--ec-surface, #FFFFFF)",
         color: "var(--ec-text, #0F1923)",
         border: "1px solid var(--ec-border, #E2E8F0)",

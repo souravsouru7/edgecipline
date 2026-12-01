@@ -2515,6 +2515,21 @@ html[data-platform="ios"] .sw-bubble { display: none !important; }
   /* Mobile tab bar is 68px + safe area (MobileBottomNav NAV_HEIGHT). */
   .ec-mind-micro { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* Floating cards (Tilt Guard, upgrade suggestion) and the break pill.
+   Same 900 layer as the tab bar, so on phones they sit above it. */
+.ec-float-card {
+  position: fixed; z-index: 900; left: 50%; transform: translateX(-50%);
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: min(440px, calc(100vw - 32px)); box-sizing: border-box;
+}
+.ec-float-pill {
+  position: fixed; z-index: 850; right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 768px) {
+  .ec-float-card, .ec-float-pill { bottom: calc(68px + 16px + env(safe-area-inset-bottom, 0px)); }
+}
 .ec-mind-micro__row { display: flex; align-items: center; justify-content: space-between; gap: var(--ec-s-2); }
 .ec-mind-micro__title { font-size: var(--ec-fs-3); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ec-mind-micro__from { color: var(--ec-text-3); font-weight: 600; }
