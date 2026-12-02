@@ -9,6 +9,7 @@ import Link from "next/link";
 import { FileDown, Lock } from "lucide-react";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { exportReportPdf } from "./reportPdf";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const btn = {
   display: "inline-flex",
@@ -64,7 +65,7 @@ export default function DownloadPdfButton({ targetRef, kind, title, subtitle, da
       {showLock && !allowed && (
         <span role="note" style={{ fontSize: 12, color: "var(--ec-text-2, #475569)", maxWidth: 260, textAlign: "right" }}>
           PDF export is part of Elite — keep your reports or send them to a mentor.{" "}
-          <Link href="/pricing" style={{ fontWeight: 700, color: "var(--ec-accent-text)" }}>See Elite</Link>
+          <Link href={pricingHref("elite", "pdf-export")} style={{ fontWeight: 700, color: "var(--ec-accent-text)" }}>See Elite</Link>
         </span>
       )}
       {message && <span role="status" style={{ fontSize: 12, color: "var(--ec-text-2, #475569)" }}>{message}</span>}

@@ -30,6 +30,7 @@ import DeleteAccountSection from "@/components/DeleteAccountSection";
 // platform keeps its own checkout.
 import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
 import { foundingBadge, foundingLockLine } from "@/features/premium/utils/foundingMember.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 const PLANS_PAGE = "/pricing";
 
 // Pill colours are design-system tokens so they hold contrast in both themes.
@@ -401,7 +402,7 @@ export default function SettingsPage() {
                 {proTasteBanner(profile?.proTaste) && (
                   <div className="st-notice" style={{ background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)" }}>
                     {proTasteBanner(profile.proTaste).title}{" "}
-                    <Link href={PLANS_PAGE} style={{ fontWeight: 700, color: "inherit" }}>Keep Pro</Link>
+                    <Link href={pricingHref("pro", "settings-pro-taste")} style={{ fontWeight: 700, color: "inherit" }}>Keep Pro</Link>
                   </div>
                 )}
                 {(playActions || appStoreActions || canShowPurchaseUI()) && (

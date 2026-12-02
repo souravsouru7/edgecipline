@@ -15,6 +15,7 @@ import {
   useQuickPrompts,
   useRefreshCoachContext,
 } from "@/features/coach-chat/hooks/useCoach";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 // The main chat surface. Used both as a modal/sheet (`mode="modal"`) anchored
 // to something the user clicked ("Ask Coach about this insight"), and as an
@@ -570,7 +571,7 @@ function CoachLimitBanner({ copy }) {
         {copy.text && <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", marginTop: 2 }}>{copy.text}</div>}
       </div>
       <Link
-        href="/pricing"
+        href={pricingHref("pro", "coach-limit")}
         style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#FFFFFF", textDecoration: "none", fontWeight: 800, fontSize: 12 }}
       >
         {copy.cta}
@@ -597,7 +598,7 @@ function QuotaExhaustedBanner({ quota }) {
         </div>
       </div>
       <Link
-        href="/pricing"
+        href={pricingHref("pro", "coach-limit")}
         style={{
           padding: "8px 14px",
           borderRadius: 10,

@@ -11,6 +11,7 @@ import { Lock, Sunrise } from "lucide-react";
 import { Card, CardHeader, Placeholder } from "@/features/shared/components/ui";
 import { getPremarketPlan } from "@/services/reportsApi";
 import { premarketView } from "@/features/dashboard/utils/premarketPlan.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 function Body({ headline, bullets, blurred = false }) {
   const blur = blurred ? { filter: "blur(5px)", userSelect: "none" } : null;
@@ -57,7 +58,7 @@ export default function PremarketPlanCard({ market, enabled = true }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12, padding: 12, borderRadius: 12, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", fontSize: 13, fontWeight: 600 }}>
             <Lock size={16} aria-hidden="true" />
             <span style={{ flex: "1 1 180px" }}>Pro builds your plan every morning from your own losses.</span>
-            <Link href="/pricing" style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Unlock with Pro</Link>
+            <Link href={pricingHref("pro", "premarket-plan")} style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Unlock with Pro</Link>
           </div>
         </>
       )}

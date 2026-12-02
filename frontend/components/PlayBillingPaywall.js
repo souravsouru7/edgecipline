@@ -72,7 +72,7 @@ const GREEN = "var(--ec-accent)";
 // features/premium/utils/playBillingPlan.mjs so they can be unit-tested under
 // node:test without React.
 
-export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant = "upgrade" }) {
+export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant = "upgrade", initialTier = null, confirmOnly = false }) {
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState(PHASE.LOADING);
   const [error, setError] = useState("");
@@ -294,7 +294,9 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
         // The server's current plan is used even when the device token
         // wasn't found, so a lower tier is never pre-selected by mistake.
         const firstSelectable = preselectOffer(ordered, resolvedCurrent?.basePlanId || serverSub?.basePlanId);
-        setSelectedBasePlanId(firstSelectable.basePlanId);
+        // /pricing?plan=… asked for a tier: start on it.
+        const wanted = initialTier ? ordered.find((o) => tierForBasePlan(o.basePlanId) === initialTier) : null;
+        setSelectedBasePlanId((wanted || firstSelectable).basePlanId);
         setPhase(PHASE.READY);
       } catch (err) {
         if (cancelled) return;
@@ -602,7 +604,10 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
                 aria-label="Choose a plan"
                 style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}
               >
-                {offers.map((offer) => {
+                {(confirmOnly && initialTier && offers.some((o) => tierForBasePlan(o.basePlanId) === initialTier)
+                  ? offers.filter((o) => tierForBasePlan(o.basePlanId) === initialTier)
+                  : offers
+                ).map((offer) => {
                   const isSelected = offer.basePlanId === selectedOffer?.basePlanId;
                   const isCurrent = offer.basePlanId === currentPlan?.basePlanId;
                   return (

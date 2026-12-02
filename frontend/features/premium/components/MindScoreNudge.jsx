@@ -15,6 +15,7 @@ import {
   shouldShowMindNudge,
   snoozeMindNudge,
 } from "@/features/premium/utils/upgradePrompts.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const KEY = "ec.mindScoreViews.v1";
 
@@ -76,7 +77,7 @@ export default function MindScoreNudge() {
         Not now
       </button>
       <Link
-        href="/pricing"
+        href={pricingHref("pro", "mind-score")}
         style={{ minHeight: 36, display: "inline-flex", alignItems: "center", padding: "0 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#FFFFFF", fontWeight: 800, fontSize: 13, textDecoration: "none" }}
       >
         {MIND_NUDGE_COPY.cta}

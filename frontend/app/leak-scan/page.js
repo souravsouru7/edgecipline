@@ -26,6 +26,7 @@ import {
   pickFiles,
   scanErrorMessage,
 } from "@/features/leak-scan/leakScanView.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const QUERY_KEY = ["leak-scan"];
 
@@ -66,7 +67,7 @@ function ResultCard({ scan }) {
         <div className="ls-unlock">
           <Lock size={16} aria-hidden="true" />
           <span>See how much each leak cost and which trades did it.</span>
-          <Link href="/pricing" className="ls-btn ls-btn--primary">Unlock with Pro</Link>
+          <Link href={pricingHref("pro", "leak-scan")} className="ls-btn ls-btn--primary">Unlock with Pro</Link>
         </div>
       )}
       {note && <p className="ls-note">{note}</p>}

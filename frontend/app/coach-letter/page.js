@@ -16,6 +16,7 @@ import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getCoachLetter } from "@/services/reportsApi";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import { SIGNATURE, finishedMonths, letterView } from "@/features/coach-letter/letterView.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 function Paper({ view, blurred = false, paperRef }) {
   return (
@@ -109,7 +110,7 @@ export default function CoachLetterPage() {
                 <Lock size={20} aria-hidden="true" />
                 <div style={{ fontWeight: 800, fontSize: 16, marginTop: 6 }}>A personal letter every month</div>
                 <div style={{ fontSize: 13, color: "var(--ec-text-2)", marginTop: 6 }}>Your coach reads your month and writes to you. Part of Elite.</div>
-                <Link href="/pricing" className="cl-btn">Unlock with Elite</Link>
+                <Link href={pricingHref("elite", "coach-letter")} className="cl-btn">Unlock with Elite</Link>
               </div>
             </div>
           </div>

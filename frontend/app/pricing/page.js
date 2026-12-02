@@ -7,7 +7,8 @@
 // Play / App Store in the apps). What each card's button may do comes from
 // planCardAction, which mirrors the server's purchase rules.
 
-import { useState, useSyncExternalStore } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Check } from "lucide-react";
@@ -22,6 +23,7 @@ import { getPaywallContext } from "@/services/api";
 import { canShowPurchaseUI } from "@/config/payments";
 import { getNativePlatform } from "@/utils/platform";
 import PricingModal from "@/components/PricingModal";
+import { requestedTier } from "@/features/premium/utils/pricingLink.mjs";
 
 const NEVER_CHANGES = () => () => {};
 const UNKNOWN_PLATFORM = () => null;
@@ -76,10 +78,18 @@ function PlanCard({ plan, action, highlighted, purchaseAllowed, onChoose }) {
 }
 
 export default function PricingPage() {
+  // useSearchParams needs a Suspense boundary in a static export.
+  return <Suspense><PricingContent /></Suspense>;
+}
+
+function PricingContent() {
   const { ready } = useRequireAuth();
+  // /pricing?plan=pro — every upgrade button sends the plan it was about.
+  const askedTier = requestedTier(useSearchParams());
   const trialStatus = useTrialStatus();
   const platform = useSyncExternalStore(NEVER_CHANGES, getNativePlatform, UNKNOWN_PLATFORM);
-  const [openPlanType, setOpenPlanType] = useState(null);
+  // { planType, tier } of the card whose button was tapped.
+  const [openPlan, setOpenPlan] = useState(null);
   const purchaseAllowed = canShowPurchaseUI();
   const tasteBanner = proTasteBanner(trialStatus.proTaste);
 
@@ -100,7 +110,7 @@ export default function PricingPage() {
   const founderBadge = foundingBadge(founder);
   const founderLock = foundingLockLine(founder);
   const founderOffer = founder ? null : foundingOfferLine(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
-  const preselected = ctx?.cta?.planType || null;
+  const preselected = plans.find((p) => askedTier && p.tier === askedTier)?.planType || ctx?.cta?.planType || null;
   const status = {
     tier: trialStatus.tier,
     tierLabel: trialStatus.tierLabel,
@@ -169,7 +179,7 @@ export default function PricingPage() {
               <div className="pr-taste-text">{tasteBanner.text}</div>
             </div>
             {purchaseAllowed && (
-              <button type="button" className="pr-btn pr-btn--primary" style={{ width: "auto", marginTop: 0, padding: "0 18px" }} onClick={() => setOpenPlanType("pro_monthly")}>
+              <button type="button" className="pr-btn pr-btn--primary" style={{ width: "auto", marginTop: 0, padding: "0 18px" }} onClick={() => setOpenPlan({ planType: "pro_monthly", tier: "pro" })}>
                 {tasteBanner.cta}
               </button>
             )}
@@ -209,7 +219,7 @@ export default function PricingPage() {
                 action={planCardAction(plan, { status, platform: platform || "web" })}
                 highlighted={plan.planType === preselected}
                 purchaseAllowed={purchaseAllowed}
-                onChoose={setOpenPlanType}
+                onChoose={(planType) => setOpenPlan({ planType, tier: plan.tier })}
               />
             ))}
           </div>
@@ -225,11 +235,13 @@ export default function PricingPage() {
 
       {purchaseAllowed && (
         <PricingModal
-          isOpen={Boolean(openPlanType)}
-          initialPlanType={openPlanType}
-          onClose={() => setOpenPlanType(null)}
+          isOpen={Boolean(openPlan)}
+          initialPlanType={openPlan?.planType || null}
+          initialTier={openPlan?.tier || null}
+          confirmOnly
+          onClose={() => setOpenPlan(null)}
           onSuccess={() => {
-            setOpenPlanType(null);
+            setOpenPlan(null);
             trialStatus.refresh?.();
             load();
           }}

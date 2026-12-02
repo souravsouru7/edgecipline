@@ -8,6 +8,7 @@
 
 import Link from "next/link";
 import { withoutMistakesView } from "@/features/analytics/utils/withoutMistakes.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const C = {
   bull: "var(--lg-green, #0D9E6E)",
@@ -40,7 +41,7 @@ export default function WithoutMistakesCard({ data, currency = "$", style }) {
         <div style={{ fontSize: 13, fontWeight: 800, color: C.primary, marginTop: 6 }}>{view.title}</div>
         <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{view.text}</div>
         <Link
-          href="/pricing"
+          href={pricingHref("pro", "without-mistakes")}
           style={{ display: "inline-block", marginTop: 10, padding: "8px 14px", borderRadius: 10, background: C.purple, color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
         >
           {view.cta}

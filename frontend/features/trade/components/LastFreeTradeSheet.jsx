@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import PaywallGate from "@/components/PaywallGate";
+import { useRouter } from "next/navigation";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import FocusTrap from "@/features/shared/components/FocusTrap";
 import { canShowPurchaseUI } from "@/config/payments";
 import { dismissLastFreeTradeSheet, getPaywallContext, recordTrialEvent } from "@/services/api";
@@ -24,10 +25,11 @@ import RecentTradeCards, { LockedInsightTeaser } from "./RecentTradeCards";
 //   onClose     — called after dismissal or after the paywall closes; the
 //                 caller resumes its normal post-save navigation here
 //   onUpgraded  — optional, forwarded to the paywall's onSuccess
-export default function LastFreeTradeSheet({ open, quota, onClose, onUpgraded }) {
+// (`onUpgraded` is no longer used: upgrades happen on /pricing.)
+export default function LastFreeTradeSheet({ open, quota, onClose }) {
   const [ctx, setCtx] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [paywallOpen, setPaywallOpen] = useState(false);
+  const router = useRouter();
   const viewedRef = useRef(false);
   const closingRef = useRef(false);
 
@@ -39,7 +41,6 @@ export default function LastFreeTradeSheet({ open, quota, onClose, onUpgraded })
     if (!open) {
       viewedRef.current = false;
       closingRef.current = false;
-      setPaywallOpen(false);
       return undefined;
     }
     let cancelled = false;
@@ -57,14 +58,14 @@ export default function LastFreeTradeSheet({ open, quota, onClose, onUpgraded })
 
   // Escape = "Maybe later".
   useEffect(() => {
-    if (!open || paywallOpen) return undefined;
+    if (!open) return undefined;
     const onKey = (event) => {
       if (event.key === "Escape") handleLater();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, paywallOpen]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -88,25 +89,13 @@ export default function LastFreeTradeSheet({ open, quota, onClose, onUpgraded })
       market: quota?.market || null,
       teaser: ctx?.teaserInsight?.code || null,
     });
-    setPaywallOpen(true);
+    // Every upgrade goes to /pricing with the plan picked.
+    finish();
+    router.push(pricingHref("pro", "last-free"));
   };
 
   const trades = Array.isArray(ctx?.recentTrades) ? ctx.recentTrades : [];
   const teaser = ctx?.teaserInsight || null;
-
-  if (paywallOpen) {
-    return (
-      <PaywallGate
-        isOpen
-        variant="trade-limit"
-        onClose={finish}
-        onSuccess={(...args) => {
-          if (typeof onUpgraded === "function") onUpgraded(...args);
-          finish();
-        }}
-      />
-    );
-  }
 
   return (
     <div

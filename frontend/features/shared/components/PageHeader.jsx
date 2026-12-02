@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { CreditCard, LogOut } from "lucide-react";
 import MarketSwitcher from "@/components/MarketSwitcher";
 import { MARKET_SWITCH_TIMING } from "@/context/marketTransition";
-import PricingModal from "@/components/PricingModal";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import TrialCountdownBanner from "@/components/TrialCountdownBanner";
 import RescueBanner from "@/components/RescueBanner";
 import { useMarket, MARKETS } from "@/context/MarketContext";
@@ -40,7 +40,6 @@ export default function PageHeader({
   const pathname = usePathname();
   const handleLogout = useLogout();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [pricingOpen, setPricingOpen] = useState(false);
   const { profile } = useUserProfile();
   // Prompting a paying customer to upgrade reads as the app not knowing they
   // paid. `isPremium` is resolved server-side (paid plan or admin) so the UI
@@ -118,8 +117,9 @@ export default function PageHeader({
       />
       <div aria-hidden="true" style={{ height: "env(safe-area-inset-top, 0px)" }} />
 
-      <TrialCountdownBanner onUpgrade={() => setPricingOpen(true)} />
-      <RescueBanner onUpgrade={() => setPricingOpen(true)} />
+      {/* Every upgrade goes to /pricing with the plan picked. */}
+      <TrialCountdownBanner onUpgrade={() => router.push(pricingHref("pro", "trial-banner"))} />
+      <RescueBanner onUpgrade={() => router.push(pricingHref("pro", "rescue-banner"))} />
       <header style={{
         // Sticks BELOW the status bar, not under it. With top:0 the pinned header
         // slid beneath the Island as soon as the page scrolled.
@@ -197,7 +197,7 @@ export default function PageHeader({
           {showUpgrade && (
             <button
               className="hdr-upgrade"
-              onClick={() => setPricingOpen(true)}
+              onClick={() => router.push(pricingHref(null, "header"))}
               style={{
                 display: "flex", alignItems: "center", gap: 7,
                 height: 36, marginLeft: 8, padding: "0 12px",
@@ -208,7 +208,7 @@ export default function PageHeader({
               }}
             >
               <CreditCard size={15} />
-              Upgrade
+              See plans
             </button>
           )}
 
@@ -252,7 +252,7 @@ export default function PageHeader({
         ) : null}
         paymentSlot={showUpgrade ? (
           <button
-            onClick={() => { setDrawerOpen(false); setPricingOpen(true); }}
+            onClick={() => { setDrawerOpen(false); router.push(pricingHref(null, "menu")); }}
             style={{
               width: "100%", height: 46,
               display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
@@ -262,18 +262,10 @@ export default function PageHeader({
             }}
           >
             <CreditCard size={16} />
-            Upgrade plan
+            See plans
           </button>
         ) : null}
       />
-
-      {canShowPurchaseUI() && (
-        <PricingModal
-          isOpen={pricingOpen}
-          onClose={() => setPricingOpen(false)}
-          onSuccess={() => router.refresh()}
-        />
-      )}
 
       <style jsx global>{`
         /* Themed header (redesigned screens): token colours, overriding the

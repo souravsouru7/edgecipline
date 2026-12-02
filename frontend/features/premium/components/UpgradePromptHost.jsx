@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { subscribeUpgradePrompt } from "@/features/premium/upgradePromptBus";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 // Mind reward sheet: ~1.5s settle + ~4.5s on screen (MindRewardHost).
 const WAIT_MS = 6500;
@@ -44,8 +45,8 @@ export default function UpgradePromptHost() {
   const close = useCallback(() => setPrompt(null), []);
   const goPro = useCallback(() => {
     setPrompt(null);
-    router.push("/pricing");
-  }, [router]);
+    router.push(pricingHref(prompt?.upgradeTier || "pro", "after-save"));
+  }, [prompt, router]);
 
   if (!prompt) return null;
 

@@ -10,6 +10,7 @@ import { Button, Card, Placeholder } from "@/features/shared/components/ui";
 import { getProgramme, leaveProgramme, startProgramme } from "@/features/missions/api/missionsApi";
 import { MISSIONS_KEY } from "@/features/missions/hooks/useMissions";
 import { programmeView, weekLine } from "@/features/missions/utils/programme.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const KEY = [...MISSIONS_KEY, "programme"];
 const GOLD = "#B7791F";
@@ -74,7 +75,7 @@ export default function DisciplineProgrammeCard() {
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 8, padding: 12, borderRadius: 12, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", fontSize: 13, fontWeight: 600 }}>
           <Lock size={16} aria-hidden="true" />
           <span style={{ flex: "1 1 180px" }}>Part of Elite: protect capital, follow your plan, stay calm, close every day.</span>
-          <Link href="/pricing" style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Unlock with Elite</Link>
+          <Link href={pricingHref("elite", "discipline-programme")} style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Unlock with Elite</Link>
         </div>
       </Card>
     );

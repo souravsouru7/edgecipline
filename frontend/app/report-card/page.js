@@ -18,6 +18,7 @@ import { getReportCard } from "@/services/reportsApi";
 import ReportCardImage from "@/features/report-card/ReportCardImage";
 import { monthOptions, previousMonth, reportCardFilename } from "@/features/report-card/reportCardView.mjs";
 import { downloadDataUrl, renderNodePng, shareImage } from "@/features/shared/utils/shareImage";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 // The card is drawn at 1080×1350 for a sharp export and scaled down on screen.
 const PREVIEW_WIDTH = 360;
@@ -135,7 +136,7 @@ export default function ReportCardPage() {
               <div className="rc-lock-box">
                 <div style={{ fontWeight: 800, fontSize: 16 }}>Your Report Card</div>
                 <div style={{ fontSize: 13, color: "var(--ec-text-2)", margin: "6px 0 12px" }}>See what your emotions cost you each month and share it. Included from Starter.</div>
-                <Link href="/pricing" className="rc-btn rc-btn--primary" style={{ textDecoration: "none" }}>Unlock with Starter</Link>
+                <Link href={pricingHref("starter", "report-card")} className="rc-btn rc-btn--primary" style={{ textDecoration: "none" }}>Unlock with Starter</Link>
               </div>
             </div>
           </div>

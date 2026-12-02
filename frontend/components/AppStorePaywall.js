@@ -65,7 +65,7 @@ function periodText(period) {
   return value === 1 ? `per ${unit}` : `every ${value} ${unit}`;
 }
 
-export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = "upgrade" }) {
+export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = "upgrade", initialTier = null, confirmOnly = false }) {
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState(PHASE.LOADING);
   const [error, setError] = useState("");
@@ -204,7 +204,9 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
         }
         setProducts(ordered);
         const current = storeConfig.currentSubscription?.entitled ? storeConfig.currentSubscription.productId : null;
-        setSelectedId((preselectProduct(ordered, current) || ordered[0]).productId);
+        // /pricing?plan=… asked for a tier: start on it.
+        const wanted = initialTier ? ordered.find((p) => tierForProduct(p.productId) === initialTier) : null;
+        setSelectedId((wanted || preselectProduct(ordered, current) || ordered[0]).productId);
         setPhase(PHASE.READY);
       } catch (err) {
         if (cancelled) return;
@@ -433,7 +435,10 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
 
             {products.length > 0 && phase !== PHASE.PENDING && phase !== PHASE.UNAVAILABLE && (
               <div role="radiogroup" aria-label="Choose a plan" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
-                {products.map((product) => {
+                {(confirmOnly && initialTier && products.some((p) => tierForProduct(p.productId) === initialTier)
+                  ? products.filter((p) => tierForProduct(p.productId) === initialTier)
+                  : products
+                ).map((product) => {
                   const isSelected = product.productId === selected?.productId;
                   return (
                     <button

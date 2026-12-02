@@ -12,6 +12,7 @@ import PageHeader from "@/features/shared/components/PageHeader";
 import { Placeholder as Skeleton } from "@/features/shared/components/ui";
 import { createMentorLink, listMentorLinks, revokeMentorLink } from "@/services/mentorShareApi";
 import { EXPIRY_CHOICES, linkStatusText, marketLabel, shareUrl } from "@/features/mentor-share/mentorView.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const KEY = ["mentor-share"];
 
@@ -116,7 +117,7 @@ export default function MentorSharePage() {
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               <Lock size={18} aria-hidden="true" />
               <span style={{ flex: "1 1 220px" }}>Mentor Share is part of Elite: send your journal, analytics and weekly reports to a mentor with one link.</span>
-              <Link href="/pricing" className="ms-btn ms-btn--primary" style={{ textDecoration: "none" }}>Unlock with Elite</Link>
+              <Link href={pricingHref("elite", "mentor-share")} className="ms-btn ms-btn--primary" style={{ textDecoration: "none" }}>Unlock with Elite</Link>
             </div>
           </section>
         ) : (

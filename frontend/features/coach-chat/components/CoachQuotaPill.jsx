@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const pill = {
   display: "inline-flex", alignItems: "center", gap: 4,
@@ -26,7 +27,7 @@ export default function CoachQuotaPill({ quota }) {
   const low = quota.remaining <= 1;
   return (
     <Link
-      href="/pricing"
+      href={pricingHref("pro", "coach-quota")}
       style={{
         ...pill,
         color: low ? "var(--ec-loss)" : "var(--ec-text-2)",

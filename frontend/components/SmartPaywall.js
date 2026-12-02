@@ -109,7 +109,9 @@ function formatTile(key, metrics) {
   return { value: String(v), sub: null };
 }
 
-export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "upgrade", initialPlanType = null }) {
+// `initialTier` + `confirmOnly` (from /pricing?plan=…): the sheet shows only
+// that plan — the Plans page already did the choosing; this confirms and pays.
+export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "upgrade", initialPlanType = null, initialTier = null, confirmOnly = false }) {
   const queryClient = useQueryClient();
   const trialStatus = useTrialStatus();
   const [loading, setLoading] = useState(false);
@@ -153,21 +155,25 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
         setCtx(data);
         // A caller (the Plans page) may open the paywall on a specific card;
         // only honour it when the server actually offers that plan.
-        const requested = Array.isArray(data?.plans)
-          && data.plans.some((plan) => plan.planType === initialPlanType)
+        const list = Array.isArray(data?.plans) ? data.plans : [];
+        const requested = list.some((plan) => plan.planType === initialPlanType)
           ? initialPlanType
-          : null;
+          : list.find((plan) => initialTier && plan.tier === initialTier)?.planType || null;
         setSelectedPlanType(requested || data?.cta?.planType || null);
       })
       .catch(() => { if (!cancelled) setCtx(null); })
       .finally(() => { if (!cancelled) setCtxLoading(false); });
     return () => { cancelled = true; };
-  }, [active, initialPlanType]);
+  }, [active, initialPlanType, initialTier]);
 
   // Server-driven catalog; the selection defaults to whatever the paywall
   // context pre-selects so the price on screen is always one the order
   // endpoint will honour.
   const plans = Array.isArray(ctx?.plans) ? ctx.plans : [];
+  const confirmTier = confirmOnly ? (plans.find((p) => p.planType === selectedPlanType)?.tier || initialTier) : null;
+  const pickerPlans = confirmTier && plans.some((p) => p.tier === confirmTier)
+    ? plans.filter((p) => p.tier === confirmTier)
+    : plans;
   const selectedPlan =
     plans.find((plan) => plan.planType === selectedPlanType)
     || plans.find((plan) => plan.planType === ctx?.cta?.planType)
@@ -475,7 +481,7 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
 
             {/* Price */}
             <div role="radiogroup" aria-label="Choose a plan" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
-              {plans.map((plan) => {
+              {pickerPlans.map((plan) => {
                 const isSelected = plan.planType === selectedPlan?.planType;
                 return (
                   <button

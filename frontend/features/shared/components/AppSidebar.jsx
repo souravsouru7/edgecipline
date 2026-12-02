@@ -9,7 +9,7 @@ import { useMarket } from "@/context/MarketContext";
 import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { useLogTrade } from "@/features/trade/components/LogTradeChooser";
-import PricingModal from "@/components/PricingModal";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import { canShowPurchaseUI } from "@/config/payments";
 import { hasValidAuthToken } from "@/utils/auth";
 import { useTheme } from "@/utils/theme";
@@ -50,7 +50,6 @@ function SidebarPanel({ pathname }) {
   const { profile } = useUserProfile();
   const logout = useLogout();
   const { open: openLogTrade } = useLogTrade();
-  const [pricingOpen, setPricingOpen] = useState(false);
   // Page offset + header trimming key off this class (design-system.css,
   // PageHeader). A class, not :has(), so older browsers lay out correctly.
   useEffect(() => {
@@ -90,7 +89,7 @@ function SidebarPanel({ pathname }) {
 
       <div className="app-sidebar__footer">
         {showUpgrade && (
-          <button type="button" className="app-sidebar__upgrade ec-focusable" onClick={() => setPricingOpen(true)} title="See plans" aria-label="See plans">
+          <button type="button" className="app-sidebar__upgrade ec-focusable" onClick={() => router.push(pricingHref(null, "sidebar"))} title="See plans" aria-label="See plans">
             <CreditCard size={18} aria-hidden="true" />
             <span className="app-sidebar__label">
               <strong>See plans</strong>
@@ -125,9 +124,6 @@ function SidebarPanel({ pathname }) {
         </div>
       </div>
 
-      {canShowPurchaseUI() && (
-        <PricingModal isOpen={pricingOpen} onClose={() => setPricingOpen(false)} onSuccess={() => router.refresh()} />
-      )}
     </aside>
   );
 }

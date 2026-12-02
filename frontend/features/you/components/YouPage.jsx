@@ -16,6 +16,7 @@ import { useMindCard } from "@/features/mind-progress/hooks/useMindProgress";
 import { useStreaks } from "@/features/streaks/hooks/useStreaks";
 import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
 import { marketRoutes, secondaryNav, toolsNav } from "@/features/shared/navigation";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 function Row({ href, Icon, label, hint }) {
   return (
@@ -55,7 +56,7 @@ export default function YouPage() {
       <main className="ec-page ec-you">
         <header className="ec-you__head">
           <h1 className="ec-edit__title">{profile?.name || "You"}</h1>
-          <p className="ec-edit__sub">{plan} plan · <Link href="/pricing" className="ec-you__link">See plans</Link></p>
+          <p className="ec-edit__sub">{plan} plan · <Link href={pricingHref(null, "you")} className="ec-you__link">See plans</Link></p>
         </header>
 
         <div className="ec-you__glance">

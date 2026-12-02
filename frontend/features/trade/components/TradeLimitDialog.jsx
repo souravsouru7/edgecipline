@@ -1,6 +1,7 @@
 "use client";
 
-import PaywallGate from "@/components/PaywallGate";
+import Link from "next/link";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import { canShowPurchaseUI } from "@/config/payments";
 import { marketLabel } from "@/features/trade/lib/tradeLimit";
 
@@ -22,10 +23,8 @@ import { marketLabel } from "@/features/trade/lib/tradeLimit";
 export default function TradeLimitDialog({ open, onClose, quota, requested = null }) {
   if (!open) return null;
 
-  if (canShowPurchaseUI()) {
-    return <PaywallGate isOpen={open} onClose={onClose} variant="trade-limit" />;
-  }
-
+  // Only reachable if the free trade limit switch is turned back on.
+  // Upgrades go through /pricing (plan picked), never a sheet opened here.
   const label = marketLabel(quota?.market);
   const limit = quota?.limit ?? 2;
   const remaining = quota?.remaining ?? 0;
@@ -94,6 +93,11 @@ export default function TradeLimitDialog({ open, onClose, quota, requested = nul
         >
           Got it
         </button>
+        {canShowPurchaseUI() && (
+          <Link href={pricingHref("pro", "trade-limit")} onClick={onClose} className="ec-focusable" style={{ display: "block", marginTop: 10, textAlign: "center", fontWeight: 600, color: "var(--ec-accent-text)" }}>
+            See plans
+          </Link>
+        )}
       </div>
     </div>
   );
