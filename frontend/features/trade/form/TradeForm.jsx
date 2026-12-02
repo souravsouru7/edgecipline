@@ -356,6 +356,7 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
                   </Field>
                 )}
               </div>
+              {f.checklistNote && <p className="ec-tform__from-list">{f.checklistNote}</p>}
               <SetupChecklist rules={f.setupRules} onToggle={f.rules.toggle} onUpdateLabel={f.rules.setLabel} onAdd={f.rules.add} onClear={f.rules.clear} />
               <Field label="Entry trigger" error={errors.setup}>
                 <Input name="setup" value={trade.setup} onChange={onChange} placeholder={indian ? "Breakout above 26200" : "Breakout above 1.0950"} />

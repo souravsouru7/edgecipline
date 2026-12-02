@@ -27,7 +27,7 @@ import {
 import { firstErrorField, validateTradeForm } from "./validateTradeForm.mjs";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 import { formDefaultsFrom, readLogDefaults, rememberLogDefaults } from "@/features/trade/lib/logDefaults.mjs";
-import { clearHandoff, peekHandoff } from "@/features/trade/lib/logHandoff.mjs";
+import { clearHandoff, fromChecklist, peekHandoff } from "@/features/trade/lib/logHandoff.mjs";
 
 const journalPath = (market) => (isIndian(market) ? "/indian-market/trades" : "/trades");
 const homePath = (market) => (isIndian(market) ? "/indian-market/dashboard" : "/dashboard");
@@ -61,10 +61,16 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   const [remembered] = useState(() => (editing ? {} : readLogDefaults(market)));
   // A quick log the trader chose to finish here ("Add more detail").
   const [quickDraft] = useState(() => (editing ? null : peekHandoff("draft", market)));
+  // Rules just ticked on the Checklist (cleared after the save).
+  const [fromList] = useState(() => (editing ? null : fromChecklist(peekHandoff("checklist", market))));
   const [trade, setTrade] = useState(() => emptyTrade(market, {
-    defaults: { ...formDefaultsFrom(market, remembered), ...(quickDraft?.draft || {}) },
+    defaults: {
+      ...formDefaultsFrom(market, remembered),
+      ...(fromList ? { strategy: fromList.strategy, followedPlan: fromList.followedPlan } : {}),
+      ...(quickDraft?.draft || {}),
+    },
   }));
-  const [setupRules, setSetupRules] = useState([]);
+  const [setupRules, setSetupRules] = useState(() => fromList?.setupRules || []);
   const [instrumentType, setInstrumentTypeState] = useState(
     (initialInstrumentType || quickDraft?.instrumentType || remembered.instrumentType) === "EQUITY" ? "EQUITY" : "OPTION"
   );
@@ -116,7 +122,7 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   });
 
   // The remembered setup's rules arrive with the setups list; load them once.
-  const seededRules = useRef(editing);
+  const seededRules = useRef(editing || Boolean(fromList?.setupRules?.length));
   useEffect(() => {
     if (seededRules.current || !strategies.length || !trade.strategy) return;
     seededRules.current = true;
@@ -206,7 +212,10 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
     mutationFn: (payload) => (editing ? updateTrade(tradeId, payload, market) : createTrade(payload, market)),
     onSuccess: (res, payload) => {
       invalidateTradeDependentQueries(queryClient);
-      if (!editing) rememberLogDefaults(market, res && typeof res === "object" && res.pair ? res : payload);
+      if (!editing) {
+        rememberLogDefaults(market, res && typeof res === "object" && res.pair ? res : payload);
+        clearHandoff("checklist", market);
+      }
       setDirty(false);
       if (editing) {
         addToast("Changes saved", "success");
@@ -263,7 +272,7 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   }, [accountCreatedDate, instrumentType, market, mode, save, setupRules, trade]);
 
   return {
-    ready, accountCreatedDate,
+    ready, accountCreatedDate, checklistNote: fromList?.note || null,
     trade, setTrade, setField, onChange, toggleEmotion,
     instrumentType, setInstrumentType,
     strategies, setupsLoading, setStrategy, setupRules, rules,

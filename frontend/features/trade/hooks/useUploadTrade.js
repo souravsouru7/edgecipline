@@ -24,6 +24,7 @@ import { sanitizeNumericField } from "@/features/trade/lib/numericInput";
 import { focusTradeField, riskRewardPayload, validateTradeRules } from "@/features/trade/lib/tradeValidation";
 import { announceJournalSaved } from "@/features/mind-progress/rewardBus";
 import { readLogDefaults, rememberLogDefaults } from "@/features/trade/lib/logDefaults.mjs";
+import { clearHandoff, fromChecklist, peekHandoff } from "@/features/trade/lib/logHandoff.mjs";
 import { getUserMessage } from "@/utils/userMessage";
 import { newIdempotencyKey } from "@/utils/idempotency";
 import { markOnboardingStep } from "@/services/api";
@@ -1031,6 +1032,11 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
 
   // ─ apply default setup: the one used last time (smart defaults), else the first saved ─
   const applyDefaultSetup = (tradeObj, savedStrategies) => {
+    // Rules just ticked on the Checklist win: they aren't ticked twice.
+    const fromList = fromChecklist(peekHandoff("checklist", marketType));
+    if (fromList?.setupRules?.length) {
+      return { ...tradeObj, strategy: fromList.strategy || tradeObj.strategy, setupRules: fromList.setupRules };
+    }
     if (!savedStrategies?.length) return tradeObj;
     const remembered = readLogDefaults(marketType).strategy;
     const first = savedStrategies.find((s) => s.name === remembered) || savedStrategies[0];
@@ -1400,6 +1406,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
 
       addToast("Trade saved to your Journal!", "success");
       rememberLogDefaults(marketType, res && typeof res === "object" && res.pair ? res : t);
+      clearHandoff("checklist", marketType);
       announceJournalSaved("trade");
 
       if (idx !== null) {

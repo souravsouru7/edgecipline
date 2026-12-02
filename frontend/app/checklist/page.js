@@ -8,6 +8,7 @@ import { Brain, ChevronRight, ClipboardList, PartyPopper } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import { fetchSetups } from "@/services/setupApi";
 import { logChecklistEvent } from "@/services/checklistApi";
+import { putHandoff } from "@/features/trade/lib/logHandoff.mjs";
 import { useMarket } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
 import {
@@ -134,6 +135,17 @@ export default function PreTradeChecklistPage() {
 
   const goToUpload = useCallback(() => router.push(routes.uploadTrade), [router, routes.uploadTrade]);
 
+  // Carry the ticked rules into the trade form so they aren't ticked twice.
+  const handOffToLog = () => {
+    if (!selected) return;
+    putHandoff("checklist", currentMarket, {
+      setupName: selected.name,
+      rules: rules.map((r, i) => ({ label: r.label, followed: Boolean(checked[ruleItemId(r, i)]) })),
+      score,
+      setupSimilarity,
+    });
+  };
+
   const logEvent = (decision) => logChecklistEvent({
     market: currentMarket,
     strategyName: selected.name,
@@ -148,6 +160,7 @@ export default function PreTradeChecklistPage() {
   const handleTakeTrade = async () => {
     if (!selected || isSubmitting) return;
     setIsSubmitting(true);
+    handOffToLog();
     try {
       await logEvent("took");
       setShowSuccess(true);
@@ -165,6 +178,7 @@ export default function PreTradeChecklistPage() {
   const handleLogAnyway = async () => {
     if (!selected || isSubmitting) return;
     setIsSubmitting(true);
+    handOffToLog();
     try {
       await logEvent("took_anyway");
     } catch {

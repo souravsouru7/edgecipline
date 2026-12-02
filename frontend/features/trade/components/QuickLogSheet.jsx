@@ -19,7 +19,7 @@ import { blockInvalidNumberKeys, sanitizeNumericInput } from "@/features/trade/l
 import { getTodayInputValue } from "@/features/trade/lib/dateInput";
 import { EMOTIONS } from "@/features/trade/data/tradeTags.mjs";
 import { readLogDefaults, rememberLogDefaults, rememberRiskUnit } from "@/features/trade/lib/logDefaults.mjs";
-import { putHandoff } from "@/features/trade/lib/logHandoff.mjs";
+import { clearHandoff, fromChecklist, peekHandoff, putHandoff } from "@/features/trade/lib/logHandoff.mjs";
 import { emptyQuickLog, quickLogPayload, quickLogToFormDraft, validateQuickLog } from "@/features/trade/lib/quickLog.mjs";
 import TradeLimitDialog from "./TradeLimitDialog";
 import LastFreeTradeSheet from "./LastFreeTradeSheet";
@@ -42,7 +42,11 @@ function QuickLogBody({ onClose, market, onSaved }) {
   const { addToast } = useToast();
   const indian = market === "Indian_Market";
   const currency = indian ? "₹" : "$";
-  const [q, setQ] = useState(() => emptyQuickLog(market, readLogDefaults(market)));
+  const [fromList] = useState(() => fromChecklist(peekHandoff("checklist", market)));
+  const [q, setQ] = useState(() => ({
+    ...emptyQuickLog(market, readLogDefaults(market)),
+    ...(fromList?.followedPlan ? { followedPlan: fromList.followedPlan } : {}),
+  }));
   const [errors, setErrors] = useState({});
   const [limitBlock, setLimitBlock] = useState(null);
   const [lastFree, setLastFree] = useState(null);
@@ -64,6 +68,7 @@ function QuickLogBody({ onClose, market, onSaved }) {
       invalidateTradeDependentQueries(queryClient);
       const quota = applyQuotaFromResponse(queryClient, market, res);
       rememberLogDefaults(market, res && res.pair ? res : payload);
+      clearHandoff("checklist", market);
       if (q.resultMode === "r") rememberRiskUnit(market, q.riskUnit);
       void haptics.success();
       announceJournalSaved("trade");
@@ -93,7 +98,12 @@ function QuickLogBody({ onClose, market, onSaved }) {
       document.querySelector(`[data-quick="${first}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    save.mutate(quickLogPayload(q, { market, tradeDate: getTodayInputValue() }));
+    const payload = quickLogPayload(q, { market, tradeDate: getTodayInputValue() });
+    if (fromList) {
+      if (fromList.strategy) payload.strategy = fromList.strategy;
+      payload.setupRules = fromList.setupRules.map(({ label, followed }) => ({ label, followed }));
+    }
+    save.mutate(payload);
   };
 
   const moreDetail = () => {
@@ -178,7 +188,7 @@ function QuickLogBody({ onClose, market, onSaved }) {
           </div>
 
           <div data-quick="followedPlan">
-            <Field label="Did you follow your plan?" required error={errors.followedPlan}>
+            <Field label="Did you follow your plan?" required error={errors.followedPlan} hint={fromList?.note || undefined}>
               <ChipGroup label="Did you follow your plan?" className="ec-quick__plan">
                 <Chip pressed={q.followedPlan === "yes"} onClick={() => set("followedPlan", "yes")}>Yes</Chip>
                 <Chip pressed={q.followedPlan === "no"} tone="warning" onClick={() => set("followedPlan", "no")}>No</Chip>

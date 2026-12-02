@@ -55,3 +55,15 @@ test("hand-offs expire and clear", () => {
   clearHandoff("draft", "Forex", { storage });
   assert.equal(peekHandoff("draft", "Forex", { storage }), null);
 });
+
+test("checklist hand-off: rules carried, plan preset only at 80%+", async () => {
+  const { fromChecklist } = await import("./logHandoff.mjs");
+  const a = fromChecklist({ setupName: "Breakout", rules: [{ label: "Trend", followed: true }, { label: "Level", followed: true }, { label: "", followed: true }], score: 100 });
+  assert.equal(a.strategy, "Breakout");
+  assert.equal(a.setupRules.length, 2);
+  assert.equal(a.followedPlan, "yes");
+  assert.equal(a.note, "From your checklist: 2 of 2 rules ticked");
+  const b = fromChecklist({ setupName: "Breakout", rules: [{ label: "Trend", followed: true }, { label: "Level", followed: false }] });
+  assert.equal(b.followedPlan, "");
+  assert.equal(fromChecklist(null), null);
+});

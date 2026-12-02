@@ -53,3 +53,28 @@ export function clearHandoff(kind, market, { storage } = {}) {
     // ignore
   }
 }
+
+// ── Checklist → trade form ──────────────────────────────────────────────
+// The Checklist stores { setupName, rules: [{ label, followed }], score,
+// setupSimilarity } when the trader taps "Take trade" / "Log anyway", so
+// the rules they just ticked aren't ticked twice.
+
+export const CHECKLIST_A_PLUS = 80;
+
+/** Checklist hand-off → what a trade form should start with (or null). */
+export function fromChecklist(handoff) {
+  if (!handoff || !Array.isArray(handoff.rules)) return null;
+  const rules = handoff.rules
+    .map((r, i) => ({ id: i + 1, label: String(r?.label || "").trim(), followed: Boolean(r?.followed) }))
+    .filter((r) => r.label);
+  if (!rules.length && !handoff.setupName) return null;
+  const followed = rules.filter((r) => r.followed).length;
+  const score = Number.isFinite(handoff.score) ? handoff.score : rules.length ? Math.round((followed / rules.length) * 100) : null;
+  return {
+    strategy: String(handoff.setupName || "").trim(),
+    setupRules: rules,
+    // A preset only: the trader can still change it.
+    followedPlan: score != null && score >= CHECKLIST_A_PLUS ? "yes" : "",
+    note: rules.length ? `From your checklist: ${followed} of ${rules.length} rules ticked` : "From your checklist",
+  };
+}
