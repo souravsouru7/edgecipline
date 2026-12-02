@@ -1,264 +1,175 @@
 "use client";
 
+import "@/features/insights/components/insights.css";
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  BarChart3, ChevronRight, Compass, Dna, Flame, LineChart, ShieldCheck, Sparkles, TriangleAlert,
+} from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Skeleton } from "@/features/shared";
+import { Placeholder } from "@/features/shared/components/ui";
 import { useAnalytics } from "@/features/analytics/hooks/useAnalytics";
 import { MARKETS, useMarket } from "@/context/MarketContext";
+import { marketRoutes } from "@/features/shared/navigation";
+import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
+import ReportsHub from "@/features/insights/components/ReportsHub";
 
-const C = {
-  bull: "var(--lg-green, #0D9E6E)",
-  bear: "var(--lg-red, #D63B3B)",
-  gold: "var(--lg-gold, #B8860B)",
-  purple: "var(--ec-accent)",
-  blue: "#2563EB",
-  primary: "var(--lg-ink, #0F1923)",
-  muted: "var(--lg-muted, #94A3B8)",
-  border: "var(--lg-line, #E2E8F0)",
-};
-
-function moneyText(value, currencySymbol = "$") {
-  const v = parseFloat(value || 0);
-  return `${v >= 0 ? "+" : "-"}${currencySymbol}${Math.abs(v).toFixed(2)}`;
+function money(value, symbol) {
+  const v = Number(value || 0);
+  return `${v >= 0 ? "+" : "-"}${symbol}${Math.abs(v).toFixed(2)}`;
 }
 
-function ModuleLink({ href, title, eyebrow, summary, action, accent }) {
+function InsightLink({ href, Icon, title, line, note, wide = false }) {
   return (
-    <Link
-      href={href}
-      style={{
-        display: "block",
-        textDecoration: "none",
-        background: "var(--lg-card, #FFFFFF)",
-        border: `1px solid ${C.border}`,
-        borderLeft: `4px solid ${accent}`,
-        borderRadius: 12,
-        padding: "14px 16px",
-        boxShadow: "0 2px 10px rgba(15,25,35,0.04)",
-      }}
-    >
-      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: accent, marginBottom: 6 }}>{eyebrow}</div>
-      <div style={{ fontSize: 14, fontWeight: 900, color: C.primary, marginBottom: 5 }}>{title}</div>
-      <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6, marginBottom: 10 }}>{summary}</div>
-      <div style={{ fontSize: 11, fontWeight: 800, color: accent }}>{action}</div>
-    </Link>
+    <li className={wide ? "ec-hub__card--wide" : undefined}>
+      <Link href={href} className="ec-hub__card ec-focusable">
+        <span className="ec-hub__icon" aria-hidden="true"><Icon size={20} /></span>
+        <span className="ec-hub__text">
+          <span className="ec-hub__title">{title}</span>
+          <span className="ec-hub__line">{line}</span>
+          {note && <span className="ec-hub__note">{note}</span>}
+        </span>
+        <ChevronRight size={18} className="ec-hub__chev" aria-hidden="true" />
+      </Link>
+    </li>
   );
 }
 
-function IntelligenceGroup({ title, subtitle, children }) {
-  return (
-    <section style={{ marginBottom: 18 }}>
-      <div style={{ marginBottom: 10 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 900, color: C.primary, margin: 0 }}>{title}</h2>
-        <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{subtitle}</div>
-      </div>
-      <div className="intel-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function UnlockPreview({ title, needed, unlocks, accent }) {
-  return (
-    <div style={{ background: `color-mix(in srgb, ${accent} 3%, transparent)`, border: `1px dashed color-mix(in srgb, ${accent} 33%, transparent)`, borderRadius: 12, padding: "14px 16px" }}>
-      <div style={{ fontSize: 12, fontWeight: 900, color: C.primary, marginBottom: 5 }}>{title}</div>
-      <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6 }}>{needed}</div>
-      <div style={{ fontSize: 11, color: accent, fontWeight: 800, marginTop: 8 }}>{unlocks}</div>
-    </div>
-  );
-}
-
-function IntelligenceContent() {
+/**
+ * Insights: Analytics (your numbers and patterns) and the Reports hub
+ * (every report in one place), plus Ask coach. Same page for both markets.
+ */
+function InsightsContent() {
   const { loading, data } = useAnalytics();
   const { currentMarket } = useMarket();
   const pathname = usePathname();
-  const isIndianMarket = pathname?.startsWith("/indian-market") || currentMarket === MARKETS.INDIAN_MARKET;
-  const currencySymbol = isIndianMarket ? "\u20B9" : "$";
-  // Every other link on this page routes off `isIndianMarket`, which trusts the
-  // pathname first. The `?market=` links must use the same answer: MarketContext
-  // syncs `currentMarket` from the pathname in an effect, so on a fresh load of
-  // /indian-market/intelligence it is still "Forex" for the first render \u2014 and a
-  // click in that window sent the user to the Forex weekly report.
-  const linkedMarket = isIndianMarket ? MARKETS.INDIAN_MARKET : currentMarket;
-  const indianIntelligenceTargets = {
-    "/analytics/trading-dna": "/indian-market/intelligence/trading-dna",
-    "/analytics/patterns": "/indian-market/intelligence/patterns",
-    "/analytics/psychology-cost": "/indian-market/intelligence/psychology-cost",
-    "/analytics/self-awareness": "/indian-market/intelligence/self-awareness",
-    "/analytics/ai-coach": "/indian-market/dashboard#coach-feed",
-  };
-  const analyticsPath = (forexPath, indianTarget = indianIntelligenceTargets[forexPath]) =>
-    isIndianMarket ? (indianTarget || "/indian-market/intelligence") : forexPath;
+  // Trust the path first: on a fresh load of /indian-market/intelligence the
+  // market context is still syncing for the first render.
+  const indian = pathname?.startsWith("/indian-market") || currentMarket === MARKETS.INDIAN_MARKET;
+  const market = indian ? MARKETS.INDIAN_MARKET : MARKETS.FOREX;
+  const r = marketRoutes(market);
+  const symbol = indian ? "₹" : "$";
+  const deep = (forex, indianPath) => (indian ? indianPath : forex);
+
   const summary = data?.summary;
+  const totalTrades = summary?.totalTrades || 0;
   const tradingDNA = data?.tradingDNA;
-  const psychologyCost = data?.psychologyCost;
   const patterns = data?.patterns;
+  const psychologyCost = data?.psychologyCost;
   const selfAwareness = data?.selfAwareness;
   const psychology = data?.psychology;
-  const coachFeed = data?.coachFeed;
-  const totalTrades = summary?.totalTrades || 0;
   const bestPattern = patterns?.summary?.topPositivePattern;
   const riskPattern = patterns?.summary?.topNegativePattern;
-  // psychologyCost has never returned `costliestMistake` / `costliestEmotion`;
-  // the real fields live under behavioralDNA.
   const topLeak =
     psychologyCost?.topLeaks?.[0] ||
     psychologyCost?.behavioralDNA?.mostExpensiveMistake ||
     psychologyCost?.behavioralDNA?.mostExpensiveEmotion;
   const identity = tradingDNA?.dnaSummary?.tradingIdentity;
-  const latestCoach = coachFeed?.insights?.[0];
+  const adherence = psychology?.scoreBreakdown?.planAdherencePct;
 
   return (
     <div className="ec-app ec-home">
-      <div>
-        <PageHeader themed showMarketSwitcher title="Insights" />
-        <main className="ec-page ec-analytics">
-          <div className="ec-log__head">
-            <div style={{ minWidth: 0 }}>
-            <h1 className="ec-log__title">Insights</h1>
-            <p className="ec-log__sub" style={{ maxWidth: 680 }}>
-              What makes you money, what costs you money, what to improve next, and how you are evolving as a trader.
-            </p>
-            </div>
+      <PageHeader showMarketSwitcher title="Insights" />
+      <main className="ec-page ec-insights">
+        <header className="ec-insights__head">
+          <div>
+            <h1 className="ec-edit__title">Insights</h1>
+            <p className="ec-edit__sub">Your numbers, your patterns and every report, in one place.</p>
           </div>
+          <AskCoachButton
+            variant="ghost"
+            market={market}
+            anchor={{ kind: "dashboard", label: "Insights" }}
+            defaultPrompt="Looking at my numbers and reports, what's the one thing I should work on this week?"
+            label="Ask coach"
+          />
+        </header>
 
+        <section aria-labelledby="insights-analytics">
+          <h2 id="insights-analytics" className="ec-insights__h2">Analytics</h2>
+          <p className="ec-insights__sub">What makes you money, what costs you, and how you&apos;re changing.</p>
           {loading && !summary ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
-              {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} width="100%" height="150px" variant="rect" />)}
+            <div className="ec-insights__grid">
+              {[0, 1, 2, 3].map((i) => <Placeholder key={i} height={88} radius={16} />)}
             </div>
           ) : (
-            <>
-              <div style={{ background: "var(--lg-card, #FFFFFF)", border: `1px solid ${C.border}`, borderRadius: 14, padding: "16px 18px", marginBottom: 22 }}>
-                <div style={{ fontSize: 11, fontWeight: 900, color: C.purple, marginBottom: 8 }}>What to do next</div>
-                <div className="intel-loop" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
-                  {["Data", "Analytics", "Insight", "Action", "Improvement"].map((step, i) => (
-                    <div key={step} style={{ borderRadius: 10, background: i >= 2 ? "var(--lg-soft, var(--ec-accent-soft))" : "var(--lg-soft, #F8FAFC)", border: `1px solid ${i >= 2 ? "var(--ec-accent-soft)" : C.border}`, padding: "10px 12px", textAlign: "center" }}>
-                      <div style={{ fontSize: 11, fontWeight: 900, color: i >= 2 ? C.purple : C.primary }}>{step}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <IntelligenceGroup title="What Makes Me Money?" subtitle="Find repeatable strengths and conditions worth prioritizing.">
-                {tradingDNA && !tradingDNA.insufficient ? (
-                  <ModuleLink
-                    href={analyticsPath("/analytics/trading-dna")}
-                    eyebrow="Trading DNA"
-                    title="Your Trading Identity"
-                    summary={identity || "Your behavioral fingerprint is forming from sessions, instruments, emotions, and setup quality."}
-                    action="Open Trading DNA →"
-                    accent={C.purple}
-                  />
-                ) : (
-                  <UnlockPreview title="Trading DNA locked" needed={`You have ${totalTrades} logged trades. Add more trades with setup, session, emotion, and review data.`} unlocks="Unlocks your repeatable edge fingerprint." accent={C.purple} />
-                )}
-                <ModuleLink
-                  href={analyticsPath("/analytics/patterns")}
-                  eyebrow="Best Patterns"
-                  title={bestPattern ? "Best Repeatable Pattern" : "Patterns"}
-                  summary={bestPattern ? `${bestPattern.description} is showing ${bestPattern.winRate}% win rate across ${bestPattern.count} trades.` : "Find repeated conditions that produce better win rate, cleaner entries, and stronger P&L."}
-                  action="Open Pattern Detection →"
-                  accent={C.gold}
+            <ul className="ec-insights__grid">
+              <InsightLink
+                wide
+                href={r.analytics}
+                Icon={BarChart3}
+                title="Analytics"
+                line="Win rate, P&L, sessions, setups and risk, all in one view."
+                note={`${totalTrades} ${totalTrades === 1 ? "trade" : "trades"} so far`}
+              />
+              <InsightLink
+                href="/trading-dna"
+                Icon={Dna}
+                title="Trading DNA"
+                line={identity || "Your trading identity: when, what and how you trade best."}
+                note={tradingDNA?.insufficient ? "Builds as you log more trades" : null}
+              />
+              <InsightLink
+                href={deep("/analytics/patterns", "/indian-market/intelligence/patterns")}
+                Icon={Sparkles}
+                title="Best patterns"
+                line={bestPattern ? `${bestPattern.description}: ${bestPattern.winRate}% win rate over ${bestPattern.count} trades.` : "Conditions where you trade at your best."}
+              />
+              <InsightLink
+                href={deep("/analytics/psychology-cost", "/indian-market/intelligence/psychology-cost")}
+                Icon={Flame}
+                title="Psychology cost"
+                line={topLeak ? `Biggest leak: ${topLeak.name || topLeak.type} (${money(topLeak.cost ?? topLeak.netPnL ?? topLeak.profit, symbol)}).` : "What emotions and mistakes cost you in money."}
+              />
+              {indian && (
+                <InsightLink
+                  href="/indian-market/intelligence/risk-patterns"
+                  Icon={TriangleAlert}
+                  title="Risk patterns"
+                  line={riskPattern ? `${riskPattern.description}: ${riskPattern.winRate}% win rate. Worth a guardrail.` : "Repeated loss clusters and risky combinations."}
                 />
-              </IntelligenceGroup>
-
-              <IntelligenceGroup title="What Costs Me Money?" subtitle="Find leaks, risk patterns, and emotional triggers that reduce performance.">
-                <ModuleLink
-                  href={analyticsPath("/analytics/psychology-cost")}
-                  eyebrow="Psychology Cost Calculator"
-                  title={topLeak ? `Biggest Leak: ${topLeak.name || topLeak.type}` : "Behavioral P&L Cost"}
-                  summary={topLeak ? `This behavior is associated with ${moneyText(topLeak.cost ?? topLeak.netPnL ?? topLeak.profit, currencySymbol)} in the tracked sample.` : "Quantifies how emotions, confidence, and review gaps affect your P&L."}
-                  action="Open Psychology Cost →"
-                  accent={C.bear}
-                />
-                <ModuleLink
-                  href={analyticsPath("/analytics/patterns", "/indian-market/intelligence/risk-patterns")}
-                  eyebrow="Risk Patterns"
-                  title={riskPattern ? "Highest Risk Pattern" : "Risk Pattern Detection"}
-                  summary={riskPattern ? `${riskPattern.description} is showing ${riskPattern.winRate}% win rate. Add a guardrail before this trigger repeats.` : "Detects repeated loss clusters, tilt conditions, and dangerous combinations."}
-                  action="Open Risk Patterns →"
-                  accent={C.bear}
-                />
-              </IntelligenceGroup>
-
-              <IntelligenceGroup title="What Should I Improve?" subtitle="Turn scores into the next concrete behavior to practice.">
-                <ModuleLink
-                  href={analyticsPath("/analytics/self-awareness")}
-                  eyebrow="Self-awareness"
-                  title="Review Calibration"
-                  summary={selfAwareness && !selfAwareness.insufficient ? `${selfAwareness.matchCount || 0}/${selfAwareness.trackedCount || selfAwareness.totalTrackedTrades || 0} post-trade reviews matched actual quality.` : "Shows whether you judge your trades accurately or change rules after noisy outcomes."}
-                  action="Open Self Awareness →"
-                  accent={C.purple}
-                />
-                <ModuleLink
-                  href={isIndianMarket ? "/indian-market/discipline" : "/discipline"}
-                  eyebrow="Discipline Analytics"
-                  title="Rule Follow-Through"
-                  summary={psychology?.scoreBreakdown?.planAdherencePct ? `Current plan adherence is ${parseFloat(psychology.scoreBreakdown.planAdherencePct).toFixed(0)}%. Improve this before adding more strategy complexity.` : "Shows which setup rules you follow, break, and how much violations cost."}
-                  action="Open Discipline Analytics →"
-                  accent={C.blue}
-                />
-              </IntelligenceGroup>
-
-              <IntelligenceGroup title="How Am I Evolving?" subtitle="Review progress across time and coaching cycles.">
-                <ModuleLink
-                  href={`/psychology-timeline?market=${encodeURIComponent(linkedMarket)}`}
-                  eyebrow="Psychology Timeline"
-                  title="Mindset Evolution"
-                  summary="Tracks psychology score, self-awareness, discipline, mood, milestones, and P&L together over time."
-                  action="Open Timeline →"
-                  accent={C.purple}
-                />
-                <ModuleLink
-                  href={`/weekly-reports?market=${encodeURIComponent(linkedMarket)}`}
-                  eyebrow="Weekly Reports"
-                  title="Weekly report"
-                  summary="Turns the week into a coaching summary with mistakes, improvements, and next-week checklist actions."
-                  action="Open Weekly report →"
-                  accent={C.bull}
-                />
-              </IntelligenceGroup>
-
-              <IntelligenceGroup title="What Should I Do Now?" subtitle="The latest coaching cue from your actual trading data.">
-                <ModuleLink
-                  href={analyticsPath("/dashboard#coach-feed", "/indian-market/dashboard#coach-feed")}
-                  eyebrow="AI Coach Feed"
-                  title={latestCoach?.title || "Personalized Coach Feed"}
-                  summary={latestCoach?.action || latestCoach?.insight || "Your coach feed will prioritize specific observations, evidence, actions, and expected outcomes once enough data is available."}
-                  action="Open on Home →"
-                  accent={C.bull}
-                />
-                <ModuleLink
-                  href="/checklist"
-                  eyebrow="Pre-Trade Checklist"
-                  title="Convert Insight Into Execution"
-                  summary="Run setup rules before taking the next trade so intelligence becomes a real behavior, not just a chart."
-                  action="Run Checklist →"
-                  accent={C.gold}
-                />
-              </IntelligenceGroup>
-            </>
+              )}
+              <InsightLink
+                href={deep("/analytics/self-awareness", "/indian-market/intelligence/self-awareness")}
+                Icon={Compass}
+                title="Self-awareness"
+                line={selfAwareness && !selfAwareness.insufficient
+                  ? `${selfAwareness.matchCount || 0} of ${selfAwareness.trackedCount || selfAwareness.totalTrackedTrades || 0} reviews matched how the trade really went.`
+                  : "How well you grade your own trades."}
+              />
+              <InsightLink
+                href={deep("/discipline", "/indian-market/discipline")}
+                Icon={ShieldCheck}
+                title="Discipline"
+                line={adherence ? `You followed your plan on ${Number(adherence).toFixed(0)}% of trades.` : "Which rules you keep, which you break, and what that costs."}
+              />
+              <InsightLink
+                href={`/psychology-timeline?market=${encodeURIComponent(market)}`}
+                Icon={LineChart}
+                title="Psychology timeline"
+                line="Mood, discipline and P&L over time, side by side."
+              />
+            </ul>
           )}
-        </main>
-      </div>
-      <style jsx global>{`
-        @media (max-width: 720px) {
-          .intel-loop { grid-template-columns: 1fr !important; }
-        }
-      `}</style>
+        </section>
+
+        <section id="reports" aria-labelledby="insights-reports">
+          <h2 id="insights-reports" className="ec-insights__h2">Reports</h2>
+          <p className="ec-insights__sub">Every report, one tap away.</p>
+          <ReportsHub market={market} />
+        </section>
+      </main>
     </div>
   );
 }
 
-export default function IntelligencePage() {
+export default function InsightsPage() {
   return (
-    <ErrorBoundary fallback={<div style={{ padding: "2rem", textAlign: "center" }}>Insights failed to load. Please refresh.</div>}>
+    <ErrorBoundary fallback={<div className="ec-page">Insights failed to load. Please refresh.</div>}>
       <Suspense>
-        <IntelligenceContent />
+        <InsightsContent />
       </Suspense>
     </ErrorBoundary>
   );

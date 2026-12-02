@@ -590,7 +590,7 @@ function WeeklyReportsContent() {
 
   return (
     <div className="ec-app ec-home">
-      <PageHeader themed showMarketSwitcher={false} title="Reports" />
+      <PageHeader themed showMarketSwitcher={false} title="Weekly report" />
 
       <div className="ec-page ec-analytics" style={{ paddingBottom: 0 }}>
         <div className="ec-log__head" style={{ marginBottom: 0 }}>
