@@ -28,7 +28,7 @@ function WeekRow({ week, introDay }) {
           background: done ? GOLD : "var(--ec-surface-2, #EEF2F6)", color: done ? "#fff" : "var(--ec-text-2)",
         }}
       >
-        {done ? <Check size={15} strokeWidth={3} /> : locked ? <Lock size={13} /> : week.week}
+        {done ? <Check size={15} strokeWidth={3} /> : week.week}
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: locked ? "var(--ec-text-2)" : "var(--ec-text)" }}>Week {week.week} · {week.title}</span>

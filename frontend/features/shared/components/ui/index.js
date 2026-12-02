@@ -14,3 +14,5 @@ export { EmptyState, ErrorState, Placeholder } from "./StateView";
 export { Spinner } from "./Spinner";
 export { ToastProvider, useToast } from "./Toast";
 export { Chip, ChipGroup } from "./Chip";
+export { default as ProgressBar } from "./ProgressBar";
+export { default as NeedsMoreData, needsMoreLabel } from "./NeedsMoreData";

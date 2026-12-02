@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Brain, Hourglass, Lock, LockOpen, Plus, Target, X } from "lucide-react";
+import { Brain, Circle, Hourglass, Info, Plus, Target, X } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
 import YouTabs from "@/features/you/components/YouTabs";
-import { Button, Card, CardHeader, EmptyState, ErrorState, Placeholder } from "@/features/shared/components/ui";
+import { Button, Card, CardHeader, EmptyState, ErrorState, NeedsMoreData, Placeholder } from "@/features/shared/components/ui";
 import { useMindProgressPage } from "@/features/mind-progress/hooks/useMindProgress";
 import { enqueueCelebrations } from "@/features/mind-progress/rewardBus";
-import { DeltaChip, LevelBar, ReasonList, TargetPips, UnlockDots } from "@/features/mind-progress/components/MindBits";
+import { DeltaChip, LevelBar, ReasonList, TargetPips } from "@/features/mind-progress/components/MindBits";
 import TargetPicker from "@/features/mind-progress/components/TargetPicker";
 import MindInfoButton from "@/features/mind-progress/components/MindHowItWorks";
 import { MIND_COMPONENTS } from "@/features/mind-progress/mindComponents";
@@ -109,8 +109,8 @@ export default function MindProgressPage() {
       <Card>
         <div className="ec-mind__locked ec-mind__locked--page">
           <div className="ec-mind__locked-emoji" aria-hidden="true"><Brain size={32} /></div>
-          <UnlockDots have={data.journaledDays} need={data.unlockDays} />
           <h2 className="ec-mind__locked-title">{data.lockedLine}</h2>
+          <NeedsMoreData compact have={data.journaledDays} need={data.unlockDays} unit="journal days" />
           <p className="ec-mind__locked-sub">
             Your Mind Score tracks the trader you&apos;re becoming: calm after losses, discipline, honesty with yourself.
             It never looks at P&amp;L, so every honest journal day counts.
@@ -149,7 +149,7 @@ export default function MindProgressPage() {
               const current = data.level?.level === l.level;
               return (
                 <li key={l.level} className={`${l.reached ? "is-reached" : ""} ${current ? "is-current" : ""}`}>
-                  <span className="ec-mind__ladder-emoji" aria-hidden="true">{l.reached ? l.emoji : <Lock size={14} />}</span>
+                  <span className="ec-mind__ladder-emoji" aria-hidden="true">{l.reached ? l.emoji : <Circle size={14} />}</span>
                   <span className="ec-mind__ladder-name">Lv {l.level} · {l.name}</span>
                   <span className="ec-mind__ladder-min">{l.min}+</span>
                   {current && <span className="ec-mind__ladder-you">You</span>}
@@ -169,10 +169,10 @@ export default function MindProgressPage() {
                 <li key={c.key} className={locked ? "is-locked" : ""}>
                   <div className="ec-mind__comp-row">
                     <span className="ec-mind__comp-label"><span aria-hidden="true">{c.emoji}</span> {c.label} <span className="ec-mind__comp-weight">{c.weight}%</span></span>
-                    <span className="ec-mind__comp-value">{locked ? <Lock size={13} aria-label="locked" /> : Math.round(value)}</span>
+                    <span className="ec-mind__comp-value">{locked ? <span aria-label="Not scored yet">—</span> : Math.round(value)}</span>
                   </div>
                   <div className="ec-mind__bar ec-mind__bar--thin" aria-hidden="true"><span style={{ width: `${locked ? 0 : Math.round(value)}%` }} /></div>
-                  <p className="ec-mind__comp-what">{locked ? <><LockOpen size={12} aria-hidden="true" style={{ verticalAlign: "-1px" }} /> {UNLOCK_HINT[c.key]}</> : c.what}</p>
+                  <p className="ec-mind__comp-what">{locked ? <><Info size={12} aria-hidden="true" style={{ verticalAlign: "-1px" }} /> {UNLOCK_HINT[c.key]}</> : c.what}</p>
                 </li>
               );
             })}
@@ -227,7 +227,7 @@ export default function MindProgressPage() {
             ))}
             {(data.lockedWins || []).map((w) => (
               <li key={w.key} className="is-locked">
-                <strong><Lock size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Locked</strong>
+                <strong><Circle size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Not yet</strong>
                 <span>{w.hint}</span>
               </li>
             ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, Camera, Check, Lock, MessageCircle, PenLine, Sparkles } from "lucide-react";
+import { BarChart3, Camera, Check, MessageCircle, PenLine, Sparkles } from "lucide-react";
 import { Button } from "@/features/shared/components/ui";
 import { useLogTrade } from "@/features/trade/components/LogTradeChooser";
 
@@ -114,7 +114,6 @@ export default function GuidedHome({ name, onboarding, routes }) {
                   <strong>{title}</strong>
                   <small>{body}</small>
                 </span>
-                <Lock size={14} className="ec-guide__lock" aria-label="Locked" />
               </li>
             ))}
           </ul>

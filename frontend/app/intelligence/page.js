@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Placeholder } from "@/features/shared/components/ui";
+import { NeedsMoreData, Placeholder } from "@/features/shared/components/ui";
 import { useAnalytics } from "@/features/analytics/hooks/useAnalytics";
 import { MARKETS, useMarket } from "@/context/MarketContext";
 import { marketRoutes } from "@/features/shared/navigation";
@@ -21,7 +21,7 @@ function money(value, symbol) {
   return `${v >= 0 ? "+" : "-"}${symbol}${Math.abs(v).toFixed(2)}`;
 }
 
-function InsightLink({ href, Icon, title, line, note, wide = false }) {
+function InsightLink({ href, Icon, title, line, note, progress, wide = false }) {
   return (
     <li className={wide ? "ec-hub__card--wide" : undefined}>
       <Link href={href} className="ec-hub__card ec-focusable">
@@ -30,6 +30,7 @@ function InsightLink({ href, Icon, title, line, note, wide = false }) {
           <span className="ec-hub__title">{title}</span>
           <span className="ec-hub__line">{line}</span>
           {note && <span className="ec-hub__note">{note}</span>}
+          {progress && <NeedsMoreData compact have={progress.have} need={progress.need} />}
         </span>
         <ChevronRight size={18} className="ec-hub__chev" aria-hidden="true" />
       </Link>
@@ -109,13 +110,14 @@ function InsightsContent() {
                 Icon={Dna}
                 title="Trading DNA"
                 line={identity || "Your trading identity: when, what and how you trade best."}
-                note={tradingDNA?.insufficient ? "Builds as you log more trades" : null}
+                progress={tradingDNA?.insufficient ? { have: totalTrades, need: 5 } : null}
               />
               <InsightLink
                 href={deep("/analytics/patterns", "/indian-market/intelligence/patterns")}
                 Icon={Sparkles}
                 title="Best patterns"
                 line={bestPattern ? `${bestPattern.description}: ${bestPattern.winRate}% win rate over ${bestPattern.count} trades.` : "Conditions where you trade at your best."}
+                progress={patterns?.insufficient ? { have: totalTrades, need: 5 } : null}
               />
               <InsightLink
                 href={deep("/analytics/psychology-cost", "/indian-market/intelligence/psychology-cost")}

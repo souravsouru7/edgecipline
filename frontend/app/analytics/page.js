@@ -18,7 +18,7 @@ import { useAnalytics }      from "@/features/analytics/hooks/useAnalytics";
 import PatternInsightsCard   from "@/features/analytics/components/PatternInsightsCard";
 import AICoachFeedWidget     from "@/features/ai-coach/components/AICoachFeedWidget";
 import { Skeleton }          from "@/features/shared";
-import { Button, EmptyState } from "@/features/shared/components/ui";
+import { Button, EmptyState, NeedsMoreData } from "@/features/shared/components/ui";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
@@ -303,13 +303,9 @@ function InterpretationGrid({ items, accent = C.purple }) {
   );
 }
 
-function UnlockState({ title, text, accent = C.purple }) {
-  return (
-    <div style={{ borderRadius: 12, border: `1px dashed color-mix(in srgb, ${accent} 33%, transparent)`, background: `color-mix(in srgb, ${accent} 3%, transparent)`, padding: "16px 18px", marginTop: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: C.primary, marginBottom: 4 }}>{title}</div>
-      <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6 }}>{text}</div>
-    </div>
-  );
+// Not enough data yet (never a paywall): a count + bar when the minimum is known.
+function UnlockState({ title, text, have, need }) {
+  return <NeedsMoreData className="ec-needs--spaced" title={title} unlocks={text} have={have} need={need} />;
 }
 
 function buildTradingDNAInterpretation(dna) {
@@ -1147,7 +1143,9 @@ function AnalyticsContent({ section = "overview" }) {
                     </>
                   ) : (
                     <UnlockState
-                      title="Add more trades to unlock Trading DNA"
+                      have={summary?.totalTrades || 0}
+                      need={5}
+                      title="Trading DNA is still building"
                       text={tradingDNA?.message || "Add at least 5 trades with setup, session, emotion, and review data to generate your Trading DNA analysis."}
                       accent={C.purple}
                     />
@@ -1174,7 +1172,9 @@ function AnalyticsContent({ section = "overview" }) {
                 ) : (
                   <SectionCard title="Pattern Interpretation" subtitle="What will unlock next" delay={0.61} accentColor={C.gold}>
                     <UnlockState
-                      title="Add more trades to unlock pattern interpretation"
+                      have={summary?.totalTrades || 0}
+                      need={5}
+                      title="Patterns are still building"
                       text={patterns?.message || "Add at least 10 trades with setup, session, confidence, emotion, and rule data to detect reliable repeated patterns."}
                       accent={C.gold}
                     />

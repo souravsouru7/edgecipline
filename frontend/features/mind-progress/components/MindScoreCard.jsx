@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Brain, ChevronRight, LockOpen, Target } from "lucide-react";
-import { Button, Card, Placeholder } from "@/features/shared/components/ui";
+import { Brain, ChevronRight, Info, Target } from "lucide-react";
+import { Button, Card, NeedsMoreData, Placeholder } from "@/features/shared/components/ui";
 import { useMindCard } from "@/features/mind-progress/hooks/useMindProgress";
 import { enqueueCelebrations } from "@/features/mind-progress/rewardBus";
-import { DeltaChip, LevelBar, ReasonList, TargetPips, UnlockDots } from "@/features/mind-progress/components/MindBits";
+import { DeltaChip, LevelBar, ReasonList, TargetPips } from "@/features/mind-progress/components/MindBits";
 import TargetPicker from "@/features/mind-progress/components/TargetPicker";
 import MindInfoButton from "@/features/mind-progress/components/MindHowItWorks";
 
@@ -63,8 +63,8 @@ export default function MindScoreCard({ onLogTrade }) {
       <Card className="ec-mind ec-mind--locked">
         {header}
         <div className="ec-mind__locked">
-          <UnlockDots have={data.journaledDays} need={data.unlockDays} />
           <p className="ec-mind__locked-line">{data.lockedLine}</p>
+          <NeedsMoreData compact have={data.journaledDays} need={data.unlockDays} unit="journal days" />
           <p className="ec-mind__locked-sub">
             A score for your trading mind: calm after losses, discipline, honest journaling. Not P&amp;L.
             It counts days, not trades: one journaled day per date.
@@ -108,7 +108,7 @@ export default function MindScoreCard({ onLogTrade }) {
             </>
           )}
           {data.earlyRead && data.earlyReadHint && (
-            <p className="ec-mind__hint"><LockOpen size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> {data.earlyReadHint}</p>
+            <p className="ec-mind__hint"><Info size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> {data.earlyReadHint}</p>
           )}
           {data.insight && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
         </div>
