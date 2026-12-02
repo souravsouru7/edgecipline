@@ -29,7 +29,8 @@ import LastFreeTradeSheet from "./LastFreeTradeSheet";
  * result in money or R, one emotion, "Followed my plan?". Same endpoint as
  * the full form (logMode "quick"); detail can be added later from Edit.
  *
- * @param {{ open: boolean, onClose: () => void, market: string, onSaved?: (trade: object) => void }} props
+ * @param {{ open: boolean, onClose: () => void, market: string, onSaved?: (trade: object, opts: { lastFreeQuota: object|null }) => void }} props
+ *   onSaved gets the create response; the caller shows the reward sheet.
  */
 export default function QuickLogSheet({ open, onClose, market, onSaved }) {
   // Re-mount per opening so each log starts fresh from the remembered defaults.
@@ -70,14 +71,17 @@ function QuickLogBody({ onClose, market, onSaved }) {
       rememberLogDefaults(market, res && res.pair ? res : payload);
       clearHandoff("checklist", market);
       if (q.resultMode === "r") rememberRiskUnit(market, q.riskUnit);
-      void haptics.success();
-      announceJournalSaved("trade");
-      if (res?.showLastFreeTradeSheet && quota) {
-        setLastFree({ quota });
+      announceJournalSaved("trade", { handled: true });
+      const lastFreeQuota = res?.showLastFreeTradeSheet && quota ? quota : null;
+      if (!onSaved) {
+        // No reward sheet host: fall back to a toast (and the last-free sheet).
+        void haptics.success();
+        addToast("Logged to your Journal", "success");
+        if (lastFreeQuota) { setLastFree({ quota: lastFreeQuota }); return; }
+        onClose();
         return;
       }
-      addToast("Logged to your Journal", "success");
-      onSaved?.(res);
+      onSaved(res && typeof res === "object" ? res : {}, { lastFreeQuota });
       onClose();
     },
     onError: (err) => {

@@ -11,6 +11,7 @@ const tradeLifecycleService = require("../services/tradeLifecycle.service");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const { withQuota } = require("../utils/tradeQuotaResponse");
+const { disciplineBounded } = require("../services/disciplineCount.service");
 const {
   invalidateTradeCachesBounded,
   recordFunnelBounded,
@@ -487,11 +488,12 @@ exports.createTrade = asyncHandler(async (req, res) => {
     market: tradeQuotaService.INDIAN,
   });
   const saved = trade ? [trade] : [];
-  const [upgradePrompt, tiltGuard] = await Promise.all([
+  const [upgradePrompt, tiltGuard, discipline] = await Promise.all([
     upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: saved }),
     tiltGuardBounded({ user: req.user, market: "Indian_Market", trades: saved }),
+    disciplineBounded({ user: req.user, trade }),
   ]);
-  res.status(201).json(withQuota(trade, funnel, upgradePrompt, tiltGuard));
+  res.status(201).json(withQuota(trade, funnel, upgradePrompt, tiltGuard, discipline));
   // AI Loss Debrief (Pro and up) — after the response, never slows the save.
   runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Indian_Market", trades: saved }));
 });

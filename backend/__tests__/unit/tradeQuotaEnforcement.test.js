@@ -12,6 +12,9 @@ jest.mock("../../models/FreeTradeSlot", () => ({
   deleteMany: jest.fn().mockResolvedValue({}),
 }));
 jest.mock("../../models/Trade", () => ({ countDocuments: jest.fn() }));
+// The reward sheet's weekly discipline count is its own query (see
+// disciplineCount.test.js); keep it out of the quota assertions here.
+jest.mock("../../services/disciplineCount.service", () => ({ disciplineBounded: jest.fn().mockResolvedValue(null) }));
 jest.mock("../../models/IndianTrade", () => ({
   countDocuments: jest.fn(),
   create: jest.fn(),

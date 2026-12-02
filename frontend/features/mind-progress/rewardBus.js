@@ -5,10 +5,12 @@
 // navigation, waits for the redirect to settle, and shows the instant reward.
 const listeners = new Set();
 
-export function announceJournalSaved(source = "trade") {
+// `handled: true` = the save screen shows its own reward (the trade reward
+// sheet), so the host skips its Mind Score toast but still refreshes.
+export function announceJournalSaved(source = "trade", { handled = false } = {}) {
   for (const listener of listeners) {
     try {
-      listener({ source, at: Date.now() });
+      listener({ source, at: Date.now(), handled });
     } catch {
       // a broken listener must never affect the save flow
     }

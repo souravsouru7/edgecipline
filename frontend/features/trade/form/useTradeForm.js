@@ -13,7 +13,6 @@ import { useToast } from "@/features/shared/components/ui/Toast";
 import { invalidateTradeDependentQueries, TRADE_QUERY_FRESHNESS_OPTIONS } from "@/utils/queryInvalidation";
 import { reportUserError } from "@/utils/userMessage";
 import { markOnboardingStep } from "@/services/api";
-import * as haptics from "@/utils/haptics";
 import { announceJournalSaved } from "@/features/mind-progress/rewardBus";
 import { applyQuotaFromResponse } from "@/features/trade/hooks/useTradeQuota";
 import { isTradeLimitError, tradeLimitQuota, tradeLimitRequested } from "@/features/trade/lib/tradeLimit";
@@ -30,7 +29,6 @@ import { formDefaultsFrom, readLogDefaults, rememberLogDefaults } from "@/featur
 import { clearHandoff, fromChecklist, peekHandoff } from "@/features/trade/lib/logHandoff.mjs";
 
 const journalPath = (market) => (isIndian(market) ? "/indian-market/trades" : "/trades");
-const homePath = (market) => (isIndian(market) ? "/indian-market/dashboard" : "/dashboard");
 export const tradeViewPath = (market, id) => `${journalPath(market)}/view?id=${id}`;
 
 /** Scroll to a field (input by name, or a chip group by data-field) and focus it. */
@@ -82,6 +80,10 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   const [uploadingScreenshot, setUploadingScreenshot] = useState(false);
   const [limitBlock, setLimitBlock] = useState(null);
   const [lastFreeTradeSheet, setLastFreeTradeSheet] = useState(null);
+  // The reward sheet after an Add (the create response), and a "last free
+  // trade" sheet waiting to follow it.
+  const [logged, setLogged] = useState(null);
+  const pendingLastFree = useRef(null);
   const submitLock = useRef(false);
 
   const confirmLeave = useUnsavedChangesGuard(dirty);
@@ -204,8 +206,7 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   }, [addToast]);
 
   const goAfterAdd = useCallback(() => {
-    if (onboardingMode) router.push(`${journalPath(market)}?onboarding=1`);
-    else router.push(homePath(market));
+    router.push(onboardingMode ? `${journalPath(market)}?onboarding=1` : journalPath(market));
   }, [market, onboardingMode, router]);
 
   const save = useMutation({
@@ -223,15 +224,10 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
         return;
       }
       const quota = applyQuotaFromResponse(queryClient, market, res);
-      addToast("Trade saved to your Journal", "success");
-      void haptics.success();
-      announceJournalSaved("trade");
+      announceJournalSaved("trade", { handled: true });
       markOnboardingStep("tradeAdded", true).catch(() => {});
-      if (res?.showLastFreeTradeSheet && quota) {
-        setLastFreeTradeSheet({ quota });
-        return;
-      }
-      setTimeout(goAfterAdd, 800);
+      pendingLastFree.current = res?.showLastFreeTradeSheet && quota ? { quota } : null;
+      setLogged(res && typeof res === "object" ? res : {});
     },
     onError: (err) => {
       if (!editing && isTradeLimitError(err)) {
@@ -285,5 +281,21 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
     limitBlock, dismissLimitBlock: () => setLimitBlock(null),
     lastFreeTradeSheet,
     closeLastFreeTradeSheet: () => { setLastFreeTradeSheet(null); goAfterAdd(); },
+    logged,
+    viewLogged: () => {
+      const id = logged?._id;
+      setLogged(null);
+      if (id) router.push(tradeViewPath(market, id));
+      else goAfterAdd();
+    },
+    doneLogged: () => {
+      setLogged(null);
+      if (pendingLastFree.current) {
+        setLastFreeTradeSheet(pendingLastFree.current);
+        pendingLastFree.current = null;
+        return;
+      }
+      goAfterAdd();
+    },
   };
 }

@@ -10,6 +10,7 @@ import Link from "next/link";
 import TradeLimitDialog from "@/features/trade/components/TradeLimitDialog";
 import PageHeader            from "@/features/shared/components/PageHeader";
 import LastFreeTradeSheet    from "@/features/trade/components/LastFreeTradeSheet";
+import LoggedSheet from "@/features/trade/components/LoggedSheet";
 import TradeQuotaPill        from "@/features/trade/components/TradeQuotaPill";
 import FileUploadZone        from "@/features/trade/components/FileUploadZone";
 import SetupChecklist        from "@/features/trade/components/SetupChecklist";
@@ -1220,6 +1221,7 @@ function UploadTradeContent() {
         onClose={state.dismissLimitBlock}
       />
 
+      <LoggedSheet trade={state.loggedTrade} onViewTrade={state.viewLoggedTrade} onDone={state.doneLoggedTrade} />
       <LastFreeTradeSheet
         open={Boolean(state.lastFreeTradeSheet)}
         quota={state.lastFreeTradeSheet?.quota}

@@ -86,7 +86,9 @@ export default function MindRewardHost() {
     }
   }, [qc]);
 
-  useEffect(() => subscribeJournalSaved(() => {
+  useEffect(() => subscribeJournalSaved((event) => {
+    // The trade reward sheet shows the Mind Score line itself: no second pop-up.
+    if (event?.handled) return;
     // A batch of saves (multi-trade review, bulk import) → one reward.
     clearTimeout(settleTimer.current);
     settleTimer.current = setTimeout(() => { void runMicro(); }, SETTLE_MS);

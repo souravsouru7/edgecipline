@@ -14,6 +14,7 @@ import SetupChecklist from "@/features/trade/components/SetupChecklist";
 import TradeEvidenceSection from "@/features/trade/components/TradeEvidenceSection";
 import TradeLimitDialog from "@/features/trade/components/TradeLimitDialog";
 import LastFreeTradeSheet from "@/features/trade/components/LastFreeTradeSheet";
+import LoggedSheet from "@/features/trade/components/LoggedSheet";
 import TradeQuotaPill from "@/features/trade/components/TradeQuotaPill";
 import RiskLimitsPrompt from "@/features/settings/components/RiskLimitsPrompt";
 import { getTodayInputValue } from "@/features/trade/lib/dateInput";
@@ -489,6 +490,7 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
         <>
           <TradeLimitDialog open={Boolean(f.limitBlock)} quota={f.limitBlock?.quota} requested={f.limitBlock?.requested} onClose={f.dismissLimitBlock} />
           <LastFreeTradeSheet open={Boolean(f.lastFreeTradeSheet)} quota={f.lastFreeTradeSheet?.quota} onClose={f.closeLastFreeTradeSheet} />
+          <LoggedSheet trade={f.logged} onViewTrade={f.viewLogged} onDone={f.doneLogged} />
         </>
       )}
     </div>

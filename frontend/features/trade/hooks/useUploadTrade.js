@@ -565,6 +565,8 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
   // journal redirect is parked in `pendingRedirectRef` and fires on close.
   const [lastFreeTradeSheet, setLastFreeTradeSheet] = useState(null);
   const pendingRedirectRef = useRef(null);
+  // Single save: the reward sheet (create response + where "Done" goes).
+  const [loggedSheet, setLoggedSheet] = useState(null);
 
   // Single place that decides "redirect now, or after the sheet closes".
   const scheduleRedirect = (res, dest) => {
@@ -1404,10 +1406,16 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
       clearSubmissionKey(t?._rowId ? `row:${t._rowId}` : idx !== null ? `idx:${idx}` : "single");
       invalidateTradeDependentQueries(queryClient);
 
-      addToast("Trade saved to your Journal!", "success");
       rememberLogDefaults(marketType, res && typeof res === "object" && res.pair ? res : t);
       clearHandoff("checklist", marketType);
-      announceJournalSaved("trade");
+      // Multi-row review keeps the toast + one Mind Score reward; a single
+      // save gets the reward sheet instead.
+      if (idx !== null) {
+        addToast("Trade saved to your Journal!", "success");
+        announceJournalSaved("trade");
+      } else {
+        announceJournalSaved("trade", { handled: true });
+      }
 
       if (idx !== null) {
         setSavedTrades(prev => {
@@ -1438,7 +1446,13 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         const onboardingMode = searchParams?.get("onboarding") === "1";
         const journalRoute = isInd ? "/indian-market/trades" : "/trades";
         const dest = onboardingMode ? `${journalRoute}?onboarding=1` : journalRoute;
-        scheduleRedirect(res, dest);
+        const quota = applyQuotaFromResponse(queryClient, marketType, res);
+        setLoggedSheet({
+          trade: res && typeof res === "object" ? res : {},
+          dest,
+          viewDest: res?._id ? `${journalRoute}/view?id=${res._id}` : dest,
+          lastFree: res?.showLastFreeTradeSheet && quota ? { quota } : null,
+        });
       }
     },
     onError: (err) => {
@@ -1773,6 +1787,23 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     tradeCount, tradeSubType, setTradeSubType,
     limitBlock,
     dismissLimitBlock: () => setLimitBlock(null),
+    loggedTrade: loggedSheet?.trade || null,
+    viewLoggedTrade: () => {
+      const next = loggedSheet;
+      setLoggedSheet(null);
+      if (next) router.push(next.viewDest);
+    },
+    doneLoggedTrade: () => {
+      const next = loggedSheet;
+      setLoggedSheet(null);
+      if (!next) return;
+      if (next.lastFree) {
+        pendingRedirectRef.current = next.dest;
+        setLastFreeTradeSheet(next.lastFree);
+        return;
+      }
+      router.push(next.dest);
+    },
     lastFreeTradeSheet,
     closeLastFreeTradeSheet: () => {
       setLastFreeTradeSheet(null);

@@ -8,6 +8,8 @@ import { marketRoutes } from "@/features/shared/navigation";
 import { ResponsiveModal } from "@/features/shared/components/ui";
 import { tapLight } from "@/utils/haptics";
 import QuickLogSheet from "./QuickLogSheet";
+import LoggedSheet from "./LoggedSheet";
+import LastFreeTradeSheet from "./LastFreeTradeSheet";
 import "./logTradeChooser.css";
 
 // "Log a trade" — one chooser (snap a screenshot, quick log, full log) opened from the
@@ -22,6 +24,10 @@ export function useLogTrade() {
 export function LogTradeProvider({ children }) {
   const [isOpen, setIsOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  // After a quick log: the reward sheet, then (if this used the last free
+  // trade) the last-free sheet.
+  const [logged, setLogged] = useState(null);
+  const [lastFree, setLastFree] = useState(null);
   const router = useRouter();
   const { currentMarket } = useMarket();
   const routes = marketRoutes(currentMarket);
@@ -61,7 +67,26 @@ export function LogTradeProvider({ children }) {
           </button>
         </div>
       </ResponsiveModal>
-      <QuickLogSheet open={quickOpen} onClose={() => setQuickOpen(false)} market={currentMarket} />
+      <QuickLogSheet
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        market={currentMarket}
+        onSaved={(trade, { lastFreeQuota }) => setLogged({ trade, lastFreeQuota })}
+      />
+      <LoggedSheet
+        trade={logged?.trade || null}
+        onViewTrade={() => {
+          const id = logged?.trade?._id;
+          setLogged(null);
+          if (id) router.push(`${routes.journal}/view?id=${id}`);
+        }}
+        onDone={() => {
+          const quota = logged?.lastFreeQuota;
+          setLogged(null);
+          if (quota) setLastFree({ quota });
+        }}
+      />
+      <LastFreeTradeSheet open={Boolean(lastFree)} quota={lastFree?.quota} onClose={() => setLastFree(null)} />
     </LogTradeContext.Provider>
   );
 }
