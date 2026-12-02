@@ -7,12 +7,11 @@
 // made after a save, it checks again a few times.
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
-import { Lock, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { getLossDebrief } from "@/services/tradeApi";
 import { DetailSection } from "@/features/trade/components/TradeDetailParts";
 import { PENDING_MAX_TRIES, PENDING_RETRY_MS, debriefView, isLosingTrade } from "@/features/trade/lib/lossDebrief.mjs";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 function Line({ label, text, blurred = false }) {
   return (
@@ -66,13 +65,15 @@ export default function LossDebriefCard({ tradeId, marketType = "Forex", profit 
   if (view.kind === "locked") {
     return (
       <DetailSection title={title}>
-        <Line label="Why it happened" text={view.why} blurred />
-        <Line label="What to do next" text={view.next} blurred />
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 10, padding: 12, borderRadius: 12, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", fontSize: 13, fontWeight: 600 }}>
-          <Lock size={16} aria-hidden="true" />
-          <span style={{ flex: "1 1 180px" }}>Pro explains every losing trade in 2 lines.</span>
-          <Link href={pricingHref("pro", "loss-debrief")} style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Unlock with Pro</Link>
-        </div>
+        <LockedFeature
+          tierLabel="Pro"
+          from="loss-debrief"
+          title="Why this loss happened"
+          text="Pro explains every losing trade in two lines: why, and what to do next."
+        >
+          <Line label="Why it happened" text={view.why} />
+          <Line label="What to do next" text={view.next} />
+        </LockedFeature>
       </DetailSection>
     );
   }

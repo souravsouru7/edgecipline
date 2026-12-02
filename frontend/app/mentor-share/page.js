@@ -4,15 +4,14 @@
 // link for a mentor, copy/share it once, see views, revoke any time.
 
 import { useState } from "react";
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Link2, Lock, Share2, Trash2 } from "lucide-react";
+import { Copy, Link2, Share2, Trash2 } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Placeholder as Skeleton } from "@/features/shared/components/ui";
 import { createMentorLink, listMentorLinks, revokeMentorLink } from "@/services/mentorShareApi";
 import { EXPIRY_CHOICES, linkStatusText, marketLabel, shareUrl } from "@/features/mentor-share/mentorView.mjs";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 const KEY = ["mentor-share"];
 
@@ -113,13 +112,12 @@ export default function MentorSharePage() {
         {!ready || query.isLoading ? (
           <Skeleton height={260} radius={16} style={{ display: "block" }} />
         ) : !data?.allowed ? (
-          <section className="ms-card">
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <Lock size={18} aria-hidden="true" />
-              <span style={{ flex: "1 1 220px" }}>Mentor Share is part of Elite: send your journal, analytics and weekly reports to a mentor with one link.</span>
-              <Link href={pricingHref("elite", "mentor-share")} className="ms-btn ms-btn--primary" style={{ textDecoration: "none" }}>Unlock with Elite</Link>
-            </div>
-          </section>
+          <LockedFeature
+            tierLabel="Elite"
+            from="mentor-share"
+            title="Mentor Share"
+            text="Send your journal, analytics and weekly reports to a mentor with one private link."
+          />
         ) : (
           <>
             {created && (

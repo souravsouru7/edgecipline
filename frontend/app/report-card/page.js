@@ -18,7 +18,7 @@ import { getReportCard } from "@/services/reportsApi";
 import ReportCardImage from "@/features/report-card/ReportCardImage";
 import { monthOptions, previousMonth, reportCardFilename } from "@/features/report-card/reportCardView.mjs";
 import { downloadDataUrl, renderNodePng, shareImage } from "@/features/shared/utils/shareImage";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 // The card is drawn at 1080×1350 for a sharp export and scaled down on screen.
 const PREVIEW_WIDTH = 360;
@@ -130,16 +130,14 @@ export default function ReportCardPage() {
         </div>
 
         {locked || tierError ? (
-          <div className="rc-lock">
-            <ScaledCard card={SAMPLE} blurred />
-            <div className="rc-lock-panel">
-              <div className="rc-lock-box">
-                <div style={{ fontWeight: 800, fontSize: 16 }}>Your Report Card</div>
-                <div style={{ fontSize: 13, color: "var(--ec-text-2)", margin: "6px 0 12px" }}>See what your emotions cost you each month and share it. Included from Starter.</div>
-                <Link href={pricingHref("starter", "report-card")} className="rc-btn rc-btn--primary" style={{ textDecoration: "none" }}>Unlock with Starter</Link>
-              </div>
-            </div>
-          </div>
+          <LockedFeature
+            tierLabel="Starter"
+            from="report-card"
+            title="Your Report Card"
+            text="See what your emotions cost you each month, and share it."
+          >
+            <ScaledCard card={SAMPLE} />
+          </LockedFeature>
         ) : query.isLoading || !ready || trialStatus.loading ? (
           <Skeleton width={PREVIEW_WIDTH} height={1350 * SCALE} radius={18} style={{ display: "block", margin: "0 auto" }} />
         ) : query.isError || !card ? (

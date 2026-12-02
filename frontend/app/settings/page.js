@@ -409,7 +409,7 @@ export default function SettingsPage() {
                   <div className="st-actions">
                     {!profile?.isPremium && canShowPurchaseUI() && (
                       <button type="button" className="st-btn st-btn--primary" onClick={() => router.push(PLANS_PAGE)}>
-                        Upgrade plan
+                        See plans
                       </button>
                     )}
                     {/* Web (Razorpay) subscribers: see all tiers, upgrade, or

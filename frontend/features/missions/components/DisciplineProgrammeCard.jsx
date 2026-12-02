@@ -3,14 +3,13 @@
 // 30-Day Discipline Programme card (build-plan job 27, Elite) — top of the
 // Missions page. Four guided weeks built on missions, a badge at the end.
 
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Check, Lock, Medal } from "lucide-react";
+import { Award, Check, Medal } from "lucide-react";
 import { Button, Card, Placeholder } from "@/features/shared/components/ui";
 import { getProgramme, leaveProgramme, startProgramme } from "@/features/missions/api/missionsApi";
 import { MISSIONS_KEY } from "@/features/missions/hooks/useMissions";
 import { programmeView, weekLine } from "@/features/missions/utils/programme.mjs";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 const KEY = [...MISSIONS_KEY, "programme"];
 const GOLD = "#B7791F";
@@ -72,11 +71,12 @@ export default function DisciplineProgrammeCard() {
     return (
       <Card>
         {header("4 guided weeks, one habit each, and a badge at the end.")}
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 8, padding: 12, borderRadius: 12, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", fontSize: 13, fontWeight: 600 }}>
-          <Lock size={16} aria-hidden="true" />
-          <span style={{ flex: "1 1 180px" }}>Part of Elite: protect capital, follow your plan, stay calm, close every day.</span>
-          <Link href={pricingHref("elite", "discipline-programme")} style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Unlock with Elite</Link>
-        </div>
+        <LockedFeature
+          compact
+          tierLabel="Elite"
+          from="discipline-programme"
+          text="Protect capital, follow your plan, stay calm, close every day."
+        />
       </Card>
     );
   }

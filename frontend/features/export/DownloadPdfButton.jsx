@@ -5,11 +5,10 @@
 // gate is the server's entitlement flag (entitlements.features.pdfExport).
 
 import { useState } from "react";
-import Link from "next/link";
 import { FileDown, Lock } from "lucide-react";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { exportReportPdf } from "./reportPdf";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 const btn = {
   display: "inline-flex",
@@ -63,10 +62,7 @@ export default function DownloadPdfButton({ targetRef, kind, title, subtitle, da
         {busy ? "Making PDF…" : "Download PDF"}
       </button>
       {showLock && !allowed && (
-        <span role="note" style={{ fontSize: 12, color: "var(--ec-text-2, #475569)", maxWidth: 260, textAlign: "right" }}>
-          PDF export is part of Elite — keep your reports or send them to a mentor.{" "}
-          <Link href={pricingHref("elite", "pdf-export")} style={{ fontWeight: 700, color: "var(--ec-accent-text)" }}>See Elite</Link>
-        </span>
+        <LockedFeature compact tierLabel="Elite" from="pdf-export" text="Keep your reports as PDFs, or send them to a mentor." />
       )}
       {message && <span role="status" style={{ fontSize: 12, color: "var(--ec-text-2, #475569)" }}>{message}</span>}
     </span>

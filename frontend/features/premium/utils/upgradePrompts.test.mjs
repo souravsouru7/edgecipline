@@ -46,10 +46,10 @@ test("eligibility follows Pro's P&L without mistakes", () => {
 test("AI Coach limit copy points at the next tier", () => {
   assert.deepEqual(
     coachLimitCopy({ code: "COACH_DAILY_LIMIT", upgrade: { tier: "pro", tierLabel: "Pro", daily: 40 } }),
-    { title: "You've used today's AI Coach questions.", text: "Pro gives you 40 a day.", cta: "Upgrade to Pro" }
+    { title: "You've used today's AI Coach questions.", text: "Pro gives you 40 a day.", cta: "Unlock with Pro", tierLabel: "Pro" }
   );
   assert.equal(coachLimitCopy({ code: "COACH_MONTHLY_LIMIT", upgrade: { tierLabel: "Elite", daily: 80 } }).text, "Elite gives you 80 a day.");
-  assert.equal(coachLimitCopy({ code: "COACH_QUOTA_EXHAUSTED", upgrade: { tierLabel: "Starter", daily: 10 } }).cta, "Upgrade to Starter");
-  assert.deepEqual(coachLimitCopy({ code: "COACH_DAILY_LIMIT", upgrade: null }), { title: "You've used today's AI Coach questions.", text: null, cta: null });
+  assert.equal(coachLimitCopy({ code: "COACH_QUOTA_EXHAUSTED", upgrade: { tierLabel: "Starter", daily: 10 } }).cta, "Unlock with Starter");
+  assert.deepEqual(coachLimitCopy({ code: "COACH_DAILY_LIMIT", upgrade: null }), { title: "You've used today's AI Coach questions.", text: null, cta: null, tierLabel: null });
   assert.equal(coachLimitCopy({ code: "COACH_STREAM_ERROR" }), null);
 });

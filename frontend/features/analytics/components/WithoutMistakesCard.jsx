@@ -6,9 +6,9 @@
 // Pro the server sends no numbers, only a teaser, so the blurred figure here
 // is a placeholder and the real one cannot be recovered in the browser.
 
-import Link from "next/link";
+import "./withoutMistakes.css";
 import { withoutMistakesView } from "@/features/analytics/utils/withoutMistakes.mjs";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 const C = {
   bull: "var(--lg-green, #0D9E6E)",
@@ -31,22 +31,9 @@ export default function WithoutMistakesCard({ data, currency = "$", style }) {
 
   if (view.state === "locked") {
     return (
-      <div style={{ position: "relative", borderRadius: 12, border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-card, #FFFFFF)", padding: "14px 16px", marginBottom: 10, overflow: "hidden", ...style }}>
-        <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: C.purple, marginBottom: 4 }}>
-          P&L without mistakes · Pro
-        </div>
-        <div aria-hidden="true" style={{ fontSize: 22, fontWeight: 900, color: C.bull, filter: "blur(7px)", userSelect: "none", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
-          {view.placeholder}
-        </div>
-        <div style={{ fontSize: 13, fontWeight: 800, color: C.primary, marginTop: 6 }}>{view.title}</div>
-        <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{view.text}</div>
-        <Link
-          href={pricingHref("pro", "without-mistakes")}
-          style={{ display: "inline-block", marginTop: 10, padding: "8px 14px", borderRadius: 10, background: C.purple, color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
-        >
-          {view.cta}
-        </Link>
-      </div>
+      <LockedFeature tierLabel="Pro" from="without-mistakes" title={view.title} text={view.text} className="ec-wm-lock">
+        <div className="ec-wm-lock__value">{view.placeholder}</div>
+      </LockedFeature>
     );
   }
 

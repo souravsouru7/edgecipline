@@ -7,9 +7,8 @@
 // with "Unlock with Pro".
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Lock, X } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Placeholder as Skeleton } from "@/features/shared/components/ui";
@@ -26,7 +25,7 @@ import {
   pickFiles,
   scanErrorMessage,
 } from "@/features/leak-scan/leakScanView.mjs";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 const QUERY_KEY = ["leak-scan"];
 
@@ -64,11 +63,13 @@ function ResultCard({ scan }) {
       )}
 
       {scan.detailsLocked && scan.leaks?.length > 0 && (
-        <div className="ls-unlock">
-          <Lock size={16} aria-hidden="true" />
-          <span>See how much each leak cost and which trades did it.</span>
-          <Link href={pricingHref("pro", "leak-scan")} className="ls-btn ls-btn--primary">Unlock with Pro</Link>
-        </div>
+        <LockedFeature
+          compact
+          tierLabel="Pro"
+          from="leak-scan"
+          title="What each leak cost"
+          text="See the amount for each leak and which trades did it."
+        />
       )}
       {note && <p className="ls-note">{note}</p>}
     </section>

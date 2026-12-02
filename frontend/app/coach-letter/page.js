@@ -6,9 +6,8 @@
 // it as a PDF (job 26).
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Placeholder as Skeleton } from "@/features/shared/components/ui";
@@ -16,7 +15,7 @@ import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getCoachLetter } from "@/services/reportsApi";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import { SIGNATURE, finishedMonths, letterView } from "@/features/coach-letter/letterView.mjs";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 function Paper({ view, blurred = false, paperRef }) {
   return (
@@ -103,17 +102,14 @@ export default function CoachLetterPage() {
           </>
         )}
         {view.kind === "locked" && (
-          <div className="cl-lock">
-            <Paper view={view} blurred />
-            <div className="cl-lock-panel">
-              <div className="cl-lock-box">
-                <Lock size={20} aria-hidden="true" />
-                <div style={{ fontWeight: 800, fontSize: 16, marginTop: 6 }}>A personal letter every month</div>
-                <div style={{ fontSize: 13, color: "var(--ec-text-2)", marginTop: 6 }}>Your coach reads your month and writes to you. Part of Elite.</div>
-                <Link href={pricingHref("elite", "coach-letter")} className="cl-btn">Unlock with Elite</Link>
-              </div>
-            </div>
-          </div>
+          <LockedFeature
+            tierLabel="Elite"
+            from="coach-letter"
+            title="A personal letter every month"
+            text="Your coach reads your month and writes to you."
+          >
+            <Paper view={view} />
+          </LockedFeature>
         )}
       </main>
     </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { X, ArrowUp, Sparkles, Loader2, RefreshCw, ChevronLeft, ArrowDown } from "lucide-react";
 import CoachMessage from "./CoachMessage";
 import CoachQuickPrompts from "./CoachQuickPrompts";
@@ -15,7 +14,7 @@ import {
   useQuickPrompts,
   useRefreshCoachContext,
 } from "@/features/coach-chat/hooks/useCoach";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 // The main chat surface. Used both as a modal/sheet (`mode="modal"`) anchored
 // to something the user clicked ("Ask Coach about this insight"), and as an
@@ -489,6 +488,7 @@ export default function CoachChat({
         }
 
         .cc-quota-pill { display: inline-flex; flex-shrink: 0; }
+        .cc-lockwrap { margin: 0 14px 10px; }
         .cc-sub-quota { display: none; }
 
         @media (max-width: 600px) {
@@ -558,59 +558,24 @@ function EmptyState({ anchor }) {
 // Section 6: "upgrade prompts: AI limit hit").
 function CoachLimitBanner({ copy }) {
   return (
-    <div style={{
-      margin: "0 14px 10px",
-      padding: "12px 14px",
-      borderRadius: 12,
-      background: "var(--ec-accent-soft)",
-      border: "1px solid var(--ec-accent-soft)",
-      display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
-    }}>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--lg-ink, #0F1923)" }}>{copy.title}</div>
-        {copy.text && <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", marginTop: 2 }}>{copy.text}</div>}
-      </div>
-      <Link
-        href={pricingHref("pro", "coach-limit")}
-        style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#FFFFFF", textDecoration: "none", fontWeight: 800, fontSize: 12 }}
-      >
-        {copy.cta}
-      </Link>
+    <div className="cc-lockwrap">
+      <LockedFeature compact tierLabel={copy.tierLabel} from="coach-limit" title={copy.title} text={copy.text} />
     </div>
   );
 }
 
 function QuotaExhaustedBanner({ quota }) {
+  const limit = Number(quota?.limit) > 0 ? `${quota.limit} ` : "";
+  const resets = quota?.resetsAt ? new Date(quota.resetsAt).toLocaleDateString() : "soon";
   return (
-    <div style={{
-      margin: 14,
-      padding: "12px 14px",
-      borderRadius: 12,
-      background: "rgba(214,59,59,0.06)",
-      border: "1px solid rgba(214,59,59,0.22)",
-      color: "var(--lg-ink, #0F1923)",
-      display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
-    }}>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--lg-red, #D63B3B)" }}>You&apos;ve used your 5 free questions this week.</div>
-        <div style={{ fontSize: 11, color: "var(--lg-sub, #475569)", marginTop: 2 }}>
-          Resets {quota?.resetsAt ? new Date(quota.resetsAt).toLocaleDateString() : "soon"}.
-        </div>
-      </div>
-      <Link
-        href={pricingHref("pro", "coach-limit")}
-        style={{
-          padding: "8px 14px",
-          borderRadius: 10,
-          background: "var(--lg-ink, #0F1923)",
-          color: "var(--lg-card, #FFFFFF)",
-          textDecoration: "none",
-          fontWeight: 800,
-          fontSize: 12,
-        }}
-      >
-        Upgrade
-      </Link>
+    <div className="cc-lockwrap">
+      <LockedFeature
+        compact
+        tierLabel="Pro"
+        from="coach-limit"
+        title={`You've used your ${limit}free questions this week`}
+        text={`They come back ${resets}. Pro gives you more every day.`}
+      />
     </div>
   );
 }

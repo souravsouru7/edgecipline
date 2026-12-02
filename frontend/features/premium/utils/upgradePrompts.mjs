@@ -32,7 +32,7 @@ export function snoozeMindNudge(state, now = Date.now()) {
 export const MIND_NUDGE_COPY = Object.freeze({
   title: "You check your Mind Score a lot.",
   text: "Pro shows exactly which habits move it — and what they cost you.",
-  cta: "See Pro",
+  cta: "Unlock with Pro",
 });
 
 // Free and Starter see prompts: anyone without Pro's "P&L without mistakes"
@@ -54,10 +54,11 @@ export function coachLimitCopy(error) {
     : code === "COACH_MONTHLY_LIMIT"
       ? "You've used this month's AI Coach questions."
       : "You've used this week's free AI Coach questions.";
-  if (!up?.tierLabel) return { title: used, text: null, cta: null };
+  if (!up?.tierLabel) return { title: used, text: null, cta: null, tierLabel: null };
   return {
     title: used,
     text: `${up.tierLabel} gives you ${up.daily} a day.`,
-    cta: `Upgrade to ${up.tierLabel}`,
+    cta: `Unlock with ${up.tierLabel}`,
+    tierLabel: up.tierLabel,
   };
 }

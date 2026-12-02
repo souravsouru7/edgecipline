@@ -5,13 +5,12 @@
 // code) and three short AI plan lines; Free and Starter see a blurred sample
 // with "Unlock with Pro" (the server never sends them a real plan).
 
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, Sunrise } from "lucide-react";
+import { Sunrise } from "lucide-react";
 import { Card, CardHeader, Placeholder } from "@/features/shared/components/ui";
 import { getPremarketPlan } from "@/services/reportsApi";
 import { premarketView } from "@/features/dashboard/utils/premarketPlan.mjs";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import LockedFeature from "@/features/premium/components/LockedFeature";
 
 function Body({ headline, bullets, blurred = false }) {
   const blur = blurred ? { filter: "blur(5px)", userSelect: "none" } : null;
@@ -54,12 +53,14 @@ export default function PremarketPlanCard({ market, enabled = true }) {
       {view.kind === "info" && <p style={{ margin: 0, fontSize: 14, color: "var(--ec-text-2)" }}>{view.text}</p>}
       {view.kind === "locked" && (
         <>
-          <Body headline={view.headline} bullets={view.bullets} blurred />
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12, padding: 12, borderRadius: 12, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", fontSize: 13, fontWeight: 600 }}>
-            <Lock size={16} aria-hidden="true" />
-            <span style={{ flex: "1 1 180px" }}>Pro builds your plan every morning from your own losses.</span>
-            <Link href={pricingHref("pro", "premarket-plan")} style={{ padding: "8px 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Unlock with Pro</Link>
-          </div>
+          <LockedFeature
+            tierLabel="Pro"
+            from="premarket-plan"
+            title="Your plan for today"
+            text="Pro builds your plan every morning from your own losses."
+          >
+            <Body headline={view.headline} bullets={view.bullets} />
+          </LockedFeature>
         </>
       )}
     </Card>
