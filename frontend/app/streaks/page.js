@@ -5,6 +5,7 @@ import { success as hapticSuccess } from "@/utils/haptics";
 import Link from "next/link";
 import { Flame, Sparkles, CheckCircle2, Plus, Moon } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
+import YouTabs from "@/features/you/components/YouTabs";
 import { Button, Card, CardHeader, EmptyState, ErrorState, Input, Placeholder } from "@/features/shared/components/ui";
 import { useStreaks, useMarkNoTradeToday } from "@/features/streaks/hooks/useStreaks";
 import StreakCalendar from "@/features/streaks/components/StreakCalendar";
@@ -144,6 +145,7 @@ export default function StreaksPage() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher title="Streaks" />
       <main className="ec-page ec-disc">
+        <YouTabs />
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Streaks</h1>
@@ -162,7 +164,7 @@ function headlineFor(j) {
   if (j.current >= 7) return "A full week protected.";
   if (j.current >= 3) return "Momentum is building.";
   if (j.current >= 1) return "You're on day one.";
-  return "Start a new streak today.";
+  return "Start a streak";
 }
 
 function subFor(j, alreadyLogged) {

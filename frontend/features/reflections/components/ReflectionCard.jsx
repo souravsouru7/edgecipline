@@ -107,7 +107,7 @@ export default function ReflectionCard({ data, loading }) {
                 <HelpCircle size={12} /> How it works <ChevronDown size={12} style={{ transform: guideOpen ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
               </button>
               <Link
-                href="/reflection"
+                href="/reflection#reflection-history"
                 style={{ fontSize: 11, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 2, whiteSpace: "nowrap" }}
               >
                 History <ChevronRight size={12} />

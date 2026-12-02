@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { Target, Sparkles, Search } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
+import YouTabs from "@/features/you/components/YouTabs";
 import { Button, Card, EmptyState, Placeholder, SegmentedControl } from "@/features/shared/components/ui";
 import { useActiveMissions, useMissionStats, useGetRecommendations, useMissionTemplates } from "@/features/missions/hooks/useMissions";
 import MissionCard from "@/features/missions/components/MissionCard";
@@ -65,6 +66,7 @@ export default function MissionsPage() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher title="Missions" />
       <main className="ec-page ec-disc">
+        <YouTabs />
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Missions</h1>

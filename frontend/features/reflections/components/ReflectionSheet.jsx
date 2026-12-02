@@ -1,6 +1,8 @@
 
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useMemo, useState } from "react";
 import { X, Check, MinusCircle, Smile, Loader2 } from "lucide-react";
 import {
@@ -410,7 +412,10 @@ export default function ReflectionSheet({ open, onClose }) {
 
             <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 6, color: "var(--lg-muted, #94A3B8)", fontSize: 11 }}>
               <Smile size={13} />
-              <span>Reflection takes less than 30 seconds. You can edit later from /reflection.</span>
+              <span>Takes under 30 seconds.</span>
+              <Link href="/reflection#reflection-history" onClick={onClose} className="ec-reflect-history-link ec-focusable">
+                See your history
+              </Link>
             </div>
           </>
         )}
@@ -422,6 +427,10 @@ export default function ReflectionSheet({ open, onClose }) {
           }
           .spin {
             animation: spinkey 0.9s linear infinite;
+          }
+          :global(.ec-reflect-history-link) {
+            color: var(--ec-accent-text);
+            font-weight: 600;
           }
         `}</style>
       </div>

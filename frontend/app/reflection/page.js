@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
+import YouTabs from "@/features/you/components/YouTabs";
 import { SegmentedControl, ErrorState } from "@/features/shared/components/ui";
 import ReflectionCard from "@/features/reflections/components/ReflectionCard";
 import ReflectionHistoryList from "@/features/reflections/components/ReflectionHistoryList";
@@ -23,6 +24,7 @@ function Page() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher title="Reflection" />
       <main className="ec-page ec-disc ec-disc--narrow">
+        <YouTabs />
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Reflection</h1>

@@ -10,3 +10,8 @@
 .ec-you__stat-start { font-size: var(--ec-fs-4); font-weight: 700; color: var(--ec-accent-text); }
 .ec-you__stat-sub { font-size: var(--ec-fs-1); color: var(--ec-text-3); }
 .ec-you__h2 { margin: 0 0 var(--ec-s-3); font-size: var(--ec-fs-3); font-weight: 600; color: var(--ec-text-2); }
+
+/* You tabs (YouTabs.jsx): links that look like the kit SegmentedControl. */
+.ec-you-tabs { margin-bottom: var(--ec-s-4); }
+.ec-you-tabs__item { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; height: 40px; }
+.ec-you-tabs__item[aria-current="page"] { background: var(--ec-surface-3); color: var(--ec-text); box-shadow: var(--ec-shadow-1); }

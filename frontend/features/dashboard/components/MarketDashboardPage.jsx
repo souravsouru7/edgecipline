@@ -337,13 +337,15 @@ function DashboardContent() {
                   </p>
                   <h1>{greetingFor(now.getHours())}{name ? `, ${name}` : ""}</h1>
                 </div>
-                {streak > 0 && (
-                  <Link href="/streaks" className="ec-home__streak">
+                <Link href="/streaks" className="ec-home__streak">
+                  {streak > 0 ? (
                     <Badge tone={streaks?.journal?.atRisk ? "warning" : "accent"} icon={<Flame size={13} />}>
                       {streak}-day streak
                     </Badge>
-                  </Link>
-                )}
+                  ) : (
+                    <Badge icon={<Flame size={13} />}>Start a streak</Badge>
+                  )}
+                </Link>
               </header>
 
               {loadFailed ? (

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Brain, Hourglass, Lock, LockOpen, Plus, Target, X } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
+import YouTabs from "@/features/you/components/YouTabs";
 import { Button, Card, CardHeader, EmptyState, ErrorState, Placeholder } from "@/features/shared/components/ui";
 import { useMindProgressPage } from "@/features/mind-progress/hooks/useMindProgress";
 import { enqueueCelebrations } from "@/features/mind-progress/rewardBus";
@@ -240,6 +241,7 @@ export default function MindProgressPage() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher title="Mind Score" />
       <main className="ec-page ec-disc">
+        <YouTabs />
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title ec-mind__page-title">Mind Score <MindInfoButton /></h1>
