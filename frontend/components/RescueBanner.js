@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useUpsellSlot } from "@/features/premium/hooks/useUpsellSlot";
 import { AlarmClock, Dna, Hand, Hourglass, Mail, Target, Wand2 } from "lucide-react";
 import { useRescueBanner } from "@/features/shared/hooks/useRescueBanner";
 import useIsNarrow from "@/features/shared/hooks/useIsNarrow";
@@ -99,12 +100,19 @@ export default function RescueBanner({ onUpgrade }) {
   // Optimistic hide for this session. Holding the touchpoint instead of a
   // boolean means it clears itself when the funnel moves to a new message.
   const [dismissedTouchpoint, setDismissedTouchpoint] = useState(null);
+  // One upsell banner per session (upsellBudget).
+  const allowed = useUpsellSlot(
+    "banner",
+    touchpoint ? `rescue:${touchpoint}` : null,
+    canShowPurchaseUI() && !loading && Boolean(banner) && !persistedDismissed && dismissedTouchpoint !== touchpoint,
+  );
 
   // Both funnels exist only to lead to a purchase; with no checkout available
   // they have nowhere to send the user.
   if (!canShowPurchaseUI()) return null;
   if (loading || !banner) return null;
   if (persistedDismissed || dismissedTouchpoint === touchpoint) return null;
+  if (!allowed) return null;
 
   const funnel = bannerFunnel(banner);
   const events = EVENTS[funnel];

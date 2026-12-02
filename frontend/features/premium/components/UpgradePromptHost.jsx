@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { subscribeUpgradePrompt } from "@/features/premium/upgradePromptBus";
+import { claimUpsellSlot } from "@/features/premium/utils/upsellBudget.mjs";
 import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 // Mind reward sheet: ~1.5s settle + ~4.5s on screen (MindRewardHost).
@@ -32,7 +33,8 @@ export default function UpgradePromptHost() {
           timer.current = setTimeout(tryShow, 1000);
           return;
         }
-        setPrompt(next);
+        // One upsell prompt per session (upsellBudget).
+        if (claimUpsellSlot("prompt", `after-save:${next?.kind || "prompt"}`)) setPrompt(next);
       };
       timer.current = setTimeout(tryShow, WAIT_MS);
     });

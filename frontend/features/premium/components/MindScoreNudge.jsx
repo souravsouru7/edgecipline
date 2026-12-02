@@ -6,6 +6,7 @@
 // localStorage only holds this per-device convenience; failures are ignored.
 
 import { useEffect, useState } from "react";
+import { useUpsellSlot } from "@/features/premium/hooks/useUpsellSlot";
 import Link from "next/link";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import {
@@ -47,8 +48,10 @@ export default function MindScoreNudge() {
     return () => clearTimeout(t);
   }, []);
 
-  if (loading || !viewState) return null;
-  if (!shouldShowMindNudge(viewState, { eligible: isPromptEligible(entitlements) })) return null;
+  const wanted = !loading && Boolean(viewState) && shouldShowMindNudge(viewState, { eligible: isPromptEligible(entitlements) });
+  // One upsell banner per session (upsellBudget).
+  const allowed = useUpsellSlot("banner", "mind-nudge", wanted);
+  if (!wanted || !allowed) return null;
 
   const dismiss = () => {
     const next = snoozeMindNudge(viewState);
