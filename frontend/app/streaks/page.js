@@ -50,6 +50,7 @@ export default function StreaksPage() {
     const milestones = data.milestones || [];
     const todayCell = calendar.find((c) => c.day === data.todayKey);
     const alreadyLoggedToday = !!todayCell && todayCell.qualifiesJournal;
+    const satOutToday = !!todayCell && todayCell.noTradeToday && !(todayCell.tradeCount > 0);
     const live = journal.current > 0;
 
     const saveSatOut = () =>
@@ -105,7 +106,8 @@ export default function StreaksPage() {
 
           {alreadyLoggedToday && (
             <div className="ec-streak__done" role="status">
-              <CheckCircle2 size={16} aria-hidden="true" /> Today is locked in. See you tomorrow.
+              <CheckCircle2 size={16} aria-hidden="true" />
+              {satOutToday ? "Sat out on purpose. That's discipline." : "Today is locked in. See you tomorrow."}
             </div>
           )}
         </Card>
@@ -149,7 +151,7 @@ export default function StreaksPage() {
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Streaks</h1>
-            <p className="ec-log__sub">Show up every trading day. A trade or a “Sat out” both count.</p>
+            <p className="ec-log__sub">Show up every day. A logged trade, a reflection or a planned day off all count.</p>
           </div>
         </div>
         {body}
@@ -175,7 +177,7 @@ function subFor(j, alreadyLogged) {
       : "Log today to keep it alive.";
   }
   if (j.current === 0 && j.longest > 0) return `Your best run was ${j.longest} days. Today is day one of the next one.`;
-  return "One trade or one “Sat out” is all today needs.";
+  return "One trade, one reflection or one “Sat out” is all today needs.";
 }
 
 function Metric({ label, value, sub, hint }) {

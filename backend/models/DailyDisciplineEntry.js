@@ -39,6 +39,13 @@ const dailyDisciplineEntrySchema = new mongoose.Schema(
       default: false,
     },
 
+    // The user wrote their end-of-day reflection. Journaling counts for the
+    // journal streak even on a day with no trades.
+    reflected: {
+      type: Boolean,
+      default: false,
+    },
+
     // At least one trade on this day was logged with a non-empty setupRules
     // array (i.e. the user used a pre-trade checklist).
     checklistUsed: {

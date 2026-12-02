@@ -151,6 +151,24 @@ async function markNoTradeToday(userId, { market = "any", note = "" } = {}) {
   return { day, alreadyTraded: false };
 }
 
+// The end-of-day reflection was written for `day`. Journaling keeps the
+// journal streak alive, and answering "Sat out" on a day with no trades marks
+// it as sat out on purpose. Idempotent. Stored under market='any'.
+async function recordReflectionEvent(userId, { day, satOut = false } = {}) {
+  if (!userId || !day) return null;
+  const set = { reflected: true };
+  if (satOut) {
+    const traded = await DailyDisciplineEntry.findOne({ user: userId, day, tradeCount: { $gt: 0 } }).lean();
+    if (!traded) set.noTradeToday = true;
+  }
+  await DailyDisciplineEntry.findOneAndUpdate(
+    { user: userId, day, market: "any" },
+    { $setOnInsert: { user: userId, day, market: "any", tradeCount: 0 }, $set: set },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
+  return { day, satOut: Boolean(set.noTradeToday) };
+}
+
 // Some flows call us just to know "did the user use a checklist for this
 // non-trade interaction" (e.g., the standalone checklist tracker). Treats
 // it as a checklist-used signal without bumping tradeCount.
@@ -176,17 +194,20 @@ function computeStreaksFromEntries(entries, { todayKey, ruleThreshold }) {
   // Index entries by day for O(1) lookup, taking the max across markets.
   const byDay = new Map();
   for (const e of entries) {
-    const prev = byDay.get(e.day) || { tradeCount: 0, noTradeToday: false, checklistUsed: false, ruleHit: false };
+    const prev = byDay.get(e.day) || { tradeCount: 0, noTradeToday: false, reflected: false, checklistUsed: false, ruleHit: false };
     byDay.set(e.day, {
       tradeCount:    prev.tradeCount + (e.tradeCount || 0),
       noTradeToday:  prev.noTradeToday || !!e.noTradeToday,
+      reflected:     prev.reflected || !!e.reflected,
       checklistUsed: prev.checklistUsed || !!e.checklistUsed,
       ruleHit:       prev.ruleHit || !!e.ruleHit,
     });
   }
 
   function qualifies(kind, agg) {
-    if (kind === "journal")   return agg.tradeCount > 0 || agg.noTradeToday;
+    // Discipline, not volume: a logged trade, a written reflection or a
+    // planned day off all count.
+    if (kind === "journal")   return agg.tradeCount > 0 || agg.noTradeToday || agg.reflected;
     if (kind === "checklist") return agg.tradeCount > 0 && agg.checklistUsed;
     return false;
   }
@@ -291,7 +312,8 @@ function computeStreaksFromEntries(entries, { todayKey, ruleThreshold }) {
 
   function ruleStreakFromEntries() {
     // Rule streak is trade-indexed: walk all setupScores chronologically and
-    // count the trailing run with score >= threshold.
+    // count the trailing run with score >= threshold. Days without trades
+    // (sat out on purpose) add no scores, so they never break it.
     const chronological = entries.slice().sort((a, b) => {
       const ta = a.meta?.firstTradeAt ? new Date(a.meta.firstTradeAt).getTime() : 0;
       const tb = b.meta?.firstTradeAt ? new Date(b.meta.firstTradeAt).getTime() : 0;
@@ -442,6 +464,12 @@ async function recordTradeAndRecompute(userId, trade) {
   return recomputeStreaks(userId);
 }
 
+async function recordReflectionAndRecompute(userId, opts) {
+  const result = await recordReflectionEvent(userId, opts);
+  const recompute = await recomputeStreaks(userId);
+  return { ...recompute, satOut: Boolean(result?.satOut) };
+}
+
 async function markNoTradeAndRecompute(userId, opts) {
   const result = await markNoTradeToday(userId, opts);
   const recompute = await recomputeStreaks(userId);
@@ -513,10 +541,11 @@ async function getStreakDetail(userId, { days = 90 } = {}) {
   // Aggregate per day across markets for the calendar.
   const byDay = new Map();
   for (const e of entries) {
-    const cur = byDay.get(e.day) || { tradeCount: 0, noTradeToday: false, checklistUsed: false, ruleHit: false };
+    const cur = byDay.get(e.day) || { tradeCount: 0, noTradeToday: false, reflected: false, checklistUsed: false, ruleHit: false };
     byDay.set(e.day, {
       tradeCount:    cur.tradeCount + (e.tradeCount || 0),
       noTradeToday:  cur.noTradeToday || !!e.noTradeToday,
+      reflected:     cur.reflected || !!e.reflected,
       checklistUsed: cur.checklistUsed || !!e.checklistUsed,
       ruleHit:       cur.ruleHit || !!e.ruleHit,
     });
@@ -529,9 +558,10 @@ async function getStreakDetail(userId, { days = 90 } = {}) {
       day,
       tradeCount: agg?.tradeCount || 0,
       noTradeToday: !!agg?.noTradeToday,
+      reflected: !!agg?.reflected,
       checklistUsed: !!agg?.checklistUsed,
       ruleHit: !!agg?.ruleHit,
-      qualifiesJournal: !!agg && (agg.tradeCount > 0 || agg.noTradeToday),
+      qualifiesJournal: !!agg && (agg.tradeCount > 0 || agg.noTradeToday || agg.reflected),
     });
   }
 
@@ -569,9 +599,11 @@ module.exports = {
   // Writes
   recordTradeEvent,
   markNoTradeToday,
+  recordReflectionEvent,
   recordChecklistEvent,
   recordTradeAndRecompute,
   markNoTradeAndRecompute,
+  recordReflectionAndRecompute,
   // Recompute
   recomputeStreaks,
   computeStreaksFromEntries,

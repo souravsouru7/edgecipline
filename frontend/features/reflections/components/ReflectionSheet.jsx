@@ -11,6 +11,8 @@ import {
   useTodayReflection,
 } from "@/features/reflections/hooks/useReflection";
 import BottomSheet from "@/features/shared/components/BottomSheet";
+import { useToast } from "@/features/shared/components/ui";
+import { success as hapticSuccess } from "@/utils/haptics";
 
 // One mounted form for any of three entry points:
 //   - Dashboard card "Start reflection"
@@ -139,6 +141,7 @@ function Slider({ label, value, onChange, levels, accent }) {
 export default function ReflectionSheet({ open, onClose }) {
   const today = useTodayReflection();
   const submit = useSubmitReflection();
+  const { addToast } = useToast();
   const skip = useSkipReflection();
 
   const existing = today.data?.reflection || null;
@@ -197,7 +200,12 @@ export default function ReflectionSheet({ open, onClose }) {
       source: "manual",
     };
     try {
-      await submit.mutateAsync(payload);
+      const saved = await submit.mutateAsync(payload);
+      // A planned day off is discipline: a check, a haptic, one line.
+      if (saved?.satOut) {
+        void hapticSuccess();
+        addToast("Sat out on purpose. That's discipline.", "success", 4000);
+      }
       onClose?.();
     } catch (error) {
       console.warn("[Reflection] submit failed", error?.message);

@@ -11,10 +11,10 @@ function weekdayOf(dayKey) {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-function colorFor({ qualifiesJournal, tradeCount, noTradeToday, isFuture, isToday }) {
+function colorFor({ qualifiesJournal, tradeCount, isFuture, isToday }) {
   if (isFuture) return "transparent";
   if (qualifiesJournal && tradeCount > 0) return "var(--lg-gold, #F59E0B)";  // traded — amber
-  if (qualifiesJournal && noTradeToday)   return "color-mix(in srgb, var(--lg-gold, #F59E0B) 40%, transparent)";  // sat out — soft amber
+  if (qualifiesJournal)                   return "color-mix(in srgb, var(--lg-gold, #F59E0B) 40%, transparent)";  // sat out or reflected — soft amber
   if (isToday)                            return "var(--lg-line-strong, #E2E8F0)";  // today, not yet logged
   return "var(--lg-soft-2, #F1F5F9)";  // missed
 }
@@ -85,7 +85,8 @@ function tooltipFor(cell) {
     weekday: "short", month: "short", day: "numeric",
   });
   if (cell.tradeCount > 0) return `${dateLabel} — ${cell.tradeCount} trade${cell.tradeCount === 1 ? "" : "s"}`;
-  if (cell.noTradeToday)   return `${dateLabel} — Sat out`;
+  if (cell.noTradeToday)   return `${dateLabel} — Sat out on purpose ✓`;
+  if (cell.reflected)      return `${dateLabel} — Reflected`;
   return `${dateLabel} — No activity`;
 }
 
@@ -96,7 +97,7 @@ function Legend() {
         <span style={{ width: 10, height: 10, background: "var(--lg-gold, #F59E0B)", borderRadius: 2 }} /> Traded
       </span>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-        <span style={{ width: 10, height: 10, background: "color-mix(in srgb, var(--lg-gold, #F59E0B) 40%, transparent)", borderRadius: 2 }} /> Sat out
+        <span style={{ width: 10, height: 10, background: "color-mix(in srgb, var(--lg-gold, #F59E0B) 40%, transparent)", borderRadius: 2 }} /> Sat out or reflected
       </span>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
         <span style={{ width: 10, height: 10, background: "var(--lg-soft-2, #F1F5F9)", borderRadius: 2 }} /> No activity

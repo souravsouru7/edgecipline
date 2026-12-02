@@ -55,6 +55,7 @@ exports.submitReflection = asyncHandler(async (req, res) => {
     reflection: result.reflection,
     context: result.context,
     day: result.day,
+    satOut: Boolean(result.satOut),
     insightPending: !skipInsight,
   });
 });

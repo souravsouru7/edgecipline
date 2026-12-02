@@ -366,10 +366,21 @@ async function upsertReflection({ userId, payload = {} }) {
   // cache version. Without bumping it, the client refetches after submitting
   // and gets the pre-reflection response back, so the card appears not to
   // update for up to a minute and a half.
+  // Writing the reflection counts toward the journal streak; answering "Sat
+  // out" on a day without trades marks it as sat out on purpose. A streak
+  // failure never fails the reflection itself.
+  const satOut = payload.followedPlan === "no_trades" && !context.hadTrades;
+  let streak = null;
+  try {
+    streak = await streakService.recordReflectionAndRecompute(userId, { day, satOut });
+  } catch (error) {
+    logger.warn("REFLECTION_STREAK_FAILED", { userId: String(userId), day, error: error?.message });
+  }
+
   await invalidateTradeCaches({ userId, event: "reflection_submit", source: "reflection" });
   scheduleMindRecompute(userId, "reflection_submit");
 
-  return { reflection, context, day, timezone: tz };
+  return { reflection, context, day, timezone: tz, satOut: Boolean(streak?.satOut) };
 }
 
 async function skipReflection({ userId, payload = {} }) {
