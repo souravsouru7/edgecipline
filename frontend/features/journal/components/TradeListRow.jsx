@@ -99,6 +99,7 @@ function TradeListRow({ trade, indian, onDelete, isDeleting }) {
             {/* The arrow icon already shows the direction on phones. */}
             {side && <span className="ec-jrow__side">{side.label}</span>}
             {kind && <span>{kind}</span>}
+            {trade.logMode === "quick" && <span className="ec-badge" title="Logged with Quick log. Add detail from Edit.">Quick log</span>}
             {setup && <span className="ec-jrow__setup">{setup}</span>}
             {score !== null && (
               <span className={`ec-jrow__score ec-jrow__score--${scoreTone(score)}`} title="Checklist score">{score}%</span>

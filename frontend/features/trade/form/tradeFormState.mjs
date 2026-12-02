@@ -46,6 +46,7 @@ export function emptyTrade(market, { now = new Date(), defaults = {} } = {}) {
     // Review
     entryBasis: "Plan", entryBasisCustom: "",
     mood: null, confidence: "", emotionalTags: [], mistakeTag: "", lesson: "", wouldRetake: "", tradeQuality: "",
+    followedPlan: "",
     ...defaults,
   };
 }
@@ -79,7 +80,7 @@ export function tradeFromServer(data, market) {
     riskRewardRatio: str(d.riskRewardRatio), riskRewardCustom: str(d.riskRewardCustom),
     entryBasis: str(d.entryBasis), entryBasisCustom: str(d.entryBasisCustom),
     confidence: str(d.confidence), mistakeTag: str(d.mistakeTag), lesson: str(d.lesson), notes: str(d.notes),
-    wouldRetake: str(d.wouldRetake), tradeQuality: str(d.tradeQuality),
+    wouldRetake: str(d.wouldRetake), tradeQuality: str(d.tradeQuality), followedPlan: str(d.followedPlan),
     mood: d.mood == null ? null : Number(d.mood),
     emotionalTags: tags,
     tradeImages: Array.isArray(d.tradeImages) ? d.tradeImages : [],
@@ -166,6 +167,9 @@ export function buildTradePayload(t, { market, instrumentType, mode = "add", set
     emotionalTags: Array.isArray(t.emotionalTags) ? t.emotionalTags.slice(0, 10) : [],
     wouldRetake: mode === "edit" ? str(t.wouldRetake) : (t.wouldRetake || undefined),
     tradeQuality: mode === "edit" ? str(t.tradeQuality) : (t.tradeQuality || undefined),
+    followedPlan: mode === "edit" ? str(t.followedPlan) : (t.followedPlan || undefined),
+    // A quick-logged trade becomes a full one once it has prices.
+    ...(mode === "edit" && t.logMode === "quick" && str(t.entryPrice).trim() && str(t.exitPrice).trim() ? { logMode: "full" } : {}),
     screenshot: t.screenshot || "",
     tradeImages: tradeImages || t.tradeImages || [],
     ...rulesPayload(setupRules),

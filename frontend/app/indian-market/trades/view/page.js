@@ -246,7 +246,7 @@ function IndianTradeDetailContent() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher={false} title="Trade" />
       <main className="ec-page ec-detail">
-        <DetailTopBar backHref="/indian-market/trades" editHref={trade && id ? `/indian-market/trades/edit?id=${id}` : null} />
+        <DetailTopBar backHref="/indian-market/trades" editHref={trade && id ? `/indian-market/trades/edit?id=${id}` : null} quick={trade?.logMode === "quick"} />
         {body}
       </main>
     </div>

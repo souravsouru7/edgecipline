@@ -27,6 +27,7 @@ import {
 import { firstErrorField, validateTradeForm } from "./validateTradeForm.mjs";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 import { formDefaultsFrom, readLogDefaults, rememberLogDefaults } from "@/features/trade/lib/logDefaults.mjs";
+import { clearHandoff, peekHandoff } from "@/features/trade/lib/logHandoff.mjs";
 
 const journalPath = (market) => (isIndian(market) ? "/indian-market/trades" : "/trades");
 const homePath = (market) => (isIndian(market) ? "/indian-market/dashboard" : "/dashboard");
@@ -58,11 +59,17 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   // The pages render client-side (Suspense + useSearchParams), so reading
   // localStorage here can't cause a hydration mismatch.
   const [remembered] = useState(() => (editing ? {} : readLogDefaults(market)));
-  const [trade, setTrade] = useState(() => emptyTrade(market, { defaults: formDefaultsFrom(market, remembered) }));
+  // A quick log the trader chose to finish here ("Add more detail").
+  const [quickDraft] = useState(() => (editing ? null : peekHandoff("draft", market)));
+  const [trade, setTrade] = useState(() => emptyTrade(market, {
+    defaults: { ...formDefaultsFrom(market, remembered), ...(quickDraft?.draft || {}) },
+  }));
   const [setupRules, setSetupRules] = useState([]);
   const [instrumentType, setInstrumentTypeState] = useState(
-    (initialInstrumentType || remembered.instrumentType) === "EQUITY" ? "EQUITY" : "OPTION"
+    (initialInstrumentType || quickDraft?.instrumentType || remembered.instrumentType) === "EQUITY" ? "EQUITY" : "OPTION"
   );
+  // Read once above; drop it so a later visit starts clean.
+  useEffect(() => { if (quickDraft) clearHandoff("draft", market); }, [market, quickDraft]);
   const [errors, setErrors] = useState({});
   const [dirty, setDirty] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState(null);

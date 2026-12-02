@@ -364,6 +364,12 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
 
             {/* ── Review ── */}
             <Section id="review" {...SECTIONS[2]} open={isOpen("review")} onToggle={toggleSection} errorCount={errorCounts.review}>
+              <Field label="Did you follow your plan?" hint="Counts towards your discipline, win or lose">
+                <ChipGroup label="Did you follow your plan?" className="ec-tform__plan">
+                  <Chip pressed={trade.followedPlan === "yes"} onClick={() => f.setField("followedPlan", trade.followedPlan === "yes" ? "" : "yes")}>Yes</Chip>
+                  <Chip tone="warning" pressed={trade.followedPlan === "no"} onClick={() => f.setField("followedPlan", trade.followedPlan === "no" ? "" : "no")}>No</Chip>
+                </ChipGroup>
+              </Field>
               <Field label="How did you feel?" required={!editing} error={errors.mood}>
                 <ChipGroup label="How did you feel?" data-field="mood" className="ec-tform__moods">
                   {MOODS.map((m) => (

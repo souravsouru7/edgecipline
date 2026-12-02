@@ -172,6 +172,53 @@ function assertNonNegativeCharges(target) {
   }
 }
 
+/**
+ * A quick-logged Indian trade: no strike / expiry / lots / shares / prices
+ * required (the trader can add them later from Edit). The symbol is kept as
+ * typed in `pair`; option-only fields are dropped unless they were given.
+ */
+function buildQuickIndianTrade(userId, editablePayload, { accountCreatedAt, typedProfit } = {}) {
+  const t = { ...editablePayload };
+  const isEquity = String(t.instrumentType || "").toUpperCase() === "EQUITY";
+  const symbol = String(t.pair || t.stockSymbol || t.underlying || "").trim().toUpperCase();
+  if (!symbol) throw new ApiError(400, "Symbol is required", "VALIDATION_ERROR");
+  if (!t.tradeDate) throw new ApiError(400, "Trade date is required", "VALIDATION_ERROR");
+  // `profit` isn't an editable field (it is normally derived), so the typed
+  // value comes from the request itself.
+  const profit = parseFiniteNumber(typedProfit);
+  if (profit === null) throw new ApiError(400, "P&L is required", "VALIDATION_ERROR");
+
+  requireEntryBasisCustomText(t.entryBasis, t.entryBasisCustom);
+  applyRiskRewardRules(t);
+  for (const field of ["entryPrice", "exitPrice", "stopLoss", "takeProfit", "strikePrice", "brokerage", "sttTaxes"]) {
+    normalizeOptionalNumber(t, field);
+  }
+  for (const field of ["quantity", "lotSize", "sharesQty"]) {
+    const n = parseFiniteNumber(t[field]);
+    if (n === null || n <= 0) delete t[field];
+    else t[field] = n;
+  }
+  if (isEquity || !t.optionType) {
+    delete t.optionType;
+    delete t.strikePrice;
+    delete t.expiryDate;
+  }
+  const tradeData = {
+    ...t,
+    pair: symbol,
+    ...(isEquity ? { stockSymbol: symbol } : {}),
+    type: String(t.type).toUpperCase(),
+    instrumentType: isEquity ? "EQUITY" : "OPTION",
+    segment: isEquity ? "EQUITY" : "F&O",
+    logMode: "quick",
+    profit: Math.round(profit * 100) / 100,
+    tradeDate: normalizeTradeDate(t.tradeDate, { accountCreatedAt }),
+    user: userId,
+  };
+  tradeData.effectiveTradeDate = tradeData.tradeDate;
+  return tradeData;
+}
+
 function buildIndianTradeDocument(
   userId,
   payload,
@@ -186,6 +233,14 @@ function buildIndianTradeDocument(
   const validTypes = ["BUY", "SELL"];
   if (!validTypes.includes(type.toUpperCase())) {
     throw new ApiError(400, "Type must be BUY or SELL", "VALIDATION_ERROR");
+  }
+
+  // "Followed my plan: yes" counts as a plan-based entry when none was given.
+  if (editablePayload.followedPlan === "yes" && !editablePayload.entryBasis) editablePayload.entryBasis = "Plan";
+
+  // Quick log (+ sheet): symbol, side, date and a typed P&L are enough.
+  if (editablePayload.logMode === "quick" && !extractedTrades.length) {
+    return buildQuickIndianTrade(userId, editablePayload, { accountCreatedAt, typedProfit: payload.profit });
   }
 
   const isEquity = (instrumentType || "").toUpperCase() === "EQUITY";
@@ -968,3 +1023,6 @@ exports.restoreTrade = asyncHandler(async (req, res) => {
 
   res.json({ message: "Trade restored", tradeId: trade._id });
 });
+
+// Exposed for unit tests only.
+exports._test = { buildIndianTradeDocument, buildQuickIndianTrade };

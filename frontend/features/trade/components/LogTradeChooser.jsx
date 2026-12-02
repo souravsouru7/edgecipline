@@ -2,11 +2,12 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, PenLine } from "lucide-react";
+import { Camera, PenLine, Zap } from "lucide-react";
 import { useMarket } from "@/context/MarketContext";
 import { marketRoutes } from "@/features/shared/navigation";
 import { Badge, ResponsiveModal } from "@/features/shared/components/ui";
 import { tapLight } from "@/utils/haptics";
+import QuickLogSheet from "./QuickLogSheet";
 
 // "Log a trade" — one chooser (AI screenshot vs manual) opened from the
 // sidebar, the phone + tab and the dashboard. Mounted once in the root layout.
@@ -19,6 +20,7 @@ export function useLogTrade() {
 
 export function LogTradeProvider({ children }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const router = useRouter();
   const { currentMarket } = useMarket();
   const routes = marketRoutes(currentMarket);
@@ -41,6 +43,13 @@ export function LogTradeProvider({ children }) {
             </span>
             <Badge tone="accent">Fastest</Badge>
           </button>
+          <button type="button" className="ec-chooser__opt ec-focusable" onClick={() => { setIsOpen(false); setQuickOpen(true); }}>
+            <span className="ec-chooser__icon"><Zap size={20} /></span>
+            <span className="ec-chooser__text">
+              <span className="ec-chooser__title">Quick log</span>
+              <span className="ec-chooser__sub">Five taps: instrument, side, result, feeling, plan.</span>
+            </span>
+          </button>
           <button type="button" className="ec-chooser__opt ec-focusable" onClick={() => go(routes.addTrade)}>
             <span className="ec-chooser__icon"><PenLine size={20} /></span>
             <span className="ec-chooser__text">
@@ -50,6 +59,7 @@ export function LogTradeProvider({ children }) {
           </button>
         </div>
       </ResponsiveModal>
+      <QuickLogSheet open={quickOpen} onClose={() => setQuickOpen(false)} market={currentMarket} />
     </LogTradeContext.Provider>
   );
 }

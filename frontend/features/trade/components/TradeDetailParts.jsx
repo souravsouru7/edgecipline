@@ -6,14 +6,16 @@ import { Button, Card, EmptyState, Money, Placeholder } from "@/features/shared/
 
 // Building blocks for the trade detail pages (Forex and Indian market).
 
-export function DetailTopBar({ backHref, editHref }) {
+export function DetailTopBar({ backHref, editHref, quick = false }) {
   return (
     <div className="ec-detail__top">
       <Link href={backHref} className="ec-psy__back ec-focusable" style={{ marginBottom: 0 }}>
         <ArrowLeft size={16} aria-hidden="true" /> Journal
       </Link>
       {editHref && (
-        <Button as={Link} href={editHref} variant="secondary" size="sm" icon={<Pencil size={15} />}>Edit trade</Button>
+        <Button as={Link} href={editHref} variant="secondary" size="sm" icon={<Pencil size={15} />}>
+          {quick ? "Add detail" : "Edit trade"}
+        </Button>
       )}
     </div>
   );

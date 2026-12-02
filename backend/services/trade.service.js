@@ -74,6 +74,23 @@ function enforcePositiveTradeSize(tradePayload) {
   if (lotSize !== undefined) tradePayload.lotSize = lotSize;
 }
 
+/**
+ * Quick log (+ sheet): instrument, side, P&L, one emotion, plan yes/no.
+ * Prices and size are optional; a finite typed P&L is required instead.
+ * "Followed my plan: yes" counts as a plan-based entry when none was given.
+ */
+function applyQuickLogRules(tradePayload, payload) {
+  const profit = Number(payload.profit);
+  if (payload.profit === undefined || payload.profit === null || payload.profit === "" || !Number.isFinite(profit)) {
+    throw new ApiError(400, "P&L is required", "VALIDATION_ERROR");
+  }
+  tradePayload.profit = Math.round(profit * 100) / 100;
+}
+
+function applyFollowedPlan(tradePayload) {
+  if (tradePayload.followedPlan === "yes" && !tradePayload.entryBasis) tradePayload.entryBasis = "Plan";
+}
+
 function enforceManualForexPricing(tradePayload) {
   tradePayload.entryPrice = requirePositiveNumber(tradePayload.entryPrice, "Entry price");
   tradePayload.exitPrice = requirePositiveNumber(tradePayload.exitPrice, "Exit price");
@@ -128,6 +145,7 @@ async function createTrade(userId, payload, { accountCreatedAt } = {}) {
     tradePayload.tradeImages = await sanitizeImagePublicIds(userId, tradePayload.tradeImages);
   }
   enforcePositiveTradeSize(tradePayload);
+  applyFollowedPlan(tradePayload);
   requireEntryBasisCustomText(tradePayload.entryBasis, tradePayload.entryBasisCustom);
   applyRiskRewardRules(tradePayload);
   assertTradeLevels({ ...tradePayload, type: normalizeTradeType(payload.type) });
@@ -140,8 +158,13 @@ async function createTrade(userId, payload, { accountCreatedAt } = {}) {
     const extractedTrades = extractConfirmationTrades(claimedJob);
     trustedProfit = trustedOcrProfitForTrade(payload, extractedTrades);
   }
+  // Quick log: no prices, the trader types the P&L (see applyQuickLogRules).
+  const quick = !ocrJobId && tradePayload.logMode === "quick";
+  if (quick) applyQuickLogRules(tradePayload, payload);
   if (trustedProfit !== null) {
     tradePayload.profit = trustedProfit;
+  } else if (quick) {
+    // P&L already set from the typed value.
   } else {
     if (!ocrJobId) enforceManualForexPricing(tradePayload);
     const derivedProfit = deriveForexProfit(tradePayload);
@@ -729,4 +752,6 @@ module.exports = {
   restoreTrade,
   updateTrade,
   wrapBatchInsertError,
+  // Exposed for unit tests only.
+  _test: { applyQuickLogRules, applyFollowedPlan },
 };

@@ -148,7 +148,7 @@ function TradeDetailContent() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher={false} title="Trade" />
       <main className="ec-page ec-detail">
-        <DetailTopBar backHref="/trades" editHref={trade && id ? `/trades/edit?id=${id}` : null} />
+        <DetailTopBar backHref="/trades" editHref={trade && id ? `/trades/edit?id=${id}` : null} quick={trade?.logMode === "quick"} />
         {body}
       </main>
     </div>
