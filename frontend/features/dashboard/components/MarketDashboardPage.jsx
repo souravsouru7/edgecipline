@@ -1,5 +1,6 @@
 "use client";
 
+import "./home.css";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import * as Sentry from "@sentry/nextjs";
@@ -19,7 +20,12 @@ import AICoachFeedWidget from "@/features/ai-coach/components/AICoachFeedWidget"
 import { useCoachFeed } from "@/features/dashboard/hooks/useCoachFeed";
 import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
 import { buildTodaysIntelligence } from "@/features/dashboard/utils/todaysIntelligence";
-import { getNextAction } from "@/features/dashboard/utils/nextAction";
+import { heroAction } from "@/features/dashboard/utils/heroAction.mjs";
+import { premarketView } from "@/features/dashboard/utils/premarketPlan.mjs";
+import { BREAK_STORAGE_KEY, breakLeftLabel } from "@/features/premium/utils/tiltGuard.mjs";
+import { getPremarketPlan, listWeeklyReports } from "@/services/reportsApi";
+import { useQuery } from "@tanstack/react-query";
+import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
 import { buildTodayLoop } from "@/features/dashboard/utils/todayLoop";
 import { marketRoutes } from "@/features/shared/navigation";
 import { useLogTrade } from "@/features/trade/components/LogTradeChooser";
@@ -31,9 +37,12 @@ import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
 import { useTheme } from "@/utils/theme";
 
 // Home = command center. It answers, in order:
-//   1. What do I do now?        → Do-next banner + Today loop
-//   2. How am I doing?          → P&L, equity curve, KPIs
-//   3. What should I improve?   → Insights + AI coach
+//   1. What do I do now?        → one hero card (time of day: plan, tilt
+//                                 check, log / reflect, weekly report)
+//   2. Where's my head at?      → Mind Score
+//   3. How's today going?       → Today (trades, checklist, reflection)
+//   4. How am I doing overall?  → P&L, equity curve, KPIs
+//   5. What should I improve?   → one Coach card (+ the full feed on tap)
 // Users with no trades get GuidedHome instead.
 
 function greetingFor(hour) {
@@ -53,27 +62,42 @@ function formatShort(v) {
 
 // ── 1. What do I do now ─────────────────────────────────────────────────────
 
-function DoNext({ next, loading, onLogTrade, onReflect }) {
-  if (loading) return <Placeholder height={76} radius={20} />;
-  const { action } = next;
-  const button =
-    action.kind === "link" ? (
-      <Button as={Link} href={action.href} icon={<ArrowRight size={17} />}>{next.cta}</Button>
-    ) : (
-      <Button onClick={action.kind === "reflect" ? onReflect : onLogTrade} icon={<ArrowRight size={17} />}>
-        {next.cta}
-      </Button>
-    );
+function Hero({ hero, loading, onLogTrade, onReflect }) {
+  if (loading || !hero) return <Placeholder height={96} radius={20} />;
+  const { action } = hero;
+  const button = !hero.cta ? null : action.kind === "link" ? (
+    <Button as={Link} href={action.href} icon={<ArrowRight size={17} />}>{hero.cta}</Button>
+  ) : (
+    <Button onClick={action.kind === "reflect" ? onReflect : onLogTrade} icon={<ArrowRight size={17} />}>{hero.cta}</Button>
+  );
   return (
-    <section className={`ec-next ec-next--${next.tone}`} aria-label="Do next">
-      <span className="ec-next__tag">Do next</span>
+    <section className={`ec-next${hero.key === "break" ? " ec-next--warning" : ""}`} aria-label="Next best action">
+      <span className="ec-next__tag">Next</span>
       <div className="ec-next__text">
-        <h2>{next.title}</h2>
-        <p>{next.body}</p>
+        <h2>{hero.title}</h2>
+        <p>{hero.body}</p>
       </div>
       {button}
     </section>
   );
+}
+
+// Tilt Guard break left ("9:12"), read from the timer TiltGuardHost keeps.
+function useTiltBreakLeft() {
+  const [left, setLeft] = useState(null);
+  useEffect(() => {
+    const read = () => {
+      try {
+        setLeft(breakLeftLabel(Number(window.localStorage.getItem(BREAK_STORAGE_KEY))));
+      } catch {
+        setLeft(null);
+      }
+    };
+    const first = setTimeout(read, 0);
+    const id = setInterval(read, 1000);
+    return () => { clearTimeout(first); clearInterval(id); };
+  }, []);
+  return left;
 }
 
 const LOOP_ICONS = {
@@ -204,42 +228,62 @@ function Kpis({ stats, streaks, currency, loading }) {
 
 // ── 3. What should I improve ────────────────────────────────────────────────
 
-function Insights({ intel, routes, loading }) {
+// One coach card (was three: "What to improve", the AI coach quote and the
+// full feed). The headline line, three short reads, Ask coach, and the full
+// feed one tap away.
+function CoachCard({ intel, market, settled, loading }) {
+  const [open, setOpen] = useState(false);
+  // /dashboard#coach-feed (old links and notifications) opens the feed.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (window.location.hash === "#coach-feed") setOpen(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   const rows = [
     { label: "Strength", value: intel.strength, tone: "profit" },
     { label: "Biggest leak", value: intel.leak, tone: "loss" },
     { label: "Next focus", value: intel.focus, tone: "warning" },
-    { label: "Recommendation", value: intel.recommendation, tone: "neutral" },
-  ];
-  return (
-    <Card>
-      <CardHeader title="What to improve" subtitle={intel.sampleLabel}
-        action={<Link href={routes.insights} className="ec-dash__link">All insights</Link>} />
-      <dl className="ec-insights">
-        {rows.map((r) => (
-          <div key={r.label} className="ec-insights__item">
-            <dt><span className={`ec-dot ec-dot--${r.tone}`} />{r.label}</dt>
-            <dd>{loading ? <Placeholder height={14} width="80%" /> : r.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </Card>
-  );
-}
-
-function Coach({ insight, routes, loading }) {
+  ].filter((r) => r.value);
   return (
     <Card className="ec-coach">
-      <CardHeader title="AI coach" subtitle="Based on your trades"
-        action={<span className="ec-coach__mark" aria-hidden="true"><Sparkles size={16} /></span>} />
+      <CardHeader
+        title="Coach"
+        subtitle={intel.sampleLabel}
+        action={
+          <AskCoachButton
+            variant="ghost"
+            size="sm"
+            market={market}
+            anchor={{ kind: "dashboard", label: "Home" }}
+            defaultPrompt="What's the one thing I should work on next, based on my recent trades?"
+            label="Ask coach"
+          />
+        }
+      />
       {loading ? (
-        <div style={{ display: "grid", gap: 8 }}><Placeholder height={14} /><Placeholder height={14} width="75%" /></div>
+        <div className="ec-home-coach__loading"><Placeholder height={14} /><Placeholder height={14} width="75%" /></div>
       ) : (
-        <blockquote className="ec-coach__quote">{insight}</blockquote>
+        <>
+          {intel.coachInsight && <blockquote className="ec-coach__quote">{intel.coachInsight}</blockquote>}
+          {rows.length > 0 && (
+            <dl className="ec-insights">
+              {rows.map((r) => (
+                <div key={r.label} className="ec-insights__item">
+                  <dt><span className={`ec-dot ec-dot--${r.tone}`} />{r.label}</dt>
+                  <dd>{r.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </>
       )}
-      <Button as={Link} href={routes.coach} variant="secondary" size="sm" icon={<ArrowRight size={15} />}>
-        Ask a follow-up
-      </Button>
+      <div className="ec-home-coach__more">
+        <Button variant="ghost" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="coach-feed">
+          {open ? "Hide coach notes" : "See all coach notes"}
+        </Button>
+      </div>
+      {open && <CoachFeedSection market={market} enabled={settled} />}
     </Card>
   );
 }
@@ -306,9 +350,33 @@ function DashboardContent() {
   const firstRun = settled && totalTrades === 0 && !hasAnyTrade;
   const marketLabel = isIndian ? "Indian Market" : "Forex";
   const emptyMarket = settled && totalTrades === 0 && hasAnyTrade;
-  const next = getNextAction({
-    streaks, reflection, now, checklistHref: routes.checklist,
-    emptyMarketLabel: emptyMarket ? marketLabel : null,
+  const marketKey = isIndian ? "Indian_Market" : "Forex";
+  // Hero inputs. The pre-market query shares PremarketPlanCard's cache key.
+  const premarket = useQuery({
+    queryKey: ["premarket-plan", marketKey],
+    queryFn: () => getPremarketPlan(marketKey),
+    enabled: settled && totalTrades > 0,
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  });
+  const weeklyList = useQuery({
+    queryKey: ["weekly-reports", "latest", marketKey],
+    queryFn: () => listWeeklyReports(1, marketKey),
+    enabled: settled && totalTrades > 0,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+  const breakLeft = useTiltBreakLeft();
+  const latest = Array.isArray(weeklyList.data) ? weeklyList.data[0] : weeklyList.data?.reports?.[0];
+  const hero = busy ? null : heroAction({
+    market: marketKey, now, routes,
+    totalTrades: emptyMarket ? 0 : totalTrades,
+    marketDay, todayKey: streaks?.todayKey,
+    today: reflection?.today || {},
+    checklistToday: Boolean(streaks?.todayKey && streaks?.checklist?.lastQualifyingDate === streaks.todayKey),
+    breakLeft,
+    premarketReady: premarketView(premarket.data).kind === "ready",
+    weekly: { loaded: weeklyList.isSuccess, latestWeekStart: latest?.weekStart || null },
   });
   // Built only from a settled snapshot; while loading the card shows skeletons.
   const loop = busy ? null : buildTodayLoop({
@@ -357,9 +425,9 @@ function DashboardContent() {
                   />
                 </Card>
               ) : (
-                <div className="ec-home__grid ec-stagger">
+                <div className="ec-home__grid ec-home__grid--v2 ec-stagger">
                   <div className="ec-area-next">
-                    <DoNext next={next} loading={busy} onLogTrade={openLogTrade} onReflect={openReflect} />
+                    <Hero hero={hero} loading={busy} onLogTrade={openLogTrade} onReflect={openReflect} />
                   </div>
                   <div className="ec-area-mind"><MindScoreCard onLogTrade={openLogTrade} /></div>
                   {statsUnavailable ? (
@@ -377,16 +445,18 @@ function DashboardContent() {
                   )}
                   <div className="ec-area-today">
                     {totalTrades > 0 && (
-                      <PremarketPlanCard market={isIndian ? "Indian_Market" : "Forex"} enabled={settled} />
+                      <div id="premarket-plan" className="ec-home__anchor">
+                        <PremarketPlanCard market={marketKey} enabled={settled} />
+                      </div>
                     )}
                     <TodayLoop loop={loop} loading={busy} onLogTrade={openLogTrade} onReflect={openReflect} />
                   </div>
                   {!statsUnavailable && (
                     <div className="ec-area-kpis"><Kpis stats={stats} streaks={streaks} currency={currency} loading={busy} /></div>
                   )}
-                  <div className="ec-area-insights"><Insights intel={intel} routes={routes} loading={busy} /></div>
-                  <div className="ec-area-coach"><Coach insight={intel.coachInsight} routes={routes} loading={busy} /></div>
-                  <div className="ec-area-coachfeed"><CoachFeedSection market={currentMarket} enabled={settled} /></div>
+                  <div className="ec-area-coach">
+                    <CoachCard intel={intel} market={currentMarket} settled={settled} loading={busy} />
+                  </div>
                 </div>
               )}
             </>

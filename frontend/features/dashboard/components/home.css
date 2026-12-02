@@ -1,0 +1,16 @@
+/* Home order (v2): hero → Mind Score → Today → P&L → KPIs → one Coach card. Tokens only. */
+.ec-home__grid.ec-home__grid--v2 {
+  grid-template-areas:
+    "next  next"
+    "mind  today"
+    "perf  perf"
+    "kpis  kpis"
+    "coach coach";
+}
+@media (max-width: 900px) {
+  .ec-home__grid.ec-home__grid--v2 { grid-template-areas: "next" "mind" "today" "perf" "kpis" "coach"; }
+}
+.ec-home__anchor { scroll-margin-top: 80px; }
+.ec-home-coach__loading { display: grid; gap: var(--ec-s-2); }
+.ec-home-coach__more { margin-top: var(--ec-s-3); }
+.ec-coach #coach-feed { margin-top: var(--ec-s-3); }

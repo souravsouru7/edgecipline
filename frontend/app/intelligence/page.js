@@ -73,8 +73,8 @@ function InsightsContent() {
   return (
     <div className="ec-app ec-home">
       <PageHeader showMarketSwitcher title="Insights" />
-      <main className="ec-page ec-insights">
-        <header className="ec-insights__head">
+      <main className="ec-page ec-inspage">
+        <header className="ec-inspage__head">
           <div>
             <h1 className="ec-edit__title">Insights</h1>
             <p className="ec-edit__sub">Your numbers, your patterns and every report, in one place.</p>
@@ -89,14 +89,14 @@ function InsightsContent() {
         </header>
 
         <section aria-labelledby="insights-analytics">
-          <h2 id="insights-analytics" className="ec-insights__h2">Analytics</h2>
-          <p className="ec-insights__sub">What makes you money, what costs you, and how you&apos;re changing.</p>
+          <h2 id="insights-analytics" className="ec-inspage__h2">Analytics</h2>
+          <p className="ec-inspage__sub">What makes you money, what costs you, and how you&apos;re changing.</p>
           {loading && !summary ? (
-            <div className="ec-insights__grid">
+            <div className="ec-inspage__grid">
               {[0, 1, 2, 3].map((i) => <Placeholder key={i} height={88} radius={16} />)}
             </div>
           ) : (
-            <ul className="ec-insights__grid">
+            <ul className="ec-inspage__grid">
               <InsightLink
                 wide
                 href={r.analytics}
@@ -158,8 +158,8 @@ function InsightsContent() {
         </section>
 
         <section id="reports" aria-labelledby="insights-reports">
-          <h2 id="insights-reports" className="ec-insights__h2">Reports</h2>
-          <p className="ec-insights__sub">Every report, one tap away.</p>
+          <h2 id="insights-reports" className="ec-inspage__h2">Reports</h2>
+          <p className="ec-inspage__sub">Every report, one tap away.</p>
           <ReportsHub market={market} />
         </section>
       </main>
