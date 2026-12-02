@@ -7,6 +7,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from "rea
 import { useSearchParams } from "next/navigation";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Link from "next/link";
+import { Button, Card } from "@/features/shared/components/ui";
 import TradeLimitDialog from "@/features/trade/components/TradeLimitDialog";
 import PageHeader            from "@/features/shared/components/PageHeader";
 import LastFreeTradeSheet    from "@/features/trade/components/LastFreeTradeSheet";
@@ -22,11 +23,11 @@ import { FormSelect }        from "@/features/trade/components/FormSelect";
 import { useUploadTrade }    from "@/features/trade/hooks/useUploadTrade";
 import { useUserProfile }   from "@/features/auth/hooks/useUserProfile";
 import OcrConfirmationBanner from "@/features/issues/OcrConfirmationBanner";
-import PaywallGate           from "@/components/PaywallGate";
 import { canShowPurchaseUI } from "@/config/payments";
 import OnboardingMarketGuard from "@/features/onboarding/components/OnboardingMarketGuard";
 import { getOnboardingUploadPath } from "@/features/onboarding/utils/onboardingMarketRouting.mjs";
-import { isTradeLimitError, tradeLimitQuota, marketLabel } from "@/features/trade/lib/tradeLimit";
+import { isAiReadLimitError, isTradeLimitError } from "@/features/trade/lib/tradeLimit";
+import "@/features/trade/components/readLimit.css";
 
 // ── shared form constants ─────────────────────────────────────────────────────
 import { CONFIDENCE, EMOTIONS, ENTRY_BASIS, MOODS as MOOD_LIST, mistakeOptions } from "@/features/trade/data/tradeTags.mjs";
@@ -59,7 +60,6 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
   const isEquityMode = isInd && tradeSubType === "EQUITY";
   const [showSample, setShowSample] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [showPaywall, setShowPaywall] = useState(false);
   const confirmSubmitRef = useRef(false);
   const confirmImageUrl = useMemo(
     () => (showConfirmModal && file ? URL.createObjectURL(file) : ""),
@@ -76,8 +76,10 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
   const normalizedError = String(error || "").toLowerCase();
   // Driven off the 402 TRADE_LIMIT_REACHED envelope, not the copy, so this card
   // and TradeQuotaPill above are reading the same quota object.
-  const isSubscriptionError = isTradeLimitError(errorDetail);
-  const limitQuota = isSubscriptionError ? tradeLimitQuota(errorDetail) : null;
+  // Free screenshot reads used up (429 UPLOAD_DAILY_LIMIT), or the trade
+  // limit if that switch is ever turned back on. Never a paywall: the card
+  // offers to type the trade in.
+  const isSubscriptionError = isAiReadLimitError(errorDetail) || isTradeLimitError(errorDetail);
   const isWrongScreenshotError =
     normalizedError.includes("doesn't look like a trade screenshot") ||
     normalizedError.includes("does not appear to be a trade screenshot") ||
@@ -230,118 +232,20 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
         )}
       </div>
 
-      {/* ── Subscription upgrade card (never an error, always a value unlock) ── */}
+      {/* ── Free screenshot reads used up: logging itself is never blocked ── */}
       {isSubscriptionError && (
-        <div
-          style={{
-            marginTop: 16,
-            borderRadius: 14,
-            overflow: "hidden",
-            border: "1.5px solid rgba(184,134,11,0.35)",
-            background: "var(--lg-card, #FFFFFF)",
-            boxShadow: "0 2px 12px rgba(15,25,35,0.06)",
-            animation: "fadeSlideUp 0.35s cubic-bezier(0.22,1,0.36,1) both",
-          }}
-        >
-          {/* Gold accent top bar — matches SectionCard pattern */}
-          <div style={{ height: 3, background: "linear-gradient(90deg,var(--lg-gold, #B8860B),#D4A917)" }} />
-
-          <div style={{ padding: "16px 18px 18px" }}>
-            {/* Header */}
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 14 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(184,134,11,0.1)", border: "1.5px solid rgba(184,134,11,0.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 17h18l-2-9-4.5 4L12 5l-2.5 7L5 8z" fill="#D4A917" stroke="#B8860B" strokeWidth="1.5" strokeLinejoin="round"/><path d="M3 17v2h18v-2" stroke="#B8860B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 3 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--ec-font-sans)" }}>Continue with Edgecipline Pro</span>
-                  <span style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, background: "linear-gradient(90deg,var(--lg-gold, #B8860B),#D4A917)", color: "var(--lg-card, #fff)", padding: "2px 7px", borderRadius: 20, letterSpacing: "0.08em", ...monoStyle }}>PRO</span>
-                </div>
-                <p style={{ margin: 0, fontSize: 11, color: "var(--lg-sub, #64748B)", lineHeight: 1.6 }}>
-                  {limitQuota
-                    ? `You've used all ${limitQuota.limit} free ${marketLabel(limitQuota.market)} trades. `
-                    : "You've used your free trades. "}
-                  Unlock unlimited extractions and keep building better trading habits.
-                </p>
-              </div>
-            </div>
-
-            {/* Feature list */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "5px 10px", marginBottom: 14 }}>
-              {[
-                { icon: "✨", label: "Unlimited AI Imports"  },
-                { icon: "🧬", label: "Trading DNA"           },
-                { icon: "🖼️", label: "Multi-image Upload"    },
-                { icon: "📊", label: "Weekly AI Review"      },
-                { icon: "🤖", label: "AI Trade Extraction"   },
-                { icon: "🧠", label: "Psychology Analytics"  },
-                { icon: "🔔", label: "Smart Notifications"   },
-                { icon: "🏆", label: "Missions & Streaks"    },
-              ].map(({ icon, label }) => (
-                <div key={label} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <div style={{ width: 16, height: 16, borderRadius: 4, background: "rgba(13,158,110,0.1)", border: "1px solid rgba(13,158,110,0.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#0D9E6E" strokeWidth="3.5"><polyline points="20 6 9 17 4 12"/></svg>
-                  </div>
-                  <span style={{ fontSize: 11, color: "var(--lg-sub, #475569)", fontWeight: 500 }}>{icon} {label}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Divider */}
-            <div style={{ height: 1, background: "var(--lg-line, #E2E8F0)", marginBottom: 14 }} />
-
-            {/* CTAs */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {canShowPurchaseUI() && (
-              <button
-                type="button"
-                onClick={() => setShowPaywall(true)}
-                style={{
-                  width: "100%", padding: "13px", borderRadius: 10, border: "none",
-                  background: "linear-gradient(135deg,var(--lg-gold, #B8860B),#D4A917)",
-                  color: "var(--lg-ink, #0F1923)", fontSize: 12, fontWeight: 800,
-                  letterSpacing: "0.1em", ...monoStyle,
-                  cursor: "pointer",
-                  boxShadow: "0 4px 16px rgba(184,134,11,0.35)",
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                  transition: "all 0.2s",
-                }}
-                onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "0 8px 24px rgba(184,134,11,0.45)"; }}
-                onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 4px 16px rgba(184,134,11,0.35)"; }}
-              >
-                ✨ UPGRADE TO EDGECIPLINE PRO
-              </button>
-              )}
-
-              <Link
-                href={manualEntryPath}
-                style={{
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                  padding: "10px", borderRadius: 10,
-                  border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-soft, #F8FAFC)",
-                  color: "var(--lg-sub, #64748B)", fontSize: 11, fontWeight: 600,
-                  ...monoStyle, letterSpacing: "0.08em", textDecoration: "none",
-                  transition: "all 0.2s",
-                }}
-                onMouseEnter={e => { e.currentTarget.style.background = "var(--lg-line, #F1F5F9)"; e.currentTarget.style.color = "var(--lg-ink, #0F1923)"; }}
-                onMouseLeave={e => { e.currentTarget.style.background = "var(--lg-soft, #F8FAFC)"; e.currentTarget.style.color = "var(--lg-sub, #64748B)"; }}
-              >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Continue with manual entry
-              </Link>
-            </div>
+        <Card className="ec-readlimit">
+          <p className="ec-readlimit__title">You&apos;ve used this month&apos;s free screenshot reads</p>
+          <p className="ec-readlimit__text">
+            {error || "You can still log this trade by typing it in. Reads reset on the 1st."}
+          </p>
+          <div className="ec-readlimit__actions">
+            <Button as={Link} href={manualEntryPath} block>Type it in instead</Button>
+            {canShowPurchaseUI() && (
+              <Button as={Link} href="/pricing?plan=pro&from=screenshot-reads" variant="ghost" block>See plans</Button>
+            )}
           </div>
-        </div>
-      )}
-
-      {/* SmartPaywall modal — triggered by upgrade CTA */}
-      {canShowPurchaseUI() && (
-        <PaywallGate
-          isOpen={showPaywall}
-          variant="upgrade"
-          onClose={() => setShowPaywall(false)}
-          onSuccess={() => { setShowPaywall(false); setError(null); }}
-        />
+        </Card>
       )}
 
       {/* ── Non-subscription errors (wrong screenshot, upload failure, etc.) ── */}

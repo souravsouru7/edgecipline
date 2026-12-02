@@ -342,6 +342,9 @@ const appConfig = {
     // Enforce only after the shipped-app staging check and explicit approval.
     freeUploadCapMode: process.env.FREE_UPLOAD_CAP_MODE || "observe",
     freeUploadDailyLimit: readNumber("FREE_UPLOAD_DAILY_LIMIT", 10),
+    // Free AI screenshot reads per calendar month (UTC). Always enforced for
+    // Free (the paid-for part of logging); typing a trade in is unlimited.
+    freeAiReadsPerMonth: readNumber("FREE_AI_READS_PER_MONTH", 10),
     freeUnsavedExtractionLimit: readNumber("FREE_UNSAVED_EXTRACTION_LIMIT", 5),
     // 0 = off. Over budget, free-tier AI falls back to deterministic output.
     dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 0),
@@ -408,12 +411,11 @@ const appConfig = {
     // Free accounts may log this many trades in EACH market. Premium — an
     // active paid plan, the 7-day trial, or an admin — is unlimited.
     freeLimit: readNumber("FREE_TRADE_LIMIT", 2),
-    // Kill switch. The limit is only honest if there is somewhere to pay: with
-    // the purchase surface compiled out (NEXT_PUBLIC_PAYMENTS_ENABLED=false,
-    // which is what the mobile store policies require) an enforced limit
-    // strands free users with no way to unblock themselves. Set this to false
-    // to ship the code inert until checkout is live.
-    freeLimitEnforced: readBoolean("FREE_TRADE_LIMIT_ENFORCED", true),
+    // Off by default: logging a trade is never paywalled (product rule — a
+    // journal that stops at trade 3 can't build the habit). The Free
+    // allowance lives on AI screenshot reads instead (ai.freeAiReadsPerMonth).
+    // Kept as a switch only; turning it on paywalls logging again.
+    freeLimitEnforced: readBoolean("FREE_TRADE_LIMIT_ENFORCED", false),
   },
   // ── Customer support ──────────────────────────────────────────────────────
   // Centralised so the WhatsApp number and support address exist in exactly

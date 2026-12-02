@@ -1,5 +1,10 @@
 "use strict";
 
+// The free trade limit is off by default (logging is never paywalled).
+// These tests cover the switch when it is on; cleared again after the file.
+process.env.FREE_TRADE_LIMIT_ENFORCED = "true";
+afterAll(() => { delete process.env.FREE_TRADE_LIMIT_ENFORCED; });
+
 // The upload screen used to run on a second, unrelated counter: a one-shot
 // `User.freeUploadUsed` boolean, global across markets, while the quota pill on
 // the very same screen rendered the per-market FREE_TRADE_LIMIT. The two

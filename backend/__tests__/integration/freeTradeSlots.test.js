@@ -1,5 +1,10 @@
 'use strict';
 
+// The free trade limit is off by default (logging is never paywalled).
+// These tests cover the switch when it is on; cleared again after the file.
+process.env.FREE_TRADE_LIMIT_ENFORCED = "true";
+afterAll(() => { delete process.env.FREE_TRADE_LIMIT_ENFORCED; });
+
 // Atomic free trade quota (Step 2, Task 11), against a real MongoDB.
 // Before: count-then-insert let concurrent saves from a free account all pass.
 

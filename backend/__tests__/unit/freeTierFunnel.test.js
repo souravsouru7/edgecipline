@@ -1,5 +1,10 @@
 "use strict";
 
+// The free trade limit is off by default (logging is never paywalled).
+// These tests cover the switch when it is on; cleared again after the file.
+process.env.FREE_TRADE_LIMIT_ENFORCED = "true";
+afterAll(() => { delete process.env.FREE_TRADE_LIMIT_ENFORCED; });
+
 // Free-tier conversion funnel: T0 stamping, quota-in-response, lazy
 // backfill, sheet dismissal, and the rule-based teaser. Everything is
 // mocked at the model boundary, same as tradeQuota.test.js.
