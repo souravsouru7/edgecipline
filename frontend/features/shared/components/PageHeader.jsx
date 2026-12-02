@@ -13,7 +13,7 @@ import { useMarket, MARKETS } from "@/context/MarketContext";
 import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import MobileUserDrawer from "./MobileUserDrawer";
 import { useLogout } from "@/features/auth/hooks/useLogout";
-import { primaryNav, secondaryNav } from "@/features/shared/navigation";
+import { isItemActive, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 import { canShowPurchaseUI } from "@/config/payments";
 
 function getInitials(name) {
@@ -49,8 +49,8 @@ export default function PageHeader({
   const { currentMarket } = useMarket();
   const isIndianMarket = currentMarket === MARKETS.INDIAN_MARKET;
   // Same destinations as the sidebar and bottom tabs (features/shared/navigation).
-  const navLinks = [...primaryNav(currentMarket), ...secondaryNav(currentMarket)].map(
-    ({ href, label, Icon }) => ({ href, label, icon: <Icon size={16} /> }),
+  const navLinks = [...primaryNav(currentMarket), ...toolsNav(currentMarket)].map(
+    (item) => ({ item, href: item.href, label: item.label, icon: <item.Icon size={16} /> }),
   );
   const dashboardHref = isIndianMarket ? "/indian-market/dashboard" : "/dashboard";
 
@@ -83,10 +83,6 @@ export default function PageHeader({
     };
   }, [themed, title, pathname]);
 
-  const isActive = (href) => {
-    const base = href.split("?")[0];
-    return pathname === base || (base !== "/" && pathname?.startsWith(`${base}/`));
-  };
 
   return (
     <>
@@ -161,7 +157,7 @@ export default function PageHeader({
         <div className="hdr-desktop" style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <nav id="tour-nav" className="hdr-nav" style={{ display: "flex", alignItems: "center", gap: 2, marginRight: 8 }}>
             {navLinks.map(n => {
-              const active = isActive(n.href);
+              const active = isItemActive(pathname, n.item);
               const tourId = `tour-nav-${n.label.toLowerCase()}`;
               return (
                 <Link key={n.href} href={n.href} id={tourId} className="hdr-link"
@@ -244,8 +240,11 @@ export default function PageHeader({
         onClose={() => setDrawerOpen(false)}
         onLogout={handleLogout}
         profile={profile}
-        navItems={primaryNav(currentMarket).map(({ href, label, Icon }) => ({ href, label, icon: <Icon size={20} /> }))}
-        secondaryItems={secondaryNav(currentMarket).map(({ href, label, Icon }) => ({ href, label, icon: <Icon size={18} /> }))}
+        navItems={[...primaryNav(currentMarket), ...toolsNav(currentMarket)].map((item) => ({
+          href: item.href, label: item.label, icon: <item.Icon size={20} />, active: isItemActive(pathname, item),
+        }))}
+        // Help has its own row in the drawer's Account section.
+        secondaryItems={secondaryNav(currentMarket).filter((i) => i.key !== "help").map(({ href, label, Icon }) => ({ href, label, icon: <Icon size={18} /> }))}
         extraSlot={showMarketSwitcher ? (
           // Let the pill finish gliding before the drawer slides away, so the
           // new market's dashboard is what the closing drawer reveals.

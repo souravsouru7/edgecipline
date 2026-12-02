@@ -1,14 +1,13 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, HelpCircle, LayoutGrid, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useMarket } from "@/context/MarketContext";
-import { isChromeless, isNavActive, marketRoutes, primaryNav, secondaryNav } from "@/features/shared/navigation";
+import { isChromeless, isItemActive, primaryNav } from "@/features/shared/navigation";
 import { useLogTrade } from "@/features/trade/components/LogTradeChooser";
 import { selection } from "@/utils/haptics";
-import { ResponsiveModal } from "@/features/shared/components/ui";
 
 // Hide bottom nav on these paths — auth flows, legal pages, admin portal,
 // and any /add-trade or /upload-trade screen (those have their own focused
@@ -30,10 +29,10 @@ const HIDDEN_PATH_PREFIXES = [
   "/indian-market/upload-trade",
 ];
 
-// Tabs: Home · Journal · [+ Log] · Coach · More. Same in both markets; the
+// Tabs: Home · Journal · [+ Log] · Insights · You. Same in both markets; the
 // destinations come from features/shared/navigation. "+" opens the shared
-// log-trade chooser; "More" opens a sheet with every other section.
-const TAB_KEYS = ["home", "journal", "LOG", "coach", "MORE"];
+// log-trade chooser. Checklist, Setups, Coach and Settings live on You.
+const TAB_KEYS = ["home", "journal", "LOG", "insights", "you"];
 
 // Keep in sync with .mobile-bottom-nav height in app/design-system.css.
 const NAV_HEIGHT = 68;
@@ -42,7 +41,6 @@ function MobileBottomNav() {
   const pathname = usePathname() || "";
   const { currentMarket } = useMarket();
   const { open: openLogTrade } = useLogTrade();
-  const [moreOpen, setMoreOpen] = useState(false);
 
   // Also every full-screen route (onboarding, legal, public share…): the tab
   // bar showed on /onboarding and let a new user leave setup half-way.
@@ -51,25 +49,17 @@ function MobileBottomNav() {
   }
   if (pathname === "/") return null;
 
-  const nav = primaryNav(currentMarket);
-  const byKey = Object.fromEntries(nav.map((n) => [n.key, n]));
-  const moreItems = [
-    ...nav.filter((n) => !["home", "journal", "coach"].includes(n.key)),
-    ...secondaryNav(currentMarket),
-    { key: "help", href: marketRoutes(currentMarket).help, label: "Help", Icon: HelpCircle, hint: "Guides and support" },
-  ];
-  const moreActive = moreItems.some((n) => isNavActive(pathname, n.href));
+  const byKey = Object.fromEntries(primaryNav(currentMarket).map((n) => [n.key, n]));
   const TABS = TAB_KEYS.map((k) =>
-    k === "LOG" ? { key: k, label: "Log", Icon: Plus, primary: true, onClick: openLogTrade }
-    : k === "MORE" ? { key: k, label: "More", Icon: LayoutGrid, onClick: () => setMoreOpen(true), activeOverride: moreActive }
-    : { ...byKey[k], label: k === "journal" ? "Journal" : byKey[k].label },
+    k === "LOG" ? { key: k, label: "Log", Icon: Plus, primary: true, onClick: openLogTrade } : byKey[k],
   );
 
   return (
     <>
       <nav className="mobile-bottom-nav" aria-label="Primary">
-        {TABS.map(({ key, href, label, Icon, primary, onClick, activeOverride }) => {
-          const active = href ? isNavActive(pathname, href) : Boolean(activeOverride);
+        {TABS.map((tab) => {
+          const { key, href, label, Icon, primary, onClick } = tab;
+          const active = href ? isItemActive(pathname, tab) : false;
           const Tag = href ? Link : "button";
           const handle = () => {
             // A light native tick on a real change of tab, like system tab bars.
@@ -92,20 +82,6 @@ function MobileBottomNav() {
           );
         })}
       </nav>
-      <ResponsiveModal open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-        <ul className="ec-more">
-          {moreItems.map(({ key, href, label, Icon, hint }) => (
-            <li key={key}>
-              <Link href={href} className="ec-more__row ec-focusable" onClick={() => setMoreOpen(false)}
-                aria-current={isNavActive(pathname, href) ? "page" : undefined}>
-                <span className="ec-more__icon"><Icon size={19} /></span>
-                <span className="ec-more__text"><strong>{label}</strong><small>{hint}</small></span>
-                <ChevronRight size={18} className="ec-more__chev" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </ResponsiveModal>
       {/* Spacer so page content can't be hidden behind the fixed nav.
           Only rendered on mobile via CSS below. */}
       <div className="mobile-bottom-nav-spacer" aria-hidden="true" />

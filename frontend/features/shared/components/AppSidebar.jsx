@@ -3,7 +3,8 @@
 import { memo, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CreditCard, HelpCircle, LogOut, Moon, Plus, Sun } from "lucide-react";
+import { CreditCard, LogOut, Moon, Plus, Sun } from "lucide-react";
+import "./appSidebarGroups.css";
 import { useMarket } from "@/context/MarketContext";
 import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import { useLogout } from "@/features/auth/hooks/useLogout";
@@ -14,7 +15,7 @@ import { hasValidAuthToken } from "@/utils/auth";
 import { useTheme } from "@/utils/theme";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
-import { isChromeless, isNavActive, marketRoutes, primaryNav, secondaryNav } from "@/features/shared/navigation";
+import { isChromeless, isItemActive, marketRoutes, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 
 // Desktop/laptop navigation (≥1024px). Full 248px at ≥1280px, a 72px icon
 // rail at 1024–1279px (labels become tooltips). Rendered once in the root
@@ -79,7 +80,11 @@ function SidebarPanel({ pathname }) {
 
       <nav className="app-sidebar__nav">
         {primaryNav(currentMarket).map((item) => (
-          <NavItem key={item.key} item={item} active={isNavActive(pathname, item.href)} />
+          <NavItem key={item.key} item={item} active={isItemActive(pathname, item)} />
+        ))}
+        <span className="app-sidebar__group app-sidebar__label">Tools</span>
+        {toolsNav(currentMarket).map((item) => (
+          <NavItem key={item.key} item={item} active={isItemActive(pathname, item)} />
         ))}
       </nav>
 
@@ -94,9 +99,8 @@ function SidebarPanel({ pathname }) {
           </button>
         )}
         {secondaryNav(currentMarket).map((item) => (
-          <NavItem key={item.key} item={item} active={isNavActive(pathname, item.href)} />
+          <NavItem key={item.key} item={item} active={isItemActive(pathname, item)} />
         ))}
-        <NavItem item={{ key: "help", href: routes.help, label: "Help", Icon: HelpCircle, hint: "Guides and support" }} active={isNavActive(pathname, routes.help)} />
 
         <div className="app-sidebar__user">
           <button type="button" className="app-sidebar__avatar" onClick={() => router.push(routes.settings)} title="Account settings">
