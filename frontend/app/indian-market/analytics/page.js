@@ -1249,6 +1249,7 @@ export default function IndianAnalyticsPage() {
             {hasAnyTrades && data.snapshot?.psychologyCost?.withoutMistakes && (
               <WithoutMistakesCard
                 data={data.snapshot.psychologyCost.withoutMistakes}
+                topLeaks={data.snapshot.psychologyCost.topLeaks}
                 currency={currency}
                 style={{ marginBottom: 8 }}
               />

@@ -2,8 +2,8 @@
 
 // AI Pre-market Plan card (build-plan job 25) — above "Today's plan" on the
 // Forex and Indian dashboards. Pro and up see today's headline (numbers from
-// code) and three short AI plan lines; Free and Starter see a blurred sample
-// with "Unlock with Pro" (the server never sends them a real plan).
+// code) and three short AI plan lines. Free and Starter never get a plan from
+// the server; their lock blurs a warning built from their own top leak.
 
 import { useQuery } from "@tanstack/react-query";
 import { Sunrise } from "lucide-react";
@@ -11,6 +11,7 @@ import { Card, CardHeader, Placeholder } from "@/features/shared/components/ui";
 import { getPremarketPlan } from "@/services/reportsApi";
 import { premarketView } from "@/features/dashboard/utils/premarketPlan.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
+import { premarketInsight } from "@/features/premium/utils/lockedInsights.mjs";
 
 function Body({ headline, bullets, blurred = false }) {
   const blur = blurred ? { filter: "blur(5px)", userSelect: "none" } : null;
@@ -26,7 +27,7 @@ function Body({ headline, bullets, blurred = false }) {
   );
 }
 
-export default function PremarketPlanCard({ market, enabled = true }) {
+export default function PremarketPlanCard({ market, enabled = true, topLeaks, currency = "$" }) {
   const query = useQuery({
     queryKey: ["premarket-plan", market],
     queryFn: () => getPremarketPlan(market),
@@ -36,6 +37,7 @@ export default function PremarketPlanCard({ market, enabled = true }) {
   });
   const view = premarketView(query.data, { loading: query.isLoading && enabled, failed: query.isError });
   if (view.kind === "hidden") return null;
+  const locked = view.kind === "locked" ? premarketInsight(topLeaks, currency) : null;
 
   const title = (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -52,16 +54,14 @@ export default function PremarketPlanCard({ market, enabled = true }) {
       {view.kind === "ready" && <Body headline={view.headline} bullets={view.bullets} />}
       {view.kind === "info" && <p style={{ margin: 0, fontSize: 14, color: "var(--ec-text-2)" }}>{view.text}</p>}
       {view.kind === "locked" && (
-        <>
-          <LockedFeature
-            tierLabel="Pro"
-            from="premarket-plan"
-            title="Your plan for today"
-            text="Pro builds your plan every morning from your own losses."
-          >
-            <Body headline={view.headline} bullets={view.bullets} />
-          </LockedFeature>
-        </>
+        <LockedFeature
+          tierLabel="Pro"
+          from="premarket-plan"
+          title="Your plan for today"
+          text="Pro builds your plan every morning from your own losses."
+        >
+          {locked && <Body headline={locked.headline} bullets={locked.bullets} />}
+        </LockedFeature>
       )}
     </Card>
   );

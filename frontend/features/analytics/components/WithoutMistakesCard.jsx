@@ -3,12 +3,13 @@
 // "P&L without mistakes" (Pro hero feature, Strategy PDF Section 3), shared by
 // the Forex (/analytics) and Indian market (/indian-market/analytics) pages.
 // `data` is `psychologyCost.withoutMistakes` from the analytics snapshot. Below
-// Pro the server sends no numbers, only a teaser, so the blurred figure here
-// is a placeholder and the real one cannot be recovered in the browser.
+// Pro the server sends no numbers, only a teaser. The lock blurs what the
+// trader already has: their top leak and what it cost (`topLeaks`).
 
 import "./withoutMistakes.css";
 import { withoutMistakesView } from "@/features/analytics/utils/withoutMistakes.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
+import { withoutMistakesInsight } from "@/features/premium/utils/lockedInsights.mjs";
 
 const C = {
   bull: "var(--lg-green, #0D9E6E)",
@@ -17,7 +18,7 @@ const C = {
   muted: "var(--lg-muted, #94A3B8)",
 };
 
-export default function WithoutMistakesCard({ data, currency = "$", style }) {
+export default function WithoutMistakesCard({ data, topLeaks, currency = "$", style }) {
   const view = withoutMistakesView(data, currency);
   if (!view) return null;
 
@@ -30,9 +31,16 @@ export default function WithoutMistakesCard({ data, currency = "$", style }) {
   }
 
   if (view.state === "locked") {
+    const insight = withoutMistakesInsight(topLeaks, currency);
     return (
-      <LockedFeature tierLabel="Pro" from="without-mistakes" title={view.title} text={view.text} className="ec-wm-lock">
-        <div className="ec-wm-lock__value">{view.placeholder}</div>
+      <LockedFeature
+        tierLabel="Pro"
+        from="without-mistakes"
+        title={insight?.title || view.title}
+        text={insight?.text || view.text}
+        className="ec-wm-lock"
+      >
+        {insight && <div className="ec-wm-lock__value">{insight.preview}</div>}
       </LockedFeature>
     );
   }

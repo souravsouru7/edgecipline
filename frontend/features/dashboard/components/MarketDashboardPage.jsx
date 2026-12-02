@@ -446,7 +446,7 @@ function DashboardContent() {
                   <div className="ec-area-today">
                     {totalTrades > 0 && (
                       <div id="premarket-plan" className="ec-home__anchor">
-                        <PremarketPlanCard market={marketKey} enabled={settled} />
+                        <PremarketPlanCard market={marketKey} enabled={settled} topLeaks={psychologyCost?.topLeaks} currency={isIndian ? "₹" : "$"} />
                       </div>
                     )}
                     <TodayLoop loop={loop} loading={busy} onLogTrade={openLogTrade} onReflect={openReflect} />

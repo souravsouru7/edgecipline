@@ -2,8 +2,8 @@
 
 // AI Loss Debrief card (build-plan job 24) for the Forex and Indian trade
 // detail pages. Losing trades only. Pro and up see "Why it happened" / "What
-// to do next"; Free and Starter see a blurred sample with "Unlock with Pro"
-// (the server never sends them real lines). While the debrief is still being
+// to do next"; Free and Starter see their real loss in the lock's title
+// (the server never sends them the lines, so nothing is shown blurred). While the debrief is still being
 // made after a save, it checks again a few times.
 
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { getLossDebrief } from "@/services/tradeApi";
 import { DetailSection } from "@/features/trade/components/TradeDetailParts";
 import { PENDING_MAX_TRIES, PENDING_RETRY_MS, debriefView, isLosingTrade } from "@/features/trade/lib/lossDebrief.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
+import { lossDebriefTitle } from "@/features/premium/utils/lockedInsights.mjs";
 
 function Line({ label, text, blurred = false }) {
   return (
@@ -68,12 +69,9 @@ export default function LossDebriefCard({ tradeId, marketType = "Forex", profit 
         <LockedFeature
           tierLabel="Pro"
           from="loss-debrief"
-          title="Why this loss happened"
+          title={lossDebriefTitle(profit, marketType === "Indian_Market" ? "₹" : "$")}
           text="Pro explains every losing trade in two lines: why, and what to do next."
-        >
-          <Line label="Why it happened" text={view.why} />
-          <Line label="What to do next" text={view.next} />
-        </LockedFeature>
+        />
       </DetailSection>
     );
   }

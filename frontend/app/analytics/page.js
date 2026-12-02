@@ -1094,7 +1094,7 @@ function AnalyticsContent({ section = "overview" }) {
                           ))}
                         </div>
                       )}
-                      <WithoutMistakesCard data={psychologyCost.withoutMistakes} currency="$" />
+                      <WithoutMistakesCard data={psychologyCost.withoutMistakes} topLeaks={psychologyCost.topLeaks} currency="$" />
                       <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10 }}>
                         Report Card — share your month →
                       </Link>{" "}
