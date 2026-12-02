@@ -8,14 +8,18 @@ const {
   complete,
   firstInsight,
   getState,
+  leakScanSeen,
   seedSetup,
   selectMarket,
   selectStyle,
+  setProfile,
   skipTrade,
 } = require("../controllers/onboardingController");
 
 router.get("/",         protect, getState);
 router.post("/market",  protect, validateRequest(onboardingSchemas.selectMarket), selectMarket);
+router.post("/profile", protect, validateRequest(onboardingSchemas.profile),    setProfile);
+router.post("/leak-scan-seen", protect, validateRequest(onboardingSchemas.leakScanSeen), leakScanSeen);
 router.post("/style",   protect, validateRequest(onboardingSchemas.selectStyle),  selectStyle);
 router.post("/setup",   protect, validateRequest(onboardingSchemas.seedSetup),    seedSetup);
 router.post("/skip-trade", protect, validateRequest(onboardingSchemas.skipTrade), skipTrade);

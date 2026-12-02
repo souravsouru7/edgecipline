@@ -1,7 +1,7 @@
 "use strict";
 
 const { z } = require("zod");
-const { TRADING_STYLE_IDS } = require("../services/onboardingService");
+const { BIGGEST_PAINS, EXPERIENCE_LEVELS, TRADING_STYLE_IDS } = require("../services/onboardingService");
 
 const market = z.enum(["Forex", "Indian_Market"]);
 const styleId = z.enum(TRADING_STYLE_IDS);
@@ -21,6 +21,19 @@ const onboardingSchemas = {
   }),
   selectStyle: z.object({
     body: z.object({ style: styleId }).strict(),
+    query: emptyObj,
+    params: emptyObj,
+  }),
+  profile: z.object({
+    body: z.object({
+      experienceLevel: z.enum(EXPERIENCE_LEVELS),
+      biggestPain: z.enum(BIGGEST_PAINS),
+    }).strict(),
+    query: emptyObj,
+    params: emptyObj,
+  }),
+  leakScanSeen: z.object({
+    body: emptyObj,
     query: emptyObj,
     params: emptyObj,
   }),

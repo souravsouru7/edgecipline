@@ -3,15 +3,17 @@
 // Free AI Leak Scan (build-plan job 13, Strategy PDF Section 5): upload last
 // month's P&L / order-history screenshots and see what emotions cost you.
 // Every signed-up user can run it (limits come from the server). Below Pro
-// the per-leak amounts are never sent, so they show as blurred placeholders
+// the per-leak amounts are never sent, so they show as a blurred mask
 // with "Unlock with Pro".
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Placeholder as Skeleton } from "@/features/shared/components/ui";
+import { Button, Placeholder as Skeleton } from "@/features/shared/components/ui";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getLeakScan, runLeakScan } from "@/services/reportsApi";
 import {
@@ -53,7 +55,7 @@ function ResultCard({ scan }) {
                 )}
               </div>
               {scan.detailsLocked ? (
-                <span className="ls-amount ls-amount--locked" aria-label="Hidden — unlock with Pro">{formatMoney(8888, scan.currency)}</span>
+                <span className="ls-amount ls-amount--locked" aria-label="Hidden — unlock with Pro">•••••</span>
               ) : (
                 <span className="ls-amount">{formatMoney(leak.cost, scan.currency)}</span>
               )}
@@ -77,7 +79,14 @@ function ResultCard({ scan }) {
 }
 
 export default function LeakScanPage() {
+  // useSearchParams needs a Suspense boundary in a static export.
+  return <Suspense><LeakScanContent /></Suspense>;
+}
+
+function LeakScanContent() {
   const { ready } = useRequireAuth();
+  // ?onboarding=1: step of the first-run flow, with a way back to it.
+  const onboarding = useSearchParams()?.get("onboarding") === "1";
   const { currentMarket } = useMarket();
   const queryClient = useQueryClient();
   const [marketType, setMarketType] = useState(null);
@@ -156,6 +165,7 @@ export default function LeakScanPage() {
         .ls-actions { display: flex; gap: 10px; flex-wrap: wrap; }
         .ls-error { margin: 12px 0 0; font-size: 13px; color: var(--ec-danger, #D63B3B); }
         .ls-used { font-size: 14px; color: var(--ec-text-2); margin: 0; }
+        .ls-onb { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); font-size: 14px; color: var(--ec-text-2); }
       `}</style>
 
       <PageHeader themed title="Leak Scan" />
@@ -163,6 +173,14 @@ export default function LeakScanPage() {
       <main className="ls-main">
         <h1 className="ls-title">Leak Scan</h1>
         <p className="ls-sub">Upload last month&apos;s P&amp;L screenshots. We find the trades your emotions made — and what they cost you.</p>
+        {onboarding && (
+          <div className="ls-onb">
+            <span>{scan ? "Your scan is ready." : "Last step of your setup. You can skip it."}</span>
+            <Button as={Link} href="/onboarding?step=firstLeak" variant={scan ? "primary" : "secondary"} size="sm">
+              {scan ? "See your first leak →" : "Skip for now"}
+            </Button>
+          </div>
+        )}
 
         {!ready || query.isLoading ? (
           <Skeleton height={220} radius={16} style={{ display: "block" }} />

@@ -9,7 +9,6 @@ import { hasValidAuthToken, hydrateAuthToken, isNativeCapacitor } from "@/utils/
 import { isAuthRefreshTransientError, silentRefresh } from "@/services/apiClient";
 import { TRADE_QUERY_FRESHNESS_OPTIONS } from "@/utils/queryInvalidation";
 import { markStartupContentReady } from "@/utils/startupGate";
-import { getOnboardingSetupsUrl } from "@/utils/marketNavigation";
 import { isOnline } from "@/utils/networkStatus";
 
 const DASHBOARD_SNAPSHOT_GC_MS = 30 * 60 * 1000;
@@ -154,35 +153,19 @@ export function useDashboard() {
   // this flips `currentMarket` straight back to Indian_Market while the user
   // sits on the Forex dashboard — which then renders the other market's data
   // (0 trades, blank KPIs) on the wrong page.
+  // A new account that hasn't finished or skipped onboarding goes to
+  // /onboarding (market → about you → first trade → free Leak Scan). Skipping
+  // sets welcomeSeen, so nobody is sent back after choosing to skip.
   useEffect(() => {
     const onboarding = snapshot?.onboarding;
-    if (!mounted || loading || !onboarding) return;
-    if (onboarding.checklistDismissed || onboarding.tourCompleted || onboarding.completedAt) return;
-    if (!onboarding.welcomeSeen || !onboarding.marketSelected || onboarding.setupAdded) return;
+    if (!mounted || loading || !onboarding || tourRequested) return;
+    if (onboarding.welcomeSeen || onboarding.completedAt || onboarding.tourCompleted || onboarding.checklistDismissed) return;
+    if (snapshot.welcomeGuide?.isOnboardingCompleted) return;
+    router.replace("/onboarding");
+  }, [mounted, loading, snapshot?.onboarding, snapshot?.welcomeGuide?.isOnboardingCompleted, tourRequested, router]);
 
-    const market = routeMarket || snapshot?.preferredMarket || dashboardMarket;
-    router.replace(getOnboardingSetupsUrl(market));
-  }, [
-    mounted,
-    loading,
-    snapshot?.onboarding,
-    snapshot?.preferredMarket,
-    routeMarket,
-    dashboardMarket,
-    router,
-  ]);
-
-  // First-login welcome (full-screen modal). Runs once per user unless the
-  // current session dismisses it before the refreshed snapshot arrives.
-  const showFirstLogin = Boolean(
-    mounted &&
-    !firstLoginDismissed &&
-    (tourRequested || (
-      snapshot?.onboarding &&
-      !snapshot.onboarding.welcomeSeen &&
-      !snapshot.welcomeGuide?.isOnboardingCompleted
-    ))
-  );
+  // The welcome tutorial now opens only from Settings → "Replay App Tutorial".
+  const showFirstLogin = Boolean(mounted && !firstLoginDismissed && tourRequested);
 
   const closeFirstLogin = () => {
     setFirstLoginDismissed(true);

@@ -281,6 +281,18 @@ const userSchema = new mongoose.Schema(
       enum: ["scalper", "intraday", "swing", "position", "investor", null],
       default: null,
     },
+    // Asked during onboarding: how long they've traded and what hurts them
+    // most. Shapes the first-leak screen and what the coach watches for.
+    experienceLevel: {
+      type: String,
+      enum: ["new", "under_1y", "1_3y", "over_3y", null],
+      default: null,
+    },
+    biggestPain: {
+      type: String,
+      enum: ["overtrading", "revenge", "no_stop", "exit_early", null],
+      default: null,
+    },
     onboarding: {
       welcomeSeen:        { type: Boolean, default: false },
       // New step granularity for the 7-step linear flow (Welcome → Market →
@@ -296,6 +308,10 @@ const userSchema = new mongoose.Schema(
       // intentional choice) but does NOT imply tradeAdded — analytics can
       // distinguish "trader who logged" from "explorer/paper trader".
       tradeSkipped:       { type: Boolean, default: false },
+      // Experience + biggest pain answered.
+      profileSet:         { type: Boolean, default: false },
+      // Free Leak Scan run or skipped during onboarding.
+      leakScanSeen:       { type: Boolean, default: false },
       firstInsightSeen:   { type: Boolean, default: false },
       journalSeen:        { type: Boolean, default: false },
       analyticsSeen:      { type: Boolean, default: false },

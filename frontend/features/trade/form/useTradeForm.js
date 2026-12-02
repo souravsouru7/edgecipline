@@ -206,7 +206,8 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   }, [addToast]);
 
   const goAfterAdd = useCallback(() => {
-    router.push(onboardingMode ? `${journalPath(market)}?onboarding=1` : journalPath(market));
+    // Onboarding continues with the free Leak Scan.
+    router.push(onboardingMode ? "/onboarding" : journalPath(market));
   }, [market, onboardingMode, router]);
 
   const save = useMutation({

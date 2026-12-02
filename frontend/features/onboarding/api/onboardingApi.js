@@ -20,3 +20,9 @@ export const generateFirstInsight = () =>
 
 export const completeOnboarding = () =>
   apiClient.post("/onboarding/complete", {});
+
+export const setOnboardingProfile = ({ experienceLevel, biggestPain }) =>
+  apiClient.post("/onboarding/profile", { experienceLevel, biggestPain });
+
+export const markOnboardingLeakScanSeen = () =>
+  apiClient.post("/onboarding/leak-scan-seen", {});

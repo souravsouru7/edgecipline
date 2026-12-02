@@ -1,153 +1,147 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useMarket } from "@/context/MarketContext";
-import { getOnboardingSetupsUrl } from "@/utils/marketNavigation";
 import { markOnboardingStep } from "@/services/api";
+import { getLeakScan } from "@/services/reportsApi";
 import { markStartupContentReady } from "@/utils/startupGate";
 import OnboardingShell from "@/features/onboarding/components/OnboardingShell";
-import WelcomeStep from "@/features/onboarding/components/WelcomeStep";
 import MarketStep from "@/features/onboarding/components/MarketStep";
+import ChoiceStep from "@/features/onboarding/components/ChoiceStep";
 import TradeStep from "@/features/onboarding/components/TradeStep";
+import FirstLeakStep from "@/features/onboarding/components/FirstLeakStep";
 import OnboardingError from "@/features/onboarding/components/OnboardingError";
+import { EXPERIENCE_OPTIONS, PAIN_OPTIONS, firstLeakView } from "@/features/onboarding/utils/firstLeak.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import {
   useCompleteOnboarding,
+  useMarkLeakScanSeen,
   useOnboardingState,
   useSelectMarket,
+  useSetProfile,
+  useSkipFirstTrade,
 } from "@/features/onboarding/hooks/useOnboarding";
 
-// Step order MUST mirror onboardingService.FLOW_STEPS on the backend so the
-// resume logic (server returns the next-incomplete step) and the progress
-// trail labels line up exactly.
-const STEPS = [
-  "welcomeSeen",
-  "marketSelected",
-  "setupAdded",
-  "tradeAdded",
-  "journalSeen",
-];
+// Screens, in order. The server funnel (onboardingService.FLOW_STEPS) tracks
+// marketSelected → profileSet → tradeAdded → leakScanSeen; "experience" and
+// "pain" together are profileSet, and "firstLeak" / "plans" come after the
+// funnel is complete.
+const SCREENS = ["marketSelected", "experience", "pain", "tradeAdded", "leakScanSeen", "firstLeak", "plans"];
+const SCREEN_FOR_STEP = { marketSelected: "marketSelected", profileSet: "experience", tradeAdded: "tradeAdded", leakScanSeen: "leakScanSeen" };
+
+function screenFor(state) {
+  const funnel = state?.funnel;
+  if (funnel?.nextStepKey) return SCREEN_FOR_STEP[funnel.nextStepKey] || "marketSelected";
+  if (funnel?.isComplete) return state?.onboarding?.completedAt ? "done" : "firstLeak";
+  return "marketSelected";
+}
 
 function Page() {
   const router = useRouter();
   const search = useSearchParams();
   const stateQuery = useOnboardingState();
   const selectMarket = useSelectMarket();
+  const setProfile = useSetProfile();
+  const skipTrade = useSkipFirstTrade();
+  const markLeakScanSeen = useMarkLeakScanSeen();
   const complete = useCompleteOnboarding();
   const { toggleMarket } = useMarket();
 
   const state = stateQuery.data;
   const funnel = state?.funnel;
+  // Set once we navigate away, so no effect below races the navigation.
+  const leaving = useRef(false);
+  const [finishing, setFinishing] = useState(false);
 
-  // Release the brand opener once this screen has something real to show —
-  // success or error, both are content. Until this fires the opener stays up,
-  // so the user never sees a loading screen hand off to another loading
-  // screen on a cold start into onboarding.
+  // Release the brand opener once this screen has something real to show.
   useEffect(() => {
     if (stateQuery.isSuccess || stateQuery.isError) markStartupContentReady();
   }, [stateQuery.isSuccess, stateQuery.isError]);
 
-  // Resume on the first incomplete step. We allow known `?step=` values to
-  // override, and ignore stale links from older onboarding routes.
+  // Resume on the first unfinished screen; a known `?step=` wins (the Leak
+  // Scan page sends people back with ?step=firstLeak).
   const stepParam = search.get("step");
-  const requestedStep = STEPS.includes(stepParam) ? stepParam : null;
-  const resumeKey = requestedStep || funnel?.nextStepKey || (funnel?.isComplete ? "done" : "welcomeSeen");
+  const requestedStep = SCREENS.includes(stepParam) ? stepParam : null;
+  const resumeKey = requestedStep || (state ? screenFor(state) : "marketSelected");
   const [activeKey, setActiveKey] = useState(resumeKey);
   useEffect(() => { setActiveKey(resumeKey); }, [resumeKey]);
 
   const [marketChoice, setMarketChoice] = useState(state?.preferredMarket || null);
-  const selectedMarket = state?.preferredMarket || marketChoice;
-
+  const [experience, setExperience] = useState(state?.experienceLevel || null);
+  const [pain, setPain] = useState(state?.biggestPain || null);
   useEffect(() => {
-    if (state?.preferredMarket && !marketChoice) setMarketChoice(state.preferredMarket);
-  }, [state?.preferredMarket]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!state) return;
+    setMarketChoice((v) => v || state.preferredMarket || null);
+    setExperience((v) => v || state.experienceLevel || null);
+    setPain((v) => v || state.biggestPain || null);
+  }, [state]);
+  const market = state?.preferredMarket || marketChoice;
 
-  const shouldShortCircuitToDashboard = Boolean(
-    state?.isPreActivated &&
-    (
-      funnel?.isComplete ||
-      state?.onboarding?.completedAt ||
-      state?.onboarding?.tourCompleted
-    )
+  // Accounts that already finished (or were backfilled as active) go home.
+  const finishedBefore = Boolean(
+    state?.isPreActivated && (state?.onboarding?.completedAt || state?.onboarding?.tourCompleted)
   );
-
-  // Pre-existing accounts: the server backfilled their funnel from real
-  // data (trades / setups / preferredMarket) and flagged them as already
-  // activated. Don't make them walk through the wizard — short-circuit to
-  // the dashboard. Defence in depth on top of the login-time redirect.
   useEffect(() => {
-    if (!shouldShortCircuitToDashboard) return;
+    if (!finishedBefore || requestedStep || leaving.current) return;
+    leaving.current = true;
     router.replace("/dashboard?onboarded=existing");
-  }, [shouldShortCircuitToDashboard]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [finishedBefore, requestedStep]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (activeKey !== "setupAdded") return;
-    router.replace(getOnboardingSetupsUrl(selectedMarket));
-  }, [activeKey, selectedMarket, router]);
-
-  // Final hop — when the funnel is complete, route to the dashboard. The
-  // dashboard hides FirstLoginWelcome via the existing welcomeSeen flag.
-  useEffect(() => {
-    if (activeKey !== "done") return;
-    // Navigate first. The dashboard reads the funnel itself, so holding the
-    // user on a loading screen for the length of this request bought nothing
-    // — and on a failed request it stranded them there completely.
+  const finish = useCallback((href) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    setFinishing(true);
+    // Navigate first; the dashboard reads the funnel itself.
     complete.mutate();
-    router.replace("/dashboard?onboarded=1");
-  }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    router.replace(href);
+  }, [complete, router]);
 
-  // "Start" used to await markOnboardingStep AND a refetch of the whole
-  // onboarding state before moving — two round-trips during which the button
-  // showed no loading state at all, so on a slow connection the first tap in
-  // the app looked like it did nothing. The step is recorded in the
-  // background; nothing on the next screen depends on the answer, and the
-  // funnel trail is corrected by the next natural refetch if it fails.
-  const advanceFromWelcome = useCallback(() => {
-    markOnboardingStep("welcomeSeen", true).catch(() => {});
-    setActiveKey("marketSelected");
-  }, []);
+  useEffect(() => {
+    if (activeKey === "done") finish("/dashboard?onboarded=1");
+  }, [activeKey, finish]);
 
-  // router.push on a heavy route can take a moment to paint. Without this the
-  // button looked inert and users tapped it again.
+  // The first-leak screen closes the Leak Scan step, run or skipped.
+  const leakScanSeen = Boolean(state?.onboarding?.leakScanSeen);
+  useEffect(() => {
+    if (activeKey !== "firstLeak" || !state || leakScanSeen || markLeakScanSeen.isPending) return;
+    markLeakScanSeen.mutate();
+  }, [activeKey, state, leakScanSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const scanQuery = useQuery({
+    queryKey: ["leak-scan"],
+    queryFn: getLeakScan,
+    enabled: activeKey === "firstLeak",
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+  const leak = firstLeakView(scanQuery.data?.scan || null, state?.biggestPain || pain);
+
+  // router.push on a heavy route can take a moment to paint; without this the
+  // button looked inert and people tapped again.
   const [navigating, setNavigating] = useState(false);
   const navigateTo = useCallback((href) => {
     if (navigating) return;
     setNavigating(true);
     router.push(href);
   }, [navigating, router]);
-  // A back gesture returns to this screen without unmounting it, so the
-  // button has to become tappable again.
   useEffect(() => { setNavigating(false); }, [activeKey]);
 
-  function gotoNext() {
-    const idx = STEPS.indexOf(activeKey);
-    setActiveKey(STEPS[Math.min(idx + 1, STEPS.length - 1)] || "done");
-  }
-  function gotoPrev() {
-    const idx = STEPS.indexOf(activeKey);
-    setActiveKey(STEPS[Math.max(idx - 1, 0)] || "welcomeSeen");
-  }
+  const gotoPrev = () => {
+    const idx = SCREENS.indexOf(activeKey);
+    setActiveKey(SCREENS[Math.max(idx - 1, 0)]);
+  };
 
   function handleSkip() {
-    // Skip = mark the user as having seen the welcome and let them into the
-    // dashboard. Their getting-started card will still nudge them through the
-    // remaining steps. Fire-and-forget: awaiting it only delayed the exit the
-    // user just asked for, and the dashboard re-reads this flag anyway.
     markOnboardingStep("welcomeSeen", true).catch(() => {});
+    leaving.current = true;
     router.replace("/dashboard?onboarding=skipped");
   }
 
-  const isLoadingState = stateQuery.isLoading;
+  if (stateQuery.isLoading) return <ShellLoading />;
 
-  if (isLoadingState) {
-    return <ShellLoading />;
-  }
-
-  // Offline or a failing API used to fall through to the welcome step with an
-  // empty funnel: the progress trail vanished, and a user resuming halfway
-  // was silently sent back to the beginning. Say what happened and offer a
-  // real retry instead.
   if (stateQuery.isError && !state) {
     return (
       <OnboardingShell
@@ -157,29 +151,10 @@ function Page() {
         primaryLabel="Try again"
         primaryLoading={stateQuery.isFetching}
         onPrimary={() => stateQuery.refetch()}
-        secondaryLabel="Go to dashboard"
+        secondaryLabel="Go to Home"
         onSecondary={() => router.replace("/dashboard")}
       >
         <OnboardingError error={stateQuery.error} />
-      </OnboardingShell>
-    );
-  }
-
-  // Each step gets its own primary action + content. We share the shell so the
-  // funnel trail + header chrome stays identical across the flow.
-
-  if (activeKey === "welcomeSeen") {
-    return (
-      <OnboardingShell
-        funnel={funnel}
-        title="Welcome to Edgecipline."
-        subtitle="Set your market, create a starter setup, import a trade, then let your coach review it. We'll save your progress at every step."
-        skipLabel="Skip"
-        onSkip={handleSkip}
-        primaryLabel="Start"
-        onPrimary={advanceFromWelcome}
-      >
-        <WelcomeStep />
       </OnboardingShell>
     );
   }
@@ -189,30 +164,22 @@ function Page() {
       <OnboardingShell
         funnel={funnel}
         title="Which market do you trade?"
-        subtitle="We'll tailor your setup template and sample demo to your market. Switch later from the top header."
-        skipLabel="Skip onboarding"
+        subtitle="You can switch later from the top bar."
+        skipLabel="Skip for now"
         onSkip={handleSkip}
-        secondaryLabel="← Back"
-        onSecondary={gotoPrev}
         primaryLabel={marketChoice ? "Continue →" : "Pick a market"}
         primaryDisabled={!marketChoice}
         primaryLoading={selectMarket.isPending}
         onPrimary={async () => {
           if (!marketChoice || selectMarket.isPending) return;
           toggleMarket(marketChoice);
-          // No separate PATCH /auth/me/preferences here: the onboarding
-          // market endpoint writes preferredMarket itself (see
-          // onboardingService.selectMarket), so the second request only added
-          // latency and a chance of the two disagreeing.
           try {
             await selectMarket.mutateAsync(marketChoice);
-            router.push(getOnboardingSetupsUrl(marketChoice));
-          } catch {/* error banner already shown via mutation state */}
+            setActiveKey("experience");
+          } catch {/* error shown below */}
         }}
       >
         <MarketStep value={marketChoice} onChange={setMarketChoice} />
-        {/* Retry re-sends the request. It used to call reset(), which only
-            cleared the banner and left the step unsaved. */}
         <OnboardingError
           error={selectMarket.error}
           onRetry={() => marketChoice && selectMarket.mutate(marketChoice)}
@@ -222,63 +189,134 @@ function Page() {
     );
   }
 
-  if (activeKey === "setupAdded") {
-    return <ShellLoading label="Opening your setups" />;
-  }
-
-  if (activeKey === "tradeAdded") {
-    const market = state?.preferredMarket || marketChoice;
+  if (activeKey === "experience") {
     return (
       <OnboardingShell
         funnel={funnel}
-        title="Import your first trade."
-        subtitle="Use a broker screenshot or manual entry. Once it saves, we will open your Journal."
-        skipLabel="Skip onboarding"
+        title="How long have you been trading?"
+        subtitle="So your coach talks to you at the right level."
+        skipLabel="Skip for now"
         onSkip={handleSkip}
         secondaryLabel="← Back"
         onSecondary={gotoPrev}
-        primaryLabel="Open import"
-        primaryLoading={navigating}
-        onPrimary={() => {
-          const marketRoot = market === "Indian_Market" ? "/indian-market" : "";
-          navigateTo(`${marketRoot}/upload-trade?onboarding=1`);
-        }}
+        primaryLabel="Continue →"
+        primaryDisabled={!experience}
+        onPrimary={() => setActiveKey("pain")}
       >
-        <TradeStep market={market} />
+        <ChoiceStep label="How long have you been trading?" options={EXPERIENCE_OPTIONS} value={experience} onChange={setExperience} />
       </OnboardingShell>
     );
   }
 
-  if (activeKey === "journalSeen") {
-    const market = state?.preferredMarket || marketChoice;
-    const marketRoot = market === "Indian_Market" ? "/indian-market" : "";
+  if (activeKey === "pain") {
     return (
       <OnboardingShell
         funnel={funnel}
-        title="Review your Journal."
-        subtitle="Your first trade is saved. Open your Journal to confirm it and finish activation."
+        title="What hurts you most?"
+        subtitle="Pick one. We'll watch for it in every trade you log."
+        skipLabel="Skip for now"
+        onSkip={handleSkip}
         secondaryLabel="← Back"
         onSecondary={gotoPrev}
-        primaryLabel="Open Journal"
-        primaryLoading={navigating}
-        onPrimary={() => navigateTo(`${marketRoot}/trades?onboarding=1`)}
+        primaryLabel="Continue →"
+        primaryDisabled={!pain || !experience}
+        primaryLoading={setProfile.isPending}
+        onPrimary={async () => {
+          if (!pain || !experience || setProfile.isPending) return;
+          try {
+            const next = await setProfile.mutateAsync({ experienceLevel: experience, biggestPain: pain });
+            const after = screenFor(next);
+            setActiveKey(after === "marketSelected" || after === "experience" ? "tradeAdded" : after);
+          } catch {/* error shown below */}
+        }}
       >
-        <div style={{
-          padding: "14px",
-          borderRadius: 12,
-          background: "color-mix(in srgb, var(--ec-accent) 8%, transparent)",
-          border: "1px solid color-mix(in srgb, var(--ec-accent) 22%, transparent)",
-          color: "var(--ec-text-2)",
-          fontSize: 12,
-          lineHeight: 1.6,
-        }}>
-          Your Journal is where every saved trade lives. This final step confirms the loop: setup, import, review.
-        </div>
+        <ChoiceStep label="What hurts you most?" options={PAIN_OPTIONS} value={pain} onChange={setPain} />
+        <OnboardingError
+          error={setProfile.error}
+          onRetry={() => setProfile.mutate({ experienceLevel: experience, biggestPain: pain })}
+          retrying={setProfile.isPending}
+        />
       </OnboardingShell>
     );
   }
 
-  // "done" intermediate state — handled by the useEffect above.
+  if (activeKey === "tradeAdded") {
+    return (
+      <OnboardingShell
+        funnel={funnel}
+        title="Log your first trade."
+        subtitle="Your last trade is fine, win or loss. Logging is always free."
+        skipLabel="Skip for now"
+        onSkip={handleSkip}
+        secondaryLabel="← Back"
+        onSecondary={gotoPrev}
+        primaryLabel="I haven't traded yet"
+        primaryLoading={skipTrade.isPending}
+        onPrimary={async () => {
+          if (skipTrade.isPending) return;
+          try {
+            await skipTrade.mutateAsync("not_traded_yet");
+            setActiveKey("leakScanSeen");
+          } catch {/* error shown below */}
+        }}
+      >
+        <TradeStep market={market} />
+        <OnboardingError error={skipTrade.error} />
+      </OnboardingShell>
+    );
+  }
+
+  if (activeKey === "leakScanSeen") {
+    return (
+      <OnboardingShell
+        funnel={funnel}
+        title="Run your free Leak Scan."
+        subtitle="Upload last month's P&L screenshots. We find the trades your emotions made and what they cost you."
+        skipLabel="Skip for now"
+        onSkip={handleSkip}
+        secondaryLabel="I don't have one"
+        onSecondary={() => setActiveKey("firstLeak")}
+        primaryLabel="Scan my trades"
+        primaryLoading={navigating}
+        onPrimary={() => navigateTo("/leak-scan?onboarding=1")}
+      >
+        <p className="ec-onb-note">Takes up to 3 minutes. Screenshots are read once and not stored.</p>
+      </OnboardingShell>
+    );
+  }
+
+  if (activeKey === "firstLeak") {
+    const fromScan = leak?.kind === "scan" || leak?.kind === "clean";
+    return (
+      <OnboardingShell
+        funnel={funnel}
+        title={fromScan ? "Here's your first leak." : "Here's where we'll start."}
+        subtitle={fromScan ? "From your Leak Scan. Fix this one first." : "Run a Leak Scan any time from Reports to see what it really costs you."}
+        primaryLabel="Continue →"
+        onPrimary={() => setActiveKey("plans")}
+      >
+        <FirstLeakStep view={leak} loading={scanQuery.isLoading} />
+      </OnboardingShell>
+    );
+  }
+
+  if (activeKey === "plans") {
+    return (
+      <OnboardingShell
+        funnel={funnel}
+        title="You're all set."
+        subtitle="Logging and your journal stay free. Paid plans add deeper reports and more coaching, when you want them."
+        secondaryLabel="See plans"
+        onSecondary={() => finish(pricingHref(null, "onboarding"))}
+        primaryLabel="Go to Home"
+        primaryLoading={finishing}
+        onPrimary={() => finish("/dashboard?onboarded=1")}
+      >
+        {null}
+      </OnboardingShell>
+    );
+  }
+
   return <ShellLoading label="Finishing setup" />;
 }
 
@@ -332,7 +370,7 @@ function ShellLoading({ label = "Getting your setup ready" }) {
 
         {/* Progress trail pills. */}
         <div style={{ padding: "16px 24px 0", display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
-          {[68, 82, 74, 90, 70].map((width, index) => (
+          {[68, 82, 74, 90].map((width, index) => (
             <div key={index} style={bar(width, 24, { borderRadius: 999 })} />
           ))}
         </div>

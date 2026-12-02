@@ -1427,7 +1427,8 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
             markOnboardingStep("tradeAdded", true).catch(() => {});
             const onboardingMode = searchParams?.get("onboarding") === "1";
             const journalRoute = isInd ? "/indian-market/trades" : "/trades";
-            const dest = onboardingMode ? `${journalRoute}?onboarding=1` : journalRoute;
+            // Onboarding continues with the free Leak Scan.
+            const dest = onboardingMode ? "/onboarding" : journalRoute;
             scheduleRedirect(res, dest);
           } else {
             // Not the last row: still refresh the quota pill from the response.
@@ -1445,7 +1446,8 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         markOnboardingStep("tradeAdded", true).catch(() => {});
         const onboardingMode = searchParams?.get("onboarding") === "1";
         const journalRoute = isInd ? "/indian-market/trades" : "/trades";
-        const dest = onboardingMode ? `${journalRoute}?onboarding=1` : journalRoute;
+        // Onboarding continues with the free Leak Scan.
+        const dest = onboardingMode ? "/onboarding" : journalRoute;
         const quota = applyQuotaFromResponse(queryClient, marketType, res);
         setLoggedSheet({
           trade: res && typeof res === "object" ? res : {},
@@ -1990,7 +1992,8 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
           markOnboardingStep("tradeAdded", true).catch(() => {});
           const onboardingMode = searchParams?.get("onboarding") === "1";
           const journalRoute = isInd ? "/indian-market/trades" : "/trades";
-          const dest = onboardingMode ? `${journalRoute}?onboarding=1` : journalRoute;
+          // Onboarding continues with the free Leak Scan.
+          const dest = onboardingMode ? "/onboarding" : journalRoute;
           scheduleRedirect(batchRes, dest);
         } catch (err) {
           removeToast(toastId);

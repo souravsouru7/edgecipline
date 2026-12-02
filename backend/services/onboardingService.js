@@ -8,13 +8,18 @@ const { invalidateAuthCache } = require("./authCacheService");
 
 // Linear flow — must match the frontend stepper order so the resume logic
 // (server picks the next-incomplete step) and progress meter agree.
+// Market → about you → first trade → free Leak Scan. Older flags
+// (welcomeSeen / setupAdded / journalSeen) stay in the schema for the legacy
+// cards but no longer gate the flow.
 const FLOW_STEPS = Object.freeze([
-  { key: "welcomeSeen",     label: "Welcome",           weight: 1 },
   { key: "marketSelected",  label: "Market",            weight: 1 },
-  { key: "setupAdded",      label: "Setup",             weight: 1 },
-  { key: "tradeAdded",      label: "Import Trade",      weight: 2 },
-  { key: "journalSeen",     label: "Journal Review",    weight: 1 },
+  { key: "profileSet",      label: "About you",         weight: 1 },
+  { key: "tradeAdded",      label: "First trade",       weight: 2 },
+  { key: "leakScanSeen",    label: "Leak Scan",         weight: 1 },
 ]);
+
+const EXPERIENCE_LEVELS = Object.freeze(["new", "under_1y", "1_3y", "over_3y"]);
+const BIGGEST_PAINS = Object.freeze(["overtrading", "revenge", "no_stop", "exit_early"]);
 
 const TOTAL_WEIGHT = FLOW_STEPS.reduce((sum, step) => sum + step.weight, 0);
 
@@ -136,7 +141,7 @@ async function getState(user) {
   // Read fresh because the cached lean user may not have the new fields the
   // first time this endpoint fires for an existing user.
   const fresh = await User.findById(user._id)
-    .select("preferredMarket tradingStyle onboarding isOnboardingCompleted")
+    .select("preferredMarket tradingStyle experienceLevel biggestPain onboarding isOnboardingCompleted")
     .lean();
 
   const onboarding = fresh?.onboarding || {};
@@ -145,6 +150,8 @@ async function getState(user) {
   return {
     preferredMarket: fresh?.preferredMarket || null,
     tradingStyle:    fresh?.tradingStyle || null,
+    experienceLevel: fresh?.experienceLevel || null,
+    biggestPain:     fresh?.biggestPain || null,
     onboarding,
     funnel,
     styles: TRADING_STYLES.map(({ id, label, sub, seedSetup }) => ({ id, label, sub, seedSetup })),
@@ -184,6 +191,23 @@ async function selectStyle(userId, styleId) {
   });
   await invalidateAuthCache(userId);
   logger.info("ONBOARDING_STYLE_SELECTED", { userId: String(userId), style: styleId });
+}
+
+async function setProfile(userId, { experienceLevel, biggestPain } = {}) {
+  if (!EXPERIENCE_LEVELS.includes(experienceLevel) || !BIGGEST_PAINS.includes(biggestPain)) {
+    throw new ApiError(400, "Invalid profile", "VALIDATION_ERROR");
+  }
+  await User.updateOne({ _id: userId }, {
+    $set: { experienceLevel, biggestPain, "onboarding.profileSet": true },
+  });
+  await invalidateAuthCache(userId);
+  logger.info("ONBOARDING_PROFILE_SET", { userId: String(userId), experienceLevel, biggestPain });
+}
+
+// The free Leak Scan step was run or skipped. Idempotent.
+async function markLeakScanSeen(userId) {
+  await User.updateOne({ _id: userId }, { $set: { "onboarding.leakScanSeen": true } });
+  await invalidateAuthCache(userId);
 }
 
 // Pre-seeds a starter setup based on the user's chosen trading style. We use
@@ -369,6 +393,8 @@ async function loadOneRecentTrade(userId) {
 }
 
 module.exports = {
+  BIGGEST_PAINS,
+  EXPERIENCE_LEVELS,
   FLOW_STEPS,
   TRADING_STYLES,
   TRADING_STYLE_IDS,
@@ -377,10 +403,12 @@ module.exports = {
   getState,
   isStepDone,
   markInsightSeen,
+  markLeakScanSeen,
   markTradeLogged,
   markTradeSkipped,
   maybeMarkComplete,
   seedDefaultSetup,
   selectMarket,
   selectStyle,
+  setProfile,
 };

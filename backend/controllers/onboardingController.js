@@ -20,6 +20,19 @@ exports.selectStyle = asyncHandler(async (req, res) => {
   res.json(state);
 });
 
+exports.setProfile = asyncHandler(async (req, res) => {
+  const { experienceLevel, biggestPain } = req.validated?.body || req.body;
+  await onboardingService.setProfile(req.user._id, { experienceLevel, biggestPain });
+  const state = await onboardingService.getState(req.user);
+  res.json(state);
+});
+
+exports.leakScanSeen = asyncHandler(async (req, res) => {
+  await onboardingService.markLeakScanSeen(req.user._id);
+  const state = await onboardingService.getState(req.user);
+  res.json(state);
+});
+
 exports.seedSetup = asyncHandler(async (req, res) => {
   const body = req.validated?.body || req.body || {};
   const style = body.style || req.user?.tradingStyle || null;
