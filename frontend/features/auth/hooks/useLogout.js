@@ -22,6 +22,19 @@ const capped = (promise) =>
     new Promise((resolve) => setTimeout(resolve, STEP_TIMEOUT_MS)),
   ]);
 
+// The last market and the page to return to belong to the session that is
+// ending. Left behind, the next sign-in on this device (maybe someone else)
+// would open that market or page instead of their own. The next login sets
+// the market again from the account.
+function clearSessionNavigationState() {
+  try {
+    localStorage.removeItem("currentMarket");
+    sessionStorage.removeItem("auth_redirect");
+  } catch {
+    // Storage can be unavailable in private mode.
+  }
+}
+
 // Full sign-out, shared by the header, the avatar drawer and the sidebar.
 export function useLogout() {
   const router = useRouter();
@@ -46,6 +59,7 @@ export function useLogout() {
       await queryClient.cancelQueries();
       queryClient.clear();
       await clearAuthToken();
+      clearSessionNavigationState();
       publishAuthLogout("explicit_logout");
       await capped(signOutFirebase());
 
@@ -56,6 +70,7 @@ export function useLogout() {
       router.replace("/login");
     } catch {
       // Never strand the user behind the overlay.
+      clearSessionNavigationState();
       finishSignOutOverlay();
       router.replace("/login");
     } finally {
