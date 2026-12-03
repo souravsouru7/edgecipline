@@ -24,9 +24,9 @@ import { INDIAN, LOT_SIZES, UNDERLYINGS, isEquityOf, isIndian, profitIsTyped } f
 import { tradeViewPath, useTradeForm } from "./useTradeForm";
 
 const SECTIONS = [
-  { key: "trade", title: "Trade", sub: "What you traded and the result" },
-  { key: "risk", title: "Risk", sub: "Stop, target and the setup you followed" },
-  { key: "review", title: "Review", sub: "How you felt and what you learned" },
+  { id: "trade", title: "Trade", sub: "What you traded and the result" },
+  { id: "risk", title: "Risk", sub: "Stop, target and the setup you followed" },
+  { id: "review", title: "Review", sub: "How you felt and what you learned" },
 ];
 
 const SECTION_OF = {
@@ -163,7 +163,7 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
             )}
 
             {/* ── Trade ── */}
-            <Section id="trade" {...SECTIONS[0]} open={isOpen("trade")} onToggle={toggleSection} errorCount={errorCounts.trade}>
+            <Section {...SECTIONS[0]} open={isOpen("trade")} onToggle={toggleSection} errorCount={errorCounts.trade}>
               {!indian && (
                 <Field label="Pair" required error={errors.pair}>
                   <Input name="pair" value={trade.pair} onChange={onChange} placeholder="EURUSD" autoComplete="off" mono />
@@ -303,7 +303,7 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
             </Section>
 
             {/* ── Risk ── */}
-            <Section id="risk" {...SECTIONS[1]} open={isOpen("risk")} onToggle={toggleSection} errorCount={errorCounts.risk}>
+            <Section {...SECTIONS[1]} open={isOpen("risk")} onToggle={toggleSection} errorCount={errorCounts.risk}>
               <div className="ec-tform__grid">
                 <Field label="Stop loss" error={errors.stopLoss}>
                   <Input name="stopLoss" value={trade.stopLoss} onChange={onChange} {...numberProps()} />
@@ -365,7 +365,7 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
             </Section>
 
             {/* ── Review ── */}
-            <Section id="review" {...SECTIONS[2]} open={isOpen("review")} onToggle={toggleSection} errorCount={errorCounts.review}>
+            <Section {...SECTIONS[2]} open={isOpen("review")} onToggle={toggleSection} errorCount={errorCounts.review}>
               <Field label="Did you follow your plan?" hint="Counts towards your discipline, win or lose">
                 <ChipGroup label="Did you follow your plan?" className="ec-tform__plan">
                   <Chip pressed={trade.followedPlan === "yes"} onClick={() => f.setField("followedPlan", trade.followedPlan === "yes" ? "" : "yes")}>Yes</Chip>
