@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 // Market types
@@ -84,11 +84,16 @@ export function MarketProvider({ children }) {
   // onboarding, or a restore from the server). Consumers use it to know the
   // choice is settled and must not be overridden by a stale stored preference.
   const [marketDecided, setMarketDecided] = useState(false);
+  // Set synchronously when the URL names a market. MarketSync is a child, so
+  // its effect runs BEFORE the restore effect below; without this the restore
+  // would overwrite the URL's market with a stale saved one, and pages that
+  // don't belong to one market would then keep the wrong market.
+  const routeDecidedRef = useRef(false);
 
-  // Load saved market preference on mount
+  // Load saved market preference on mount, unless the URL already decided it.
   useEffect(() => {
     try {
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && !routeDecidedRef.current) {
         const savedMarket = localStorage.getItem(STORAGE_KEY);
         if (savedMarket && Object.values(MARKETS).includes(savedMarket)) {
           setCurrentMarket(savedMarket);
@@ -119,6 +124,7 @@ export function MarketProvider({ children }) {
   }, []);
 
   const markMarketDecided = useCallback(() => {
+    routeDecidedRef.current = true;
     setMarketDecided(true);
   }, []);
 
@@ -127,7 +133,11 @@ export function MarketProvider({ children }) {
     setCurrentMarket(prev => {
       const nextMarket = prev === MARKETS.FOREX ? MARKETS.INDIAN_MARKET : MARKETS.FOREX;
       if (typeof window !== "undefined") {
-        localStorage.setItem(STORAGE_KEY, nextMarket);
+        try {
+          localStorage.setItem(STORAGE_KEY, nextMarket);
+        } catch {
+          // Storage can be unavailable in private mode.
+        }
         window.dispatchEvent(new CustomEvent('marketChanged', { detail: { market: nextMarket } }));
       }
       return nextMarket;
