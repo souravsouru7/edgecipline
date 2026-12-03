@@ -11,8 +11,11 @@ const PNG_BUFFER = Buffer.from(
   "base64"
 );
 
-function loadUploadMiddlewareWithCloudinaryError(error) {
+// `outcomes`: one entry per Cloudinary call, in order. An Error fails that
+// call; anything else is the upload result. The last entry repeats.
+function loadUploadMiddlewareWithCloudinaryError(...outcomes) {
   jest.resetModules();
+  let call = 0;
 
   jest.doMock("../../config", () => ({
     appConfig: {
@@ -48,15 +51,81 @@ function loadUploadMiddlewareWithCloudinaryError(error) {
             next();
           },
         });
-        writable.on("finish", () => cb(error));
+        const outcome = outcomes[Math.min(call, outcomes.length - 1)];
+        call += 1;
+        writable.on("finish", () => (outcome instanceof Error ? cb(outcome) : cb(undefined, outcome)));
         return writable;
       }),
       destroy: jest.fn().mockResolvedValue({ result: "ok" }),
     },
   }));
 
-  return require("../../middleware/upload.middleware");
+  jest.doMock("../../utils/assetOwnership", () => ({
+    recordUserAsset: jest.fn().mockResolvedValue(undefined),
+  }));
+
+  const middleware = require("../../middleware/upload.middleware");
+  middleware.cloudinaryCalls = () => call;
+  return middleware;
 }
+
+function cloudinaryTimeout() {
+  return Object.assign(new Error("Request Timeout"), { http_code: 499, name: "TimeoutError" });
+}
+
+const UPLOADED = {
+  secure_url: "https://res.cloudinary.com/demo/image/upload/v1/trades/x.png",
+  public_id: "trades/x",
+  bytes: 100,
+  format: "png",
+  width: 4,
+  height: 4,
+};
+
+function screenshotApp(middleware) {
+  const app = express();
+  app.post(
+    "/upload",
+    middleware.createUploadMiddleware({ fieldName: "image", folderName: "trades", required: true }),
+    (_req, res) => res.status(201).json({ ok: true })
+  );
+  return app;
+}
+
+const postScreenshot = (app) =>
+  request(app).post("/upload").attach("image", PNG_BUFFER, { filename: "screenshot.png", contentType: "image/png" });
+
+describe("upload.middleware Cloudinary timeouts", () => {
+  afterEach(() => {
+    jest.dontMock("../../config");
+    jest.dontMock("../../utils/logger");
+    jest.dontMock("../../config/cloudinary");
+    jest.dontMock("../../utils/assetOwnership");
+  });
+
+  test("retries once after a Cloudinary timeout and succeeds", async () => {
+    const middleware = loadUploadMiddlewareWithCloudinaryError(cloudinaryTimeout(), UPLOADED);
+    const res = await postScreenshot(screenshotApp(middleware));
+    expect(res.status).toBe(201);
+    expect(middleware.cloudinaryCalls()).toBe(2);
+  });
+
+  test("two timeouts give a clear 503, not the raw \"Request Timeout\"", async () => {
+    const middleware = loadUploadMiddlewareWithCloudinaryError(cloudinaryTimeout());
+    const res = await postScreenshot(screenshotApp(middleware));
+    expect(res.status).toBe(503);
+    expect(res.body.message).toMatch(/Image storage is temporarily unavailable/);
+    expect(res.body.message).not.toMatch(/^Request Timeout$/);
+    expect(middleware.cloudinaryCalls()).toBe(2);
+  });
+
+  test("does not retry an error that isn't about the connection", async () => {
+    const middleware = loadUploadMiddlewareWithCloudinaryError(Object.assign(new Error("Invalid image file"), { http_code: 400 }));
+    const res = await postScreenshot(screenshotApp(middleware));
+    expect(res.status).toBe(400);
+    expect(middleware.cloudinaryCalls()).toBe(1);
+  });
+});
 
 function cloudinaryDnsError() {
   return Object.assign(new Error("getaddrinfo ENOTFOUND api.cloudinary.com"), {

@@ -22,8 +22,9 @@ const {
 // slow connection takes longer than the 15s global API deadline. When that
 // deadline fired the caller got a timeout while the server carried on and
 // created the OCR job anyway — a failure on screen, a real job in the
-// database. The client already waits 120s for this call.
-const UPLOAD_REQUEST_TIMEOUT_MS = Number(process.env.UPLOAD_REQUEST_TIMEOUT_MS || 60000);
+// database. The client already waits 120s for this call; 100s leaves room for
+// the image upload's one retry (upload.middleware) and still answers first.
+const UPLOAD_REQUEST_TIMEOUT_MS = Number(process.env.UPLOAD_REQUEST_TIMEOUT_MS || 100000);
 
 const allowSlowUpload = (req, _res, next) => {
   req.timeoutConfig?.extendTimeout?.(UPLOAD_REQUEST_TIMEOUT_MS);
