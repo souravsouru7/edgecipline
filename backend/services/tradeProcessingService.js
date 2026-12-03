@@ -288,6 +288,7 @@ function mergeEquityAiData(parsedTrade, aiData) {
     parsedSymbol.length > 3;
   if (aiSymbol && !aiSymbolLooksTruncated && !parsedSymbolIsBetterRowMatch) merged.stockSymbol = aiSymbol;
   else if (parsedSymbol) merged.stockSymbol = parsedSymbol;
+  if (aiData.displayName && merged.stockSymbol === aiSymbol) merged.displayName = aiData.displayName;
   if (aiData.exchange) merged.exchange = aiData.exchange;
   if (aiData.sharesQty != null && aiData.sharesQty > 0) merged.sharesQty = aiData.sharesQty;
   if (aiData.type) merged.type = aiData.type;

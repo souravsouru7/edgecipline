@@ -110,6 +110,12 @@ describe("checkIndianExtraction", () => {
     expect(checkIndianExtraction({ trades: [bad] }, { isEquity: true }).join()).toMatch(/stock missing/);
   });
 
+  it("flags a stock NSE doesn't list, except on BSE", () => {
+    const misread = { stockSymbol: "HITACHIENERGY", profit: 2065 };
+    expect(checkIndianExtraction({ trades: [misread] }, { isEquity: true }).join()).toMatch(/not on NSE list/);
+    expect(checkIndianExtraction({ trades: [{ ...misread, exchange: "BSE" }] }, { isEquity: true })).toEqual([]);
+  });
+
   it("reports no rows for an empty result", () => {
     expect(checkIndianExtraction(null)).toEqual(["no rows"]);
   });
@@ -175,6 +181,15 @@ describe("extractTradeFromImage", () => {
     mockResponses.push({ ...bad, trades: [bad] });
     await call({ budgetMs: 5_000 });
     expect(mockModelConfigs).toHaveLength(1);
+  });
+
+  it("saves the real ticker when the AI guesses the wrong one (Groww 'Hitachi Energy' read as HONAUT)", async () => {
+    const row = { stockSymbol: "HONAUT", displayName: "Hitachi Energy", profit: 2065, productType: "INTRADAY", broker: "Groww" };
+    mockResponses.push({ ...row, trades: [row] });
+    const result = await call({ tradeSubType: "EQUITY" });
+    expect(mockModelConfigs).toHaveLength(1);
+    expect(result).toMatchObject({ stockSymbol: "POWERINDIA", displayName: "Hitachi Energy", profit: 2065, entryPrice: null, sharesQty: null });
+    expect(result.trades[0].stockSymbol).toBe("POWERINDIA");
   });
 
   it("never reads Forex twice", async () => {

@@ -18,6 +18,8 @@ const STRIKE_STEP = {
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
+const { isKnownSymbol } = require("./nseSymbolResolver");
+
 function rowsOf(result) {
   if (!result || typeof result !== "object") return [];
   if (Array.isArray(result.trades) && result.trades.length > 0) return result.trades;
@@ -68,6 +70,11 @@ function checkIndianExtraction(result, { isEquity = false } = {}) {
 
     if (isEquity) {
       if (!row.stockSymbol) problems.push(`row ${n}: stock missing`);
+      // A name NSE doesn't list is usually a misread. BSE-only stocks are
+      // not on the NSE list, so they are left alone.
+      else if (row.exchange !== "BSE" && !isKnownSymbol(row.stockSymbol)) {
+        problems.push(`row ${n}: stock ${row.stockSymbol} not on NSE list`);
+      }
       if (!pnlMatchesPrices(row, row.sharesQty)) problems.push(`row ${n}: P&L does not match prices`);
       return;
     }

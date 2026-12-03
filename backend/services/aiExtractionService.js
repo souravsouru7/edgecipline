@@ -7,6 +7,7 @@ const { hedgedGenerate } = require("../utils/geminiHedge");
 const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
 const { recordAiUsage, readOpenAiUsage } = require("../utils/aiUsage");
 const { checkIndianExtraction } = require("../utils/indianExtractionChecks");
+const { resolveSymbol } = require("../utils/nseSymbolResolver");
 
 // Healthy Gemini extraction calls answer in ~0.3-3s, but about 1 in 4 hangs.
 // Rather than wait 45s on a hang, every extraction call is hedged: a backup
@@ -146,10 +147,11 @@ STOCK SYMBOL RULES — VERY IMPORTANT:
 - Examples: "POWERGRID"→POWERGRID, "RELIANCE"→RELIANCE, "TCS"→TCS, "NTPC"→NTPC, "ONGC"→ONGC, "SBIN"→SBIN.
 - Convert full company names: "Vedanta"→VEDL, "HDFC Bank"→HDFCBANK, "Voltas"→VOLTAS, "Shipping Corporation"→SCI, "Infosys"→INFY, "Wipro"→WIPRO, "ICICI Bank"→ICICIBANK, "Power Grid"→POWERGRID, "Power Grid Corporation"→POWERGRID, "Coforge"→COFORGE, "NIIT Technologies"→COFORGE.
 - Never extract "LT" from UI labels like "LTP" or "Total P&L". Use LT only when the stock row itself visibly says "LT" or "L&T".
-- If unsure, use the name in UPPERCASE with spaces removed. NEVER invent a short abbreviation not visible in the image.
+- If you are not sure of the ticker, set stockSymbol to null. NEVER guess a ticker and NEVER invent an abbreviation not visible in the image. A wrong ticker is worse than null.
 
 FIELD EXTRACTION RULES:
-- stockSymbol: NSE ticker as described above.
+- displayName: the stock/company name EXACTLY as printed on that row (e.g. "Hitachi Energy", "Data Patterns (I)", "POWERGRID"). Copy it, do not translate it. Always fill this.
+- stockSymbol: NSE ticker as described above, or null if not sure.
 - exchange: "NSE" or "BSE". If row shows "NSE EQ" or "NSE" → "NSE". If "BSE EQ" or "BSE" → "BSE". Default "NSE".
 - sharesQty: integer shares quantity from the Qty field. null if Qty=0 or not shown.
 - type: "BUY" for long/buy, "SELL" for short/sell. Default "BUY" if direction not shown.
@@ -172,15 +174,15 @@ MULTI-TRADE: If MULTIPLE stock rows are visible, extract ALL of them into "trade
 UPSTOX POSITIONS PAGE EXAMPLE:
 Screen shows: "Closed (1)" section, row: "POWERGRID  +1,554.60 | NSE EQ | Delivery  Qty. 0 | 0.00 Avg. | 296.55 (-3.04%) LTP"
 Correct output:
-JSON: {"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox"}]}
+JSON: {"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox"}]}
 
 ZERODHA POSITIONS PAGE EXAMPLE (2 stocks):
-JSON: {"stockSymbol":"VEDL","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY","broker":"Zerodha","trades":[{"stockSymbol":"VEDL","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY"},{"stockSymbol":"VOLTAS","exchange":"NSE","sharesQty":null,"type":"SELL","entryPrice":null,"exitPrice":null,"profit":-2783.20,"productType":"INTRADAY"}]}
+JSON: {"stockSymbol":"VEDL","displayName":"Vedanta","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY","broker":"Zerodha","trades":[{"stockSymbol":"VEDL","displayName":"Vedanta","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY"},{"stockSymbol":"VOLTAS","displayName":"Voltas","exchange":"NSE","sharesQty":null,"type":"SELL","entryPrice":null,"exitPrice":null,"profit":-2783.20,"productType":"INTRADAY"}]}
 
 GROWW INTRADAY POSITIONS PAGE EXAMPLE:
 Screen shows a "TOTAL RETURNS +₹5,390.80" summary card, then below it "0 ACTIVE", then the row: "Intraday | Data Patterns (I)  +₹5,390.80 | Avg ₹0.00 | Mkt ₹4,589.30". The summary card and the row show the SAME number because there is only one closed position — do not treat the summary card as a separate trade, and do not invent any other number.
 Correct output:
-JSON: {"stockSymbol":"DATAPATTERNS","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY","broker":"Groww","trades":[{"stockSymbol":"DATAPATTERNS","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY"}]}`;
+JSON: {"stockSymbol":"DATAPATTNS","displayName":"Data Patterns (I)","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY","broker":"Groww","trades":[{"stockSymbol":"DATAPATTNS","displayName":"Data Patterns (I)","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY"}]}`;
 
 // Forex pair patterns: 6-char currency pairs, commodity codes, index CFDs.
 // Anchored with $ and restricted to real ISO currency codes so it never
@@ -195,6 +197,18 @@ const FOREX_PAIR_RE = new RegExp(
 );
 // Indian market signals in the pair name
 const INDIAN_PAIR_RE = /(CE|PE)$|\d{4,6}\s*(CE|PE)/i;
+
+// The AI copies the printed name; NSE's list picks the ticker (see
+// utils/nseSymbolResolver). displayName goes to the review form so the
+// trader can see what was read.
+function equitySymbolFields(item) {
+  const str = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const displayName = str(item.displayName);
+  return {
+    stockSymbol: resolveSymbol({ printedName: displayName, modelSymbol: str(item.stockSymbol) }),
+    displayName,
+  };
+}
 
 function throwIfMarketMismatch(parsed, marketType) {
   if (!parsed || typeof parsed !== "object") return;
@@ -329,7 +343,7 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
 
     if (isEquity) {
       const mapOne = (item) => ({
-        stockSymbol: item.stockSymbol && typeof item.stockSymbol === "string" ? item.stockSymbol.trim().toUpperCase() : null,
+        ...equitySymbolFields(item),
         exchange: item.exchange === "BSE" ? "BSE" : "NSE",
         sharesQty: toNumberOrNull(item.sharesQty),
         type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
@@ -908,10 +922,11 @@ STOCK SYMBOL RULES:
 - If stock name is already a known NSE ticker (all caps), keep it exactly: POWERGRID→POWERGRID, RELIANCE→RELIANCE, TCS→TCS, NTPC→NTPC, ONGC→ONGC, SBIN→SBIN, HDFCBANK→HDFCBANK.
 - Convert full names: VEDANTA→VEDL, HDFC BANK→HDFCBANK, SHIPPING CORPORATION→SCI, VOLTAS→VOLTAS, INFOSYS→INFY, WIPRO→WIPRO, ICICI BANK→ICICIBANK, STATE BANK→SBIN, POWER GRID→POWERGRID, POWER GRID CORPORATION→POWERGRID, COFORGE→COFORGE, NIIT TECHNOLOGIES→COFORGE.
 - Never extract "LT" from UI labels like "LTP" or "Total P&L". Use LT only when the stock row itself visibly says "LT" or "L&T".
-- If unsure, uppercase the name with spaces removed. NEVER invent a short abbreviation.
+- If you are not sure of the ticker, set stockSymbol to null. NEVER guess a ticker or invent an abbreviation. A wrong ticker is worse than null.
 
 EXTRACTION RULES:
-- stockSymbol: NSE ticker as above.
+- displayName: the stock/company name EXACTLY as it appears in the text (e.g. "Hitachi Energy"). Copy it, do not translate it. Always fill this.
+- stockSymbol: NSE ticker as above, or null if not sure.
 - exchange: "NSE" or "BSE". "NSE EQ" → "NSE". Default "NSE".
 - sharesQty: integer shares. null if Qty=0 or not shown.
 - type: "BUY" for long/buy, "SELL" for short/sell. Default "BUY".
@@ -927,14 +942,14 @@ The example below is illustrative only — its values are NOT your answer. Every
 OCR text:
 ${ocrSlice}
 
-JSON: {"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY"}]}`;
+JSON: {"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY"}]}`;
 
   const data = await callAIForTradeExtraction(prompt, TIMEOUT_CONFIG.aiTimeout, { preferGemini: true, ...budgetOptions(options) });
   const content = data?.choices?.[0]?.message?.content?.trim();
   if (!content) return null;
 
   const mapOne = (item) => ({
-    stockSymbol: item.stockSymbol && typeof item.stockSymbol === "string" ? item.stockSymbol.trim().toUpperCase() : null,
+    ...equitySymbolFields(item),
     exchange: item.exchange === "BSE" ? "BSE" : "NSE",
     sharesQty: toNumberOrNull(item.sharesQty),
     type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
