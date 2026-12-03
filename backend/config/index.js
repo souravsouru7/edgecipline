@@ -360,8 +360,10 @@ const appConfig = {
       coach_summary: process.env.GEMINI_MODEL_COACH_SUMMARY || "",
       trade_vision: process.env.GEMINI_MODEL_TRADE_VISION || "",
       // Second, careful read of an Indian screenshot that failed the checks.
-      // Unset = same model as trade_vision (with thinking on).
-      trade_vision_strong: process.env.GEMINI_MODEL_TRADE_VISION_STRONG || "",
+      // Newest Flash, same price as 3.6. 5/5 calls answered on 2026-12-03 at
+      // 2-6s (3.6: ~1.4s); it runs only on the few reads that fail the
+      // checks. If it errors, the first read is kept.
+      trade_vision_strong: process.env.GEMINI_MODEL_TRADE_VISION_STRONG || "gemini-3.8-flash",
       trade_text: process.env.GEMINI_MODEL_TRADE_TEXT || "",
       weekly_report: process.env.GEMINI_MODEL_WEEKLY_REPORT || "",
       trading_dna: process.env.GEMINI_MODEL_TRADING_DNA || "",
