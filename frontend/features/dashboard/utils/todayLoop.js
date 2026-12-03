@@ -513,7 +513,12 @@ function makeContext(input = {}) {
     marketDay: resolveMarketDay(input.marketDay, todayKey, now),
     phase: sessionPhase(indian, now),
     reflectionToday,
-    tradesToday: num(reflectionToday?.tradeCount),
+    // The reflection count covers both markets. A market with no trades at
+    // all cannot have any today, so don't show the other market's count here
+    // ("1 logged today" next to "No trades in this market yet").
+    tradesToday: input.stats && stats.totalTrades !== undefined && num(stats.totalTrades) === 0
+      ? 0
+      : num(reflectionToday?.tradeCount),
     checklistToday: Boolean(
       streaks?.todayKey && streaks?.checklist?.lastQualifyingDate &&
       streaks.checklist.lastQualifyingDate === streaks.todayKey
