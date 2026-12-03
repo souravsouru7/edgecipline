@@ -315,6 +315,8 @@ function buildEquityTradeTemplate(imageUrl, t = {}) {
   return {
     pair: t.stockSymbol || t.pair || "",
     stockSymbol: t.stockSymbol || "",
+    // Name as printed on the screenshot; shown as a hint, never saved.
+    displayName: t.displayName || "",
     exchange: t.exchange || "NSE",
     sharesQty: t.sharesQty != null ? String(t.sharesQty) : "",
     action: (t.type || t.action || "buy").toLowerCase(),

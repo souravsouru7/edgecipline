@@ -640,6 +640,11 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
     else         await state.saveTrade({ tradeImages });
   };
 
+  const printedName = String(trade?.displayName || "").trim();
+  const sameAsTicker = printedName.toUpperCase().replace(/\s+/g, "") === String(trade?.stockSymbol || "").toUpperCase();
+  const readAsName = printedName && !sameAsTicker ? printedName : "";
+  const readAsId = `stock-read-as-${tradeIdx ?? 0}`;
+
   return (
     <div style={{ marginBottom: isMulti ? 20 : 0 }}>
       {/* Remove entry button — multi-trade only, unsaved only */}
@@ -702,7 +707,16 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         {isEquityMode ? (
           <>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="Stock symbol" name="stockSymbol" value={trade?.stockSymbol} onChange={onChange} placeholder="RELIANCE" />
+              {/* Show the name as printed when it differs from the ticker
+                  ("Hitachi Energy" → POWERINDIA), so a wrong match is easy to spot. */}
+              {readAsName ? (
+                <div className="ec-field">
+                  <FormInput label="Stock symbol" name="stockSymbol" value={trade?.stockSymbol} onChange={onChange} placeholder="RELIANCE" aria-describedby={readAsId} />
+                  <span id={readAsId} className="ec-field__hint">Read as: {readAsName}</span>
+                </div>
+              ) : (
+                <FormInput label="Stock symbol" name="stockSymbol" value={trade?.stockSymbol} onChange={onChange} placeholder="RELIANCE" />
+              )}
               <FormInput label="Shares qty" name="sharesQty" value={trade?.sharesQty} onChange={onChange} placeholder="10" type="number" />
             </div>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
