@@ -23,6 +23,7 @@ import { FormSelect }        from "@/features/trade/components/FormSelect";
 import { useUploadTrade }    from "@/features/trade/hooks/useUploadTrade";
 import { useUserProfile }   from "@/features/auth/hooks/useUserProfile";
 import OcrConfirmationBanner from "@/features/issues/OcrConfirmationBanner";
+import IndianScreenshotNote  from "@/features/trade/components/IndianScreenshotNote";
 import { canShowPurchaseUI } from "@/config/payments";
 import OnboardingMarketGuard from "@/features/onboarding/components/OnboardingMarketGuard";
 import { getOnboardingUploadPath } from "@/features/onboarding/utils/onboardingMarketRouting.mjs";
@@ -1167,7 +1168,7 @@ function UploadTradeContent() {
               </div>
               <div style={{ fontSize: 13, color: "var(--lg-ink, #0F1923)", lineHeight: 1.6 }}>
                 {isInd ? (
-                  <>Upload a <strong>Zerodha, Upstox, Groww, Angel One, Dhan, or Fyers screenshot</strong>. Our AI reads it and fills in the symbol, quantity, entry, exit, and P&amp;L. Review the details, then save it to your Indian Market trade log.</>
+                  <>Upload a <strong>Zerodha, Upstox, Groww, Angel One, Dhan, or Fyers screenshot</strong>. Our AI fills in what&apos;s shown on your screenshot. You can type in anything it couldn&apos;t read. Review the details, then save it to your Indian Market trade log.</>
                 ) : (
                   <>Upload an <strong>MT4, MT5, cTrader, or Forex broker screenshot</strong>. Our AI reads it and fills in the pair, lot size, entry, exit, and P&amp;L. Review the details, then save it to your Forex trade log.</>
                 )}
@@ -1213,13 +1214,17 @@ function UploadTradeContent() {
             <div style={{ minWidth: 0 }}>
               <h1 className="ec-log__title">Log from a screenshot</h1>
               <p className="ec-log__sub">
-                {isInd ? "Indian market" : "Forex"} · upload a broker screenshot and the AI fills in the trade for you to check
+                {isInd
+                  ? "Indian market · upload a broker screenshot and the AI fills in what's on it. Type in the rest."
+                  : "Forex · upload a broker screenshot and the AI fills in the trade for you to check"}
               </p>
             </div>
             <Link href={isInd ? "/indian-market/trades" : "/trades"} className="ec-psy__back ec-focusable" style={{ marginBottom: 0 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg> Journal
             </Link>
           </div>
+
+          {isInd && !loading && visibleTradeCount === 0 && <IndianScreenshotNote mode="before" />}
 
           {/* Upload zone */}
           <UploadCard state={state} accountCreatedDate={accountCreatedDate} todayInputMax={todayInputMax} />
@@ -1298,6 +1303,14 @@ function UploadTradeContent() {
               insights={state.extractionInsights}
               marketType={isInd ? "Indian_Market" : "Forex"}
               module={isInd ? "upload-trade-indian" : "upload-trade-forex"}
+            />
+          )}
+
+          {isInd && !loading && visibleTradeCount > 0 && (
+            <IndianScreenshotNote
+              mode="after"
+              trades={trades.length > 1 ? trades : [trade]}
+              isEquity={state.tradeSubType === "EQUITY"}
             />
           )}
 
