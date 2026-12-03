@@ -1,6 +1,7 @@
 const multer = require("multer");
 const path = require("path");
 const crypto = require("crypto");
+const https = require("https");
 const sharp = require("sharp");
 const cloudinary = require("../config/cloudinary");
 const { recordUserAsset } = require("../utils/assetOwnership");
@@ -165,6 +166,12 @@ function isHeicImage(file) {
 // (UPLOAD_REQUEST_TIMEOUT_MS, 100s) and the app's own 120s wait.
 const CLOUDINARY_ATTEMPT_TIMEOUT_MS = Number(process.env.CLOUDINARY_UPLOAD_TIMEOUT_MS || 45000);
 const CLOUDINARY_UPLOAD_ATTEMPTS = 2;
+// Node's shared HTTPS agent drops a socket after 5s of silence
+// (https.globalAgent.options.timeout === 5000 on Node 19+). On a slow line
+// Cloudinary is often silent that long, and the SDK reports the drop as
+// "Request Timeout" (499) — so every upload failed at ~5s whatever timeout we
+// asked for. Uploads get their own agent with the real per-attempt limit.
+const cloudinaryAgent = new https.Agent({ keepAlive: true, timeout: CLOUDINARY_ATTEMPT_TIMEOUT_MS });
 
 async function uploadBufferToCloudinary(buffer, folderName, deliveryType = "upload") {
   let lastError;
@@ -195,6 +202,7 @@ function uploadBufferOnce(buffer, folderName, deliveryType) {
         unique_filename: true,
         use_filename: false,
         timeout: CLOUDINARY_ATTEMPT_TIMEOUT_MS,
+        agent: cloudinaryAgent,
       },
       (error, result) => {
         if (error) {
