@@ -359,11 +359,22 @@ const appConfig = {
       coach: process.env.GEMINI_MODEL_COACH || "",
       coach_summary: process.env.GEMINI_MODEL_COACH_SUMMARY || "",
       trade_vision: process.env.GEMINI_MODEL_TRADE_VISION || "",
+      // Second, careful read of an Indian screenshot that failed the checks.
+      // Unset = same model as trade_vision (with thinking on).
+      trade_vision_strong: process.env.GEMINI_MODEL_TRADE_VISION_STRONG || "",
       trade_text: process.env.GEMINI_MODEL_TRADE_TEXT || "",
       weekly_report: process.env.GEMINI_MODEL_WEEKLY_REPORT || "",
       trading_dna: process.env.GEMINI_MODEL_TRADING_DNA || "",
       reflection: process.env.GEMINI_MODEL_REFLECTION || "",
       mind_progress: process.env.GEMINI_MODEL_MIND_PROGRESS || "",
+    },
+    // Indian screenshots: when the fast read fails the sanity checks
+    // (utils/indianExtractionChecks), read once more with thinking on.
+    // Logged as AI feature "trade_vision_escalation". Lower the thinking cap
+    // to cut cost; TRADE_VISION_ESCALATION=off turns the second read off.
+    visionEscalation: {
+      enabled: process.env.TRADE_VISION_ESCALATION !== "off",
+      thinkingBudget: readNumber("TRADE_VISION_ESCALATION_THINKING", 2048),
     },
     // Thinking cap for the long JSON generations ("" = model default).
     featureThinkingBudget: {

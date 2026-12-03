@@ -16,7 +16,7 @@ const { paidTierIndex } = require("./adminTierService");
 // aborted hedge request), unit-priced (Cloud Vision), or legacy (rows written
 // before cost tracking, which carry tokens but no cost).
 
-const EXTRACTION_FEATURES = ["trade_vision", "trade_text", "trade_text_openai", "ocr_vision"];
+const EXTRACTION_FEATURES = ["trade_vision", "trade_vision_escalation", "trade_text", "trade_text_openai", "ocr_vision"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 180;
 

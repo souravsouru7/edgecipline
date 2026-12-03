@@ -7,6 +7,8 @@ const FEATURES = [
   // Rolling Coach history summary (COACH_HISTORY_MODE=summary).
   "coach_summary",
   "trade_vision",
+  // Second, careful read of an Indian screenshot that failed the checks.
+  "trade_vision_escalation",
   "trade_text",
   "weekly_report",
   // Elite monthly review narrative (one per user, market and month).

@@ -4,7 +4,7 @@ const { TRADE_CACHE_EVENTS, invalidateTradeCaches } = require("../utils/cacheUti
 const { buildCacheKey, setCache } = require("../utils/cache");
 const { extractText } = require("./ocrService");
 const { extractTextWithVision, isVisionAvailable } = require("./visionOcrService");
-const { extractIndianTradeWithAI, extractEquityIntradayWithAI, extractTradeWithAI, extractTradeWithGeminiVision } = require("./aiExtractionService");
+const { extractIndianTradeWithAI, extractEquityIntradayWithAI, extractTradeWithAI, extractTradeFromImage } = require("./aiExtractionService");
 const {
   parseTrade,
   parseIndianTrade,
@@ -301,6 +301,7 @@ function mergeEquityAiData(parsedTrade, aiData) {
   if (aiData.profit != null && !parsedHasBetterSymbol) merged.profit = aiData.profit;
   if (aiData.broker) merged.broker = aiData.broker;
   if (aiData.sector) merged.sector = aiData.sector;
+  if (aiData.tradeDate) merged.tradeDate = aiData.tradeDate;
   merged.instrumentType = "EQUITY";
   merged.segment = "EQUITY";
   merged.tradeType = aiData.productType === "DELIVERY" ? "DELIVERY" : (parsedTrade.tradeType || "INTRADAY");
@@ -512,7 +513,21 @@ function mergeIndianAiData(parsedTrade, aiData) {
   if (aiData.entryPrice != null && aiData.entryPrice > 0) merged.entryPrice = aiData.entryPrice;
   if (aiData.exitPrice != null && aiData.exitPrice > 0) merged.exitPrice = aiData.exitPrice;
   if (aiData.broker) merged.broker = aiData.broker;
+  // Only when the screen showed them; otherwise the trader's own value stays.
+  if (aiData.type === "BUY" || aiData.type === "SELL") merged.type = aiData.type;
+  if (aiData.expiry) merged.expiryDate = aiData.expiry;
+  if (aiData.tradeDate) merged.tradeDate = aiData.tradeDate;
   return merged;
+}
+
+// Fields the Vision read adds to a row only when the screen showed them.
+function visionRowExtras(aiTrade = {}) {
+  return {
+    ...(aiTrade.exitPrice != null && aiTrade.exitPrice > 0 ? { exitPrice: aiTrade.exitPrice } : {}),
+    ...(aiTrade.type === "BUY" || aiTrade.type === "SELL" ? { type: aiTrade.type } : {}),
+    ...(aiTrade.expiry ? { expiryDate: aiTrade.expiry } : {}),
+    ...(aiTrade.tradeDate ? { tradeDate: aiTrade.tradeDate } : {}),
+  };
 }
 
 function mergeIndianAiTrades(parsedTrades = [], aiTrades = [], broker = "") {
@@ -533,6 +548,7 @@ function mergeIndianAiTrades(parsedTrades = [], aiTrades = [], broker = "") {
       pnl: trade.profit ?? null,
       broker: trade.broker || broker || "",
       tradeType: trade.productType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
+      ...visionRowExtras(trade),
     }));
   }
 
@@ -556,6 +572,7 @@ function mergeIndianAiTrades(parsedTrades = [], aiTrades = [], broker = "") {
       pnl: aiTrade.profit ?? trade.pnl ?? null,
       broker: aiTrade.broker || trade.broker || broker || "",
       tradeType: aiTrade.productType === "DELIVERY" ? "DELIVERY" : (trade.tradeType || "INTRADAY"),
+      ...visionRowExtras(aiTrade),
     };
   });
 }
@@ -1021,7 +1038,9 @@ async function processTradeUpload({
             logger.info(`Gemini Vision: reusing cached result from an earlier attempt | tradeId=${tradeId}`, { tradeId });
           } else {
             visionData = await withTimeout(
-              extractTradeWithGeminiVision(sourceImage, {
+              // Indian screenshots get a careful second read inside this
+              // call when the first one fails the sanity checks.
+              extractTradeFromImage(sourceImage, {
                 marketType,
                 tradeSubType,
                 imageBuffer: ocrImageBuffer,
@@ -1029,6 +1048,7 @@ async function processTradeUpload({
                 brokerHint: broker,
                 userId: trade.user,
                 operationId: processingId,
+                budgetMs: AI_TIMEOUT_MS,
               }),
               "Gemini Vision timeout",
               AI_TIMEOUT_MS

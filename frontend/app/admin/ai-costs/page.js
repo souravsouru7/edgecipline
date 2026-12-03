@@ -15,6 +15,7 @@ const FEATURE_LABELS = {
   coach: "AI Coach",
   coach_summary: "Coach summary",
   trade_vision: "Screenshot (Gemini Vision)",
+  trade_vision_escalation: "Screenshot second read (Indian)",
   trade_text: "Screenshot (OCR text AI)",
   trade_text_openai: "Screenshot (OpenAI fallback)",
   ocr_vision: "Cloud Vision OCR",

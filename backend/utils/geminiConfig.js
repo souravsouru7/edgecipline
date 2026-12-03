@@ -2,7 +2,7 @@
 
 const { appConfig } = require("../config");
 
-const TRADE_FEATURES = new Set(["trade_vision", "trade_text"]);
+const TRADE_FEATURES = new Set(["trade_vision", "trade_vision_strong", "trade_text"]);
 
 // Model for one feature: GEMINI_MODEL_<FEATURE> if set, else the existing
 // GEMINI_TRADE_MODEL (extraction) or GEMINI_MODEL (everything else). With no
@@ -10,6 +10,8 @@ const TRADE_FEATURES = new Set(["trade_vision", "trade_text"]);
 function modelFor(feature) {
   const override = appConfig.ai.featureModels?.[feature];
   if (override) return override;
+  // The careful second read defaults to whatever the first read uses.
+  if (feature === "trade_vision_strong") return modelFor("trade_vision");
   return TRADE_FEATURES.has(feature) ? appConfig.ai.geminiTradeModel : appConfig.ai.geminiModel;
 }
 

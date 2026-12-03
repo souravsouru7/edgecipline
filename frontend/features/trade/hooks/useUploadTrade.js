@@ -161,7 +161,8 @@ function buildIndianTradeTemplate(imageUrl, t = {}) {
   return {
     pair,
     _dateAutoFilled: dateAutoFilled,
-    action: "buy",
+    // Option writers sell first; keep the direction the screenshot showed.
+    action: String(t.type || t.action || "buy").toLowerCase(),
     quantity: t.quantity != null ? String(t.quantity) : "",
     lotSize: lotSize != null ? String(lotSize) : "",
     profit: t.pnl != null ? String(t.pnl) : (t.profit != null ? String(t.profit) : ""),
