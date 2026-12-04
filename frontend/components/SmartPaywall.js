@@ -12,6 +12,7 @@ import {
 import { validateEnvironment } from "@/config/environment";
 import { canShowRazorpayCheckout } from "@/config/payments";
 import FocusTrap from "@/features/shared/components/FocusTrap";
+import { Button } from "@/features/shared/components/ui";
 import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
 import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/components/RecentTradeCards";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
@@ -695,35 +696,27 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               </div>
             )}
 
-            <button
-              type="button"
+            {/* Kit button: its primary style puts --ec-on-accent text on the
+                green, so the label is always readable (the hand-built one used
+                the green text colour on a green fill and showed nothing). */}
+            <Button
+              variant="primary"
+              size="lg"
+              block
               onClick={handlePayment}
-              disabled={loading || !selectedPlan || selectedAction.disabled}
-              style={{
-                width: "100%",
-                padding: 18,
-                background: "linear-gradient(135deg, var(--ec-accent) 0%, var(--ec-accent) 100%)",
-                color: "var(--ec-accent-text)",
-                border: "none",
-                borderRadius: 14,
-                fontSize: 15,
-                fontWeight: 800,
-                cursor: loading ? "wait" : (selectedPlan && !selectedAction.disabled ? "pointer" : "not-allowed"),
-                letterSpacing: "0.02em",
-                boxShadow: "0 16px 36px -10px rgba(15,25,35,0.32)",
-                opacity: loading || !selectedPlan || selectedAction.disabled ? 0.7 : 1,
-              }}
+              loading={loading}
+              disabled={!selectedPlan || selectedAction.disabled}
             >
               {/* The amount rides on the button itself so the figure being
                   charged is on screen at the moment of the click. */}
               {loading
-                ? "Processing..."
+                ? "Processing…"
                 : selectedAction.disabled
                   ? selectedAction.label
                   : selectedPlan
-                  ? `${ctx?.cta?.label || "Continue improving"} — ₹${payableAmount}`
-                  : (ctx?.cta?.label || "Continue improving")}
-            </button>
+                  ? `${ctx?.cta?.label || `Pay for ${selectedPlan.tierLabel || "your plan"}`} — ₹${payableAmount}`
+                  : (ctx?.cta?.label || "Choose a plan")}
+            </Button>
 
             <div style={{
               marginTop: 16,
