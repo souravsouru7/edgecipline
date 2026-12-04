@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { X, ArrowUp, Sparkles, Loader2, RefreshCw, ChevronLeft, ArrowDown } from "lucide-react";
+import { X, ArrowUp, Sparkles, Loader2, RefreshCw, ChevronLeft, ArrowDown, CloudOff, WifiOff } from "lucide-react";
+import { RETRYABLE_CODES } from "@/features/coach-chat/lib/coachRetry.mjs";
 import CoachMessage from "./CoachMessage";
 import CoachQuickPrompts from "./CoachQuickPrompts";
 import CoachQuotaPill from "./CoachQuotaPill";
@@ -27,7 +28,6 @@ import LockedFeature from "@/features/premium/components/LockedFeature";
 // the message itself. One loaded from the server after a reopen doesn't, so
 // rebuild it: the question to re-ask is the user turn right above the failed
 // reply, and the code is the prefix we persist in `error`.
-const RETRYABLE_CODES = ["COACH_UNAVAILABLE", "COACH_BUSY", "COACH_STREAM_ERROR", "COACH_EMPTY_RESPONSE"];
 
 function withRetryContext(messages) {
   if (!messages?.some((m) => m.status === "error" && !m.retryPrompt)) return messages;
@@ -63,6 +63,10 @@ function useCoarsePointer() {
   }, []);
   return coarse;
 }
+
+const MAX_CHARS = 1200;
+// Show the counter once the trader gets near the limit, not before.
+const COUNTER_FROM = 1000;
 
 // How close to the bottom (px) still counts as "reading the latest message".
 const STICK_THRESHOLD = 120;
@@ -163,17 +167,29 @@ export default function CoachChat({
   const quota = stream.quota || quotaQuery.data?.quota || null;
   const exhausted = quota && !quota.premium && quota.remaining <= 0;
 
+  // Back online: drop the "you're offline" line so the trader can just send.
+  const { clearError } = stream;
+  const offlineError = stream.error?.code === "COACH_OFFLINE";
+  useEffect(() => {
+    if (!offlineError || typeof window === "undefined") return undefined;
+    window.addEventListener("online", clearError);
+    return () => window.removeEventListener("online", clearError);
+  }, [offlineError, clearError]);
+
   const handleSend = async (textOverride) => {
     const value = (textOverride ?? draft).trim();
     if (!value || stream.streaming || exhausted) return;
-    setDraft("");
+    if (textOverride === undefined) setDraft("");
     stickRef.current = true;
-    await stream.send({
+    const sent = await stream.send({
       conversationId: stream.conversation?.conversation?._id || conversationId,
       content: value,
       anchor,
       market,
     });
+    // Offline, or the thread couldn't be created: nothing reached the thread,
+    // so give the typed question back instead of losing it.
+    if (sent === false && textOverride === undefined) setDraft((current) => current || value);
   };
 
   if (!open) return null;
@@ -260,8 +276,9 @@ export default function CoachChat({
         {stream.error
           && !coachLimitCopy(stream.error)
           && !stream.messages.some((m) => m.status === "error") && (
-          <div style={{ fontSize: 12, color: "var(--lg-red, #D63B3B)", textAlign: "center" }} role="alert">
-            {stream.error.message}
+          <div className="cc-notice" role="alert">
+            {offlineError ? <WifiOff size={16} aria-hidden /> : <CloudOff size={16} aria-hidden />}
+            <span>{stream.error.message}</span>
           </div>
         )}
       </div>
@@ -295,7 +312,9 @@ export default function CoachChat({
               <textarea
                 ref={inputRef}
                 value={draft}
-                onChange={(event) => setDraft(event.target.value.slice(0, 1200))}
+                onChange={(event) => setDraft(event.target.value.slice(0, MAX_CHARS))}
+                maxLength={MAX_CHARS}
+                aria-describedby={draft.length >= COUNTER_FROM ? "cc-count" : undefined}
                 onKeyDown={(event) => {
                   // Desktop: Enter sends, Shift+Enter is a newline. Touch:
                   // Enter is a newline and the button sends, as in every
@@ -322,6 +341,12 @@ export default function CoachChat({
                 {stream.streaming ? <Loader2 size={18} className="spin" /> : <ArrowUp size={18} strokeWidth={2.6} />}
               </button>
             </div>
+            {draft.length >= COUNTER_FROM && (
+              <div id="cc-count" className="cc-count" aria-live="polite">
+                {draft.length} / {MAX_CHARS}
+                {draft.length >= MAX_CHARS ? " — that's the limit. Shorter questions get sharper answers." : ""}
+              </div>
+            )}
           </form>
         )}
       </footer>
@@ -329,6 +354,28 @@ export default function CoachChat({
       <style jsx>{`
         @keyframes spinkey { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         :global(.spin) { animation: spinkey 0.9s linear infinite; }
+
+        .cc-notice {
+          display: flex;
+          align-items: flex-start;
+          justify-content: center;
+          gap: var(--ec-s-2);
+          padding: var(--ec-s-3) var(--ec-s-4);
+          border: 1px solid var(--ec-border);
+          border-radius: var(--ec-r-md);
+          background: var(--ec-surface-2);
+          color: var(--ec-text-2);
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        .cc-notice :global(svg) { flex-shrink: 0; margin-top: 2px; color: var(--ec-text-3); }
+        .cc-count {
+          margin-top: var(--ec-s-1);
+          padding: 0 var(--ec-s-1);
+          font-size: 12px;
+          color: var(--ec-text-3);
+          text-align: right;
+        }
 
         .cc-header {
           display: flex;

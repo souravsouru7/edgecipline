@@ -5,6 +5,7 @@
 //   event: meta     -> { conversationId, userMessageId, quota }
 //   event: context  -> { cached, sourceHash, tradeCount, ... }
 //   event: delta    -> { text }
+//   event: status   -> { state: "reconnecting", attempt }
 //   event: done     -> { ok: true }
 //   event: error    -> { code, message, retryable, userMessageId, quota }
 
@@ -44,6 +45,7 @@ export async function readCoachEventStream({
   onMeta,
   onContext,
   onDelta,
+  onStatus,
   onDone,
   onError,
 }) {
@@ -84,6 +86,7 @@ export async function readCoachEventStream({
         }
         else if (eventName === "context") onContext?.(data);
         else if (eventName === "delta")   onDelta?.(data?.text || "");
+        else if (eventName === "status")  onStatus?.(data || {});
         else if (eventName === "done") {
           sawTerminalEvent = true;
           onDone?.(data);

@@ -7,6 +7,7 @@ import { readCoachEventStream } from "@/features/coach-chat/lib/coachStreamReade
 //   event: meta     -> { conversationId, userMessageId, quota }
 //   event: context  -> { cached, sourceHash, tradeCount, ... }
 //   event: delta    -> { text }
+//   event: status   -> { state: "reconnecting", attempt }
 //   event: done     -> { ok: true }
 //   event: error    -> { code, message }
 //
@@ -36,6 +37,7 @@ export async function streamCoachMessage({
   onMeta,
   onContext,
   onDelta,
+  onStatus,
   onDone,
   onError,
 }) {
@@ -88,6 +90,7 @@ export async function streamCoachMessage({
     onMeta,
     onContext,
     onDelta,
+    onStatus,
     onDone,
     onError,
   });

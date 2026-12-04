@@ -84,3 +84,16 @@ test("parseSseChunk keeps a trailing partial event; a heartbeat carries no data"
   assert.deepEqual(events, [["message", null], ["delta", { text: "a" }]]);
   assert.equal(rest, 'event: delta\ndata: {"te');
 });
+
+test("a reconnecting status reaches onStatus before the answer", async () => {
+  const { seen, handlers } = collect();
+  const statuses = [];
+  await readCoachEventStream({
+    reader: readerFrom([meta, 'event: status\ndata: {"state":"reconnecting","attempt":2}\n\n', 'event: delta\ndata: {"text":"Hi"}\n\nevent: done\ndata: {"ok":true}\n\n']),
+    ...handlers,
+    onStatus: (s) => statuses.push(s),
+  });
+  assert.deepEqual(statuses, [{ state: "reconnecting", attempt: 2 }]);
+  assert.deepEqual(seen.deltas, ["Hi"]);
+  assert.equal(seen.errors.length, 0);
+});
