@@ -24,3 +24,18 @@
 .ec-hub__line { font-size: var(--ec-fs-2); color: var(--ec-text-3); line-height: 1.45; }
 .ec-hub__note { font-size: var(--ec-fs-1); color: var(--ec-text-2); }
 .ec-hub__chev { flex-shrink: 0; color: var(--ec-text-3); }
+
+/* Question groups: a question, one quiet line, a plain answer, then cards. */
+.ec-inspage__group { display: flex; flex-direction: column; }
+.ec-inspage__q { margin: 0 0 var(--ec-s-1); font-size: 20px; font-weight: 700; color: var(--ec-text); }
+.ec-inspage__answer {
+  margin: 0 0 var(--ec-s-3);
+  padding: var(--ec-s-3) var(--ec-s-4);
+  border-radius: var(--ec-r-md);
+  background: var(--ec-surface-2);
+  border: 1px solid var(--ec-border);
+  color: var(--ec-text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ec-inspage__answer .ec-num { font-weight: 700; }
