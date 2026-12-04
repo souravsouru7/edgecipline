@@ -39,3 +39,28 @@
   line-height: 1.5;
 }
 .ec-inspage__answer .ec-num { font-weight: 700; }
+
+/* Focus card: the one thing to look at first. The only big number on the page. */
+.ec-focus {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ec-s-2);
+  padding: var(--ec-s-6);
+  border-radius: var(--ec-r-lg);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
+  box-shadow: var(--ec-shadow-1);
+}
+.ec-focus__eyebrow { margin: 0; font-size: 14px; font-weight: 600; color: var(--ec-accent-text); }
+.ec-focus__title { margin: 0; font-size: 24px; font-weight: 700; color: var(--ec-text); line-height: 1.25; }
+.ec-focus__big { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; color: var(--ec-text); }
+.ec-focus__line { margin: 0 0 var(--ec-s-2); max-width: 560px; font-size: 16px; line-height: 1.5; color: var(--ec-text-2); }
+.ec-focus__meta { margin: 0 0 var(--ec-s-2); font-size: 12px; color: var(--ec-text-3); }
+.ec-focus .ec-progress { width: 100%; max-width: 360px; }
+
+@media (max-width: 600px) {
+  .ec-focus { padding: var(--ec-s-4); }
+  .ec-focus__title { font-size: 20px; }
+  .ec-focus .ec-btn { width: 100%; }
+}

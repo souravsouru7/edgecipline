@@ -5,17 +5,17 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3, CalendarCheck, CheckSquare, ChevronRight, Compass, Dna, Flame, LineChart, MessageCircle, ShieldCheck, Sparkles, TriangleAlert,
+  ArrowRight, BarChart3, CalendarCheck, Plus, CheckSquare, ChevronRight, Compass, Dna, Flame, LineChart, MessageCircle, ShieldCheck, Sparkles, TriangleAlert,
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Money, NeedsMoreData, Placeholder } from "@/features/shared/components/ui";
+import { Button, Money, NeedsMoreData, Placeholder, ProgressBar } from "@/features/shared/components/ui";
 import { useAnalytics } from "@/features/analytics/hooks/useAnalytics";
 import { MARKETS, useMarket } from "@/context/MarketContext";
 import { marketRoutes } from "@/features/shared/navigation";
 import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
 import ReportsHub from "@/features/insights/components/ReportsHub";
-import { biggestLeak, questionAnswers } from "@/features/insights/utils/questionAnswers.mjs";
+import { MIN_TRADES, biggestLeak, focusOf, questionAnswers } from "@/features/insights/utils/questionAnswers.mjs";
 
 function InsightLink({ href, Icon, title, line, amount, currency, note, progress, wide = false }) {
   return (
@@ -56,6 +56,68 @@ function QuestionGroup({ id, title, sub, answer, currency, children }) {
   );
 }
 
+// The one thing to look at first, so the page doesn't open on eleven equal
+// cards. One big number, one sentence, one button.
+function FocusCard({ focus, currency, routes, deep }) {
+  if (!focus) return null;
+  if (focus.kind === "start") {
+    const left = focus.need - focus.have;
+    return (
+      <section className="ec-focus" aria-labelledby="focus-title">
+        <p className="ec-focus__eyebrow">Your insights are almost ready</p>
+        <h2 id="focus-title" className="ec-focus__title">
+          {left === 1 ? "Log 1 more trade" : `Log ${left} more trades`}
+        </h2>
+        <p className="ec-focus__line">
+          Then you&apos;ll see what makes you money, what costs you, and the one habit to fix first.
+        </p>
+        <ProgressBar value={focus.have} max={focus.need} label={`${focus.have} of ${focus.need} trades`} />
+        <p className="ec-focus__meta">{focus.have} of {focus.need} trades</p>
+        <Button as={Link} href={routes.addTrade} icon={<Plus size={16} aria-hidden />}>Log a trade</Button>
+      </section>
+    );
+  }
+  if (focus.kind === "leak") {
+    return (
+      <section className="ec-focus" aria-labelledby="focus-title">
+        <p className="ec-focus__eyebrow">Your focus right now</p>
+        <h2 id="focus-title" className="ec-focus__title">{focus.name}</h2>
+        <p className="ec-focus__big"><Money value={focus.cost} currency={currency} signed /></p>
+        <p className="ec-focus__line">
+          That&apos;s what this habit has cost you{focus.count ? ` over ${focus.count} ${focus.count === 1 ? "trade" : "trades"}` : ""}.
+          Fix this one first. Everything else can wait.
+        </p>
+        <Button
+          as={Link}
+          variant="secondary"
+          href={deep("/analytics/psychology-cost", "/indian-market/intelligence/psychology-cost")}
+          icon={<ArrowRight size={16} aria-hidden />}
+        >
+          See how it happens
+        </Button>
+      </section>
+    );
+  }
+  return (
+    <section className="ec-focus" aria-labelledby="focus-title">
+      <p className="ec-focus__eyebrow">What&apos;s working for you</p>
+      <h2 id="focus-title" className="ec-focus__title">{focus.description}</h2>
+      <p className="ec-focus__big ec-num">{focus.winRate}% win rate</p>
+      <p className="ec-focus__line">
+        {focus.count ? `Over ${focus.count} trades. ` : ""}No habit is costing you money right now. Take more of these trades and keep it that way.
+      </p>
+      <Button
+        as={Link}
+        variant="secondary"
+        href={deep("/analytics/patterns", "/indian-market/intelligence/patterns")}
+        icon={<ArrowRight size={16} aria-hidden />}
+      >
+        See your best patterns
+      </Button>
+    </section>
+  );
+}
+
 /**
  * Insights: five plain questions a trader asks (what makes me money, what
  * costs me money, what to improve, how I'm changing, what to do now), each
@@ -86,6 +148,15 @@ function InsightsContent() {
   const identity = tradingDNA?.dnaSummary?.tradingIdentity;
   const adherence = psychology?.scoreBreakdown?.planAdherencePct;
   const answers = questionAnswers(data);
+  const focus = focusOf(data);
+  // While the focus card shows "log N more trades", the cards below don't
+  // repeat that progress: one finish line is motivating, six are noise.
+  const starting = focus?.kind === "start";
+  // The focus card already names the biggest leak and its cost; the answer
+  // below then adds only what's new (the risk pattern), not the same line.
+  const costsAnswer = focus?.kind === "leak"
+    ? (answers.costs?.watch ? { text: answers.costs.watch } : null)
+    : answers.costs;
   const currency = indian ? "INR" : "USD";
   // Latest coaching cue from the trader's data. Hidden when there's none.
   const coachCue = data?.coachFeed?.insights?.[0];
@@ -115,16 +186,7 @@ function InsightsContent() {
           </div>
         ) : (
           <>
-            <ul className="ec-inspage__grid">
-              <InsightLink
-                wide
-                href={r.analytics}
-                Icon={BarChart3}
-                title="All your numbers"
-                line="Win rate, P&L, sessions, setups and risk, all in one view."
-                note={`${totalTrades} ${totalTrades === 1 ? "trade" : "trades"} so far`}
-              />
-            </ul>
+            <FocusCard focus={focus} currency={currency} routes={r} deep={deep} />
 
             <QuestionGroup
               id="q-money"
@@ -138,14 +200,14 @@ function InsightsContent() {
                 Icon={Dna}
                 title="Trading DNA"
                 line={identity || "Your trading identity: when, what and how you trade best."}
-                progress={tradingDNA?.insufficient ? { have: totalTrades, need: 5 } : null}
+                progress={!starting && tradingDNA?.insufficient ? { have: totalTrades, need: MIN_TRADES } : null}
               />
               <InsightLink
                 href={deep("/analytics/patterns", "/indian-market/intelligence/patterns")}
                 Icon={Sparkles}
                 title="Best patterns"
                 line={bestPattern ? `${bestPattern.description}: ${bestPattern.winRate}% win rate over ${bestPattern.count} trades.` : "Conditions where you trade at your best."}
-                progress={patterns?.insufficient ? { have: totalTrades, need: 5 } : null}
+                progress={!starting && patterns?.insufficient ? { have: totalTrades, need: MIN_TRADES } : null}
               />
             </QuestionGroup>
 
@@ -153,7 +215,7 @@ function InsightsContent() {
               id="q-costs"
               title="What costs me money?"
               sub="Your leaks, and what each one costs."
-              answer={answers.costs}
+              answer={costsAnswer}
               currency={currency}
             >
               <InsightLink
@@ -234,6 +296,17 @@ function InsightsContent() {
                 line="Check your rules before the next trade, so what you learn here shows up in your trading."
               />
             </QuestionGroup>
+
+            <ul className="ec-inspage__grid">
+              <InsightLink
+                wide
+                href={r.analytics}
+                Icon={BarChart3}
+                title="All your numbers"
+                line="Win rate, P&L, sessions, setups and risk, all in one view."
+                note={`${totalTrades} ${totalTrades === 1 ? "trade" : "trades"} so far`}
+              />
+            </ul>
           </>
         )}
 

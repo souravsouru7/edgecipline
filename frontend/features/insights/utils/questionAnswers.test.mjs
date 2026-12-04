@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { questionAnswers, biggestLeak, readableTag } from "./questionAnswers.mjs";
+import { questionAnswers, biggestLeak, readableTag, focusOf } from "./questionAnswers.mjs";
 
 test("no data → no sentences (never invented text)", () => {
   assert.deepEqual(questionAnswers(null), { money: null, costs: null, improve: null });
@@ -23,7 +23,8 @@ test("costs money: biggest leak with its amount, and the risk pattern", () => {
   });
   assert.match(out.costs.text, /^Revenge trading is your biggest leak across 3 trades/);
   assert.equal(out.costs.amount, -40.94);
-  assert.match(out.costs.after, /Friday afternoon trades: only 20% win rate/);
+  assert.equal(out.costs.watch, "Watch out for Friday afternoon trades: only 20% win rate.");
+  assert.match(out.costs.after, /^Stop it, and that money stays yours\. Watch out for Friday afternoon trades: only 20% win rate/);
 });
 
 test("a 'leak' that made money is not called a leak", () => {
@@ -41,4 +42,16 @@ test("helpers", () => {
   assert.equal(readableTag("fear_of_missing_out"), "Fear of missing out");
   assert.equal(biggestLeak({ behavioralDNA: { mostExpensiveMistake: { name: "moved_stop", cost: -10 } } }).name, "Moved stop");
   assert.equal(biggestLeak({}), null);
+});
+
+test("focus: progress first, then the costliest leak, then a strength", () => {
+  assert.deepEqual(focusOf({ summary: { totalTrades: 2 } }), { kind: "start", have: 2, need: 5 });
+  assert.deepEqual(focusOf(null), { kind: "start", have: 0, need: 5 });
+  const leak = focusOf({ summary: { totalTrades: 12 }, psychologyCost: { topLeaks: [{ name: "fomo", cost: -25, count: 4 }] } });
+  assert.equal(leak.kind, "leak");
+  assert.equal(leak.name, "Fomo");
+  assert.equal(leak.cost, -25);
+  const strength = focusOf({ summary: { totalTrades: 12 }, patterns: { summary: { topPositivePattern: { description: "Morning trades", winRate: 66.6, count: 6 } } } });
+  assert.deepEqual(strength, { kind: "strength", description: "Morning trades", winRate: 67, count: 6 });
+  assert.equal(focusOf({ summary: { totalTrades: 12 } }), null);
 });

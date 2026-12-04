@@ -45,13 +45,21 @@ export function questionAnswers(data) {
   // What costs me money?
   let costs = null;
   const leak = biggestLeak(data?.psychologyCost);
+  const watch = risk?.description && num(risk.winRate) !== null
+    ? `Watch out for ${risk.description}: only ${pct(risk.winRate)} win rate.`
+    : null;
   if (leak && leak.cost !== null && leak.cost < 0) {
     const times = leak.count ? ` across ${leak.count} ${leak.count === 1 ? "trade" : "trades"}` : "";
-    costs = { text: `${leak.name} is your biggest leak${times}. It has cost you`, amount: leak.cost };
-  }
-  if (risk?.description && num(risk.winRate) !== null) {
-    const watch = `Watch out for ${risk.description}: only ${pct(risk.winRate)} win rate.`;
-    costs = costs ? { ...costs, after: watch } : { text: watch };
+    // Framed as money the trader can keep, not just money lost: a fix feels
+    // like a gain, which people act on more readily than a telling-off.
+    costs = {
+      text: `${leak.name} is your biggest leak${times}. It has cost you`,
+      amount: leak.cost,
+      after: ["Stop it, and that money stays yours.", watch].filter(Boolean).join(" "),
+      watch,
+    };
+  } else if (watch) {
+    costs = { text: watch, watch };
   }
 
   // What should I improve?
@@ -69,4 +77,24 @@ export function questionAnswers(data) {
   }
 
   return { money, costs, improve };
+}
+
+// Minimum trades before patterns, DNA and leaks mean anything.
+export const MIN_TRADES = 5;
+
+// The one thing to look at first. Too many cards at once and people act on
+// none, so the page opens on a single focus:
+//   start    — not enough trades yet: show progress to the first insights
+//   leak     — the costliest habit (one big number: what it cost)
+//   strength — no costly habit found: tell them what works, and to keep it
+export function focusOf(data) {
+  const have = num(data?.summary?.totalTrades) || 0;
+  if (have < MIN_TRADES) return { kind: "start", have, need: MIN_TRADES };
+  const leak = biggestLeak(data?.psychologyCost);
+  if (leak && leak.cost !== null && leak.cost < 0) return { kind: "leak", ...leak };
+  const best = data?.patterns?.insufficient ? null : data?.patterns?.summary?.topPositivePattern;
+  if (best?.description && num(best.winRate) !== null) {
+    return { kind: "strength", description: best.description, winRate: Math.round(Number(best.winRate)), count: num(best.count) };
+  }
+  return null;
 }
