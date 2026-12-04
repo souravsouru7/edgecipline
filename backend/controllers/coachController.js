@@ -263,6 +263,8 @@ exports.sendMessage = asyncHandler(async (req, res) => {
       userMessage,
       signal: abortController.signal,
       onMeta: (meta) => { if (!closed) sseSend(res, "context", meta); },
+      // Older clients ignore unknown events, so this is safe for shipped apps.
+      onStatus: (status) => { if (!closed) sseSend(res, "status", status); },
       onChunk: (chunk) => { if (!closed) sseSend(res, "delta", { text: chunk }); },
     });
     if (!closed) sseSend(res, "done", { ok: true });
