@@ -7,7 +7,8 @@ import CoachMessage from "./CoachMessage";
 import CoachQuickPrompts from "./CoachQuickPrompts";
 import CoachQuotaPill from "./CoachQuotaPill";
 import { coachLimitCopy } from "@/features/premium/utils/upgradePrompts.mjs";
-import BottomSheet from "@/features/shared/components/BottomSheet";
+import { SidePanel } from "@/features/shared/components/ui";
+import "./coachChat.css";
 import {
   useCoachConversation,
   useCoachQuota,
@@ -194,15 +195,23 @@ export default function CoachChat({
 
   if (!open) return null;
 
+  // Home and free chats are just "Coach": their anchor label ("Home") and the
+  // server's placeholder title say nothing. A thread with a real title, or a
+  // chat about a specific trade / insight, keeps its name.
+  const generalChat = !anchor?.kind || ["freeform", "dashboard"].includes(anchor.kind);
+  const threadTitle = stream.conversation?.conversation?.title || initial?.conversation?.title || "";
+  const placeholderTitle = !threadTitle || threadTitle === "New coach session" || threadTitle === anchor?.label;
   const headerTitle = title
-    || stream.conversation?.conversation?.title
-    || anchor?.label
-    || "Ask Coach";
+    || (!placeholderTitle ? threadTitle : null)
+    || (generalChat ? "Coach" : anchor?.label)
+    || "Coach";
+  const empty = stream.messages.length === 0;
+  const starterPrompts = promptsQuery.data?.prompts || [];
 
   const Container = isModal ? ModalShell : InlineShell;
 
   return (
-    <Container onClose={onClose}>
+    <Container onClose={onClose} open={open}>
       <header className={`cc-header${isModal ? " cc-header-modal" : ""}`}>
         {onBack && (
           <button type="button" className="cc-icon cc-back" aria-label="Back to conversations" onClick={onBack}>
@@ -238,8 +247,8 @@ export default function CoachChat({
         <span className="cc-quota-pill"><CoachQuotaPill quota={quota} /></span>
         <button
           type="button"
-          title="Refresh trader context"
-          aria-label="Refresh context"
+          title="Refresh what Coach knows"
+          aria-label="Refresh what Coach knows"
           onClick={() => refreshContextMutation.mutate(activeMarket)}
           disabled={refreshContextMutation.isPending}
           className="cc-icon"
@@ -258,8 +267,13 @@ export default function CoachChat({
 
       <div className="cc-body">
       <div ref={scrollerRef} onScroll={onScroll} className="cc-scroller">
-        {stream.messages.length === 0 && (
-          <EmptyState anchor={anchor} />
+        {empty && (
+          <EmptyState
+            anchor={anchor}
+            prompts={starterPrompts}
+            onSelect={(p) => handleSend(p.prompt)}
+            disabled={stream.streaming || exhausted}
+          />
         )}
         {withRetryContext(stream.messages).map((m) => (
           <CoachMessage
@@ -290,13 +304,8 @@ export default function CoachChat({
       </div>
 
       <footer className="cc-footer">
-        <div className={`cc-prompts${stream.messages.length > 0 ? " cc-prompts-used" : ""}`}>
-          <CoachQuickPrompts
-            prompts={promptsQuery.data?.prompts || []}
-            onSelect={(p) => handleSend(p.prompt)}
-            disabled={stream.streaming || exhausted}
-          />
-        </div>
+        {/* Suggestions live in the empty state as cards; once the chat has
+            started they would only push the composer up. */}
 
         {!exhausted && coachLimitCopy(stream.error)?.cta && (
           <CoachLimitBanner copy={coachLimitCopy(stream.error)} />
@@ -341,6 +350,9 @@ export default function CoachChat({
                 {stream.streaming ? <Loader2 size={18} className="spin" /> : <ArrowUp size={18} strokeWidth={2.6} />}
               </button>
             </div>
+            {!coarse && draft.length < COUNTER_FROM && (
+              <div className="cc-hint" aria-hidden="true">Enter to send · Shift + Enter for a new line</div>
+            )}
             {draft.length >= COUNTER_FROM && (
               <div id="cc-count" className="cc-count" aria-live="polite">
                 {draft.length} / {MAX_CHARS}
@@ -369,6 +381,12 @@ export default function CoachChat({
           line-height: 1.5;
         }
         .cc-notice :global(svg) { flex-shrink: 0; margin-top: 2px; color: var(--ec-text-3); }
+        .cc-hint {
+          margin-top: var(--ec-s-1);
+          padding: 0 var(--ec-s-1);
+          font-size: 12px;
+          color: var(--ec-text-3);
+        }
         .cc-count {
           margin-top: var(--ec-s-1);
           padding: 0 var(--ec-s-1);
@@ -382,8 +400,8 @@ export default function CoachChat({
           align-items: center;
           gap: 8px;
           padding: 12px 10px 12px 16px;
-          border-bottom: 1px solid var(--lg-line, #E2E8F0);
-          background: var(--lg-card, #FFFFFF);
+          border-bottom: 1px solid var(--ec-border);
+          background: var(--ec-surface);
           flex-shrink: 0;
           min-width: 0;
         }
@@ -401,16 +419,16 @@ export default function CoachChat({
         }
         .cc-titles { flex: 1; min-width: 0; }
         .cc-title {
-          font-size: 14px;
-          font-weight: 800;
-          color: var(--lg-ink, #0F1923);
+          font-size: 16px;
+          font-weight: 700;
+          color: var(--ec-text);
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
         .cc-sub {
-          font-size: 11.5px;
-          color: var(--lg-muted, #94A3B8);
+          font-size: 12px;
+          color: var(--ec-text-3);
           margin-top: 1px;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -422,7 +440,7 @@ export default function CoachChat({
           border-radius: 12px;
           border: none;
           background: transparent;
-          color: var(--lg-sub, #64748B);
+          color: var(--ec-text-2);
           cursor: pointer;
           display: inline-flex;
           align-items: center;
@@ -431,10 +449,12 @@ export default function CoachChat({
           touch-action: manipulation;
           -webkit-tap-highlight-color: transparent;
         }
-        .cc-icon:active { background: var(--lg-line, #F1F5F9); }
+        .cc-icon:active { background: var(--ec-surface-3); }
         .cc-icon:disabled { opacity: 0.6; cursor: default; }
-        .cc-back { margin-left: -8px; margin-right: -4px; color: var(--lg-ink, #0F1923); }
-        .cc-close { background: var(--lg-line, #F1F5F9); color: var(--lg-ink, #0F1923); }
+        .cc-back { margin-left: -8px; margin-right: -4px; color: var(--ec-text); }
+        .cc-close { border-radius: var(--ec-r-full); color: var(--ec-text-2); }
+        .cc-close:hover, .cc-icon:hover:not(:disabled) { background: var(--ec-surface-2); color: var(--ec-text); }
+        @media (pointer: coarse) { .cc-close { background: var(--ec-surface-2); color: var(--ec-text); } }
 
         .cc-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .cc-scroller {
@@ -444,7 +464,7 @@ export default function CoachChat({
           overscroll-behavior: contain;
           -webkit-overflow-scrolling: touch;
           padding: 18px 18px 12px;
-          background: var(--lg-soft, #F8F9FB);
+          background: var(--ec-surface);
           display: flex;
           flex-direction: column;
           gap: 16px;
@@ -460,20 +480,20 @@ export default function CoachChat({
           min-height: 36px;
           padding: 0 14px;
           border-radius: 999px;
-          border: 1px solid var(--lg-line, #E2E8F0);
-          background: var(--lg-card, #FFFFFF);
+          border: 1px solid var(--ec-border);
+          background: var(--ec-surface);
           color: var(--ec-accent-text);
           font: inherit;
-          font-size: 12.5px;
-          font-weight: 800;
-          box-shadow: 0 6px 18px rgba(15, 25, 35, 0.14);
+          font-size: 12px;
+          font-weight: 700;
+          box-shadow: var(--ec-shadow-2);
           cursor: pointer;
           touch-action: manipulation;
         }
 
         .cc-footer {
-          border-top: 1px solid var(--lg-line, #E2E8F0);
-          background: var(--lg-card, #FFFFFF);
+          border-top: 1px solid var(--ec-border);
+          background: var(--ec-surface);
           flex-shrink: 0;
         }
         .cc-prompts { padding: 10px 14px 2px; }
@@ -483,15 +503,15 @@ export default function CoachChat({
           display: flex;
           align-items: flex-end;
           gap: 6px;
-          border: 1px solid var(--lg-line-strong, #CBD5E1);
+          border: 1px solid var(--ec-border-strong);
           border-radius: 22px;
-          background: var(--lg-card, #FFFFFF);
+          background: var(--ec-surface);
           padding: 4px 4px 4px 14px;
           transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
         .cc-field:focus-within {
-          border-color: var(--lg-green, #0D9E6E);
-          box-shadow: 0 0 0 3px rgba(13, 158, 110, 0.12);
+          border-color: var(--ec-accent);
+          box-shadow: 0 0 0 3px var(--ec-accent-soft);
         }
         .cc-input {
           flex: 1;
@@ -500,7 +520,7 @@ export default function CoachChat({
           border: none;
           outline: none;
           background: transparent;
-          color: var(--lg-ink, #0F1923);
+          color: var(--ec-text);
           font-family: inherit;
           /* 16px: anything smaller makes iOS zoom the page on focus. */
           font-size: 16px;
@@ -510,14 +530,15 @@ export default function CoachChat({
           max-height: 132px;
           overflow-y: auto;
         }
-        .cc-input::placeholder { color: var(--lg-muted, #94A3B8); }
+        .cc-input:focus-visible { outline: none !important; }
+        .cc-input::placeholder { color: var(--ec-text-3); }
         .cc-send {
           width: 40px;
           height: 40px;
           border-radius: 50%;
           border: none;
-          background: var(--lg-green, #0D9E6E);
-          color: #FFFFFF;
+          background: var(--ec-accent);
+          color: var(--ec-on-accent);
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -527,7 +548,7 @@ export default function CoachChat({
           transition: background 0.15s ease, transform 0.1s ease;
         }
         .cc-send:active:not(:disabled) { transform: scale(0.94); }
-        .cc-send:disabled { background: var(--lg-line-strong, #CBD5E1); cursor: default; }
+        .cc-send:disabled { background: var(--ec-surface-3); color: var(--ec-text-3); cursor: default; }
 
         @media (pointer: coarse) {
           .cc-icon { width: 44px; height: 44px; }
@@ -555,8 +576,8 @@ export default function CoachChat({
           flex-direction: column;
           min-width: 0;
           width: 100%;
-          background: var(--lg-card, #FFFFFF);
-          border: 1px solid var(--lg-line, #E2E8F0);
+          background: var(--ec-surface);
+          border: 1px solid var(--ec-border);
           border-radius: 14px;
           overflow: hidden;
           box-shadow: 0 2px 12px rgba(15, 25, 35, 0.05);
@@ -566,11 +587,12 @@ export default function CoachChat({
   );
 }
 
-function ModalShell({ children, onClose }) {
+function ModalShell({ children, onClose, open }) {
+  // Laptop: a right-hand panel; phone: a dark bottom sheet (see SidePanel).
   return (
-    <BottomSheet onClose={onClose} label="Coach chat">
+    <SidePanel open={open} onClose={onClose} label="Coach">
       {children}
-    </BottomSheet>
+    </SidePanel>
   );
 }
 
@@ -580,23 +602,19 @@ function InlineShell({ children }) {
   return <div className="coach-inline-shell">{children}</div>;
 }
 
-function EmptyState({ anchor }) {
+function EmptyState({ anchor, prompts, onSelect, disabled }) {
   const kindLine =
     anchor?.kind === "insight"      ? "Ask why this insight matters, or what to do about it."
     : anchor?.kind === "trade"      ? "Ask why this trade went the way it did, or what to repeat."
-    : anchor?.kind === "reflection" ? "Coach me on today's reflection."
+    : anchor?.kind === "reflection" ? "Ask about today's reflection."
     : anchor?.kind === "weekly-report" ? "Ask anything about this week's report."
-    : "Ask anything — your trades, streak, reflections, and weekly report are all loaded.";
+    : "I've read your trades, reflections and weekly report.";
   return (
-    <div style={{
-      margin: "auto 0", textAlign: "center", color: "var(--lg-muted, #94A3B8)",
-      fontSize: 13, lineHeight: 1.6, padding: "30px 12px",
-    }}>
-      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 42, height: 42, borderRadius: 14, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", marginBottom: 10 }}>
-        <Sparkles size={20} />
-      </div>
-      <div style={{ fontSize: 14, fontWeight: 700, color: "var(--lg-ink, #0F1923)", marginBottom: 4 }}>Edgecipline Coach</div>
-      <div>{kindLine}</div>
+    <div className="cc-empty">
+      <span className="cc-empty-badge" aria-hidden="true"><Sparkles size={20} /></span>
+      <h2 className="cc-empty-title">What do you want to work on?</h2>
+      <p className="cc-empty-sub">{kindLine}</p>
+      <CoachQuickPrompts layout="grid" prompts={prompts} onSelect={onSelect} disabled={disabled} />
     </div>
   );
 }

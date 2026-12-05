@@ -12,6 +12,7 @@ export { default as Field, Input, Select, Textarea } from "./Field";
 export { default as SegmentedControl } from "./SegmentedControl";
 export { default as Switch } from "./Switch";
 export { default as ResponsiveModal } from "./ResponsiveModal";
+export { default as SidePanel } from "./SidePanel";
 export { EmptyState, ErrorState, Placeholder } from "./StateView";
 export { Spinner } from "./Spinner";
 export { ToastProvider, useToast } from "./Toast";
