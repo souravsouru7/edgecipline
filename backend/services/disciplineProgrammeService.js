@@ -200,7 +200,12 @@ async function view(programme, now, tz) {
 async function advanceForUser(userId, { now = new Date() } = {}) {
   try {
     const programme = await DisciplineProgramme.findOne({ user: userId, status: "active" }).lean();
-    if (programme) await advance(programme, now);
+    if (!programme) return;
+    // Paused while the plan doesn't include it: no new weeks open. The 45 days
+    // keep running; the next read after renewal opens or expires as usual.
+    const user = await require("../models/Users").findById(userId).lean();
+    if (!user || !hasFeatureLevel(user, "disciplineProgramme", true)) return;
+    await advance(programme, now);
   } catch (error) {
     logger.warn("DISCIPLINE_PROGRAMME_ADVANCE_FAILED", { userId: String(userId), error: error?.message });
   }
@@ -219,7 +224,13 @@ function lockedResult() {
 
 /** The user's programme: active (advanced first), else the latest finished one. */
 async function getStatus(user, { now = new Date() } = {}) {
-  if (!hasFeatureLevel(user, "disciplineProgramme", true)) return lockedResult();
+  if (!hasFeatureLevel(user, "disciplineProgramme", true)) {
+    // Plan lapsed mid-programme: say it is paused and the progress is kept.
+    const active = await DisciplineProgramme.findOne({ user: user._id, status: "active" }).lean();
+    if (!active) return lockedResult();
+    const v = await view(active, now);
+    return { ...lockedResult(), paused: { weeksDone: v.weeksDone, day: v.day, endsAt: v.endsAt } };
+  }
   let programme = await DisciplineProgramme.findOne({ user: user._id, status: "active" }).lean();
   if (programme) programme = await advance(programme, now);
   else programme = await DisciplineProgramme.findOne({ user: user._id }).sort({ createdAt: -1 }).lean();

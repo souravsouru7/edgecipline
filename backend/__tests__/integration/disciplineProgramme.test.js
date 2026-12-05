@@ -198,3 +198,42 @@ test('the daily job opens due weeks without anyone visiting Missions', async () 
   await programme.advanceForUser(user._id);
   expect(await MissionAssignment.countDocuments({ user: user._id, recommendedBy: 'programme' })).toBe(2);
 });
+
+describe('Elite lapses mid-programme: paused, progress kept', () => {
+  const lapse = (id) => User.collection.updateOne({ _id: id }, { $set: { entitlements: [], subscriptionStatus: 'expired', subscriptionExpiry: new Date(Date.now() - DAY) } });
+  const renew = (id) => User.collection.updateOne({ _id: id }, { $set: {
+    subscriptionStatus: 'active', subscriptionExpiry: future(),
+    entitlements: [{ source: 'razorpay', tier: 'elite', startsAt: new Date(Date.now() - DAY), expiresAt: future() }],
+  } });
+  const slTrade = (userId) => ({ _id: new mongoose.Types.ObjectId(), user: userId, pair: 'EURUSD', stopLoss: 1.09, profit: 5, tradeDate: new Date(), createdAt: new Date() });
+
+  test('nothing counts and no week opens while lapsed; the card says paused; renewal resumes', async () => {
+    const { onTradeSaved } = require('../../services/missionProgressService');
+    const user = await makeUser('elite');
+    await programme.start(user, { now: noonIst(9) }); // day 10: week 2 is due
+    await lapse(user._id);
+    const lapsed = await User.findById(user._id).lean();
+
+    await onTradeSaved(user._id, slTrade(user._id));
+    await programme.advanceForUser(user._id);
+    const w1 = await MissionAssignment.findOne({ user: user._id, recommendedBy: 'programme', programmeWeek: 1 }).lean();
+    expect(w1.currentProgress).toBe(0);
+    expect(await MissionAssignment.countDocuments({ user: user._id, recommendedBy: 'programme' })).toBe(1);
+
+    const s = await programme.getStatus(lapsed);
+    expect(s).toMatchObject({ status: 'locked', upgradeTier: 'elite', paused: { weeksDone: 0 } });
+    expect(typeof s.paused.endsAt).toBe('string');
+
+    await renew(user._id);
+    await onTradeSaved(user._id, slTrade(user._id)); // also opens week 2 (day 10)
+    const after = await programme.getStatus(await User.findById(user._id).lean());
+    expect(after.status).toBe('active');
+    expect(after.weeks[0].progress).toBe(1);
+    expect(after.weeks[1].status).toBe('in_progress');
+  });
+
+  test('lapsed with no programme: the plain lock', async () => {
+    const user = await makeUser('pro');
+    expect(await programme.getStatus(user)).toEqual({ status: 'locked', upgradeTier: 'elite' });
+  });
+});

@@ -61,6 +61,15 @@ export function programmeView(data) {
   if (!data || !data.status) return { kind: "hidden" };
   switch (data.status) {
     case "locked":
+      // Plan lapsed mid-programme: progress is kept, counting is paused.
+      if (data.paused) {
+        const n = Number(data.paused.weeksDone) || 0;
+        return {
+          kind: "paused",
+          line: `Paused: your progress is saved (${n} of 4 weeks done). Renew Elite to continue.`,
+          deadline: data.paused.endsAt ? `Finish by ${shortDate(data.paused.endsAt)}.` : null,
+        };
+      }
       return { kind: "locked" };
     case "none":
       return { kind: "intro", weeks: Array.isArray(data.weeks) ? data.weeks : [] };

@@ -41,6 +41,21 @@ function beforeWeekOpened(assignment, when, tz) {
   const day = typeof when === "string" ? when : dayKeyInTz(when, tz);
   return Boolean(day) && day < dayKeyInTz(assignment.startedAt, tz);
 }
+// Elite lapsed mid-programme: the programme pauses. Its weeks keep their
+// progress but count nothing until the plan is back.
+async function programmeAllowed(userId) {
+  const user = await require("../models/Users").findById(userId).lean();
+  return Boolean(user) && require("./entitlementService").hasFeatureLevel(user, "disciplineProgramme", true);
+}
+
+// One check per hook call: returns skip(assignment, when) for programme weeks
+// (paused, or the trade/day is from before the week opened). Other missions
+// are never skipped. Loads the timezone and plan only when a week is present.
+async function programmeGuard(userId, assignments) {
+  if (!assignments.some((a) => a.recommendedBy === "programme")) return () => false;
+  const [tz, allowed] = await Promise.all([getUserTimezone(userId), programmeAllowed(userId)]);
+  return (assignment, when) => assignment.recommendedBy === "programme" && (!allowed || beforeWeekOpened(assignment, when, tz));
+}
 const tradeMoment = (trade) => trade.tradeDate || trade.effectiveTradeDate || trade.createdAt || new Date();
 
 // ─── Optimistic-concurrency retry ────────────────────────────────────────────
@@ -234,10 +249,10 @@ async function onTradeSaved(userId, trade) {
     status: "active",
     "missionSnapshot.progressMode": { $in: ["consecutive_trades", "total_trades", "percentage"] },
   });
-  const tz = activeMissions.some((a) => a.recommendedBy === "programme") ? await getUserTimezone(userId) : null;
+  const skipProgramme = await programmeGuard(userId, activeMissions);
 
   for (const assignment of activeMissions) {
-    if (tz && beforeWeekOpened(assignment, tradeMoment(trade), tz)) continue;
+    if (skipProgramme(assignment, tradeMoment(trade))) continue;
     let completed = false;
     let pctAfter = 0;
 
@@ -356,10 +371,10 @@ async function onReflectionSaved(userId, reflection) {
   });
 
   const dayKey = reflection.day || reflection.date || new Date().toISOString().slice(0, 10);
-  const tz = activeMissions.some((a) => a.recommendedBy === "programme") ? await getUserTimezone(userId) : null;
+  const skipProgramme = await programmeGuard(userId, activeMissions);
 
   for (const assignment of activeMissions) {
-    if (tz && beforeWeekOpened(assignment, dayKey, tz)) continue;
+    if (skipProgramme(assignment, dayKey)) continue;
     let completed = false;
 
     await retryOnConflict(assignment, async (doc) => {
@@ -519,11 +534,11 @@ async function evaluateDayBasedMissions(userId, dayKey, dayData) {
   });
 
   const weekendDay = isWeekendDayKey(dayKey);
-  const tz = missions.some((a) => a.recommendedBy === "programme") ? await getUserTimezone(userId) : null;
+  const skipProgramme = await programmeGuard(userId, missions);
 
   for (const assignment of missions) {
     // A programme week is graded from the day it opened, never the day before.
-    if (tz && beforeWeekOpened(assignment, dayKey, tz)) continue;
+    if (skipProgramme(assignment, dayKey)) continue;
     let completed = false;
     // Only a day THIS run actually graded and failed, on a consecutive-days
     // mission that had progress to lose, is a "reset". Previously dayPassed

@@ -135,6 +135,20 @@ export default function DisciplineProgrammeCard() {
     );
   }
 
+  if (view.kind === "paused") {
+    return (
+      <Card>
+        {header(view.deadline)}
+        <LockedFeature
+          compact
+          tierLabel="Elite"
+          from="discipline-programme-paused"
+          text={view.line}
+        />
+      </Card>
+    );
+  }
+
   if (view.kind === "completed") {
     return (
       <Card>

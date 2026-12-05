@@ -24,6 +24,15 @@ test("current week is the first open one; its action fits the habit", () => {
   assert.equal(programmeView({ status: "active", day: 2, days: 30, weeksDone: 1, weeks: [] }).weeksDone, 1);
 });
 
+test("lapsed plan mid-programme -> paused, progress kept", () => {
+  const v = programmeView({ status: "locked", upgradeTier: "elite", paused: { weeksDone: 2, day: 18, endsAt: "2027-01-11T06:30:00.000Z" } });
+  assert.equal(v.kind, "paused");
+  assert.equal(v.line, "Paused: your progress is saved (2 of 4 weeks done). Renew Elite to continue.");
+  assert.match(v.deadline, /^Finish by Mon,? 11 Jan\.$/);
+  assert.equal(programmeView({ status: "locked", paused: { weeksDone: 0 } }).deadline, null);
+  assert.equal(programmeView({ status: "locked", upgradeTier: "elite" }).kind, "locked");
+});
+
 test("behind and extra time", () => {
   const late = programmeView({ status: "active", day: 30, days: 30, weeksDone: 2, weeks: [], behind: true, extraTime: true, daysLeft: 3, endsAt: "2027-01-11T06:30:00.000Z" });
   assert.equal(late.behind, true);
