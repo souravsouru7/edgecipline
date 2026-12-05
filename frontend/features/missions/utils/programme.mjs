@@ -71,6 +71,12 @@ export function programmeView(data) {
         doneLine: `${data.weeksDone} of 4 weeks done`,
         weeksDone: Number(data.weeksDone) || 0,
         weeks: data.weeks || [],
+        // Behind: an earlier week is still open after the next one opened.
+        behind: Boolean(data.behind),
+        // After day 30: the real deadline (day 45) and the days left.
+        deadlineLine: data.extraTime
+          ? `Extra time: finish by ${shortDate(data.endsAt)} · ${data.daysLeft} day${data.daysLeft === 1 ? "" : "s"} left`
+          : null,
       };
     case "completed":
       return { kind: "completed", badge: data.badge, finishedOn: shortDate(data.completedAt) };

@@ -46,11 +46,13 @@ function HowItWorks({ open, onClose }) {
 }
 
 /** The week to work on now: its habit, what counts, progress, one action. */
-function ThisWeek({ week, routes }) {
+function ThisWeek({ week, routes, behind }) {
   const action = weekAction(week);
+  // Behind: this is an older week still open; it keeps counting.
+  const label = behind ? "Catch up" : "This week";
   return (
-    <section className="ec-prog__now" aria-label="This week">
-      <p className="ec-prog__now-label">This week</p>
+    <section className="ec-prog__now" aria-label={label}>
+      <p className="ec-prog__now-label">{label}</p>
       <p className="ec-prog__now-title">Week {week.week} · {week.habit}</p>
       <p className="ec-prog__now-hint">{WEEK_HINTS[week.week]}</p>
       <div className="ec-prog__now-row">
@@ -174,8 +176,8 @@ export default function DisciplineProgrammeCard() {
   const now = currentWeek(view.weeks);
   return (
     <Card>
-      {header(`${view.dayLine} · ${view.doneLine}`)}
-      {now && <ThisWeek week={now} routes={routes} />}
+      {header(view.deadlineLine ? `${view.deadlineLine} · ${view.doneLine}` : `${view.dayLine} · ${view.doneLine}`)}
+      {now && <ThisWeek week={now} routes={routes} behind={view.behind} />}
       <ol style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
         {view.weeks.map((w) => <WeekRow key={w.week} week={w} />)}
       </ol>

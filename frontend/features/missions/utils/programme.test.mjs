@@ -24,6 +24,15 @@ test("current week is the first open one; its action fits the habit", () => {
   assert.equal(programmeView({ status: "active", day: 2, days: 30, weeksDone: 1, weeks: [] }).weeksDone, 1);
 });
 
+test("behind and extra time", () => {
+  const late = programmeView({ status: "active", day: 30, days: 30, weeksDone: 2, weeks: [], behind: true, extraTime: true, daysLeft: 3, endsAt: "2027-01-11T06:30:00.000Z" });
+  assert.equal(late.behind, true);
+  assert.match(late.deadlineLine, /^Extra time: finish by Mon,? 11 Jan · 3 days left$/);
+  const onTime = programmeView({ status: "active", day: 5, days: 30, weeksDone: 0, weeks: [], behind: false, extraTime: false, daysLeft: 40 });
+  assert.equal(onTime.deadlineLine, null);
+  assert.equal(onTime.behind, false);
+});
+
 test("week lines", () => {
   assert.equal(weekLine({ status: "in_progress", progress: 6, target: 10, unit: "trades" }), "6/10 trades");
   assert.equal(weekLine({ status: "done" }), "Done");
