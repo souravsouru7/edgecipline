@@ -74,7 +74,6 @@ export default function ReflectionCard({ data, loading }) {
     <>
       <section
         aria-label="End of day reflection"
-      themed
         style={{
           background: "var(--lg-card, #FFFFFF)",
           borderRadius: 14,
