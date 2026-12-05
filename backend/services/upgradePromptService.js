@@ -79,6 +79,36 @@ function pickPrompt({ trades = [], recentLosses = [], currency = "$", upgradeTie
   };
 }
 
+/**
+ * Pure: a prompt from the user's own Leak Scan, for a loss saved when there
+ * is no revenge / big-loss prompt (users with only a few trades never have
+ * the history for one). Only a scan in the same market that found a cost.
+ */
+function pickLeakScanPrompt({ scan, market, upgradeTier = "pro" }) {
+  if (!scan || scan.marketType !== market) return null;
+  const cost = Number(scan.result?.totalCost);
+  if (!(cost > 0)) return null;
+  const tierLabel = TIER_LABELS[upgradeTier] || "Pro";
+  const currency = scan.currency === "INR" ? "₹" : "$";
+  return {
+    kind: "leak_scan",
+    upgradeTier,
+    amount: Math.round(cost),
+    currency,
+    title: `Your Leak Scan found ${money(cost, currency)} in leaks.`,
+    text: `${tierLabel}'s Tilt Guard warns you before the next one.`,
+    cta: `See ${tierLabel}`,
+  };
+}
+
+async function loadLeakScan({ userId, market, now }) {
+  const LeakScan = require("../models/LeakScan");
+  return LeakScan.findOne({ user: userId, marketType: market, expiresAt: { $gt: now } })
+    .sort({ createdAt: -1 })
+    .select({ marketType: 1, currency: 1, "result.totalCost": 1 })
+    .lean();
+}
+
 function shouldPrompt(user) {
   return !hasFeatureLevel(user, UPGRADE_PROMPTS.targetFeature, true);
 }
@@ -118,6 +148,10 @@ async function forSavedTrades({ user, market, trades, now = new Date() }) {
       const recentLosses = await loadRecentLosses({ userId: user._id, market, excludeIds: savedIds });
       prompt = pickPrompt({ trades, recentLosses, currency, upgradeTier });
     }
+    if (!prompt) {
+      const scan = await loadLeakScan({ userId: user._id, market, now });
+      prompt = pickLeakScanPrompt({ scan, market, upgradeTier: requiredTierFor("tiltGuard", true) });
+    }
     if (!prompt) return null;
 
     const day = now.toISOString().slice(0, 10);
@@ -150,4 +184,4 @@ function coachUpgradeFor(user) {
   return null;
 }
 
-module.exports = { coachUpgradeFor, forSavedTrades, isRevenge, pickPrompt, shouldPrompt };
+module.exports = { coachUpgradeFor, forSavedTrades, isRevenge, pickLeakScanPrompt, pickPrompt, shouldPrompt };

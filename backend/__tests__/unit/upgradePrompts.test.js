@@ -3,7 +3,7 @@
 // Upgrade prompt rules (Strategy PDF Section 5 #3): which trades earn a
 // prompt, and which tier the AI Coach limit points to.
 
-const { coachUpgradeFor, isRevenge, pickPrompt, shouldPrompt } = require('../../services/upgradePromptService');
+const { coachUpgradeFor, isRevenge, pickLeakScanPrompt, pickPrompt, shouldPrompt } = require('../../services/upgradePromptService');
 
 const DAY = 86400000;
 const future = new Date(Date.now() + 10 * DAY);
@@ -53,6 +53,34 @@ describe('pickPrompt', () => {
   test('no losses, no prompt', () => {
     expect(pickPrompt({ trades: [t(100), t(0)] })).toBeNull();
     expect(pickPrompt({ trades: [] })).toBeNull();
+  });
+});
+
+describe('pickLeakScanPrompt', () => {
+  const scan = (extra = {}) => ({ marketType: 'Indian_Market', currency: 'INR', result: { totalCost: 8400 }, ...extra });
+
+  test('uses their own scan total for the same market', () => {
+    expect(pickLeakScanPrompt({ scan: scan(), market: 'Indian_Market', upgradeTier: 'pro' })).toEqual({
+      kind: 'leak_scan',
+      upgradeTier: 'pro',
+      amount: 8400,
+      currency: '₹',
+      title: 'Your Leak Scan found ₹8,400 in leaks.',
+      text: "Pro's Tilt Guard warns you before the next one.",
+      cta: 'See Pro',
+    });
+  });
+
+  test('$ scans say $', () => {
+    const p = pickLeakScanPrompt({ scan: scan({ marketType: 'Forex', currency: 'USD', result: { totalCost: 120.4 } }), market: 'Forex' });
+    expect(p.title).toBe('Your Leak Scan found $120 in leaks.');
+  });
+
+  test('no scan, other market or nothing found: no prompt', () => {
+    expect(pickLeakScanPrompt({ scan: null, market: 'Indian_Market' })).toBeNull();
+    expect(pickLeakScanPrompt({ scan: scan(), market: 'Forex' })).toBeNull();
+    expect(pickLeakScanPrompt({ scan: scan({ result: { totalCost: 0 } }), market: 'Indian_Market' })).toBeNull();
+    expect(pickLeakScanPrompt({ scan: scan({ result: {} }), market: 'Indian_Market' })).toBeNull();
   });
 });
 
