@@ -5,7 +5,14 @@ export const fetchSetups = async (marketType = "Forex") => {
   return await apiClient.get(`/setups?${params.toString()}`);
 };
 
-export const saveSetups = async (strategies, marketType = "Forex") => {
+// Followed vs skipped P&L per setup rule, last 90 days (Pro and up; else
+// { status: "locked", upgradeTier }).
+export const getSetupRuleStats = async (marketType = "Forex") => {
+  const params = new URLSearchParams({ marketType });
+  return await apiClient.get(`/setups/rule-stats?${params.toString()}`);
+};
+
+export const saveSetups =async (strategies, marketType = "Forex") => {
   const params = new URLSearchParams({ marketType });
   return await apiClient.put(`/setups?${params.toString()}`, { strategies });
 };
