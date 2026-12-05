@@ -55,7 +55,7 @@ function ThisWeek({ week, routes }) {
       <p className="ec-prog__now-hint">{WEEK_HINTS[week.week]}</p>
       <div className="ec-prog__now-row">
         <span className="ec-prog__now-count">{week.progress}/{week.target} {week.unit}</span>
-        {action?.kind === "trade" && <Button as={Link} href={routes.addTrade} size="sm">{action.label}</Button>}
+        {action?.kind === "trade" && <Button as={Link} href={routes.uploadTrade} size="sm">{action.label}</Button>}
         {action?.kind === "reflection" && <Button as={Link} href="/reflection" size="sm">{action.label}</Button>}
         {action?.kind === "none" && <span className="ec-prog__now-note">{action.label}</span>}
       </div>

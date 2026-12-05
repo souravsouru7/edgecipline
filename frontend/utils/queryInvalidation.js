@@ -14,6 +14,8 @@ const TRADE_DEPENDENT_QUERY_KEYS = [
   ["reports"],
   // Mind Score card/page: every journal write can move it.
   ["mindProgress"],
+  // Missions and the 30-Day Discipline Programme count saved trades.
+  ["missions"],
 ];
 
 const TRADE_QUERY_FRESHNESS_OPTIONS = Object.freeze({
