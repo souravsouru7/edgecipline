@@ -41,14 +41,14 @@ export default function RecentTradeCards({ trades, compact = false }) {
     >
       {list.map((trade) => {
         const pnl = trade.pnl;
-        const pnlColour = typeof pnl !== "number" ? "#64748B" : pnl >= 0 ? "#0D9E6E" : "#D63B3B";
-        const sideColour = trade.side === "SELL" ? "#D63B3B" : "#0D9E6E";
+        const pnlColour = typeof pnl !== "number" ? "var(--ec-text-2)" : pnl >= 0 ? "var(--ec-profit)" : "var(--ec-loss)";
+        const sideColour = trade.side === "SELL" ? "var(--ec-loss)" : "var(--ec-profit)";
         return (
           <li
             key={trade.id || `${trade.symbol}-${trade.date}`}
             style={{
-              background: "linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%)",
-              border: "1px solid #E2E8F0",
+              background: "var(--ec-surface-2)",
+              border: "1px solid var(--ec-border)",
               borderRadius: 14,
               padding: compact ? "10px 12px" : "12px 14px",
               minWidth: 0,
@@ -59,7 +59,7 @@ export default function RecentTradeCards({ trades, compact = false }) {
                 style={{
                   fontSize: compact ? 12 : 13,
                   fontWeight: 800,
-                  color: "#0F1923",
+                  color: "var(--ec-text)",
                   fontFamily: "'JetBrains Mono', monospace",
                   letterSpacing: "0.02em",
                   overflow: "hidden",
@@ -91,7 +91,7 @@ export default function RecentTradeCards({ trades, compact = false }) {
               <span style={{ fontSize: compact ? 14 : 16, fontWeight: 800, color: pnlColour, fontFamily: "'JetBrains Mono', monospace" }}>
                 {formatTradePnl(trade)}
               </span>
-              <span style={{ fontSize: 11, color: "#94A3B8", fontWeight: 600, flexShrink: 0 }}>
+              <span style={{ fontSize: 12, color: "var(--ec-text-2)", fontWeight: 600, flexShrink: 0 }}>
                 {formatTradeDate(trade.date)}
               </span>
             </div>
@@ -113,18 +113,18 @@ export function LockedInsightTeaser({ teaser, compact = false }) {
         display: "flex",
         gap: 10,
         alignItems: "flex-start",
-        background: "rgba(184,134,11,0.08)",
-        border: "1px dashed rgba(184,134,11,0.45)",
+        background: "var(--ec-warning-soft)",
+        border: "1px dashed var(--ec-warning)",
         borderRadius: 12,
         padding: compact ? "10px 12px" : "12px 14px",
       }}
     >
       <span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1 }}>🔒</span>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: "#B8860B",}}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ec-warning)" }}>
           Your trades share a pattern
         </div>
-        <div style={{ fontSize: 13, color: "#475569", lineHeight: 1.5, marginTop: 2 }}>{text}</div>
+        <div style={{ fontSize: 14, color: "var(--ec-text-2)", lineHeight: 1.5, marginTop: 2 }}>{text}</div>
       </div>
     </div>
   );

@@ -117,38 +117,38 @@ function MentorViewContent() {
   return (
     <div className="mv-root">
       <style>{`
-        .mv-root { min-height: 100vh; background: #F4F6F9; color: #0F1923; font-family: var(--ec-font-sans); }
+        .mv-root { min-height: 100vh; background: var(--ec-bg); color: var(--ec-text); font-family: var(--ec-font-sans); }
         .mv-root *, .mv-root *::before, .mv-root *::after { box-sizing: border-box; }
         .mv-main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
-        .mv-brand { font-size: 13px; font-weight: 800; color: #0D9E6E; }
+        .mv-brand { font-size: 13px; font-weight: 800; color: var(--ec-accent-text); }
         .mv-title { margin: 6px 0 4px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
-        .mv-sub { margin: 0 0 18px; font-size: 14px; color: #475569; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .mv-sub { margin: 0 0 18px; font-size: 14px; color: var(--ec-text-2); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
         .mv-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-        .mv-tab { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #E2E8F0; background: #fff; font-weight: 700; color: #475569; cursor: pointer; }
-        .mv-tab.on { border-color: #0D9E6E; color: #0A7A55; background: #E6F6F0; }
-        .mv-card { background: #fff; border: 1px solid #E2E8F0; border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+        .mv-tab { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ec-border); background: var(--ec-surface); font-weight: 700; color: var(--ec-text-2); cursor: pointer; }
+        .mv-tab.on { border-color: var(--ec-accent); color: var(--ec-accent-text); background: var(--ec-accent-soft); }
+        .mv-card { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
         .mv-card h2 { margin: 0 0 12px; font-size: 16px; font-weight: 800; }
         .mv-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-        .mv-stat { border: 1px solid #E2E8F0; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
-        .mv-stat span { font-size: 12px; color: #64748B; font-weight: 600; }
+        .mv-stat { border: 1px solid var(--ec-border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+        .mv-stat span { font-size: 12px; color: var(--ec-text-3); font-weight: 600; }
         .mv-stat strong { font-size: 18px; }
-        .mv-up { color: #0D9E6E; } .mv-down { color: #D63B3B; }
+        .mv-up { color: var(--ec-profit); } .mv-down { color: var(--ec-loss); }
         .mv-list { list-style: none; margin: 0; padding: 0; }
-        .mv-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #EEF2F6; font-size: 14px; }
+        .mv-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--ec-border); font-size: 14px; }
         .mv-list li:first-child { border-top: 0; }
-        .mv-list em { color: #64748B; font-style: normal; font-size: 12.5px; }
+        .mv-list em { color: var(--ec-text-3); font-style: normal; font-size: 12px; }
         .mv-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .mv-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
-        .mv-table th { text-align: left; font-size: 11.5px; color: #64748B; padding: 8px; border-bottom: 1px solid #E2E8F0; }
-        .mv-table td { padding: 8px; border-bottom: 1px solid #F1F5F9; vertical-align: top; }
-        .mv-dim { color: #64748B; font-size: 12px; }
-        .mv-note { color: #334155; font-size: 12px; margin-top: 4px; max-width: 260px; white-space: pre-wrap; }
-        .mv-week { padding: 10px 0; border-top: 1px solid #EEF2F6; }
+        .mv-table th { text-align: left; font-size: 12px; color: var(--ec-text-3); padding: 8px; border-bottom: 1px solid var(--ec-border); }
+        .mv-table td { padding: 8px; border-bottom: 1px solid var(--ec-border); vertical-align: top; }
+        .mv-dim { color: var(--ec-text-3); font-size: 12px; }
+        .mv-note { color: var(--ec-text-2); font-size: 12px; margin-top: 4px; max-width: 260px; white-space: pre-wrap; }
+        .mv-week { padding: 10px 0; border-top: 1px solid var(--ec-border); }
         .mv-week:first-of-type { border-top: 0; }
         .mv-week-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
-        .mv-week p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: #334155; }
-        .mv-empty { text-align: center; padding: 60px 16px; color: #475569; }
-        .mv-foot { text-align: center; font-size: 12px; color: #94A3B8; margin-top: 20px; }
+        .mv-week p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--ec-text-2); }
+        .mv-empty { text-align: center; padding: 60px 16px; color: var(--ec-text-2); }
+        .mv-foot { text-align: center; font-size: 12px; color: var(--ec-text-3); margin-top: 20px; }
       `}</style>
       <main className="mv-main">
         <div className="mv-brand">Edgecipline</div>

@@ -174,7 +174,7 @@ export default function ReflectionSheet({ open, onClose }) {
     // if the user already saved 'no_trades'.
     if (hadTrades === false) {
       return FOLLOWED_OPTIONS.concat([
-        { value: "no_trades", label: "Sat out", emoji: "🧘", color: "#0EA5E9" },
+        { value: "no_trades", label: "Sat out", emoji: "🧘", color: "var(--ec-text-2)" },
       ]).filter((opt) => opt.value !== "no");
     }
     return FOLLOWED_OPTIONS;

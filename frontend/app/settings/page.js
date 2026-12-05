@@ -392,7 +392,7 @@ export default function SettingsPage() {
                   <div className="st-access"><Check size={16} strokeWidth={2.6} /> Full access enabled</div>
                 )}
                 {foundingBadge(profile?.foundingMember) && (
-                  <div className="st-access" style={{ color: "#B7791F" }}>
+                  <div className="st-access" style={{ color: "var(--ec-warning)" }}>
                     <span style={{ fontWeight: 800 }}>{foundingBadge(profile.foundingMember)}</span>
                     {foundingLockLine(profile.foundingMember) && (
                       <span style={{ fontWeight: 500, color: "var(--ec-text-2)" }}> · {foundingLockLine(profile.foundingMember)}</span>

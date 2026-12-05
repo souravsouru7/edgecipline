@@ -8,9 +8,9 @@ import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
 
 const CATEGORY_CONFIG = {
   Psychology:     { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Psychology",     icon: Brain },
-  Confidence:     { color: "#2563EB", bg: "var(--lg-soft, #EFF6FF)", label: "Confidence",     icon: Lightbulb },
+  Confidence:     { color: "var(--ec-text)", bg: "var(--ec-surface-2)", label: "Confidence",     icon: Lightbulb },
   Discipline:     { color: "var(--lg-red, #DC2626)", bg: "var(--lg-red-soft, #FEF2F2)", label: "Discipline",     icon: Target },
-  Pattern:        { color: "#D97706", bg: "var(--lg-gold-soft, #FFFBEB)", label: "Pattern",        icon: BarChart3 },
+  Pattern:        { color: "var(--ec-warning)", bg: "var(--lg-gold-soft, #FFFBEB)", label: "Pattern",        icon: BarChart3 },
   TradingDNA:     { color: "var(--lg-green, #059669)", bg: "var(--lg-green-soft, #ECFDF5)", label: "Trading DNA",    icon: Dna },
   SelfAwareness:  { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Self Awareness", icon: Search },
   Improvement:    { color: "var(--lg-green, #0D9E6E)", bg: "var(--lg-green-soft, #F0FDF4)", label: "Improvement",    icon: TrendingUp },
