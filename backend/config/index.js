@@ -383,8 +383,10 @@ const appConfig = {
       // 1024 by default: uncapped, thinking used 3.4-3.9k of the 4,096-token
       // limit, the JSON was cut off and every report fell back to the template
       // (runInsightEval, 2026-11-28). Capped: real AI report at half the cost.
+      // Trading DNA had the same cut-off (thinking 3.1-3.3k + JSON 0.8-1k =
+      // 4,092 of 4,096, 2026-12-05), so it gets the same cap.
       weekly_report: process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "1024",
-      trading_dna: process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "",
+      trading_dna: process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "1024",
     },
     // Spend alerts (Sentry, throttled). Alert only: nothing is blocked.
     // 0 = off.

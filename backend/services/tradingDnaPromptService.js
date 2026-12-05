@@ -147,12 +147,13 @@ function buildFallbackDna(bundle) {
   }
 
   return {
+    // No AI reading, so no identity: a fixed archetype here ("Disciplined
+    // Grinder") was shown to traders whose numbers said the opposite. The
+    // page labels a fallback report as "Your numbers" instead.
     identity: {
-      archetype: lowSample ? null : "Disciplined Grinder",
-      oneLiner: lowSample
-        ? "Not enough trades to assign an archetype yet."
-        : "A measured trader compounding consistency through repetition.",
-      tagline: lowSample ? "Sample too small" : "Stay the course.",
+      archetype: null,
+      oneLiner: lowSample ? "Not enough trades to assign an archetype yet." : null,
+      tagline: lowSample ? "Sample too small" : null,
     },
     strengths,
     weaknesses,
