@@ -743,12 +743,17 @@ function trimInsight(text) {
   return `${(space > 0 ? cut.slice(0, space) : cut).trim()}…`;
 }
 
+// Slang, emoji or exclamation marks: not the coach's voice.
+function isLoud(text) {
+  return /\bbro\b|!|\p{Extended_Pictographic}/u.test(String(text || ""));
+}
+
 function buildInsightPrompt(facts) {
-  return `You are a friendly trading-psychology buddy inside a journaling app.
+  return `You are a calm trading coach inside a journaling app.
 Write ONE short line (max ${MAX_INSIGHT_CHARS} characters) for this trader's Mind Score card.
 
 Rules:
-- Casual, warm, buddy tone ("bro" is fine, one or two emojis max).
+- Calm, warm, plain words. No slang (never "bro"), no emojis, no exclamation marks.
 - Mention exactly ONE concrete fact from the JSON, using its real number or name.
 - Never invent numbers, trades, instruments or feelings not in the JSON.
 - It's about behaviour and mindset only: no buy/sell calls, prices, targets or predictions.
@@ -843,12 +848,14 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
       const cand = result?.response?.candidates?.[0];
       const raw = cand?.content?.parts ? cand.content.parts.map((p) => p.text || "").join("") : result?.response?.text?.() || "";
       const cleaned = trimInsight(raw);
-      if (cleaned && !containsProhibitedFinancialAdvice(cleaned)) {
+      // Calm voice only (CLAUDE.md): slang, emoji or "!" falls back to the
+      // written headline rather than showing a loud line.
+      if (cleaned && !containsProhibitedFinancialAdvice(cleaned) && !isLoud(cleaned)) {
         text = cleaned;
         model = mindModel;
         fallback = false;
       } else if (cleaned) {
-        logger.warn("MIND_INSIGHT_ADVICE_FILTERED", { userId: uid });
+        logger.warn("MIND_INSIGHT_FILTERED", { userId: uid, loud: isLoud(cleaned) });
       }
     } catch (error) {
       logger.warn("MIND_INSIGHT_GEMINI_FAILED", { userId: uid, error: error?.message });
@@ -866,6 +873,7 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
 
 module.exports = {
   buildInsightPrompt,
+  isLoud,
   buildView,
   cancelTarget,
   ensureInsight,
