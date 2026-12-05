@@ -68,6 +68,12 @@ describe('mentor priorities', () => {
     expect(tiers.buildAdvancedPriorities({})).toEqual([]);
     expect(tiers.buildAdvancedPriorities({ topLeak: { name: 'x', netPnL: 10 } })).toEqual([]);
   });
+  test('the leak shows its market money sign, never a bare number', () => {
+    expect(tiers.buildAdvancedPriorities({ topLeak: { name: 'Revenge', netPnL: -828.2, currency: '$' } })[0])
+      .toBe('Guard against Revenge: it has cost $828 over the last 30 days.');
+    expect(tiers.buildAdvancedPriorities({ topLeak: { name: 'FOMO', netPnL: -123456, currency: '₹' } })[0])
+      .toBe('Guard against FOMO: it has cost ₹1,23,456 over the last 30 days.');
+  });
 });
 
 describe('insight prompt (same model; scope only)', () => {

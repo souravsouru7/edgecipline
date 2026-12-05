@@ -277,17 +277,17 @@ async function loadMentorUser(user) {
 const LEAK_EMOTIONS = new Set(["fomo", "revenge", "fear", "frustrated", "stressed", "greedy", "impatient", "hesitant", "overconfident", "anxiety"]);
 
 // Costliest emotion tag or mistake by net P&L over the last 30 days.
-async function findTopLeak(userId, now) {
+// Only the given market: $ and ₹ must never be added together.
+async function findTopLeak(userId, now, market = "Forex") {
   const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const range = { $or: [{ tradeDate: { $gte: since, $lt: now } }, { tradeDate: null, createdAt: { $gte: since, $lt: now } }] };
   const fields = { profit: 1, emotionalTags: 1, mistakeTag: 1 };
-  const [forex, indian] = await Promise.all([
-    Trade.find({ user: userId, deletedAt: null, "parsedData.multiTradeGhost": { $ne: true }, ...range }, fields).lean(),
-    IndianTrade.find({ user: userId, deletedAt: null, ...range }, fields).lean(),
-  ]);
+  const rows = market === "Indian_Market"
+    ? await IndianTrade.find({ user: userId, deletedAt: null, ...range }, fields).lean()
+    : await Trade.find({ user: userId, deletedAt: null, "parsedData.multiTradeGhost": { $ne: true }, ...range }, fields).lean();
   const totals = new Map();
   const add = (name, profit) => totals.set(name, (totals.get(name) || 0) + (Number(profit) || 0));
-  for (const t of [...forex, ...indian]) {
+  for (const t of rows) {
     for (const tag of Array.isArray(t.emotionalTags) ? t.emotionalTags : []) {
       if (LEAK_EMOTIONS.has(String(tag).toLowerCase())) add(String(tag), t.profit);
     }
@@ -311,7 +311,9 @@ async function findActiveMission(userId) {
 
 async function advancedPriorities(user, now) {
   const userId = user?._id ?? user;
-  const [topLeak, mission] = await Promise.all([findTopLeak(userId, now), findActiveMission(userId)]);
+  const market = user?.preferredMarket === "Indian_Market" ? "Indian_Market" : "Forex";
+  const [leak, mission] = await Promise.all([findTopLeak(userId, now, market), findActiveMission(userId)]);
+  const topLeak = leak ? { ...leak, currency: market === "Indian_Market" ? "₹" : "$" } : null;
   return buildAdvancedPriorities({ streak: user?.streaks?.journal?.current || 0, topLeak, mission });
 }
 

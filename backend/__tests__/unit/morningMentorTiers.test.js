@@ -21,7 +21,9 @@ const { MENTOR_USER_PROJECTION, sendMorningMentor } = require('../../services/mo
 
 const DAY = 86400000;
 const TUESDAY_0700_UTC = new Date('2026-11-24T07:00:00.000Z');
-const future = () => new Date(TUESDAY_0700_UTC.getTime() + 10 * DAY);
+// Plan expiry is checked against the real clock, so "future" must be relative
+// to now (a fixed date here started failing every paid case on 5 Dec 2026).
+const future = () => new Date(Date.now() + 60 * DAY);
 const tierUser = (tier, extra = {}) => ({
   _id: 'u1',
   preferredMarket: 'Forex',
@@ -82,7 +84,7 @@ test('elite: personalised + priorities (leak, mission, streak)', async () => {
   expect(payload.data.scenario).toBe('revenge');
   expect(payload.data.tierLevel).toBe('advanced');
   expect(payload.data.priorities).toEqual([
-    'Guard against FOMO: it has cost 200 over the last 30 days.',
+    'Guard against FOMO: it has cost $200 over the last 30 days.',
     'Mission: Stop on every trade (2/5).',
     'Keep your 6-day journal streak alive: log every trade today.',
   ]);

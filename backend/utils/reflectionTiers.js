@@ -155,7 +155,9 @@ const BASIC_MENTOR_MESSAGES = Object.freeze([
 function buildAdvancedPriorities({ streak = 0, topLeak = null, mission = null } = {}) {
   const priorities = [];
   if (topLeak && topLeak.name && Number(topLeak.netPnL) < 0) {
-    priorities.push(`Guard against ${topLeak.name}: it has cost ${Math.abs(Math.round(topLeak.netPnL))} over the last 30 days.`);
+    // One market's money, with its sign ($ or ₹): amounts are never summed across markets.
+    const amount = Math.abs(Math.round(topLeak.netPnL)).toLocaleString(topLeak.currency === "₹" ? "en-IN" : "en-US");
+    priorities.push(`Guard against ${topLeak.name}: it has cost ${topLeak.currency || ""}${amount} over the last 30 days.`);
   }
   if (mission && mission.name) {
     priorities.push(`Mission: ${mission.name}${Number.isFinite(mission.progress) && Number.isFinite(mission.target) ? ` (${mission.progress}/${mission.target})` : ""}.`);
