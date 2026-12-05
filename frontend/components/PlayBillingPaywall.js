@@ -30,6 +30,7 @@ import {
 } from "@/features/premium/utils/playBillingPlan.mjs";
 import { PLAY_MANAGE_URL } from "@/features/premium/utils/subscriptionCard.mjs";
 import { formatPlanDate } from "@/features/premium/utils/planCardAction.mjs";
+import { invalidatePlanDependentQueries } from "@/utils/queryInvalidation";
 
 // Which offer to pre-select: the next tier up from the current plan (Pro for
 // someone with no plan, as on web), else the first one they don't hold.
@@ -107,8 +108,7 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
     // Entitlement lives on the server; these two queries are how the rest of
     // the app finds out. Without them the user stays on a "Free" UI until the
     // next 60s poll or the 10-minute profile staleTime elapses.
-    queryClient.invalidateQueries({ queryKey: ["trial", "status"] });
-    queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+    invalidatePlanDependentQueries(queryClient);
   }, [queryClient]);
 
   // ─── Verification ────────────────────────────────────────────────────────

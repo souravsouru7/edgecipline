@@ -17,6 +17,7 @@ import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
 import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/components/RecentTradeCards";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { planCardAction } from "@/features/premium/utils/planCardAction.mjs";
+import { invalidatePlanDependentQueries } from "@/utils/queryInvalidation";
 
 let razorpayCheckoutPromise = null;
 
@@ -260,14 +261,10 @@ export default function SmartPaywall({ isOpen, onClose, onSuccess, variant = "up
               planType:            selectedPlan?.planType,
             });
             if (result.success) {
-              // useTrialStatus polls every 60s and only refetches on focus,
-              // so without this the tab that just paid keeps showing the
-              // pre-upgrade paywall state until the next tick.
-              queryClient.invalidateQueries({ queryKey: ["trial", "status"] });
-              // userProfile has a 10-minute staleTime, so without this the
-              // settings page keeps showing "Free / Inactive" for ten minutes
-              // after a successful upgrade.
-              queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+              // Refetch every plan-gated screen (trial status, profile,
+              // Pre-market plan, reports…). Without this the tab that just
+              // paid keeps showing locks until each cache expires.
+              invalidatePlanDependentQueries(queryClient);
               // The charge went through but entitlement is still settling
               // server-side. Say so plainly and keep the modal open — closing
               // it silently would look like the payment did nothing, and

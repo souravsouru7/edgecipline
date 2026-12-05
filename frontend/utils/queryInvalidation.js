@@ -30,6 +30,15 @@ function invalidateQueryKeys(queryClient, queryKeys) {
   );
 }
 
+// A plan change can unlock (or lock) almost any screen — the Pre-market plan,
+// reports, the dashboard — and several of those cache for 30 minutes or sit in
+// the persisted cache. After a purchase or restore, mark everything stale:
+// visible screens refetch now, the rest when next shown.
+export function invalidatePlanDependentQueries(queryClient) {
+  if (!queryClient) return undefined;
+  return queryClient.invalidateQueries();
+}
+
 export function invalidateTradeDependentQueries(queryClient) {
   return invalidateQueryKeys(queryClient, TRADE_DEPENDENT_QUERY_KEYS);
 }

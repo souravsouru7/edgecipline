@@ -23,6 +23,7 @@ import {
 import FocusTrap from "@/features/shared/components/FocusTrap";
 import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/components/RecentTradeCards";
 import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
+import { invalidatePlanDependentQueries } from "@/utils/queryInvalidation";
 import {
   PRODUCT_LABELS,
   isLowerTier,
@@ -88,8 +89,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
   }, []);
 
   const markPremium = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ["trial", "status"] });
-    queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+    invalidatePlanDependentQueries(queryClient);
   }, [queryClient]);
 
   // ─── Verification ────────────────────────────────────────────────────────
