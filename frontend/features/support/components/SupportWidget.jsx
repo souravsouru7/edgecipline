@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import FocusTrap from "@/features/shared/components/FocusTrap";
 import { useSupportConfig } from "@/features/support/hooks/useSupport";
-import { askAssistant } from "@/features/support/api/supportApi";
+import { askAssistant, searchArticles } from "@/features/support/api/supportApi";
+import { guideFor, guideForPath, guideSlug } from "@/features/shared/guides/featureGuides.mjs";
 import { buildWhatsAppLink, buildMailtoLink } from "@/features/support/lib/contactLinks";
 
 /**
@@ -233,6 +234,23 @@ function useDraggableBubble(bubbleRef, enabled) {
   return { offset, dragging, onPointerDown, onPointerMove, endGesture };
 }
 
+// "About this page": the "How X works" article for the page the trader is on.
+// Only linked once we know the article exists (search, not getArticle, which
+// would count a view). One lookup per slug per session; a failed lookup is
+// forgotten so it can be tried again later.
+const pageArticleChecks = new Map();
+function pageArticleExists(slug, title) {
+  if (!pageArticleChecks.has(slug)) {
+    pageArticleChecks.set(slug, searchArticles({ q: title, limit: 10 })
+      .then((res) => (res?.items || []).some((a) => a.slug === slug))
+      .catch(() => { pageArticleChecks.delete(slug); return false; }));
+  }
+  return pageArticleChecks.get(slug);
+}
+
+// Before the trader has asked anything, the thread is just these two.
+const untouched = (list) => list.every((m) => m.id === "greeting" || m.id === "page-guide");
+
 export default function SupportWidget() {
   const pathname = usePathname() || "";
   const [open, setOpen] = useState(false);
@@ -270,6 +288,27 @@ export default function SupportWidget() {
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  // On open: suggest this page's guide under the greeting. Never touches a
+  // conversation that has started; a page with no guide (or no article yet)
+  // shows the plain greeting, exactly as before.
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    const id = guideForPath(pathname);
+    const slug = id ? guideSlug(id) : null;
+    const title = id ? `How ${guideFor(id).title} works` : null;
+    (slug ? pageArticleExists(slug, title) : Promise.resolve(false)).then((exists) => {
+      if (cancelled) return;
+      setMessages((prev) => {
+        if (!untouched(prev)) return prev;
+        return exists
+          ? [GREETING, { id: "page-guide", from: "bot", text: "About this page:", articles: [{ slug, title }] }]
+          : [GREETING];
+      });
+    });
+    return () => { cancelled = true; };
+  }, [open, pathname]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
