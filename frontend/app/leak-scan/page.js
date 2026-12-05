@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, FeatureGuide, Placeholder as Skeleton } from "@/features/shared/components/ui";
+import { Button, FeatureGuide, FeatureHint, Placeholder as Skeleton } from "@/features/shared/components/ui";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getLeakScan, runLeakScan } from "@/services/reportsApi";
 import {
@@ -178,6 +178,7 @@ function LeakScanContent() {
 
       <main className="ls-main">
         <h1 className="ls-title">Leak Scan<FeatureGuide id="leakScan" /></h1>
+        <FeatureHint id="leakScan" />
         <p className="ls-sub">Upload last month&apos;s P&amp;L screenshots. We find the trades your emotions made — and what they cost you.</p>
         {onboarding && (
           <div className="ls-onb">

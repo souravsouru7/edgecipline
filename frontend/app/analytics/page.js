@@ -18,7 +18,7 @@ import { useAnalytics }      from "@/features/analytics/hooks/useAnalytics";
 import PatternInsightsCard   from "@/features/analytics/components/PatternInsightsCard";
 import AICoachFeedWidget     from "@/features/ai-coach/components/AICoachFeedWidget";
 import { Skeleton }          from "@/features/shared";
-import { Button, EmptyState, FeatureGuide, NeedsMoreData } from "@/features/shared/components/ui";
+import { Button, EmptyState, FeatureGuide, FeatureHint, NeedsMoreData } from "@/features/shared/components/ui";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
@@ -662,6 +662,7 @@ function AnalyticsContent({ section = "overview" }) {
                 {isOverview ? "Analytics" : (ANALYTICS_SECTIONS.find((item) => item.section === section)?.title || "Analytics")}
                 <FeatureGuide id="analytics" />
               </h1>
+              <FeatureHint id="analytics" />
               <p className="ec-log__sub">
                 {isOverview ? "Performance intelligence" : (ANALYTICS_SECTIONS.find((item) => item.section === section)?.subtitle || "Performance intelligence")}
               </p>

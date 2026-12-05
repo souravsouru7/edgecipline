@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Share2 } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { FeatureGuide, Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
+import { FeatureGuide, FeatureHint, Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getReportCard } from "@/services/reportsApi";
@@ -117,6 +117,7 @@ export default function ReportCardPage() {
 
       <main className="rc-main">
         <h1 className="rc-title">Report Card<FeatureGuide id="reportCard" /></h1>
+        <FeatureHint id="reportCard" />
         <p className="rc-sub">Your month in one image — Mind Score, discipline and what emotions cost you. Share it on Instagram.</p>
         <p style={{ margin: "-8px 0 16px" }}>
           <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>

@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from "rea
 import { useSearchParams } from "next/navigation";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Link from "next/link";
-import { Button, Card, FeatureGuide } from "@/features/shared/components/ui";
+import { Button, Card, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
 import TradeLimitDialog from "@/features/trade/components/TradeLimitDialog";
 import PageHeader            from "@/features/shared/components/PageHeader";
 import LastFreeTradeSheet    from "@/features/trade/components/LastFreeTradeSheet";
@@ -1227,6 +1227,7 @@ function UploadTradeContent() {
           <div className="ec-log__head">
             <div style={{ minWidth: 0 }}>
               <h1 className="ec-log__title">Log from a screenshot<FeatureGuide id="logTrade" /></h1>
+              <FeatureHint id="logTrade" />
               <p className="ec-log__sub">
                 {isInd
                   ? "Indian market · upload a broker screenshot and the AI fills in what's on it. Type in the rest."

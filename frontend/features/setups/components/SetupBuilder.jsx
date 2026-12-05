@@ -16,7 +16,7 @@ import { markOnboardingStep } from "@/services/api";
 import { invalidateSetupDependentQueries } from "@/utils/queryInvalidation";
 import { refreshChecklistNotificationFromSetups } from "@/services/checklistNotificationSync";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, Card, FeatureGuide, Placeholder, PlanBadge, ResponsiveModal } from "@/features/shared/components/ui";
+import { Button, Card, FeatureGuide, FeatureHint, Placeholder, PlanBadge, ResponsiveModal } from "@/features/shared/components/ui";
 import { ImageLightbox } from "@/features/checklist/components/ChecklistParts";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
@@ -656,6 +656,7 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
         <div className="ec-setup__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-setup__title">Your setups<FeatureGuide id="setups" /></h1>
+            <FeatureHint id="setups" />
             <p className="ec-setup__sub">
               A setup is the pattern you wait for. Its rules become the checklist you confirm before every entry.
               {marketChip ? ` · ${marketChip}` : ""}

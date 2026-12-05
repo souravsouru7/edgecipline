@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Clock, RefreshCw } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, ErrorState, FeatureGuide } from "@/features/shared/components/ui";
+import { Button, ErrorState, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
 import { marketRoutes } from "@/features/shared/navigation";
 import { hasValidAuthToken } from "@/utils/auth";
 import { useMarket } from "@/context/MarketContext";
@@ -154,6 +154,7 @@ function TradingDnaContent() {
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Trading DNA<FeatureGuide id="tradingDna" /></h1>
+            <FeatureHint id="tradingDna" />
             <p className="ec-log__sub">
               {marketLabel} · Your trading style, read by the AI coach from the trades you&apos;ve logged.
             </p>

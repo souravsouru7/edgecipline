@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { FeatureGuide, Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
+import { FeatureGuide, FeatureHint, Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getCoachLetter } from "@/services/reportsApi";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
@@ -76,6 +76,7 @@ export default function CoachLetterPage() {
 
       <main className="cl-main">
         <h1 className="cl-title"><Mail size={24} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 8 }} />Coach Letter<FeatureGuide id="coachLetter" /></h1>
+        <FeatureHint id="coachLetter" />
         <p className="cl-sub">A personal letter on your month — what improved, what still costs you, and one focus for next month.</p>
 
         <div className="cl-bar">

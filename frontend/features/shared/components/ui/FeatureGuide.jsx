@@ -41,6 +41,37 @@ function PlanLine({ guide, id }) {
   );
 }
 
+/**
+ * The guide box on its own, for anything that opens it (the ⓘ, the one-time
+ * hint). Portal: openers often sit inside a heading or a clickable card, and
+ * the box must not inherit their styles or nest inside them; React still
+ * bubbles portal clicks to the parent card, so they stop at its edge.
+ */
+export function FeatureGuideModal({ id, open, onClose }) {
+  const guide = guideFor(id);
+  if (!guide || !open || typeof document === "undefined") return null;
+  const label = `How ${guide.title} works`;
+  return createPortal(
+    <div role="presentation" onClick={(e) => e.stopPropagation()}>
+      <ResponsiveModal open onClose={onClose} title={label} width={460}>
+        <div className="ec-guide">
+          <dl className="ec-guide__list">
+            <div className="ec-guide__row"><dt>What it is</dt><dd>{guide.what}</dd></div>
+            <div className="ec-guide__row"><dt>What you do</dt><dd>{guide.youDo}</dd></div>
+            <div className="ec-guide__row"><dt>When it updates</dt><dd>{guide.when}</dd></div>
+            <PlanLine guide={guide} id={id} />
+          </dl>
+          <p className="ec-guide__help">
+            Still unsure? <Link href="/support" className="ec-guide__link">Ask in Help</Link>
+          </p>
+          <Button variant="secondary" block onClick={onClose}>Got it</Button>
+        </div>
+      </ResponsiveModal>
+    </div>,
+    document.body
+  );
+}
+
 export default function FeatureGuide({ id, className }) {
   const [open, setOpen] = useState(false);
   const guide = guideFor(id);
@@ -61,28 +92,7 @@ export default function FeatureGuide({ id, className }) {
       >
         <Info size={16} aria-hidden="true" />
       </button>
-      {/* Portal: the button often sits inside a heading or a card, and the
-          box must not inherit their styles or nest inside them. */}
-      {/* React still bubbles portal clicks to the parent card: stop them here. */}
-      {open && typeof document !== "undefined" && createPortal(
-        <div role="presentation" onClick={(e) => e.stopPropagation()}>
-        <ResponsiveModal open onClose={() => setOpen(false)} title={label} width={460}>
-          <div className="ec-guide">
-            <dl className="ec-guide__list">
-              <div className="ec-guide__row"><dt>What it is</dt><dd>{guide.what}</dd></div>
-              <div className="ec-guide__row"><dt>What you do</dt><dd>{guide.youDo}</dd></div>
-              <div className="ec-guide__row"><dt>When it updates</dt><dd>{guide.when}</dd></div>
-              <PlanLine guide={guide} id={id} />
-            </dl>
-            <p className="ec-guide__help">
-              Still unsure? <Link href="/support" className="ec-guide__link">Ask in Help</Link>
-            </p>
-            <Button variant="secondary" block onClick={() => setOpen(false)}>Got it</Button>
-          </div>
-        </ResponsiveModal>
-        </div>,
-        document.body
-      )}
+      <FeatureGuideModal id={id} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }

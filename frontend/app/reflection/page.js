@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
 import YouTabs from "@/features/you/components/YouTabs";
-import { SegmentedControl, ErrorState, FeatureGuide } from "@/features/shared/components/ui";
+import { SegmentedControl, ErrorState, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
 import ReflectionCard from "@/features/reflections/components/ReflectionCard";
 import ReflectionHistoryList from "@/features/reflections/components/ReflectionHistoryList";
 import { useReflectionHistory, useReflectionSummary } from "@/features/reflections/hooks/useReflection";
@@ -28,6 +28,7 @@ function Page() {
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Reflection<FeatureGuide id="reflection" /></h1>
+            <FeatureHint id="reflection" />
             <p className="ec-log__sub">A 30-second check-in at the end of the day. The weekly score and coaching build from it.</p>
           </div>
         </div>

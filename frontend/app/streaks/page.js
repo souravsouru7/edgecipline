@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Flame, Sparkles, CheckCircle2, Plus, Moon } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
 import YouTabs from "@/features/you/components/YouTabs";
-import { Button, Card, CardHeader, EmptyState, ErrorState, FeatureGuide, Input, Placeholder } from "@/features/shared/components/ui";
+import { Button, Card, CardHeader, EmptyState, ErrorState, FeatureGuide, FeatureHint, Input, Placeholder } from "@/features/shared/components/ui";
 import { useStreaks, useMarkNoTradeToday } from "@/features/streaks/hooks/useStreaks";
 import StreakCalendar from "@/features/streaks/components/StreakCalendar";
 import StreakMilestones from "@/features/streaks/components/StreakMilestones";
@@ -151,6 +151,7 @@ export default function StreaksPage() {
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Streaks<FeatureGuide id="streaks" /></h1>
+            <FeatureHint id="streaks" />
             <p className="ec-log__sub">Show up every day. A logged trade, a reflection or a planned day off all count.</p>
           </div>
         </div>

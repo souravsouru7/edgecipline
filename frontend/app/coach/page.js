@@ -7,7 +7,7 @@ import { Sparkles, Plus, Trash2, MessageSquare } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { useToast } from "@/features/shared/components/ui/Toast";
-import { Button, FeatureGuide, ResponsiveModal } from "@/features/shared/components/ui";
+import { Button, FeatureGuide, FeatureHint, ResponsiveModal } from "@/features/shared/components/ui";
 import { reportUserError } from "@/utils/userMessage";
 import { registerDismissable } from "@/utils/backNavigation";
 import CoachChat from "@/features/coach-chat/components/CoachChat";
@@ -224,6 +224,7 @@ function Page() {
             <div className="coach-list-heading">
               <div className="coach-eyebrow">Coach</div>
               <h1>Conversations<FeatureGuide id="coach" /></h1>
+              <FeatureHint id="coach" />
             </div>
             <CoachQuotaPill quota={quotaQuery.data?.quota} />
           </div>

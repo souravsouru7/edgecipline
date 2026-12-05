@@ -8,7 +8,7 @@ import {
 } from "@/services/analyticsApi";
 import PageHeader from "@/features/shared/components/PageHeader";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
-import { FeatureGuide, Placeholder, SegmentedControl } from "@/features/shared/components/ui";
+import { FeatureGuide, FeatureHint, Placeholder, SegmentedControl } from "@/features/shared/components/ui";
 import { MARKETS } from "@/context/MarketContext";
 import CalendarPnL from "@/features/analytics/components/CalendarPnL";
 import PatternInsightsCard from "@/features/analytics/components/PatternInsightsCard";
@@ -456,6 +456,7 @@ export default function IndianAnalyticsPage() {
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="ec-log__title">Analytics<FeatureGuide id="analytics" /></h1>
+            <FeatureHint id="analytics" />
             <p className="ec-log__sub">
               Indian market · {instrumentType === "EQUITY" ? "intraday stocks performance" : "options performance"}
             </p>
