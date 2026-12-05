@@ -1,6 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ownActiveMissions, programmeView, weekLine } from "./programme.mjs";
+import { currentWeek, HOW_IT_WORKS, INTRO_LINES, ownActiveMissions, programmeView, WEEK_HINTS, weekAction, weekLine } from "./programme.mjs";
+
+test("every week has a plain hint, and the guide says counting is automatic", () => {
+  for (const w of [1, 2, 3, 4]) assert.ok(WEEK_HINTS[w]?.length > 10);
+  assert.match(WEEK_HINTS[3], /30 minutes/);
+  assert.equal(INTRO_LINES.length, 3);
+  assert.ok(HOW_IT_WORKS.some((l) => /never resets/.test(l)));
+});
+
+test("current week is the first open one; its action fits the habit", () => {
+  const weeks = [
+    { week: 1, status: "done" },
+    { week: 2, status: "in_progress" },
+    { week: 3, status: "in_progress" },
+    { week: 4, status: "locked" },
+  ];
+  assert.equal(currentWeek(weeks).week, 2);
+  assert.equal(currentWeek([{ week: 1, status: "done" }]), null);
+  assert.equal(weekAction({ week: 1 }).kind, "trade");
+  assert.equal(weekAction({ week: 3 }).kind, "none");
+  assert.equal(weekAction({ week: 4 }).label, "Write today's reflection");
+  assert.equal(programmeView({ status: "active", day: 2, days: 30, weeksDone: 1, weeks: [] }).weeksDone, 1);
+});
 
 test("week lines", () => {
   assert.equal(weekLine({ status: "in_progress", progress: 6, target: 10, unit: "trades" }), "6/10 trades");

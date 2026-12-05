@@ -1,0 +1,27 @@
+/* 30-Day Discipline Programme: the explanation parts. Tokens only. */
+.ec-prog__intro { list-style: none; margin: var(--ec-s-2) 0 0; padding: 0; display: grid; gap: var(--ec-s-1); }
+.ec-prog__intro li { display: flex; gap: var(--ec-s-2); font-size: var(--ec-fs-2); line-height: 1.45; color: var(--ec-text-2); }
+.ec-prog__intro li svg { flex: none; margin-top: 2px; color: var(--ec-accent-text); }
+.ec-prog__hint { display: block; margin-top: 2px; font-size: var(--ec-fs-1); line-height: 1.45; color: var(--ec-text-3); }
+
+.ec-prog__now {
+  margin: var(--ec-s-3) 0 var(--ec-s-2); padding: var(--ec-s-3) var(--ec-s-4);
+  border: 1px solid var(--ec-border-strong); border-radius: var(--ec-r-md); background: var(--ec-surface-2);
+}
+.ec-prog__now-label { margin: 0; font-size: var(--ec-fs-1); font-weight: 700; color: var(--ec-accent-text); }
+.ec-prog__now-title { margin: var(--ec-s-1) 0 0; font-size: var(--ec-fs-3); font-weight: 700; color: var(--ec-text); }
+.ec-prog__now-hint { margin: var(--ec-s-1) 0 0; font-size: var(--ec-fs-2); line-height: 1.45; color: var(--ec-text-2); }
+.ec-prog__now-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ec-s-3); flex-wrap: wrap; margin-top: var(--ec-s-3); }
+.ec-prog__now-count { font-size: var(--ec-fs-2); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ec-text); }
+.ec-prog__now-note { font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+
+.ec-prog__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--ec-s-2); margin-top: var(--ec-s-2); }
+
+.ec-prog__guide { display: grid; gap: var(--ec-s-4); padding-bottom: var(--ec-s-2); }
+.ec-prog__guide p { margin: 0; font-size: var(--ec-fs-2); line-height: 1.5; color: var(--ec-text-2); }
+.ec-prog__guide h3 { margin: 0; font-size: var(--ec-fs-2); font-weight: 700; color: var(--ec-text); }
+.ec-prog__guide ol, .ec-prog__guide ul { margin: 0; padding-left: var(--ec-s-5); display: grid; gap: var(--ec-s-2); font-size: var(--ec-fs-2); line-height: 1.5; color: var(--ec-text-2); }
+.ec-prog__guide b { color: var(--ec-text); }
+
+.ec-prog__confirm { margin: 0 0 var(--ec-s-4); font-size: var(--ec-fs-2); line-height: 1.5; color: var(--ec-text-2); }
+.ec-prog__confirm-actions { display: flex; justify-content: flex-end; gap: var(--ec-s-2); }
