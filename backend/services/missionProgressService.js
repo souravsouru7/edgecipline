@@ -19,10 +19,29 @@ const MissionAssignment = require("../models/MissionAssignment");
 const DailyReflection = require("../models/DailyReflection");
 const { completeMission } = require("./missionService");
 const { sendMissionNotification } = require("./missionNotificationService");
+const { dayKeyInTz, getUserTimezone } = require("./streak.service");
 const { logger } = require("../utils/logger");
 
 // Cap on stored progress events per assignment
 const MAX_PROGRESS_EVENTS = 200;
+
+// ─── 30-Day Discipline Programme guards ──────────────────────────────────────
+// Open the programme's due weeks before counting, so a trade or reflection on
+// the day a week opens counts even if the trader never visited Missions.
+// Lazy require: disciplineProgrammeService loads missionService too.
+async function advanceProgramme(userId) {
+  await require("./disciplineProgrammeService").advanceForUser(userId);
+}
+
+// A programme week counts only what happened on or after the day it opened:
+// a back-dated trade or an old reflection re-saved later never counts.
+// (Other missions keep their existing behaviour.)
+function beforeWeekOpened(assignment, when, tz) {
+  if (assignment.recommendedBy !== "programme" || !assignment.startedAt) return false;
+  const day = typeof when === "string" ? when : dayKeyInTz(when, tz);
+  return Boolean(day) && day < dayKeyInTz(assignment.startedAt, tz);
+}
+const tradeMoment = (trade) => trade.tradeDate || trade.effectiveTradeDate || trade.createdAt || new Date();
 
 // ─── Optimistic-concurrency retry ────────────────────────────────────────────
 // Mongoose's `optimisticConcurrency: true` on the schema throws a VersionError
@@ -209,13 +228,16 @@ async function applyTradeProgress(assignment, trade, validation) {
 async function onTradeSaved(userId, trade) {
   if (!userId || !trade) return;
 
+  await advanceProgramme(userId);
   const activeMissions = await MissionAssignment.find({
     user: userId,
     status: "active",
     "missionSnapshot.progressMode": { $in: ["consecutive_trades", "total_trades", "percentage"] },
   });
+  const tz = activeMissions.some((a) => a.recommendedBy === "programme") ? await getUserTimezone(userId) : null;
 
   for (const assignment of activeMissions) {
+    if (tz && beforeWeekOpened(assignment, tradeMoment(trade), tz)) continue;
     let completed = false;
     let pctAfter = 0;
 
@@ -320,6 +342,7 @@ async function onTradeUpdated(userId, oldTrade, newTrade) {
 async function onReflectionSaved(userId, reflection) {
   if (!userId || !reflection) return;
 
+  await advanceProgramme(userId);
   const activeMissions = await MissionAssignment.find({
     user: userId,
     status: "active",
@@ -333,8 +356,10 @@ async function onReflectionSaved(userId, reflection) {
   });
 
   const dayKey = reflection.day || reflection.date || new Date().toISOString().slice(0, 10);
+  const tz = activeMissions.some((a) => a.recommendedBy === "programme") ? await getUserTimezone(userId) : null;
 
   for (const assignment of activeMissions) {
+    if (tz && beforeWeekOpened(assignment, dayKey, tz)) continue;
     let completed = false;
 
     await retryOnConflict(assignment, async (doc) => {
@@ -494,8 +519,11 @@ async function evaluateDayBasedMissions(userId, dayKey, dayData) {
   });
 
   const weekendDay = isWeekendDayKey(dayKey);
+  const tz = missions.some((a) => a.recommendedBy === "programme") ? await getUserTimezone(userId) : null;
 
   for (const assignment of missions) {
+    // A programme week is graded from the day it opened, never the day before.
+    if (tz && beforeWeekOpened(assignment, dayKey, tz)) continue;
     let completed = false;
     // Only a day THIS run actually graded and failed, on a consecutive-days
     // mission that had progress to lose, is a "reset". Previously dayPassed

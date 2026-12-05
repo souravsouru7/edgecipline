@@ -35,6 +35,9 @@ async function makeUser(tier) {
 }
 
 const at = (start, days) => new Date(start.getTime() + days * DAY);
+// Midday India time, N days ago (programme days are calendar days in the
+// trader's timezone; test users have none set, so Asia/Kolkata).
+const noonIst = (daysAgo) => { const d = new Date(Date.now() - daysAgo * DAY); d.setUTCHours(6, 30, 0, 0); return d; };
 
 beforeAll(async () => {
   await mongoose.connect(process.env.TEST_MONGO_URI || process.env.MONGO_URI);
@@ -83,11 +86,11 @@ test('start opens week 1 as an active programme mission; second start reuses it'
 
 test('weeks unlock on day 8, 15 and 22; earlier weeks stay open', async () => {
   const user = await makeUser('elite');
-  const start = new Date(Date.now() - 22 * DAY);
+  const start = noonIst(22);
   await programme.start(user, { now: start });
   expect((await programme.getStatus(user, { now: at(start, 6) })).weeks.filter((w) => w.unlocked)).toHaveLength(1);
   expect((await programme.getStatus(user, { now: at(start, 7) })).weeks.filter((w) => w.unlocked)).toHaveLength(2);
-  const s = await programme.getStatus(user, { now: at(start, 21.5) });
+  const s = await programme.getStatus(user, { now: at(start, 21.25) });
   expect(s.weeks.map((w) => w.status)).toEqual(['in_progress', 'in_progress', 'in_progress', 'in_progress']);
   expect(s.day).toBe(22);
   expect(await MissionAssignment.countDocuments({ user: user._id, recommendedBy: 'programme' })).toBe(4);
@@ -148,9 +151,50 @@ test('programme weeks do not use up the 3 active mission slots', async () => {
   expect(accepted.status).toBe('active');
 });
 
-test('unlock day maths', () => {
+test('unlock day maths: calendar days in the trader timezone', () => {
   const start = new Date('2026-12-01T10:00:00Z');
-  expect(DISCIPLINE_PROGRAMME.weeks.map((w) => programme.unlockAt(start, w).toISOString().slice(0, 10))).toEqual(['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22']);
-  expect(programme.dayOf(start, new Date('2026-12-01T23:00:00Z'))).toBe(1);
-  expect(programme.dayOf(start, new Date('2026-12-08T10:00:00Z'))).toBe(8);
+  expect(DISCIPLINE_PROGRAMME.weeks.map((w) => programme.unlockAt(start, w, 'UTC').toISOString().slice(0, 10))).toEqual(['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22']);
+  expect(programme.dayOf(start, new Date('2026-12-01T23:00:00Z'), 'UTC')).toBe(1);
+  expect(programme.dayOf(start, new Date('2026-12-08T10:00:00Z'), 'UTC')).toBe(8);
+  // India: a week opens at local midnight, not at the hour Start was pressed.
+  expect(programme.unlockAt(start, DISCIPLINE_PROGRAMME.weeks[1]).toISOString()).toBe('2026-12-07T18:30:00.000Z');
+  // 23:00 UTC is already the next day in India.
+  expect(programme.dayOf(start, new Date('2026-12-01T23:00:00Z'))).toBe(2);
+});
+
+test('a back-dated trade does not count; a trade from the morning a week opens does', async () => {
+  const user = await makeUser('elite');
+  const start = noonIst(8);
+  await programme.start(user, { now: start });
+  const { onTradeSaved } = require('../../services/missionProgressService');
+  const trade = (when) => ({ _id: new mongoose.Types.ObjectId(), user: user._id, pair: 'EURUSD', stopLoss: 1.09, setupRules: [{ label: 'x', followed: true }], profit: 5, tradeDate: when, createdAt: new Date() });
+  // Dated before the programme started: never counts.
+  await onTradeSaved(user._id, trade(at(start, -3)));
+  // Week 2 opens on day 8 at local midnight; a trade at 09:00 that day counts
+  // for week 2, even though nobody opened Missions first (the save opens it).
+  const morningDay8 = new Date(start.getTime() + 7 * DAY - 3.5 * 3600000);
+  await onTradeSaved(user._id, trade(morningDay8));
+  const s = await programme.getStatus(user, { now: at(start, 7.1) });
+  expect(s.weeks[0].progress).toBe(1);
+  expect(s.weeks[1]).toMatchObject({ status: 'in_progress', progress: 1 });
+});
+
+test('behind and extra time are reported', async () => {
+  const user = await makeUser('elite');
+  const start = noonIst(33);
+  await programme.start(user, { now: start });
+  const s = await programme.getStatus(user, { now: at(start, 32) });
+  expect(s).toMatchObject({ status: 'active', day: 30, extraTime: true, behind: true });
+  expect(s.daysLeft).toBe(13);
+  const early = await makeUser('elite');
+  await programme.start(early, { now: noonIst(2) });
+  expect(await programme.getStatus(early)).toMatchObject({ extraTime: false, behind: false });
+});
+
+test('the daily job opens due weeks without anyone visiting Missions', async () => {
+  const user = await makeUser('elite');
+  await programme.start(user, { now: noonIst(9) });
+  expect(await MissionAssignment.countDocuments({ user: user._id, recommendedBy: 'programme' })).toBe(1);
+  await programme.advanceForUser(user._id);
+  expect(await MissionAssignment.countDocuments({ user: user._id, recommendedBy: 'programme' })).toBe(2);
 });

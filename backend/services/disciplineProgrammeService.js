@@ -23,13 +23,28 @@ const MissionAssignment = require("../models/MissionAssignment");
 const { buildSnapshot } = require("./missionService");
 const { logger } = require("../utils/logger");
 
+const { dayKeyInTz, addDays, diffDays, getUserTimezone } = require("./streak.service");
+const { zonedTimeToUtc } = require("../utils/timezone");
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN = ["available", "accepted", "active"];
+const DEFAULT_TZ = "Asia/Kolkata";
 
-const unlockAt = (startedAt, weekDef) => new Date(new Date(startedAt).getTime() + (weekDef.day - 1) * DAY_MS);
-const dayOf = (startedAt, now) => Math.max(1, Math.floor((now.getTime() - new Date(startedAt).getTime()) / DAY_MS) + 1);
+// Midnight of a calendar day in the trader's timezone, as a UTC Date.
+function dayStart(dayKey, tz) {
+  const [year, month, day] = dayKey.split("-").map(Number);
+  return zonedTimeToUtc({ year, month, day, hour: 0, minute: 0, second: 0, millisecond: 0 }, tz);
+}
 
-async function createWeekMission(userId, weekDef, now) {
+// Days are calendar days in the trader's timezone: week N opens at the start
+// of day 1/8/15/22, not at the hour they pressed Start (a trade that morning
+// must count), and "Day 2" begins at their midnight.
+const unlockAt = (startedAt, weekDef, tz = DEFAULT_TZ) =>
+  dayStart(addDays(dayKeyInTz(startedAt, tz), weekDef.day - 1), tz);
+const dayOf = (startedAt, now, tz = DEFAULT_TZ) =>
+  Math.max(1, diffDays(dayKeyInTz(now, tz), dayKeyInTz(startedAt, tz)) + 1);
+
+async function createWeekMission(userId, weekDef, now, opensAt = now) {
   const template = await MissionTemplate.create({
     name: weekDef.title,
     description: `${weekDef.habit} — week ${weekDef.week} of your 30-Day Discipline Programme.`,
@@ -54,7 +69,9 @@ async function createWeekMission(userId, weekDef, now) {
     template: template._id,
     status: "active",
     acceptedAt: now,
-    startedAt: now,
+    // When the week was due, even if it was opened later: progress counts
+    // from this day (missionProgressService checks it for programme weeks).
+    startedAt: opensAt,
     missionSnapshot: buildSnapshot(template.toObject()),
     recommendedBy: "programme",
     recommendationReason: `30-Day Discipline Programme — week ${weekDef.week}`,
@@ -64,11 +81,13 @@ async function createWeekMission(userId, weekDef, now) {
 }
 
 /** Open every week whose day has come (idempotent under races). */
-async function openDueWeeks(programme, now) {
+async function openDueWeeks(programme, now, tz) {
   for (const def of DISCIPLINE_PROGRAMME.weeks) {
     if (programme.weeks.some((w) => w.week === def.week)) continue;
-    if (unlockAt(programme.startedAt, def) > now) continue;
-    const { template, assignment } = await createWeekMission(programme.user, def, now);
+    // Week 1 opens the moment the trader starts; later weeks at their day's start.
+    const due = def.week === 1 ? new Date(programme.startedAt) : unlockAt(programme.startedAt, def, tz);
+    if (due > now) continue;
+    const { template, assignment } = await createWeekMission(programme.user, def, now, due);
     const pushed = await DisciplineProgramme.findOneAndUpdate(
       { _id: programme._id, status: "active", "weeks.week": { $ne: def.week } },
       { $push: { weeks: { week: def.week, assignment: assignment._id, unlockedAt: now } } },
@@ -95,9 +114,9 @@ async function archiveOpenWeeks(programme, now) {
 }
 
 /** Open due weeks, then finish or expire. Returns the up-to-date programme. */
-async function advance(programme, now) {
+async function advance(programme, now, tz) {
   if (!programme || programme.status !== "active") return programme;
-  await openDueWeeks(programme, now);
+  await openDueWeeks(programme, now, tz || await getUserTimezone(programme.user));
   const assignments = await MissionAssignment.find({ _id: { $in: programme.weeks.map((w) => w.assignment) } })
     .select("status programmeWeek")
     .lean();
@@ -126,7 +145,8 @@ async function advance(programme, now) {
   return programme;
 }
 
-async function view(programme, now) {
+async function view(programme, now, tz) {
+  tz = tz || await getUserTimezone(programme.user);
   const byWeek = new Map(programme.weeks.map((w) => [w.week, w]));
   const assignments = await MissionAssignment.find({ _id: { $in: programme.weeks.map((w) => w.assignment) } })
     .select("status currentProgress missionSnapshot.target completedAt")
@@ -142,25 +162,55 @@ async function view(programme, now) {
       unit: def.unit,
       target: def.target,
       unlocked: Boolean(slot),
-      unlocksOn: unlockAt(programme.startedAt, def).toISOString(),
+      unlocksOn: unlockAt(programme.startedAt, def, tz).toISOString(),
       missionId: slot ? String(slot.assignment) : null,
       progress: a ? Math.min(def.target, a.currentProgress || 0) : 0,
       status: !slot ? "locked" : a?.status === "completed" ? "done" : a && OPEN.includes(a.status) ? "in_progress" : "closed",
     };
   });
-  const day = Math.min(DISCIPLINE_PROGRAMME.days, dayOf(programme.startedAt, now));
+  const rawDay = dayOf(programme.startedAt, now, tz);
+  const day = Math.min(DISCIPLINE_PROGRAMME.days, rawDay);
+  const ends = new Date(programme.endsAt);
+  // A week still open after the next one has opened: the trader is behind.
+  const behind = weeks.some((w, i) => w.status === "in_progress" && weeks[i + 1] && weeks[i + 1].status !== "locked");
   return {
     status: programme.status,
     id: String(programme._id),
     startedAt: new Date(programme.startedAt).toISOString(),
-    endsAt: new Date(programme.endsAt).toISOString(),
+    endsAt: ends.toISOString(),
     completedAt: programme.completedAt ? new Date(programme.completedAt).toISOString() : null,
     day,
     days: DISCIPLINE_PROGRAMME.days,
     weeksDone: weeks.filter((w) => w.status === "done").length,
+    // Past day 30 but inside the 15 grace days: show the real deadline.
+    extraTime: programme.status === "active" && rawDay > DISCIPLINE_PROGRAMME.days,
+    daysLeft: programme.status === "active" ? Math.max(0, diffDays(dayKeyInTz(ends, tz), dayKeyInTz(now, tz))) : null,
+    behind: programme.status === "active" && behind,
     weeks,
     badge: programme.status === "completed" ? programme.badge : null,
   };
+}
+
+/**
+ * Open due weeks / finish / expire the user's active programme, if any.
+ * Called on every trade and reflection save (before progress is counted) and
+ * by the daily mission job, so a week opens on its day even if the trader
+ * never opens the Missions page. Never throws.
+ */
+async function advanceForUser(userId, { now = new Date() } = {}) {
+  try {
+    const programme = await DisciplineProgramme.findOne({ user: userId, status: "active" }).lean();
+    if (programme) await advance(programme, now);
+  } catch (error) {
+    logger.warn("DISCIPLINE_PROGRAMME_ADVANCE_FAILED", { userId: String(userId), error: error?.message });
+  }
+}
+
+/** Daily job: advance every active programme. */
+async function advanceAllActive({ now = new Date() } = {}) {
+  const ids = await DisciplineProgramme.find({ status: "active" }).distinct("user");
+  for (const userId of ids) await advanceForUser(userId, { now });
+  return ids.length;
 }
 
 function lockedResult() {
@@ -210,4 +260,4 @@ async function leave(user, { now = new Date() } = {}) {
   return { status: "none" };
 }
 
-module.exports = { dayOf, getStatus, leave, start, unlockAt };
+module.exports = { advanceAllActive, advanceForUser, dayOf, getStatus, leave, start, unlockAt };
