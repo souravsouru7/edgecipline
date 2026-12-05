@@ -2,7 +2,13 @@
 
 import "./loggedSheet.css";
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getLossDebrief } from "@/services/tradeApi";
+import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
+import { useMarket } from "@/context/MarketContext";
+import { PENDING_MAX_TRIES, PENDING_RETRY_MS, debriefView } from "@/features/trade/lib/lossDebrief.mjs";
+import { loggedLoser } from "@/features/trade/lib/loggedDebrief.mjs";
+import { lossDebriefTitle } from "@/features/premium/utils/lockedInsights.mjs";
 import { CheckCircle2 } from "lucide-react";
 import { Button, ResponsiveModal } from "@/features/shared/components/ui";
 import * as haptics from "@/utils/haptics";
@@ -21,6 +27,55 @@ import { disciplineLine, insightLine } from "@/features/trade/lib/loggedLine.mjs
  */
 export default function LoggedSheet({ trade, onViewTrade, onDone }) {
   return trade ? <LoggedBody trade={trade} onViewTrade={onViewTrade} onDone={onDone} /> : null;
+}
+
+/**
+ * AI Loss Debrief for the trade just saved (Pro and up), so it isn't only on
+ * the trade page. Shows nothing below Pro (the after-loss prompt already
+ * covers that), on errors, or if it is still not ready after the retries —
+ * the trade page always has it. Same cache key as LossDebriefCard, so the
+ * trade page opens with it already loaded.
+ */
+function LoggedDebrief({ saved }) {
+  const { entitlements } = useTrialStatus();
+  const { currentMarket } = useMarket();
+  const market = currentMarket === "Indian_Market" ? "Indian_Market" : "Forex";
+  const pick = loggedLoser(saved);
+  const allowed = entitlements?.features?.lossDebrief === true;
+  const id = pick?.trade?._id;
+  const query = useQuery({
+    queryKey: ["loss-debrief", market, id],
+    queryFn: () => getLossDebrief(id, market),
+    enabled: Boolean(allowed && id),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.status === "pending" && q.state.dataUpdateCount < PENDING_MAX_TRIES ? PENDING_RETRY_MS : false),
+  });
+
+  if (!allowed || !pick) return null;
+  if (pick.many) {
+    return <p className="ec-logged__note">Each losing trade has its own AI Loss Debrief on its trade page.</p>;
+  }
+  const gaveUp = query.data?.status === "pending" && query.dataUpdateCount >= PENDING_MAX_TRIES;
+  const view = debriefView(query.data, { loading: query.isLoading, failed: query.isError });
+  if (gaveUp || view.kind === "error" || view.kind === "locked" || view.kind === "hidden") return null;
+
+  return (
+    <div className="ec-logged__insight ec-logged__debrief" aria-live="polite">
+      <span className="ec-logged__insight-label">
+        {lossDebriefTitle(pick.trade.profit, market === "Indian_Market" ? "₹" : "$")}
+      </span>
+      {view.kind === "loading" ? (
+        <p className="ec-logged__muted">Your coach is looking at this loss…</p>
+      ) : (
+        <>
+          {view.why && <p><b>Why:</b> {view.why}</p>}
+          {view.next && <p><b>Next time:</b> {view.next}</p>}
+          {view.note && <p className="ec-logged__muted">{view.note}</p>}
+        </>
+      )}
+    </div>
+  );
 }
 
 function LoggedBody({ trade, onViewTrade, onDone }) {
@@ -55,6 +110,7 @@ function LoggedBody({ trade, onViewTrade, onDone }) {
         <span className="ec-logged__check" aria-hidden="true"><CheckCircle2 size={40} /></span>
         <p className="ec-logged__title">Logged</p>
         <p className="ec-logged__line">{disciplineLine(trade.discipline)}</p>
+        <LoggedDebrief saved={trade} />
         {insight && (
           <div className="ec-logged__insight">
             <span className="ec-logged__insight-label">Mind Score</span>
