@@ -7,6 +7,7 @@ import CoachMessage from "./CoachMessage";
 import CoachQuickPrompts from "./CoachQuickPrompts";
 import CoachQuotaPill from "./CoachQuotaPill";
 import { coachLimitCopy } from "@/features/premium/utils/upgradePrompts.mjs";
+import { isOutOfQuestions, paidLimitLine } from "@/features/coach-chat/lib/coachLimit.mjs";
 import { SidePanel } from "@/features/shared/components/ui";
 import "./coachChat.css";
 import {
@@ -165,8 +166,13 @@ export default function CoachChat({
   const activeMarket = stream.conversation?.conversation?.market
     || initial?.conversation?.market
     || market;
-  const quota = stream.quota || quotaQuery.data?.quota || null;
-  const exhausted = quota && !quota.premium && quota.remaining <= 0;
+  // One source for the count: the shared cache, which every streamed reply
+  // and limit error also writes. (The stream's own copy went stale after a
+  // limit error, so the header said "1/40" while the page said "0/40".)
+  const quota = quotaQuery.data?.quota || stream.quota || null;
+  // Free weekly or paid daily/monthly: either way there is nothing to send.
+  const exhausted = isOutOfQuestions(quota);
+  const paidLine = paidLimitLine(quota);
 
   // Back online: drop the "you're offline" line so the trader can just send.
   const { clearError } = stream;
@@ -307,11 +313,13 @@ export default function CoachChat({
         {/* Suggestions live in the empty state as cards; once the chat has
             started they would only push the composer up. */}
 
-        {!exhausted && coachLimitCopy(stream.error)?.cta && (
+        {/* Upgrade offer only when the server named a higher plan (none for Elite). */}
+        {coachLimitCopy(stream.error)?.cta && !(exhausted && !quota?.premium) && (
           <CoachLimitBanner copy={coachLimitCopy(stream.error)} />
         )}
+        {exhausted && paidLine && <p className="cc-limit" role="status">{paidLine}</p>}
         {exhausted ? (
-          <QuotaExhaustedBanner quota={quota} />
+          !quota?.premium && <QuotaExhaustedBanner quota={quota} />
         ) : (
           <form
             className="cc-composer"
@@ -381,6 +389,14 @@ export default function CoachChat({
           line-height: 1.5;
         }
         .cc-notice :global(svg) { flex-shrink: 0; margin-top: 2px; color: var(--ec-text-3); }
+        .cc-limit {
+          margin: 0;
+          padding: 12px 16px;
+          font-size: 14px;
+          line-height: 1.5;
+          color: var(--ec-text-2);
+          text-align: center;
+        }
         .cc-hint {
           margin-top: var(--ec-s-1);
           padding: 0 var(--ec-s-1);

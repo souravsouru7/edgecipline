@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { Sparkles, User, CloudOff, RotateCw } from "lucide-react";
 import { Button, Spinner } from "@/features/shared/components/ui";
+import { plainWords } from "@/features/coach-chat/lib/plainWords.mjs";
 
 // Lightweight bubble. We treat double-newlines as paragraph breaks and single
 // newlines as soft line breaks — enough structure for streaming Markdown-ish
@@ -73,7 +74,9 @@ function CoachMessage({ message, streaming, onRetry }) {
       </div>
     );
   } else {
-    body = renderContent(message.content) || <span className="cm-typing" aria-label="Coach is typing"><i /><i /><i /></span>;
+    // Coach answers never show internal field names; the trader's own text is left as typed.
+    body = renderContent(isAssistant ? plainWords(message.content) : message.content)
+      || <span className="cm-typing" aria-label="Coach is typing"><i /><i /><i /></span>;
   }
 
   return (

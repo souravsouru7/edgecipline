@@ -255,6 +255,11 @@ export function useCoachStream(initialConversation) {
         setQuota(err.quota);
         qc.setQueryData(KEYS.quota, { quota: err.quota });
       }
+      // A limit answer may come without a count: refetch so every counter
+      // (chat header, /coach list) shows the same "0 left".
+      if (["COACH_DAILY_LIMIT", "COACH_MONTHLY_LIMIT", "COACH_QUOTA_EXHAUSTED"].includes(err?.code)) {
+        qc.invalidateQueries({ queryKey: KEYS.quota });
+      }
       const retryUserMessageId = err.userMessageId || serverUserMessageId || null;
       autoRetrying = mountedRef.current && shouldAutoRetry(err, { isAutoRetry, offline: isOffline() });
 
