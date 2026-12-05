@@ -1,104 +1,72 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { Button, ResponsiveModal } from "@/features/shared/components/ui";
 import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import { canShowPurchaseUI } from "@/config/payments";
+import { getLeakScan } from "@/services/reportsApi";
 import { marketLabel } from "@/features/trade/lib/tradeLimit";
+import { tradeLimitView } from "@/features/trade/lib/tradeLimitView.mjs";
 
 // Shown when a create is refused for exceeding the free allowance.
 //
-// The fork: offer checkout where checkout exists, and otherwise say plainly
-// what happened and what they can do instead. Routing a blocked user into a
-// paywall that is compiled out would leave them clicking Save against total
-// silence, so this component owns that decision explicitly.
-//
-// PaywallGate, not SmartPaywall. This imported SmartPaywall directly, which was
-// correct when Razorpay was the only processor and canShowPurchaseUI() meant
-// "Razorpay is available". Once Play Billing landed, canShowPurchaseUI() became
-// true on Android as well — while an Android build aliases SmartPaywall to its
-// inert stub, so Android users who hit the limit got an empty dialog. Going
-// through PaywallGate is what picks the processor per platform:
-//
-//   web      Razorpay      android  Play Billing      ios  the fork below
+// It says their data stays theirs and, when they ran a Leak Scan in this
+// market, shows what their leaks cost. Upgrades go through /pricing with Pro
+// picked. Where this build cannot sell a plan (a store build without in-app
+// purchase) it says so plainly, with no price and no link to buy elsewhere
+// (App Store 3.1.1). The free Leak Scan link is not a purchase, so it shows
+// everywhere.
 export default function TradeLimitDialog({ open, onClose, quota, requested = null }) {
+  const purchase = canShowPurchaseUI();
+  // Same key as the Leak Scan page and onboarding, so it is usually cached.
+  const leakQuery = useQuery({
+    queryKey: ["leak-scan"],
+    queryFn: getLeakScan,
+    enabled: Boolean(open),
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
   if (!open) return null;
 
-  // Only reachable if the free trade limit switch is turned back on.
-  // Upgrades go through /pricing (plan picked), never a sheet opened here.
-  const label = marketLabel(quota?.market);
-  const limit = quota?.limit ?? 2;
-  const remaining = quota?.remaining ?? 0;
-  const overAsk = requested && remaining > 0 && requested > remaining;
+  const { title, body, scanLine, offerScan } = tradeLimitView({
+    quota,
+    requested,
+    label: marketLabel(quota?.market),
+    leak: leakQuery.isSuccess ? leakQuery.data : null,
+    purchase,
+  });
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="trade-limit-title"
-      onClick={onClose}
-      style={{
-        position: "fixed", inset: 0, zIndex: 1000,
-        background: "rgba(15,25,35,0.55)",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        // See SmartPaywall: max() so a tall dialog cannot reach under the Island.
-        padding: "max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px))",
-      }}
-    >
-      <div
-        onClick={(event) => event.stopPropagation()}
-        style={{
-          background: "var(--lg-card, #FFFFFF)", borderRadius: 20, padding: 28,
-          width: "100%", maxWidth: 460,
-          border: "1px solid rgba(226,232,240,0.8)",
-          boxShadow: "0 40px 100px -20px rgba(0,0,0,0.35)",
-          fontFamily: "var(--ec-font-sans)",
-        }}
-      >
-        <div style={{
-          display: "inline-block", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em",
-          color: "var(--lg-gold, #B8860B)", background: "rgba(184,134,11,0.12)",
-          borderRadius: 999, padding: "4px 10px", marginBottom: 12,
-        }}>
-          Free plan limit
-        </div>
+    <ResponsiveModal open onClose={onClose} title={title} width={460}>
+      <style>{`
+        .ec-tld__text { margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: var(--ec-text-2); }
+        .ec-tld__scan { margin: 0 0 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-bg); font-size: 14px; line-height: 1.5; color: var(--ec-text); }
+        .ec-tld__actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+      `}</style>
 
-        <h2 id="trade-limit-title" style={{ fontSize: 19, fontWeight: 800, color: "var(--lg-ink, #0F1923)", margin: "0 0 8px" }}>
-          {overAsk
-            ? `That import needs ${requested} entries`
-            : `You've used your ${limit} free ${label} trades`}
-        </h2>
+      <p className="ec-tld__text">{body}</p>
+      {scanLine && <p className="ec-tld__scan">{scanLine}</p>}
+      {!purchase && (
+        <p className="ec-tld__text">Upgrades aren&apos;t available right now. Contact support if you think this is wrong.</p>
+      )}
 
-        <p style={{ fontSize: 13, color: "var(--lg-sub, #475569)", lineHeight: 1.65, margin: "0 0 8px" }}>
-          {overAsk
-            ? `Only ${remaining} free ${label} ${remaining === 1 ? "entry" : "entries"} remain, so none of them were saved — nothing is half-imported.`
-            : `Free accounts can log ${limit} ${label} trades. Your existing trades and analytics stay fully available to read.`}
-        </p>
-
-        <p style={{ fontSize: 13, color: "var(--lg-sub, #475569)", lineHeight: 1.65, margin: "0 0 20px" }}>
-          {/* Shown only where no in-app purchase exists — i.e. inside a store
-              build — so it must not point at buying elsewhere (App Store 3.1.1). */}
-          Upgrades aren&apos;t available right now. Contact support if you think this is wrong.
-        </p>
-
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            width: "100%", padding: 14,
-            background: "linear-gradient(135deg, var(--lg-ink, #0F1923) 0%, var(--lg-ink, #1e293b) 100%)",
-            color: "var(--lg-card, #FFFFFF)", border: "none", borderRadius: 12,
-            fontSize: 14, fontWeight: 800, cursor: "pointer",
-            fontFamily: "inherit",
-          }}
-        >
-          Got it
-        </button>
-        {canShowPurchaseUI() && (
-          <Link href={pricingHref("pro", "trade-limit")} onClick={onClose} className="ec-focusable" style={{ display: "block", marginTop: 10, textAlign: "center", fontWeight: 600, color: "var(--ec-accent-text)" }}>
-            See plans
-          </Link>
+      <div className="ec-tld__actions">
+        {purchase && (
+          <Button as={Link} href={pricingHref("pro", "trade-limit")} onClick={onClose} block>
+            Unlock with Pro
+          </Button>
         )}
+        {offerScan && (
+          <Button as={Link} href="/leak-scan" onClick={onClose} variant="secondary" block>
+            Run your free Leak Scan
+          </Button>
+        )}
+        <Button variant="ghost" onClick={onClose} block>
+          {purchase ? "Not now" : "Got it"}
+        </Button>
       </div>
-    </div>
+    </ResponsiveModal>
   );
 }

@@ -107,7 +107,6 @@
     "features/trade/components/SetupChecklist.jsx",
     "features/trade/components/TradeEvidenceGallery.jsx",
     "features/trade/components/TradeEvidenceSection.jsx",
-    "features/trade/components/TradeLimitDialog.jsx",
     "features/trade/components/TradeQuotaPill.jsx",
     "features/trading-dna/components/EvolutionChart.jsx",
     "features/trading-dna/components/SectionTitle.jsx",
@@ -170,7 +169,6 @@
     "features/trade/components/SetupChecklist.jsx",
     "features/trade/components/TradeEvidenceGallery.jsx",
     "features/trade/components/TradeEvidenceSection.jsx",
-    "features/trade/components/TradeLimitDialog.jsx",
     "features/trade/components/TradeQuotaPill.jsx",
     "features/weekly-reports/DeepInsightsSection.jsx"
   ],
@@ -285,7 +283,6 @@
     "features/trade/components/SetupChecklist.jsx",
     "features/trade/components/TradeEvidenceGallery.jsx",
     "features/trade/components/TradeEvidenceSection.jsx",
-    "features/trade/components/TradeLimitDialog.jsx",
     "features/trading-dna/components/PeriodCompareCard.jsx"
   ]
 }
