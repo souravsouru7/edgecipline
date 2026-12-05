@@ -62,10 +62,10 @@
 
   --ec-text: #0F1923;
   --ec-text-2: #475467;
-  --ec-text-3: #667085;
+  --ec-text-3: #616A7E; /* ≥ 4.5:1 on every light surface */
 
-  --ec-accent: #0D9E6E;
-  --ec-accent-hover: #0B8A60;
+  --ec-accent: #0A8259; /* white text on it ≥ 4.5:1 (was #0D9E6E, 3.4:1) */
+  --ec-accent-hover: #087A55;
   --ec-accent-text: #087A55;
   --ec-accent-soft: rgba(13, 158, 110, 0.10);
   --ec-on-accent: #FFFFFF;

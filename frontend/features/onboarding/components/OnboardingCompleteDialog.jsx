@@ -34,7 +34,7 @@ export default function OnboardingCompleteDialog({ onDashboard, onClose }) {
               margin: "0 auto 14px",
               background: "color-mix(in srgb, var(--ec-accent) 12%, transparent)",
               border: "1px solid color-mix(in srgb, var(--ec-accent) 32%, transparent)",
-              color: "var(--ec-accent)",
+              color: "var(--ec-accent-text)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -48,7 +48,7 @@ export default function OnboardingCompleteDialog({ onDashboard, onClose }) {
             <div style={{
               fontSize: "var(--fs-2xs)",
               fontWeight: 800,
-              color: "var(--ec-accent)",
+              color: "var(--ec-accent-text)",
               letterSpacing: "0.12em",
               fontFamily: "'JetBrains Mono', monospace",
 
