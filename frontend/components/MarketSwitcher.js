@@ -9,8 +9,8 @@ const PILL_MS = MARKET_SWITCH_TIMING.pill;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const TABS = [
-  { market: MARKETS.FOREX, label: 'FOREX', id: 'market-tab-forex' },
-  { market: MARKETS.INDIAN_MARKET, label: 'INDIA MKT', id: 'market-tab-india' },
+  { market: MARKETS.FOREX, label: 'Forex', id: 'market-tab-forex' },
+  { market: MARKETS.INDIAN_MARKET, label: 'India', id: 'market-tab-india' },
 ];
 
 /**
@@ -109,10 +109,10 @@ export default function MarketSwitcher({ onSwitch }) {
           height: 48px;
           padding: 0;
           flex-shrink: 0;
-          background: #FFFFFF;
-          border: 2px solid #0D9E6E;
+          background: var(--ec-surface);
+          border: 2px solid var(--ec-accent);
           border-radius: 24px;
-          box-shadow: 0 2px 8px rgba(13, 158, 110, 0.2);
+          box-shadow: 0 2px 8px var(--ec-accent-soft);
           /* Press feedback: the whole control dips very slightly. :active
              matches ancestors of the pressed tab, so no JS is involved. */
           transition: transform 90ms ease, box-shadow 180ms ease;
@@ -130,8 +130,8 @@ export default function MarketSwitcher({ onSwitch }) {
           left: 4px;
           width: calc(50% - 6px);
           border-radius: 16px;
-          background: linear-gradient(135deg, #0D9E6E 0%, #22C78E 100%);
-          box-shadow: 0 2px 6px rgba(13, 158, 110, 0.35);
+          background: var(--ec-accent);
+          box-shadow: var(--ec-shadow-1);
           transition: transform ${PILL_MS}ms ${EASE};
           will-change: transform;
         }
@@ -153,21 +153,16 @@ export default function MarketSwitcher({ onSwitch }) {
           border: none;
           border-radius: 16px;
           background: transparent;
-          color: #94A3B8;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
+          color: var(--ec-text-2);
+          font-family: var(--ec-font-sans);
+          font-size: 12px;
+          font-weight: 600;
           white-space: nowrap;
           cursor: pointer;
           transition: color ${PILL_MS}ms ease;
         }
-        .market-tab:last-child {
-          font-size: 10px;
-          letter-spacing: 0.02em;
-        }
-        .market-tab.is-selected {
-          color: #FFFFFF;
+                .market-tab.is-selected {
+          color: var(--ec-on-accent);
           cursor: default;
         }
         .market-tab:active {
@@ -175,7 +170,7 @@ export default function MarketSwitcher({ onSwitch }) {
           transform: none;
         }
         .market-tab:focus-visible {
-          outline: 2px solid #0D9E6E;
+          outline: 2px solid var(--ec-accent);
           outline-offset: 2px;
         }
         @media (prefers-reduced-motion: reduce) {
