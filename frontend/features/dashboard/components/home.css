@@ -18,6 +18,24 @@
     grid-template-rows: none;
   }
 }
+/* Mind Score, locked state: day steps + what the score measures. */
+.ec-mind--locked .ec-mind__locked { gap: var(--ec-s-3); }
+.ec-mind__steps-wrap { display: flex; align-items: center; gap: var(--ec-s-3); }
+.ec-mind__steps { display: flex; align-items: center; gap: var(--ec-s-2); }
+.ec-mind__step {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box;
+  border-radius: var(--ec-r-full); border: 2px solid var(--ec-border-strong); color: var(--ec-on-accent);
+}
+.ec-mind__step--done { background: var(--ec-accent); border-color: var(--ec-accent); }
+.ec-mind__steps-label { font-size: var(--ec-fs-1); font-weight: 600; color: var(--ec-text-2); }
+.ec-mind__measures { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ec-s-2); }
+.ec-mind__measures li {
+  display: inline-flex; align-items: center; gap: var(--ec-s-2);
+  padding: var(--ec-s-1) var(--ec-s-3); border-radius: var(--ec-r-full);
+  background: var(--ec-accent-soft); color: var(--ec-text); font-size: var(--ec-fs-1); font-weight: 600;
+}
+.ec-mind__measures li svg { color: var(--ec-accent-text); }
+
 .ec-home__anchor { scroll-margin-top: 80px; }
 .ec-home-coach__loading { display: grid; gap: var(--ec-s-2); }
 .ec-home-coach__more { margin-top: var(--ec-s-3); }
