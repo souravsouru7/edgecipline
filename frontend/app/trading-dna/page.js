@@ -129,6 +129,7 @@ function TradingDnaContent() {
           identity={ai.identity}
           sample={bundle?.sample}
           generatedAt={report?.updatedAt || report?.createdAt}
+          aiModel={report?.aiModel}
         />
         {ai.coachSummary || ai.confidenceNote ? (
           <CoachSummaryCard summary={ai.coachSummary} confidenceNote={ai.confidenceNote} />
