@@ -7,7 +7,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Sunrise } from "lucide-react";
-import { Card, CardHeader, Placeholder, PlanBadge } from "@/features/shared/components/ui";
+import { Card, CardHeader, FeatureGuide, Placeholder, PlanBadge } from "@/features/shared/components/ui";
 import { getPremarketPlan } from "@/services/reportsApi";
 import { premarketView } from "@/features/dashboard/utils/premarketPlan.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
@@ -43,6 +43,7 @@ export default function PremarketPlanCard({ market, enabled = true, topLeaks, cu
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
       <Sunrise size={17} aria-hidden="true" /> Pre-market plan
       <PlanBadge feature="premarketPlan" />
+      <FeatureGuide id="premarketPlan" />
     </span>
   );
 

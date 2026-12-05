@@ -12,7 +12,7 @@ import { getLossDebrief } from "@/services/tradeApi";
 import { DetailSection } from "@/features/trade/components/TradeDetailParts";
 import { PENDING_MAX_TRIES, PENDING_RETRY_MS, debriefView, isLosingTrade } from "@/features/trade/lib/lossDebrief.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
-import { PlanBadge } from "@/features/shared/components/ui";
+import { FeatureGuide, PlanBadge } from "@/features/shared/components/ui";
 import { lossDebriefTitle } from "@/features/premium/utils/lockedInsights.mjs";
 
 function Line({ label, text, blurred = false }) {
@@ -45,6 +45,7 @@ export default function LossDebriefCard({ tradeId, marketType = "Forex", profit 
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
       <Sparkles size={16} aria-hidden="true" /> AI Loss Debrief
       <PlanBadge feature="lossDebrief" />
+      <FeatureGuide id="lossDebrief" />
     </span>
   );
 

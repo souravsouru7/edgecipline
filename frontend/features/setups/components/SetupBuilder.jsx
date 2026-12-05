@@ -16,7 +16,7 @@ import { markOnboardingStep } from "@/services/api";
 import { invalidateSetupDependentQueries } from "@/utils/queryInvalidation";
 import { refreshChecklistNotificationFromSetups } from "@/services/checklistNotificationSync";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, Card, Placeholder, PlanBadge, ResponsiveModal } from "@/features/shared/components/ui";
+import { Button, Card, FeatureGuide, Placeholder, PlanBadge, ResponsiveModal } from "@/features/shared/components/ui";
 import { ImageLightbox } from "@/features/checklist/components/ChecklistParts";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
@@ -515,7 +515,7 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
         <div className="ec-setup__block">
           <div className="ec-setup__block-head">
             <div>
-              <h3 className="ec-setup__block-title">Rules{ruleStats?.status === "ready" && <PlanBadge feature="setupRuleStats" />}</h3>
+              <h3 className="ec-setup__block-title">Rules{ruleStats?.status === "ready" && <PlanBadge feature="setupRuleStats" />}{filled > 0 && <FeatureGuide id="setupRuleStats" />}</h3>
               <p className="ec-setup__block-sub">What must be true before you enter? These become your pre-trade checklist, in this order. Press Enter for the next rule.</p>
             </div>
             {filled > 0 && <span className="ec-setup__count">{filled}</span>}
