@@ -1,5 +1,5 @@
 /**
- * Mind Score copy — friendly-buddy voice, rendered ONLY from evidence.
+ * Mind Score copy — calm coach voice, rendered ONLY from evidence.
  *
  * Every message is a frame with the evidence slots it needs. A frame is
  * eligible only when all of its slots are present, so we never print
@@ -13,6 +13,8 @@
  *   - Wins lead; a slip is "pattern spotted", never a scolding.
  *   - Every claim carries its number. No praise that the data doesn't back.
  *   - No trade calls, prices or predictions — this is about behaviour.
+ *   - Calm: no slang, no hype emoji, no exclamation marks (CLAUDE.md).
+ *     Level emojis come from the level data and are content, so they stay.
  */
 
 const { levelInfo } = require("./mindProgress");
@@ -54,34 +56,34 @@ function money(amount, currency) {
 
 const REASON_FRAMES = {
   calm_after_loss: [
-    { needs: ["instrument"], when: (e) => e.walkedAway, text: (e) => `Took the ${e.instrument} loss and walked away 💪` },
-    { needs: ["instrument"], text: (e) => `Stayed calm after your ${e.instrument} loss 🧊` },
-    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `Stayed calm after ${plural(e.count, "loss", "losses")} 💪` },
-    { text: () => "Didn't chase that loss 💪" },
+    { needs: ["instrument"], when: (e) => e.walkedAway, text: (e) => `Took the ${e.instrument} loss and walked away` },
+    { needs: ["instrument"], text: (e) => `Stayed calm after your ${e.instrument} loss` },
+    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `Stayed calm after ${plural(e.count, "loss", "losses")}` },
+    { text: () => "Didn't chase that loss" },
   ],
-  plan_followed: [{ text: () => "Followed your plan today ✅" }, { text: () => "Stuck to the plan ✅" }],
-  sat_out: [{ text: () => "Sat out when there was nothing to take 🧘" }],
-  reflection_done: [{ text: () => "Closed the day with a reflection 📓" }],
+  plan_followed: [{ text: () => "Followed your plan today" }, { text: () => "Stuck to the plan" }],
+  sat_out: [{ text: () => "Sat out when there was nothing to take" }],
+  reflection_done: [{ text: () => "Closed the day with a reflection" }],
   clean_entries: [
-    { needs: ["count", "total"], when: (e) => e.count === e.total && e.total > 1, text: (e) => `All ${e.total} entries were on-plan 🎯` },
-    { needs: ["count"], when: (e) => e.count === 1, text: () => "A clean on-plan entry 🎯" },
-    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `${e.count} clean on-plan entries 🎯` },
+    { needs: ["count", "total"], when: (e) => e.count === e.total && e.total > 1, text: (e) => `All ${e.total} entries were on-plan` },
+    { needs: ["count"], when: (e) => e.count === 1, text: () => "A clean on-plan entry" },
+    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `${e.count} clean on-plan entries` },
   ],
   rule_kept: [
-    { needs: ["rule", "count"], when: (e) => e.count > 1, text: (e) => `Kept "${e.rule}" on ${plural(e.count, "trade")} 📋` },
-    { needs: ["rule"], text: (e) => `Kept "${e.rule}" 📋` },
+    { needs: ["rule", "count"], when: (e) => e.count > 1, text: (e) => `Kept "${e.rule}" on ${plural(e.count, "trade")}` },
+    { needs: ["rule"], text: (e) => `Kept "${e.rule}"` },
   ],
   positive_tags: [
-    { needs: ["tag", "count"], when: (e) => e.count > 1, text: (e) => `${e.count} trades taken ${String(e.tag).toLowerCase()} 🧘` },
-    { needs: ["tag"], text: (e) => `Traded ${String(e.tag).toLowerCase()} today 🧘` },
+    { needs: ["tag", "count"], when: (e) => e.count > 1, text: (e) => `${e.count} trades taken ${String(e.tag).toLowerCase()}` },
+    { needs: ["tag"], text: (e) => `Traded ${String(e.tag).toLowerCase()} today` },
   ],
   honest_tags: [
-    { needs: ["tag"], text: (e) => `Tagged "${e.tag}" honestly 📓` },
-    { text: () => "Logged your emotions honestly 📓" },
+    { needs: ["tag"], text: (e) => `Tagged "${e.tag}" honestly` },
+    { text: () => "Logged your emotions honestly" },
   ],
   journal_logged: [
-    { needs: ["trades"], when: (e) => e.trades > 0, text: (e) => `Journaled ${plural(e.trades, "trade")} 📓` },
-    { text: () => "Showed up and journaled 📓" },
+    { needs: ["trades"], when: (e) => e.trades > 0, text: (e) => `Journaled ${plural(e.trades, "trade")}` },
+    { text: () => "Showed up and journaled" },
   ],
   revenge: [
     { needs: ["instrument"], text: (e) => `Revenge trade on ${e.instrument}` },
@@ -111,48 +113,48 @@ function renderReason(reason, seed) {
 
 const TREND_FRAMES = {
   revenge_down: [
-    { when: (e) => e.after === 0, text: (e) => `Zero revenge trades this week, down from ${e.before} 🔥 that's huge!` },
-    { when: (e) => e.after === 0, text: (e) => `${e.before} revenge trades last week → 0 this week. You're not chasing anymore 💪` },
-    { text: (e) => `Revenge trades down from ${e.before} to ${e.after} this week 👊` },
+    { when: (e) => e.after === 0, text: (e) => `No revenge trades this week, down from ${e.before}` },
+    { when: (e) => e.after === 0, text: (e) => `${e.before} revenge trades last week → 0 this week. You've stopped chasing losses` },
+    { text: (e) => `Revenge trades down from ${e.before} to ${e.after} this week` },
   ],
   tag_down: [
-    { needs: ["tag"], when: (e) => e.after === 0, text: (e) => `No ${e.tag} trades this week. Last week: ${e.before} 🔥` },
-    { needs: ["tag"], text: (e) => `${e.tag} trades: ${e.before} → ${e.after} this week. You're breaking it 💪` },
+    { needs: ["tag"], when: (e) => e.after === 0, text: (e) => `No ${e.tag} trades this week. Last week: ${e.before}` },
+    { needs: ["tag"], text: (e) => `${e.tag} trades: ${e.before} → ${e.after} this week. The habit is loosening` },
   ],
-  impulsive_down: [{ text: (e) => `Impulsive entries down from ${e.before} to ${e.after} this week 🎯` }],
+  impulsive_down: [{ text: (e) => `Impulsive entries down from ${e.before} to ${e.after} this week` }],
   recovery_up: [
-    { text: (e) => `Calm after ${e.afterCalm} of ${e.afterLosses} losses this week (last week ${e.beforeCalm}/${e.beforeLosses}) 🧊` },
-    { text: (e) => `Your bounce-back game is levelling up: ${e.afterCalm}/${e.afterLosses} calm after losses 💪` },
+    { text: (e) => `Calm after ${e.afterCalm} of ${e.afterLosses} losses this week (last week ${e.beforeCalm}/${e.beforeLosses})` },
+    { text: (e) => `You're recovering better from losses: calm after ${e.afterCalm} of ${e.afterLosses}` },
   ],
-  plan_up: [{ text: (e) => `Plan followed ${e.afterPct}% of days, up from ${e.beforePct}% ✅` }],
-  tagging_up: [{ text: (e) => `You're tagging ${e.afterPct}% of trades now (was ${e.beforePct}%). Your data's getting sharp 📓` }],
+  plan_up: [{ text: (e) => `Plan followed ${e.afterPct}% of days, up from ${e.beforePct}%` }],
+  tagging_up: [{ text: (e) => `You're tagging ${e.afterPct}% of trades now (was ${e.beforePct}%). Your score is getting more accurate` }],
   cost_down: [
-    { needs: ["currency"], text: (e) => `Emotional trades cost ${money(e.after, e.currency)} this week vs ${money(e.before, e.currency)} last week 💸` },
+    { needs: ["currency"], text: (e) => `Emotional trades cost ${money(e.after, e.currency)} this week vs ${money(e.before, e.currency)} last week` },
   ],
-  revenge_up: [{ text: (e) => `Pattern spotted: revenge trades went ${e.before} → ${e.after}. One pause after a loss fixes a lot 👊` }],
-  tag_up: [{ needs: ["tag"], text: (e) => `Pattern spotted: ${e.tag} showed up ${e.after} times this week (${e.before} last week) 👀` }],
-  impulsive_up: [{ text: (e) => `Pattern spotted: ${e.after} impulsive entries this week. Slow the trigger finger a bit 😅` }],
-  recovery_down: [{ text: (e) => `Pattern spotted: losses are getting under your skin (${e.afterCalm}/${e.afterLosses} calm). Breathe first 🧘` }],
-  plan_down: [{ text: (e) => `Pattern spotted: plan followed ${e.afterPct}% this week vs ${e.beforePct}% last week 👀` }],
+  revenge_up: [{ text: (e) => `Pattern spotted: revenge trades went ${e.before} → ${e.after}. A pause after a loss helps most` }],
+  tag_up: [{ needs: ["tag"], text: (e) => `Pattern spotted: ${e.tag} showed up ${e.after} times this week (${e.before} last week)` }],
+  impulsive_up: [{ text: (e) => `Pattern spotted: ${e.after} impulsive entries this week. Wait for your setup before entering` }],
+  recovery_down: [{ text: (e) => `Pattern spotted: calm after ${e.afterCalm} of ${e.afterLosses} losses this week. Take a short break after a loss` }],
+  plan_down: [{ text: (e) => `Pattern spotted: plan followed ${e.afterPct}% this week vs ${e.beforePct}% last week` }],
 };
 
 const DAY_HEADLINE_FRAMES = {
   calm_after_loss: [
-    { needs: ["instrument"], when: (e) => e.walkedAway, text: (e) => `Took the ${e.instrument} loss and walked away. That's pro stuff bro 💪` },
-    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `${plural(e.count, "loss", "losses")} today and you stayed calm every time 🧊` },
-    { text: () => "Took a loss and didn't chase it 💪 that's growth!" },
+    { needs: ["instrument"], when: (e) => e.walkedAway, text: (e) => `Took the ${e.instrument} loss and walked away. That's discipline` },
+    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `${plural(e.count, "loss", "losses")} today and you stayed calm every time` },
+    { text: () => "Took a loss and didn't chase it" },
   ],
-  plan_followed: [{ text: () => "Plan in, plan followed ✅ that's how it compounds" }],
+  plan_followed: [{ text: () => "You made a plan and followed it" }],
   clean_entries: [
-    { needs: ["count"], when: (e) => e.count === 1, text: () => "One clean, on-plan entry today 🎯 quality over quantity" },
-    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `${e.count} clean on-plan entries today 🎯 nice and patient` },
+    { needs: ["count"], when: (e) => e.count === 1, text: () => "One clean, on-plan entry today" },
+    { needs: ["count"], when: (e) => e.count > 1, text: (e) => `${e.count} clean on-plan entries today` },
   ],
-  rule_kept: [{ needs: ["rule"], text: (e) => `You kept "${e.rule}" all day 📋 discipline looks good on you` }],
-  positive_tags: [{ needs: ["tag"], text: (e) => `Trading ${String(e.tag).toLowerCase()} today 🧘 keep that energy` }],
-  honest_tags: [{ needs: ["tag"], text: (e) => `Tagging "${e.tag}" honestly? Respect. That's what makes your score real 📓` }],
-  sat_out: [{ text: () => "Sat out today. Not trading is a position too 🧘" }],
-  reflection_done: [{ text: () => "Day closed with a reflection 📓 that's the habit" }],
-  journal_logged: [{ text: () => "Showed up and journaled 📓 consistency is the edge" }],
+  rule_kept: [{ needs: ["rule"], text: (e) => `You kept "${e.rule}" all day` }],
+  positive_tags: [{ needs: ["tag"], text: (e) => `Traded ${String(e.tag).toLowerCase()} today` }],
+  honest_tags: [{ needs: ["tag"], text: (e) => `You tagged "${e.tag}" honestly. That keeps your score real` }],
+  sat_out: [{ text: () => "Sat out today. Not trading is a decision too" }],
+  reflection_done: [{ text: () => "Closed the day with a reflection" }],
+  journal_logged: [{ text: () => "Showed up and journaled today" }],
 };
 
 /**
@@ -171,27 +173,27 @@ function renderHeadline(fact, seed) {
 // progress that didn't happen.
 function renderLocked({ journaledDays, needed, journaledToday = false }, seed) {
   const left = Math.max(1, needed - journaledDays);
-  if (journaledDays === 0) return "Journal your first day and your Mind Score starts building 🧠";
+  if (journaledDays === 0) return "Journal your first day and your Mind Score starts building";
   if (journaledToday) {
-    if (left === 1) return `Day ${journaledDays} done ✅ One more day (tomorrow) and your Mind Score drops 👀`;
+    if (left === 1) return `Day ${journaledDays} done. One more day (tomorrow) and your Mind Score is ready`;
     return pick([
-      { text: () => `Today counted ✅ Journal again tomorrow: ${left} more days unlock your Mind Score 🧠` },
-      { when: () => journaledDays === 1, text: () => `Day 1 done 🙌 Come back tomorrow: ${left} more days unlock your Mind Score 🧠` },
+      { text: () => `Today counted. Journal again tomorrow: ${left} more days unlock your Mind Score` },
+      { when: () => journaledDays === 1, text: () => `Day 1 done. Come back tomorrow: ${left} more days unlock your Mind Score` },
     ], {}, `${seed}:locked:${journaledDays}`);
   }
-  return `Journal today to make it day ${journaledDays + 1} of ${needed} 🧠`;
+  return `Journal today to make it day ${journaledDays + 1} of ${needed}`;
 }
 
 // After a save when today was already counted.
 function renderAlreadyCounted({ journaledDays, needed }) {
   const left = Math.max(1, needed - journaledDays);
-  return `Already counted today ✅ Come back tomorrow for day ${journaledDays + 1} (${left} to go)`;
+  return `Already counted today. Come back tomorrow for day ${journaledDays + 1} (${left} to go)`;
 }
 
 function renderStale({ daysAway }, seed) {
   return pick([
-    { text: () => `Welcome back bro 👋 fresh start. Journal today and your score picks up right here.` },
-    { text: () => `${daysAway} days away, no stress 👊 your score held. Let's go again.` },
+    { text: () => `Welcome back. Journal today and your score picks up from here.` },
+    { text: () => `${daysAway} days away. Your score held while you were gone. Journal today to pick it up again.` },
   ], {}, `${seed}:stale`);
 }
 
@@ -211,26 +213,26 @@ function renderEarlyRead(missing) {
 // ─── Micro reward (instant sheet after a save) ───────────────────────────────
 
 function renderMicroLine({ delta, topReason, unlockedToday, seed }) {
-  if (unlockedToday) return "Your Mind Score is live 🎉 this is your starting point. Let's watch it climb 🚀";
+  if (unlockedToday) return "Your Mind Score is live. This is your starting point.";
   const reasonText = topReason ? renderReason(topReason, seed) : null;
   // The specific reason always wins over a generic line when we have one.
   if (delta > 0) {
     return reasonText
       ? pick([
-        { text: () => `${reasonText}. That's growth bro!` },
-        { text: () => `${reasonText}. Keep stacking days like this 🔥` },
+        { text: () => `${reasonText}. That's progress.` },
+        { text: () => `${reasonText}. More days like this build your score.` },
       ], {}, `${seed}:micro:up`)
-      : "Logged and counted 🔥 keep stacking days like this";
+      : "Logged and counted. More days like this build your score.";
   }
   if (delta < 0) {
     return reasonText
       ? pick([
-        { text: () => `${reasonText} 😅 happens to everyone. One calm day and you're right back 👊` },
-        { text: () => `${reasonText}, noted 👀 one calm day and you're right back 👊` },
+        { text: () => `${reasonText}. It happens to everyone; one calm day and you're right back.` },
+        { text: () => `${reasonText}, noted. One calm day and you're right back.` },
       ], {}, `${seed}:micro:down`)
-      : "Small dip 😅 one calm day and you're right back 👊";
+      : "A small dip. One calm day and you're right back.";
   }
-  return reasonText ? `${reasonText}. Logged and counted 📓` : "Logged and counted 📓";
+  return reasonText ? `${reasonText}. Logged and counted.` : "Logged and counted.";
 }
 
 // ─── Mind Wins / level-ups ──────────────────────────────────────────────────
@@ -238,29 +240,29 @@ function renderMicroLine({ delta, topReason, unlockedToday, seed }) {
 const WIN_COPY = {
   first_report: (e) => (Number(e.journaledDays) > 3 && Number.isFinite(e.startingScore) && Number.isFinite(e.score)
     ? {
-      title: "Your Mind Score is live 🎉",
-      body: `We read your last ${e.journaledDays} journal days. You started at ${Math.round(e.startingScore)} and you're at ${Math.round(e.score)} now. Let's keep climbing 🚀`,
+      title: "Your Mind Score is live",
+      body: `We read your last ${e.journaledDays} journal days. You started at ${Math.round(e.startingScore)} and you're at ${Math.round(e.score)} now.`,
     }
-    : { title: "Your Mind Score is live 🎉", body: "3 days of honest journaling. This is your starting point. Let's watch it climb 🚀" }),
+    : { title: "Your Mind Score is live", body: "3 days of honest journaling. This is your starting point." }),
   calm_under_pressure: (e) => ({
-    title: "Calm Under Pressure 🧊",
-    body: `${plural(e.losses, "loss", "losses")} this week and zero revenge. Last week: ${plural(e.beforeSlips, "slip")}. That's a whole new mindset 🔥`,
+    title: "Calm under pressure",
+    body: `${plural(e.losses, "loss", "losses")} this week and zero revenge. Last week: ${plural(e.beforeSlips, "slip")}.`,
   }),
-  zero_revenge_week: (e) => ({ title: "Revenge-Free Week 🔥", body: `${plural(e.trades, "trade")} this week, not one revenge trade. You've done it before, you didn't this time 💪` }),
-  tag_halved: (e) => ({ title: `${e.tag} Tamed 🎯`, body: `${e.tag} trades went ${e.before} → ${e.after} week on week. You're literally breaking the habit.` }),
-  cost_halved: (e) => ({ title: "Emotional Cost Halved 💸", body: `Emotional trades cost you ${money(e.after, e.currency)} this week vs ${money(e.before, e.currency)} last week. That's money staying in your account.` }),
-  plan_run_best: (e) => ({ title: `${e.days}-Day Plan Run ✅`, body: `Followed your plan ${e.days} days straight, your best yet${e.previousBest ? ` (old best: ${e.previousBest})` : ""}.` }),
-  self_awareness_best: (e) => ({ title: "Sharp Self-Read 🪞", body: `Your trade grades match reality ${e.score}% of the time across ${e.reviews} reviews. Personal best.` }),
-  honest_journal_20: () => ({ title: "Honest Journal 📓", body: "20 trades in a row with your emotions logged. That's how real change starts." }),
-  honest_journal_50: () => ({ title: "Honest Journal ×50 📓", body: "50 trades in a row fully tagged. Your data is gold now." }),
-  honest_journal_100: () => ({ title: "Honest Journal ×100 👑", body: "100 trades in a row fully tagged. Most traders never get here." }),
-  target_completed: (e) => ({ title: "Target Smashed 🎯", body: `${e.label ? `"${e.label}": ` : ""}${e.cleanDays} clean days this week. You set it, you did it 💪` }),
+  zero_revenge_week: (e) => ({ title: "A week with no revenge trades", body: `${plural(e.trades, "trade")} this week, not one revenge trade.` }),
+  tag_halved: (e) => ({ title: `${e.tag} trades halved`, body: `${e.tag} trades went ${e.before} → ${e.after} week on week.` }),
+  cost_halved: (e) => ({ title: "Emotional cost halved", body: `Emotional trades cost you ${money(e.after, e.currency)} this week vs ${money(e.before, e.currency)} last week. That's money staying in your account.` }),
+  plan_run_best: (e) => ({ title: `${e.days} days on plan`, body: `Followed your plan ${e.days} days straight, your best yet${e.previousBest ? ` (old best: ${e.previousBest})` : ""}.` }),
+  self_awareness_best: (e) => ({ title: "Accurate self-review", body: `Your trade grades match reality ${e.score}% of the time across ${e.reviews} reviews. Personal best.` }),
+  honest_journal_20: () => ({ title: "Honest journal", body: "20 trades in a row with your emotions logged." }),
+  honest_journal_50: () => ({ title: "Honest journal: 50 trades", body: "50 trades in a row fully tagged. Your reports are now built on solid data." }),
+  honest_journal_100: () => ({ title: "Honest journal: 100 trades", body: "100 trades in a row fully tagged." }),
+  target_completed: (e) => ({ title: "Weekly focus done", body: `${e.label ? `"${e.label}": ` : ""}${e.cleanDays} clean days this week.` }),
 };
 
 function renderWin(milestone) {
   if (/^level_\d$/.test(milestone.key)) return renderLevelUp(milestone.evidence || {});
   const fn = WIN_COPY[milestone.key];
-  return fn ? fn(milestone.evidence || {}) : { title: "Mind Win 🏅", body: "You earned a new Mind Win." };
+  return fn ? fn(milestone.evidence || {}) : { title: "Mind Win", body: "You earned a new Mind Win." };
 }
 
 function renderLevelUp({ level, fromLevel, startingScore, score }) {
@@ -270,8 +272,8 @@ function renderLevelUp({ level, fromLevel, startingScore, score }) {
     ? ` Started at ${Math.round(startingScore)}, now ${Math.round(score)}.`
     : "";
   return {
-    title: `Level up! ${to.emoji} ${to.name}`,
-    body: `${from ? `${from.emoji} ${from.name} → ${to.emoji} ${to.name}.` : `You're now ${to.emoji} ${to.name}.`}${journey} You're becoming a ${to.level >= 4 ? "seriously disciplined" : "calmer, sharper"} trader 🔥`,
+    title: `New level: ${to.emoji} ${to.name}`,
+    body: `${from ? `${from.emoji} ${from.name} → ${to.emoji} ${to.name}.` : `You're now ${to.emoji} ${to.name}.`}${journey}`,
   };
 }
 
@@ -317,27 +319,27 @@ function renderPush(kind, data = {}, seed = "") {
   switch (kind) {
     case "mind_level_up": {
       const { title, body } = renderLevelUp(data);
-      return { title: `🎉 ${title}`, body };
+      return { title, body };
     }
     case "mind_win": {
       const { title, body } = renderWin(data);
-      return { title: `🏅 ${title}`, body };
+      return { title, body };
     }
     case "mind_report_ready":
-      return { title: "🧠 Your Mind Score is ready", body: "3 days of journaling unlocked it. Come see where you're starting from 👀" };
+      return { title: "Your Mind Score is ready", body: "3 days of journaling unlocked it. See where you're starting from." };
     case "mind_target":
       return {
-        title: "🎯 1 clean day to go",
-        body: `${data.label ? `"${data.label}": ` : ""}${data.cleanDays} of ${data.goal} clean days done. One more and you've smashed it 💪`,
+        title: "1 clean day to go",
+        body: `${data.label ? `"${data.label}": ` : ""}${data.cleanDays} of ${data.goal} clean days done. One more finishes your weekly focus.`,
       };
     case "mind_fresh_start":
       return {
-        title: "🌅 New week, fresh start",
+        title: "New week",
         body: data.suggestion
-          ? `Want to work on "${data.suggestion}" this week? Pick your focus and let's climb 👊`
+          ? `Want to work on "${data.suggestion}" this week? Pick your focus.`
           : pick([
-            { text: () => "Pick one focus for the week and let's climb 👊" },
-            { text: () => "One focus, seven days. Let's see that Mind Score move 🧠" },
+            { text: () => "Pick one focus for the week." },
+            { text: () => "One focus, seven days. Your Mind Score shows how it goes." },
           ], {}, `${seed}:fresh`),
       };
     default:
