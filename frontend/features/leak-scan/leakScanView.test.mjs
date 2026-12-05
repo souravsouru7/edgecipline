@@ -1,6 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { basisLine, datesNote, formatMoney, headline, leakCountLine, nextScanLine, pickFiles, scanErrorMessage } from "./leakScanView.mjs";
+import { basisLine, datesNote, formatMoney, headline, leakCountLine, nextScanLine, offerLine, pickFiles, scanErrorMessage } from "./leakScanView.mjs";
+
+test("offer line weighs the price against the leaks", () => {
+  const offer = { tier: "pro", amount: 699, perDay: 23 };
+  const locked = (totalCost, extra = {}) => ({ detailsLocked: true, currency: "INR", totalCost, upgradeOffer: offer, ...extra });
+  assert.equal(offerLine(locked(8400)), "Pro is ₹699 a month, about ₹23 a day. That's less than these leaks cost you.");
+  assert.equal(offerLine(locked(699)), "Pro is ₹699 a month, about ₹23 a day. That's less than these leaks cost you.");
+  assert.equal(offerLine(locked(300)), "Pro shows each leak and the trades behind it, about ₹23 a day.");
+  assert.equal(offerLine(locked(0)), null);
+  assert.equal(offerLine(locked(8400, { currency: "USD" })), null);
+  assert.equal(offerLine(locked(8400, { detailsLocked: false })), null);
+  assert.equal(offerLine(locked(8400, { upgradeOffer: undefined })), null);
+  assert.equal(offerLine(locked(8400, { upgradeOffer: { tier: "pro", amount: 0, perDay: 0 } })), null);
+  assert.equal(offerLine(null), null);
+});
 
 test("headline uses ₹ for Indian and $ for Forex", () => {
   assert.equal(headline({ totalCost: 14200, currency: "INR" }), "Emotions cost you ₹14,200");

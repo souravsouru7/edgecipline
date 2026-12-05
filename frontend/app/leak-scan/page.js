@@ -24,15 +24,19 @@ import {
   headline,
   leakCountLine,
   nextScanLine,
+  offerLine,
   pickFiles,
   scanErrorMessage,
 } from "@/features/leak-scan/leakScanView.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
+import { PAYMENTS_ENABLED } from "@/config/payments";
 
 const QUERY_KEY = ["leak-scan"];
 
 function ResultCard({ scan }) {
   const note = datesNote(scan);
+  // Web checkout only: store prices are set in the stores and may differ.
+  const offer = PAYMENTS_ENABLED ? offerLine(scan) : null;
   return (
     <section className="ls-card" aria-label="Leak Scan result">
       <div className="ls-kicker">Your Leak Scan · {scan.marketType === "Indian_Market" ? "Indian market" : "Forex"}</div>
@@ -64,6 +68,7 @@ function ResultCard({ scan }) {
         </ul>
       )}
 
+      {offer && <p className="ls-offer">{offer}</p>}
       {scan.detailsLocked && scan.leaks?.length > 0 && (
         <LockedFeature
           compact
@@ -150,6 +155,7 @@ function LeakScanContent() {
         .ls-amount--locked { filter: blur(6px); user-select: none; }
         .ls-unlock { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--ec-accent-soft); color: var(--ec-accent-text); font-size: 13px; font-weight: 600; }
         .ls-unlock span { flex: 1 1 180px; }
+        .ls-offer { margin: 16px 0 0; font-size: 14px; color: var(--ec-text-2); }
         .ls-note { margin: 12px 0 0; font-size: 12px; color: var(--ec-text-2); }
         .ls-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
         .ls-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }

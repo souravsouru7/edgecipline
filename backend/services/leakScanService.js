@@ -28,6 +28,7 @@ const UsageCounter = require("../models/UsageCounter");
 const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const { computeLeakScan, mergeTrades, normaliseTrade } = require("../utils/leakScan");
+const { TIER_PRICES_INR } = require("../constants/plans");
 const { logger } = require("../utils/logger");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -129,6 +130,15 @@ async function journalTrades(userId, marketType, now) {
     .filter(Boolean);
 }
 
+// The plan price shown next to a locked scan's total, so the user can weigh
+// the price against what their leaks cost. INR only: a $ scan is never put
+// next to a ₹ price. Read from the real price, never typed in.
+function upgradeOfferFor(tier, currency) {
+  const amount = Number(TIER_PRICES_INR[tier]);
+  if (currency !== "INR" || !(amount > 0)) return null;
+  return { tier, amount, perDay: Math.floor(amount / 30) };
+}
+
 /** Shape a stored scan for this user's tier. */
 function shapeScan(user, scan) {
   const result = scan.result || {};
@@ -149,10 +159,12 @@ function shapeScan(user, scan) {
   if (detailed) {
     return { ...base, detailsLocked: false, totalLoss: result.totalLoss, leaks: result.leaks || [] };
   }
+  const upgradeTier = requiredTierFor("leakScanDetails", true);
   return {
     ...base,
     detailsLocked: true,
-    upgradeTier: requiredTierFor("leakScanDetails", true),
+    upgradeTier,
+    upgradeOffer: upgradeOfferFor(upgradeTier, scan.currency),
     // Names and counts only — never the amounts or trades.
     leaks: (result.leaks || []).map(({ kind, label, count }) => ({ kind, label, count })),
   };
@@ -226,4 +238,4 @@ async function getLatest(user, now = new Date()) {
   return { scan: scan ? shapeScan(user, scan) : null, quota: await getQuota(user._id, now) };
 }
 
-module.exports = { COUNTER_KEY, getLatest, getQuota, mapLimited, runLeakScan, shapeScan };
+module.exports = { COUNTER_KEY, getLatest, getQuota, mapLimited, runLeakScan, shapeScan, upgradeOfferFor };

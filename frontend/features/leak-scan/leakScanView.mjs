@@ -22,6 +22,22 @@ export function headline(scan) {
   return `Emotions cost you ${formatMoney(scan.totalCost, scan.currency)}`;
 }
 
+// The plan price next to a locked scan, so the user can weigh it against
+// what their leaks cost. Only for a ₹ offer from the server; null hides it.
+export function offerLine(scan) {
+  const offer = scan?.upgradeOffer;
+  const cost = Number(scan?.totalCost);
+  if (!scan?.detailsLocked || !offer || scan.currency !== "INR") return null;
+  const amount = Number(offer.amount);
+  const perDay = Number(offer.perDay);
+  if (!(amount > 0) || !(perDay > 0) || !(cost > 0)) return null;
+  const label = offer.tier === "elite" ? "Elite" : offer.tier === "starter" ? "Starter" : "Pro";
+  if (cost >= amount) {
+    return `${label} is ${formatMoney(amount, "INR")} a month, about ${formatMoney(perDay, "INR")} a day. That's less than these leaks cost you.`;
+  }
+  return `${label} shows each leak and the trades behind it, about ${formatMoney(perDay, "INR")} a day.`;
+}
+
 export function basisLine(scan) {
   if (!scan) return "";
   const n = Number(scan.tradesRead) || 0;
