@@ -38,6 +38,7 @@ const FEATURE_PERKS = Object.freeze({
   disciplineProgramme: { true: "30-Day Discipline Programme" },
   coachLetter: { true: "AI Monthly Coach Letter" },
   mentorShare: { true: "Mentor Share link" },
+  setupRuleStats: { true: "What each setup rule earns you" },
 });
 
 function perksFor(tier) {

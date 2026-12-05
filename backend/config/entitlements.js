@@ -46,6 +46,8 @@ const FEATURE_LEVELS = Object.freeze({
   coachLetter: [false, true],
   // Mentor Share: a read-only link to the journal and reports (Elite).
   mentorShare: [false, true],
+  // What each setup rule earns: followed vs skipped P&L (Pro and up).
+  setupRuleStats: [false, true],
 });
 
 const STARTER_FEATURES = Object.freeze({
@@ -69,6 +71,7 @@ const STARTER_FEATURES = Object.freeze({
   disciplineProgramme: false,
   coachLetter: false,
   mentorShare: false,
+  setupRuleStats: false,
 });
 
 // Free keeps the Starter variant of every feature except the ones Starter
@@ -136,6 +139,7 @@ function buildMatrix() {
         disciplineProgramme: false,
         coachLetter: false,
         mentorShare: false,
+        setupRuleStats: true,
       }),
     }),
     elite: Object.freeze({
@@ -166,6 +170,7 @@ function buildMatrix() {
         disciplineProgramme: true,
         coachLetter: true,
         mentorShare: true,
+        setupRuleStats: true,
       }),
     }),
   });
