@@ -37,6 +37,12 @@ jest.mock("../../models/Trade", () => ({
   findOne: jest.fn(),
 }));
 
+jest.mock("../../services/missionProgressService", () => ({
+  onTradeSaved: jest.fn().mockResolvedValue(undefined),
+  onTradeDeleted: jest.fn().mockResolvedValue(undefined),
+  onTradeUpdated: jest.fn().mockResolvedValue(undefined),
+}));
+
 const tradeRepository = require("../../repositories/trade.repository");
 const Trade = require("../../models/Trade");
 const { invalidateTradeCaches } = require("../../utils/cacheUtils");
@@ -241,6 +247,26 @@ describe("tradeService.createTradesBatch", () => {
       tradeId: "trade-1",
       collection: "forex",
     });
+  });
+
+  it("counts every trade of a multi-trade screenshot towards missions", async () => {
+    const { onTradeSaved } = require("../../services/missionProgressService");
+    const saved = [{ _id: "trade-1", pair: "GBPUSD", stopLoss: 1.3 }, { _id: "trade-2", pair: "USDCHF", stopLoss: 0.85 }];
+    tradeRepository.createTrades.mockResolvedValue(saved);
+
+    await tradeService.createTradesBatch("user-1", {
+      ocrJobId: "ocr-2",
+      trades: [
+        { pair: "GBPUSD", type: "BUY", tradeDate: "2026-06-01", entryPrice: 1, exitPrice: 2, profit: 10 },
+        { pair: "USDCHF", type: "SELL", tradeDate: "2026-06-01", entryPrice: 2, exitPrice: 1, profit: 5 },
+      ],
+    }, { accountCreatedAt: new Date("2026-01-01T00:00:00.000Z") });
+    // Runs after the response, one trade at a time.
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
+
+    expect(onTradeSaved).toHaveBeenCalledTimes(2);
+    expect(onTradeSaved).toHaveBeenNthCalledWith(1, "user-1", saved[0]);
+    expect(onTradeSaved).toHaveBeenNthCalledWith(2, "user-1", saved[1]);
   });
 
   it("releases the OCR job claim if batch trade creation fails after a successful claim", async () => {

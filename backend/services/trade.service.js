@@ -381,6 +381,16 @@ async function createTradesBatch(userId, payload, { accountCreatedAt } = {}) {
     }
   });
 
+  // Missions (and the 30-Day Discipline Programme) count every trade of a
+  // multi-trade screenshot, same as a single save.
+  runAfterResponse("MISSION_PROGRESS_BULK_SAVE_FAILED", async () => {
+    for (const t of createdTrades) {
+      try { await onTradeSaved(userId, t); } catch (e) {
+        logger.warn("MISSION_PROGRESS_BULK_RECORD_FAILED", { error: e?.message });
+      }
+    }
+  });
+
   if (createdTrades.length > 0) {
     runAfterResponse("ONBOARDING_MARK_FAILED", () =>
       onboardingService.markTradeLogged({ userId, fromScreenshot: Boolean(ocrJobId) })

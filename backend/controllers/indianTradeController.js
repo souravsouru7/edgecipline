@@ -20,6 +20,8 @@ const {
   upgradePromptBounded,
 } = require("../utils/postCommit");
 const { debriefSavedTrades } = require("../services/lossDebriefService");
+// Missions and the 30-Day Discipline Programme count Indian trades too.
+const { onTradeSaved, onTradeDeleted } = require("../services/missionProgressService");
 
 // Official NSE lot sizes for the major indices, most-specific name first so
 // "BANKNIFTY"/"FINNIFTY"/"MIDCPNIFTY" don't get matched by the plain "NIFTY"
@@ -477,6 +479,7 @@ exports.createTrade = asyncHandler(async (req, res) => {
     collection: "indian",
   }));
   runAfterResponse("STREAK_UPDATE_FAILED", () => updateStreaksForIndianTrade(req.user._id, trade));
+  runAfterResponse("MISSION_PROGRESS_TRADE_SAVE_FAILED", () => onTradeSaved(req.user._id, trade));
   runAfterResponse("ONBOARDING_MARK_FAILED", () =>
     onboardingService.markTradeLogged({ userId: req.user._id, fromScreenshot: Boolean(ocrJobId) })
   );
@@ -650,6 +653,13 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
       handleStreakEvents(userId, recompute.events).catch(() => {});
     } catch (e) {
       logger.warn("STREAK_BULK_RECOMPUTE_FAILED", { error: e?.message });
+    }
+  });
+  runAfterResponse("MISSION_PROGRESS_BULK_SAVE_FAILED", async () => {
+    for (const t of createdTrades) {
+      try { await onTradeSaved(userId, t); } catch (e) {
+        logger.warn("MISSION_PROGRESS_BULK_RECORD_FAILED", { error: e?.message });
+      }
     }
   });
 
@@ -975,6 +985,7 @@ exports.updateTrade = asyncHandler(async (req, res) => {
     collection: "indian",
   }));
   runAfterResponse("STREAK_UPDATE_FAILED", () => updateStreaksForIndianTrade(req.user._id, trade));
+  runAfterResponse("MISSION_PROGRESS_TRADE_UPDATE_FAILED", () => onTradeSaved(req.user._id, trade));
 
   res.json(trade);
 });
@@ -1000,6 +1011,9 @@ exports.deleteTrade = asyncHandler(async (req, res) => {
     tradeId: req.params.id,
     source: "manual_delete",
   });
+  onTradeDeleted(req.user._id, trade).catch(err =>
+    logger.warn("MISSION_PROGRESS_TRADE_DELETE_FAILED", { error: err?.message })
+  );
 
   res.json({ message: "Trade deleted", tradeId: trade._id, deletedAt: trade.deletedAt });
 });
