@@ -34,6 +34,8 @@ export default function PageHeader({
   themed = true,
   // Page name shown in place of the logo when the desktop sidebar is present.
   title = "",
+  // Optional node after the title, e.g. <PlanBadge feature="coachLetter" />.
+  titleBadge = null,
 }) {
   const bar = themed ? "var(--ec-bg)" : "rgba(240,238,233,0.97)";
   const router   = useRouter();
@@ -138,7 +140,7 @@ export default function PageHeader({
 
         {/* Logo. The wordmark image has black lettering, so themed headers use
             the green mark + live text, which follows the theme. */}
-        {title && <h1 className="hdr-title">{title}</h1>}
+        {title && <h1 className="hdr-title">{title}{titleBadge}</h1>}
         <Link href={dashboardHref} className="hdr-logo" style={{ textDecoration: "none", flexShrink: 0 }}>
           {themed ? (
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>

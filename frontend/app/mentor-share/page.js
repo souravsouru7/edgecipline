@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Link2, Share2, Trash2 } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Placeholder as Skeleton } from "@/features/shared/components/ui";
+import { Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
 import { createMentorLink, listMentorLinks, revokeMentorLink } from "@/services/mentorShareApi";
 import { EXPIRY_CHOICES, linkStatusText, marketLabel, shareUrl } from "@/features/mentor-share/mentorView.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
@@ -103,7 +103,7 @@ export default function MentorSharePage() {
         .ms-muted { font-size: 13px; color: var(--ec-text-2); }
       `}</style>
 
-      <PageHeader themed title="Mentor Share" />
+      <PageHeader themed title="Mentor Share" titleBadge={<PlanBadge feature="mentorShare" />} />
 
       <main className="ms-main">
         <h1 className="ms-title">Share with your mentor</h1>

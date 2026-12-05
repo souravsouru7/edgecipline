@@ -1,0 +1,3 @@
+/* Plan label next to a paid feature's title. Neutral kit badge, a little
+   smaller than the title, never pushes the title onto two lines. */
+.ec-plan-badge { height: 20px; margin-left: var(--ec-s-2); vertical-align: middle; flex-shrink: 0; }

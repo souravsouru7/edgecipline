@@ -9,6 +9,7 @@
 import "./withoutMistakes.css";
 import { withoutMistakesView } from "@/features/analytics/utils/withoutMistakes.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
+import { PlanBadge } from "@/features/shared/components/ui";
 import { withoutMistakesInsight } from "@/features/premium/utils/lockedInsights.mjs";
 
 const C = {
@@ -49,6 +50,7 @@ export default function WithoutMistakesCard({ data, topLeaks, currency = "$", st
     <div style={{ borderRadius: 12, border: "1px solid var(--lg-green-soft, #C6F6D5)", background: "var(--lg-green-soft, #F0FFF4)", padding: "14px 16px", marginBottom: 10, ...style }}>
       <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: C.bull, marginBottom: 4 }}>
         P&L without mistakes
+        <PlanBadge feature="pnlWithoutMistakes" />
       </div>
       <div style={{ fontSize: 16, fontWeight: 900, color: C.primary, lineHeight: 1.35 }}>{view.headline}</div>
       {view.others.length > 0 && (

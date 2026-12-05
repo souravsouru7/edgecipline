@@ -5,7 +5,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Check, Medal } from "lucide-react";
-import { Button, Card, Placeholder } from "@/features/shared/components/ui";
+import { Button, Card, Placeholder, PlanBadge } from "@/features/shared/components/ui";
 import { getProgramme, leaveProgramme, startProgramme } from "@/features/missions/api/missionsApi";
 import { MISSIONS_KEY } from "@/features/missions/hooks/useMissions";
 import { programmeView, weekLine } from "@/features/missions/utils/programme.mjs";
@@ -61,7 +61,7 @@ export default function DisciplineProgrammeCard() {
         <Medal size={19} />
       </span>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 800 }}>30-Day Discipline Programme</div>
+        <div style={{ fontSize: 16, fontWeight: 800 }}>30-Day Discipline Programme<PlanBadge feature="disciplineProgramme" /></div>
         {sub && <div style={{ fontSize: 13, color: "var(--ec-text-2)" }}>{sub}</div>}
       </div>
     </div>

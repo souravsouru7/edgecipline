@@ -163,6 +163,10 @@ function entitlementPayload(user, now = Date.now()) {
       premium: ent.premium,
       limits: { ...ent.limits, ocr },
       features: { ...ent.features },
+      // Additive: level order per feature and the lowest tier for each level,
+      // so the app can show "Unlock with Pro" without its own copy of the matrix.
+      levels: FEATURE_LEVELS,
+      requiredTiers: REQUIRED_TIERS,
     },
     // 7-day Pro taste (additive): { active, endsAt, daysLeft } or null.
     proTaste: proTastePayload(user, now),
@@ -192,6 +196,14 @@ function requiredTierFor(feature, level) {
   }
   return TIERS.ELITE;
 }
+
+// { psychologyCost: { basic: "free", full: "pro", deep: "elite" }, tiltGuard: { false: "free", true: "pro" }, … }
+const REQUIRED_TIERS = Object.freeze(Object.fromEntries(
+  Object.entries(FEATURE_LEVELS).map(([feature, levels]) => [
+    feature,
+    Object.fromEntries(levels.map((lvl) => [String(lvl), requiredTierFor(feature, lvl)])),
+  ]),
+));
 
 function tierRequiredError({ user, feature, level }) {
   const currentTier = getUserTier(user);

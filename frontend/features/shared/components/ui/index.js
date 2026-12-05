@@ -6,6 +6,7 @@ export { default as Card, CardHeader } from "./Card";
 export { default as StatCard } from "./StatCard";
 export { default as Money, formatValue } from "./Money";
 export { default as Badge } from "./Badge";
+export { default as PlanBadge, planLabelFor } from "./PlanBadge";
 export { default as Field, Input, Select, Textarea } from "./Field";
 export { default as SegmentedControl } from "./SegmentedControl";
 export { default as Switch } from "./Switch";

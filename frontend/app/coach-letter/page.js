@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Placeholder as Skeleton } from "@/features/shared/components/ui";
+import { Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getCoachLetter } from "@/services/reportsApi";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
@@ -72,7 +72,7 @@ export default function CoachLetterPage() {
         @media (max-width: 480px) { .cl-paper { padding: 22px 18px; } .cl-par { font-size: 15px; } }
       `}</style>
 
-      <PageHeader themed title="Coach Letter" />
+      <PageHeader themed title="Coach Letter" titleBadge={<PlanBadge feature="coachLetter" />} />
 
       <main className="cl-main">
         <h1 className="cl-title"><Mail size={24} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 8 }} />Coach Letter</h1>

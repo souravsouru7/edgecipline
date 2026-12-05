@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Share2 } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Placeholder as Skeleton } from "@/features/shared/components/ui";
+import { Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getReportCard } from "@/services/reportsApi";
@@ -113,7 +113,7 @@ export default function ReportCardPage() {
         .rc-lock-box { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 16px; padding: 20px; max-width: 300px; box-shadow: var(--ec-shadow-1); }
       `}</style>
 
-      <PageHeader themed title="Report Card" />
+      <PageHeader themed title="Report Card" titleBadge={<PlanBadge feature="monthlyReportCard" />} />
 
       <main className="rc-main">
         <h1 className="rc-title">Report Card</h1>
