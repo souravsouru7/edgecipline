@@ -655,7 +655,7 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
       <main className="ec-page ec-setup">
         <div className="ec-setup__head">
           <div style={{ minWidth: 0 }}>
-            <h1 className="ec-setup__title">Your setups</h1>
+            <h1 className="ec-setup__title">Your setups<FeatureGuide id="setups" /></h1>
             <p className="ec-setup__sub">
               A setup is the pattern you wait for. Its rules become the checklist you confirm before every entry.
               {marketChip ? ` · ${marketChip}` : ""}

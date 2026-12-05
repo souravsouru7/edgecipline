@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Camera, ChevronDown } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
 import {
-  Button, ErrorState, Field, Input, Placeholder, SegmentedControl, Select, Textarea,
+  Button, ErrorState, FeatureGuide, Field, Input, Placeholder, SegmentedControl, Select, Textarea,
 } from "@/features/shared/components/ui";
 import { Chip, ChipGroup } from "@/features/shared/components/ui/Chip";
 import SetupChecklist from "@/features/trade/components/SetupChecklist";
@@ -135,7 +135,7 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
 
         <div className="ec-edit__head ec-tform__head">
           <div>
-            <h1 className="ec-edit__title">{title}</h1>
+            <h1 className="ec-edit__title">{title}{!editing && <FeatureGuide id="logTrade" />}</h1>
             <p className="ec-edit__sub">
               {editing ? "Change anything, then save." : "Trade and Risk take a minute. Review is where the learning is."}
             </p>

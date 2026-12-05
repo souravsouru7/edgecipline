@@ -8,7 +8,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { generateWeeklyFeedbackNow, listWeeklyReports } from "@/services/reportsApi";
 import { useMarket } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button } from "@/features/shared/components/ui";
+import { Button, FeatureGuide } from "@/features/shared/components/ui";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 
@@ -595,7 +595,7 @@ function WeeklyReportsContent() {
       <div className="ec-page ec-analytics" style={{ paddingBottom: 0 }}>
         <div className="ec-log__head" style={{ marginBottom: 0 }}>
           <div style={{ minWidth: 0 }}>
-            <h1 className="ec-log__title">Weekly reports</h1>
+            <h1 className="ec-log__title">Weekly reports<FeatureGuide id="weeklyReport" /></h1>
             <p className="ec-log__sub">{isIndian ? "Indian market" : "Forex"} · an AI review of each week&apos;s discipline, mistakes and what to work on next</p>
             <Link href="/coach-letter" style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>
           </div>
