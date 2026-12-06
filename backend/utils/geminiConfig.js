@@ -38,18 +38,79 @@ function withThinkingBudget(modelName, generationConfig, budget) {
   return { ...generationConfig, thinkingConfig: { thinkingBudget: budget } };
 }
 
-// Configured thinking cap for a feature, or null when none is set.
+// ── Thinking per feature ────────────────────────────────────────────────────
+// Live probe, 2026-12-06 (2-sentence prompt; thinking tokens):
+//   3.6 Flash:  default ~950 · budget 0 → 0 · budget 128 → ~660 (a non-zero
+//               budget is NOT a cap) · minimal → 0 · low ~600 · medium ~850
+//   Flash-Lite: default 0 · budget 0 → 400 error · minimal → 0 · low ~370
+//   3.8 Flash:  default ~700 · budget 0 → ~650 (ignored) · minimal → 400
+//               error · low ~510
+// Gemini 3 models are steered by thinkingLevel; a budget only works as 0.
+// So settings are named levels, mapped per model here.
+const LEVELS = new Set(["off", "minimal", "low", "medium", "high"]);
+// Models that reject thinkingLevel "minimal" (and ignore budget 0).
+const NO_MINIMAL = /gemini-(3\.8|[4-9])/i;
+// thinkingLevel exists from Gemini 3 on.
+const HAS_LEVELS = /gemini-([3-9])/i;
+
+// Normalised setting: "" (model default), a level, or a budget number.
+function parseThinking(raw) {
+  if (raw === undefined || raw === null) return "";
+  const text = String(raw).trim().toLowerCase();
+  if (text === "" || text === "default") return "";
+  if (LEVELS.has(text)) return text;
+  const n = Number(text);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : "";
+}
+
+// Applies a thinking setting to a generationConfig for this model.
+function withThinking(modelName, generationConfig, setting) {
+  const value = parseThinking(setting);
+  if (value === "") return generationConfig;
+  if (typeof value === "number") return withThinkingBudget(modelName, generationConfig, value);
+  if (!supportsThinkingConfig(modelName)) return generationConfig;
+  const name = String(modelName || "");
+  const lite = rejectsZeroThinkingBudget(name);
+  if (value === "off" || value === "minimal") {
+    if (lite && value === "off") return generationConfig; // Flash-Lite does not think unless asked
+    if (NO_MINIMAL.test(name)) return { ...generationConfig, thinkingConfig: { thinkingLevel: "low" } }; // lowest it takes
+    if (value === "off" && !lite) return { ...generationConfig, thinkingConfig: { thinkingBudget: 0 } };
+    return HAS_LEVELS.test(name)
+      ? { ...generationConfig, thinkingConfig: { thinkingLevel: "minimal" } }
+      : { ...generationConfig, thinkingConfig: { thinkingBudget: 0 } };
+  }
+  if (HAS_LEVELS.test(name)) return { ...generationConfig, thinkingConfig: { thinkingLevel: value } };
+  // 2.5 models have no levels: nearest budgets.
+  const budget = { low: 512, medium: 2048, high: -1 }[value];
+  return { ...generationConfig, thinkingConfig: { thinkingBudget: budget } };
+}
+
+// Configured thinking for a feature (GEMINI_THINKING_<FEATURE>), else the
+// fallback the service passes (today's behaviour).
+function thinkingFor(feature, fallback = "") {
+  const raw = appConfig.ai.featureThinking?.[feature];
+  const parsed = parseThinking(raw);
+  return parsed === "" && (raw === undefined || raw === null || String(raw).trim() === "") ? parseThinking(fallback) : parsed;
+}
+
+// Old name, kept for callers that read a numeric cap.
 function thinkingBudgetFor(feature) {
-  const raw = appConfig.ai.featureThinkingBudget?.[feature];
-  if (raw === "" || raw == null) return null;
-  const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  const value = thinkingFor(feature);
+  return typeof value === "number" ? value : null;
 }
 
-// Applies the configured cap (if any) to a generationConfig.
-function applyFeatureThinking(feature, modelName, generationConfig) {
-  const budget = thinkingBudgetFor(feature);
-  return budget == null ? generationConfig : withThinkingBudget(modelName, generationConfig, budget);
+// Applies the feature's configured thinking (or `fallback`).
+function applyFeatureThinking(feature, modelName, generationConfig, fallback = "") {
+  return withThinking(modelName, generationConfig, thinkingFor(feature, fallback));
 }
 
-module.exports = { applyFeatureThinking, modelFor, supportsThinkingConfig, thinkingBudgetFor, withThinkingBudget };
+module.exports = {
+  applyFeatureThinking,
+  modelFor,
+  parseThinking,
+  supportsThinkingConfig,
+  thinkingBudgetFor,
+  thinkingFor,
+  withThinking,
+  withThinkingBudget,
+};

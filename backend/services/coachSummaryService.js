@@ -14,7 +14,7 @@ const CoachMessage = require("../models/CoachMessage");
 const { appConfig } = require("../config");
 const { client: redis, isRedisReady } = require("../config/redis");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
+const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
 const { logger } = require("../utils/logger");
 
 const RECENT_TURNS = 4;
@@ -101,7 +101,7 @@ async function refreshIfNeeded({ conversation, userId }) {
       operationId: String(conversation._id),
       call: () => model.generateContent({
         contents: [{ role: "user", parts: [{ text: buildSummaryPrompt({ previousSummary: conversation.summary, messages: foldable }) }] }],
-        generationConfig: withThinkingBudget(modelName, { temperature: 0.1, maxOutputTokens: 700 }, 0),
+        generationConfig: applyFeatureThinking("coach_summary", modelName, { temperature: 0.1, maxOutputTokens: 700 }, "off"),
       }),
     });
     const text = String(result?.response?.text?.() || "").trim().slice(0, MAX_SUMMARY_CHARS);

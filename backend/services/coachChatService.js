@@ -11,7 +11,7 @@ const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const geminiCircuit = require("../utils/geminiCircuit");
 const { isOverDailyBudget, recordAiUsage } = require("../utils/aiUsage");
-const { modelFor, supportsThinkingConfig, withThinkingBudget } = require("../utils/geminiConfig");
+const { modelFor, supportsThinkingConfig, thinkingFor, withThinking } = require("../utils/geminiConfig");
 
 // Turns (question + answer) of the thread sent with each question.
 // COACH_HISTORY_TURNS, default 4.
@@ -49,17 +49,19 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // leave real room for the answer.
 function buildGenerationConfig(
   modelName,
-  thinkingBudget = appConfig.ai.coachThinkingBudget ?? 512,
+  thinking = thinkingFor("coach", "512"),
   maxOutputTokens = appConfig.ai.coachMaxOutputTokens ?? 1200
 ) {
-  const budget = Number.isFinite(Number(thinkingBudget)) ? Math.max(0, Math.floor(Number(thinkingBudget))) : 512;
+  // GEMINI_THINKING_COACH: a level (off/minimal/low/medium/high) or a budget.
+  const budget = typeof thinking === "number" ? thinking : Number(thinking);
+  const room = Number.isFinite(budget) && budget > 0 ? budget : 0;
   // Thinking counts against this cap, so it never goes below thinking + room
   // for a full ~220-word answer.
   const cap = Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0
-    ? Math.max(Math.floor(Number(maxOutputTokens)), budget + 512)
+    ? Math.max(Math.floor(Number(maxOutputTokens)), room + 512)
     : 1200;
   if (!supportsThinkingConfig(modelName)) return { temperature: 0.35, maxOutputTokens: cap };
-  return withThinkingBudget(modelName, { temperature: 0.35, maxOutputTokens: cap }, budget);
+  return withThinking(modelName, { temperature: 0.35, maxOutputTokens: cap }, thinking);
 }
 
 // History sent to the model. The last `turns` turns go in full, with coach

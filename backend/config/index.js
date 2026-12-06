@@ -378,15 +378,25 @@ const appConfig = {
       enabled: process.env.TRADE_VISION_ESCALATION !== "off",
       thinkingBudget: readNumber("TRADE_VISION_ESCALATION_THINKING", 2048),
     },
-    // Thinking cap for the long JSON generations ("" = model default).
-    featureThinkingBudget: {
-      // 1024 by default: uncapped, thinking used 3.4-3.9k of the 4,096-token
-      // limit, the JSON was cut off and every report fell back to the template
-      // (runInsightEval, 2026-11-28). Capped: real AI report at half the cost.
-      // Trading DNA had the same cut-off (thinking 3.1-3.3k + JSON 0.8-1k =
-      // 4,092 of 4,096, 2026-12-05), so it gets the same cap.
-      weekly_report: process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "1024",
-      trading_dna: process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "1024",
+    // Thinking per feature: GEMINI_THINKING_<FEATURE> = off | minimal | low |
+    // medium | high | <budget number> | default. Read via
+    // utils/geminiConfig#applyFeatureThinking, which maps the level to what
+    // each model accepts. Unset = the value below (today's behaviour).
+    // Gemini 3 ignores a non-zero budget (it thinks fully), so "1024" here
+    // means "model default"; only 0 / levels actually limit thinking.
+    featureThinking: {
+      coach: process.env.GEMINI_THINKING_COACH ?? process.env.COACH_THINKING_BUDGET ?? "512",
+      coach_summary: process.env.GEMINI_THINKING_COACH_SUMMARY ?? "off",
+      trade_vision: process.env.GEMINI_THINKING_TRADE_VISION ?? "off",
+      trade_text: process.env.GEMINI_THINKING_TRADE_TEXT ?? "off",
+      reflection: process.env.GEMINI_THINKING_REFLECTION ?? "off",
+      mind_progress: process.env.GEMINI_THINKING_MIND_PROGRESS ?? "off",
+      loss_debrief: process.env.GEMINI_THINKING_LOSS_DEBRIEF ?? "off",
+      premarket_plan: process.env.GEMINI_THINKING_PREMARKET_PLAN ?? "off",
+      coach_letter: process.env.GEMINI_THINKING_COACH_LETTER ?? "off",
+      weekly_report: process.env.GEMINI_THINKING_WEEKLY_REPORT ?? process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "1024",
+      trading_dna: process.env.GEMINI_THINKING_TRADING_DNA ?? process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "1024",
+      monthly_review: process.env.GEMINI_THINKING_MONTHLY_REVIEW ?? "",
     },
     // Spend alerts (Sentry, throttled). Alert only: nothing is blocked.
     // 0 = off.

@@ -19,7 +19,7 @@ const { _internals: { loadMonthData } } = require("./monthlyReviewService");
 const { buildMonthlySnapshot, MIN_TRADES_FOR_REVIEW } = require("../utils/monthlyReview");
 const { containsProhibitedFinancialAdvice } = require("./geminiService");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
+const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
 const { SECTIONS, buildFacts, buildPrompt, fallbackLetter, firstName, monthLabel, numbersMatchFacts, parseLetter } = require("../utils/coachLetter");
 const { logger } = require("../utils/logger");
 
@@ -61,7 +61,7 @@ async function callGemini(prompt, userId) {
     model: modelName,
     call: () => model.generateContent({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: withThinkingBudget(modelName, { temperature: 0.6, maxOutputTokens: 1200, responseMimeType: "application/json" }, 0),
+      generationConfig: applyFeatureThinking("coach_letter", modelName, { temperature: 0.6, maxOutputTokens: 1200, responseMimeType: "application/json" }, "off"),
     }),
   });
   const cand = result?.response?.candidates?.[0];

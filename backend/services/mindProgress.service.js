@@ -831,7 +831,7 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
       const { GoogleGenerativeAI } = require("@google/generative-ai");
       const { guardedCall } = require("../utils/geminiCircuit");
       const { containsProhibitedFinancialAdvice } = require("./geminiService");
-      const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
+      const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
       const mindModel = modelFor("mind_progress");
       const genModel = new GoogleGenerativeAI(appConfig.ai.geminiApiKey).getGenerativeModel({ model: mindModel });
       const result = await guardedCall({
@@ -842,7 +842,7 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
           contents: [{ role: "user", parts: [{ text: buildInsightPrompt(facts) }] }],
           // No thinking: measured 2026-11-28, thinking took ~154 of the 160
           // tokens and the reply was 2-3 tokens long.
-          generationConfig: withThinkingBudget(mindModel, { temperature: 0.6, maxOutputTokens: 160 }, 0),
+          generationConfig: applyFeatureThinking("mind_progress", mindModel, { temperature: 0.6, maxOutputTokens: 160 }, "off"),
         }),
       });
       const cand = result?.response?.candidates?.[0];

@@ -17,7 +17,7 @@ const { hasFeatureLevel, requiredTierFor } = require("./entitlementService");
 const usageCounter = require("./usageCounterService");
 const PremarketPlan = require("../models/PremarketPlan");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
+const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
 const { getLocalDateKey, getUserNotificationTimezone } = require("../utils/timezone");
 const { computePremarketStats, factsFor, fallbackBullets, numbersAreFromFacts } = require("../utils/premarketStats");
 const { logger } = require("../utils/logger");
@@ -96,7 +96,7 @@ async function callGemini(prompt, userId) {
     model: modelName,
     call: () => model.generateContent({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: withThinkingBudget(modelName, { temperature: 0.4, maxOutputTokens: 400, responseMimeType: "application/json" }, 0),
+      generationConfig: applyFeatureThinking("premarket_plan", modelName, { temperature: 0.4, maxOutputTokens: 400, responseMimeType: "application/json" }, "off"),
     }),
   });
   const cand = result?.response?.candidates?.[0];
