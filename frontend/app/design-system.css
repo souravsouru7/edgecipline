@@ -1999,9 +1999,10 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
   background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--dna-accent, var(--ec-accent)) 22%, transparent) 0%, transparent 60%);
 }
 .ec-dna__hero > * { position: relative; }
-.ec-dna__eyebrow { margin: 0 0 var(--ec-s-2); font-size: var(--ec-fs-1); font-weight: 600; color: var(--dna-accent, var(--ec-text-3)); }
+/* Archetype colour as text, mixed toward the theme text so it reads in light and dark. */
+.ec-dna__eyebrow { margin: 0 0 var(--ec-s-2); font-size: var(--ec-fs-1); font-weight: 600; color: color-mix(in srgb, var(--dna-accent, var(--ec-text-3)) 60%, var(--ec-text)); }
 .ec-dna__archetype { margin: 0; font-size: clamp(26px, 6vw, 36px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--ec-text); overflow-wrap: anywhere; }
-.ec-dna__tagline { margin: var(--ec-s-2) 0 0; font-size: var(--ec-fs-3); font-weight: 500; color: var(--dna-accent, var(--ec-text-2)); }
+.ec-dna__tagline { margin: var(--ec-s-2) 0 0; font-size: var(--ec-fs-3); font-weight: 500; color: color-mix(in srgb, var(--dna-accent, var(--ec-text-2)) 60%, var(--ec-text)); }
 .ec-dna__oneliner { margin: var(--ec-s-3) 0 0; max-width: 64ch; font-size: var(--ec-fs-3); line-height: 1.65; color: var(--ec-text-2); }
 .ec-dna__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ec-s-2) var(--ec-s-4); margin-top: var(--ec-s-4); font-size: var(--ec-fs-1); color: var(--ec-text-3); }
 .ec-dna__meta strong { color: var(--ec-text); font-weight: 600; }
