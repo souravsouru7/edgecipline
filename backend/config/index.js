@@ -331,6 +331,9 @@ const appConfig = {
     coachFreeWeeklyLimit: readNumber("COACH_FREE_WEEKLY_LIMIT", 5),
     // Premium fair use: no real trader asks 40 questions a day; a script does.
     coachPremiumDailyLimit: readNumber("COACH_PREMIUM_DAILY_LIMIT", 40),
+    // Questions a day refunded after the connection dropped mid-answer. Past
+    // this they count, so closing the tab cannot get around the caps.
+    coachDisconnectRefundsPerDay: readNumber("COACH_DISCONNECT_REFUNDS_PER_DAY", 5),
     // Request deadline for a streamed coach answer. The global API timeout
     // (15s) destroys the socket once headers are sent, which cut long answers
     // mid-sentence. Covers 2 attempts x 60s SDK timeout plus context build.

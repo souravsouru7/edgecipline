@@ -222,9 +222,7 @@ exports.sendMessage = asyncHandler(async (req, res) => {
     } catch (error) {
       logger.warn("COACH_SYNC_REPLY_FAILED", { error: error?.message });
       const code = error?.errorCode || "COACH_STREAM_ERROR";
-      if (coachChatService.isRefundable(code)) {
-        await coachChatService.refundTurn({ user: req.user, userMessageId: userMessage._id });
-      }
+      await coachChatService.refundFailedTurn({ user: req.user, userMessageId: userMessage._id, code, geminiCalled: error?.geminiCalled });
       res.status(error?.statusCode || 502).json({
         success: false,
         error: { code, message: error?.message, retryable: coachChatService.isRefundable(code) },
@@ -272,9 +270,9 @@ exports.sendMessage = asyncHandler(async (req, res) => {
     const code = error?.errorCode || "COACH_STREAM_ERROR";
     // The charge is cleared even when the client already hung up — otherwise
     // closing the sheet mid-failure would quietly cost a free question.
-    if (coachChatService.isRefundable(code)) {
-      await coachChatService.refundTurn({ user: req.user, userMessageId: userMessage._id });
-    }
+    // A dropped connection after the answer started is refunded only up to
+    // the day's allowance (refundFailedTurn).
+    await coachChatService.refundFailedTurn({ user: req.user, userMessageId: userMessage._id, code, geminiCalled: error?.geminiCalled });
     if (!closed) {
       sseSend(res, "error", {
         code,

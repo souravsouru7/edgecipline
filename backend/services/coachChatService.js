@@ -6,6 +6,7 @@ const coachPromptService = require("./coachPromptService");
 const coachQuotaService = require("./coachQuotaService");
 const coachSummaryService = require("./coachSummaryService");
 const { isPremium } = require("../utils/premium");
+const usageCounterService = require("./usageCounterService");
 const { appConfig } = require("../config");
 const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
@@ -273,18 +274,65 @@ async function supersedeTurn({ user, conversationId, userMessageId }) {
     return false;
   }
 
-  await CoachMessage.updateMany(
-    {
-      conversation: conversationId,
-      user: user._id,
-      createdAt: { $gte: original.createdAt },
-      // Only the failed tail of the thread is retired. A successful turn that
-      // happened to come later must never be swept up by a retry.
-      $or: [{ _id: original._id }, { role: "assistant", status: "error" }],
-    },
-    { $set: { superseded: true, billable: false } }
-  );
+  const tail = {
+    conversation: conversationId,
+    user: user._id,
+    createdAt: { $gte: original.createdAt },
+    // Only the failed tail of the thread is retired. A successful turn that
+    // happened to come later must never be swept up by a retry.
+    $or: [{ _id: original._id }, { role: "assistant", status: "error" }],
+  };
+  // A question charged after a dropped connection (refundDenied) stays
+  // charged: otherwise "disconnect, then retry" would make it free again.
+  await CoachMessage.updateMany({ ...tail, refundDenied: { $ne: true } }, { $set: { superseded: true, billable: false } });
+  await CoachMessage.updateMany({ ...tail, refundDenied: true }, { $set: { superseded: true } });
   return true;
+}
+
+// Free refunds a day for questions whose connection dropped after the model
+// had started answering (COACH_DISCONNECT_REFUNDS_PER_DAY, default 5).
+const DISCONNECT_CODE = "COACH_CLIENT_DISCONNECTED";
+
+function disconnectRefundsPerDay() {
+  const n = Number(appConfig.ai.coachDisconnectRefundsPerDay);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 5;
+}
+
+// Refunds a failed turn when that is fair, and returns whether it did.
+//   - Our failures (Google down, busy, empty answer): always refunded.
+//   - Connection dropped before Gemini was called: refunded (nothing paid).
+//   - Connection dropped after Gemini was called: refunded up to the daily
+//     allowance. Past it the question counts, so "ask, read most of the
+//     answer, close the tab" can no longer get around the caps.
+// If the allowance counter itself fails, the trader is refunded: our own
+// error must never cost them a question.
+async function refundFailedTurn({ user, userMessageId, code, geminiCalled = true, now = new Date() }) {
+  if (!isRefundable(code)) return false;
+  if (code !== DISCONNECT_CODE || geminiCalled === false) return refundTurn({ user, userMessageId });
+
+  const limit = disconnectRefundsPerDay();
+  let allowed = true;
+  if (limit <= 0) {
+    allowed = false;
+  } else {
+    try {
+      const day = now.toISOString().slice(0, 10);
+      const expiresAt = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+      const { ok } = await usageCounterService.tryIncrement(user._id, `coach-disconnect-refund:${day}`, limit, expiresAt);
+      allowed = ok;
+    } catch (error) {
+      logger.warn("COACH_DISCONNECT_REFUND_COUNTER_FAILED", { userId: String(user._id), error: error?.message });
+      allowed = true;
+    }
+  }
+  if (allowed) return refundTurn({ user, userMessageId });
+
+  logger.warn("COACH_DISCONNECT_REFUND_LIMIT", { userId: String(user._id), userMessageId: String(userMessageId || ""), limit });
+  if (userMessageId) {
+    await CoachMessage.updateOne({ _id: userMessageId, user: user._id }, { $set: { refundDenied: true } })
+      .catch((error) => logger.warn("COACH_REFUND_DENIED_MARK_FAILED", { userId: String(user._id), error: error?.message }));
+  }
+  return false;
 }
 
 // Retries only when the failure happened before any token reached the client —
@@ -717,6 +765,8 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
       contextDigest: digest,
     });
 
+    // Lets the caller tell a disconnect that cost nothing from one that did.
+    described.geminiCalled = geminiCalled;
     throw described;
   }
 }
@@ -730,6 +780,7 @@ module.exports = {
   persistUserMessage,
   streamCompletion,
   isRefundable,
+  refundFailedTurn,
   refundTurn,
   supersedeTurn,
   ALERTING_CODES,

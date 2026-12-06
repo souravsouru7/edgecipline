@@ -22,6 +22,7 @@ jest.mock("../../services/coachQuotaService", () => ({
   incrementUsage: jest.fn(),
   refundUsage: jest.fn(),
 }));
+jest.mock("../../services/usageCounterService", () => ({ tryIncrement: jest.fn() }));
 jest.mock("../../utils/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
@@ -288,6 +289,9 @@ describe("supersedeTurn", () => {
 
     const [filter, update] = CoachMessage.updateMany.mock.calls[0];
     expect(update).toEqual({ $set: { superseded: true, billable: false } });
+    // A question charged after a dropped connection stays charged on retry.
+    expect(filter.refundDenied).toEqual({ $ne: true });
+    expect(CoachMessage.updateMany.mock.calls[1]).toEqual([expect.objectContaining({ refundDenied: true }), { $set: { superseded: true } }]);
     // Nothing before the failed question may be swept up by a retry.
     expect(filter.createdAt).toEqual({ $gte: createdAt });
     expect(filter.user).toBe("user-1");
@@ -320,5 +324,50 @@ describe("supersedeTurn", () => {
     CoachMessage.findOne.mockReturnValue({ lean: () => Promise.resolve(null) });
     await expect(supersedeTurn({ user, conversationId: "c-1", userMessageId: "nope" })).resolves.toBe(false);
     expect(CoachMessage.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("refundFailedTurn (dropped connections)", () => {
+  const usageCounterService = require("../../services/usageCounterService");
+  const user = { _id: "user-1" };
+  const now = new Date("2026-12-06T10:00:00Z");
+  beforeEach(() => {
+    jest.clearAllMocks();
+    CoachMessage.updateOne.mockResolvedValue({});
+    coachQuotaService.refundUsage.mockResolvedValue();
+  });
+
+  it("refunds our own failures without touching the allowance", async () => {
+    await expect(coachChatService.refundFailedTurn({ user, userMessageId: "m1", code: "COACH_BUSY", now })).resolves.toBe(true);
+    expect(usageCounterService.tryIncrement).not.toHaveBeenCalled();
+  });
+
+  it("never refunds a failure the trader caused", async () => {
+    await expect(coachChatService.refundFailedTurn({ user, userMessageId: "m1", code: "COACH_BLOCKED", now })).resolves.toBe(false);
+    expect(CoachMessage.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("refunds a disconnect before Gemini was called, without using the allowance", async () => {
+    await expect(coachChatService.refundFailedTurn({ user, userMessageId: "m1", code: "COACH_CLIENT_DISCONNECTED", geminiCalled: false, now })).resolves.toBe(true);
+    expect(usageCounterService.tryIncrement).not.toHaveBeenCalled();
+  });
+
+  it("refunds a mid-answer disconnect while the day's allowance lasts", async () => {
+    usageCounterService.tryIncrement.mockResolvedValue({ ok: true, count: 3 });
+    await expect(coachChatService.refundFailedTurn({ user, userMessageId: "m1", code: "COACH_CLIENT_DISCONNECTED", geminiCalled: true, now })).resolves.toBe(true);
+    expect(usageCounterService.tryIncrement).toHaveBeenCalledWith("user-1", "coach-disconnect-refund:2026-12-06", 5, expect.any(Date));
+    expect(CoachMessage.updateOne).toHaveBeenCalledWith({ _id: "m1", user: "user-1" }, { $set: { billable: false } });
+  });
+
+  it("charges the question once the allowance is used up, and marks it", async () => {
+    usageCounterService.tryIncrement.mockResolvedValue({ ok: false, count: 5 });
+    await expect(coachChatService.refundFailedTurn({ user, userMessageId: "m1", code: "COACH_CLIENT_DISCONNECTED", geminiCalled: true, now })).resolves.toBe(false);
+    expect(coachQuotaService.refundUsage).not.toHaveBeenCalled();
+    expect(CoachMessage.updateOne).toHaveBeenCalledWith({ _id: "m1", user: "user-1" }, { $set: { refundDenied: true } });
+  });
+
+  it("refunds when the allowance counter itself fails", async () => {
+    usageCounterService.tryIncrement.mockRejectedValue(new Error("mongo down"));
+    await expect(coachChatService.refundFailedTurn({ user, userMessageId: "m1", code: "COACH_CLIENT_DISCONNECTED", geminiCalled: true, now })).resolves.toBe(true);
   });
 });
