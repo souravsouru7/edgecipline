@@ -336,6 +336,14 @@ async function streamWithRetry({ model, request, onChunk, onRetry, onComplete, s
   throw lastError;
 }
 
+// Text up to its last complete sentence (or line); the whole text if none.
+function toLastSentence(text) {
+  const value = String(text || "");
+  const match = value.match(/^[\s\S]*[.!?…)\]](?=\s|$)|^[\s\S]*\n/);
+  const cut = match ? match[0].trimEnd() : "";
+  return cut.length >= 40 ? cut : value;
+}
+
 function previewOf(text) {
   return String(text || "")
     .replace(/\s+/g, " ")
@@ -545,6 +553,8 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
   let fullText = "";
   let attemptNo = 1;
   let geminiCalled = false;
+  // Set when the reply stopped at its output cap (finishReason MAX_TOKENS).
+  let cutOff = false;
 
   try {
     // Fail fast instead of making the trader wait out retries and a 60s
@@ -569,6 +579,7 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
         generationConfig: buildGenerationConfig(coachModel),
       },
       onComplete: (response) => {
+        cutOff = geminiCircuit.isCutOff(response);
         geminiCircuit.recordSuccess().catch(() => {});
         recordAiUsage({
           userId: user._id,
@@ -608,6 +619,13 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     // A blocked or empty completion used to resolve as "done", leaving the
     // trader watching an assistant bubble that never filled in. Fail loudly
     // instead so the UI shows a retry affordance.
+    // A reply that hit its cap is saved up to its last full sentence, so the
+    // thread never keeps a half sentence (the stream itself cannot be undone).
+    if (cutOff) {
+      logger.warn("COACH_REPLY_CUT_OFF", { userId: String(user._id), conversationId: String(conversation._id), chars: fullText.length });
+      fullText = toLastSentence(fullText);
+    }
+
     if (!fullText.trim()) {
       throw new ApiError(502, "Coach returned an empty response. Try asking again.", "COACH_EMPTY_RESPONSE");
     }
@@ -719,6 +737,7 @@ module.exports = {
   buildGenerationConfig,
   contextForModel,
   describeFailure,
+  toLastSentence,
   trimHistoryForModel,
   isNetworkError,
   isRetryableError,

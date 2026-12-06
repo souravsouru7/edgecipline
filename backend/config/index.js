@@ -404,6 +404,18 @@ const appConfig = {
       trading_dna: process.env.GEMINI_THINKING_TRADING_DNA ?? process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "low",
       monthly_review: process.env.GEMINI_THINKING_MONTHLY_REVIEW ?? "low",
     },
+    // Output cap per feature: GEMINI_MAX_OUTPUT_<FEATURE> (tokens, thinking
+    // included). Unset = the service's default, which sits well above real
+    // answers (max seen 2026-12-06: coach 1,869 incl. thinking of 2,048;
+    // Trading DNA 4,092 of 4,096 before thinking was capped; short features
+    // under 100). A cap only guards against runaway answers: tokens are
+    // billed as generated, so a lower cap does not cut normal cost. An answer
+    // that hits its cap falls back (utils/geminiCircuit, AI_OUTPUT_CUT_OFF).
+    featureMaxOutput: Object.fromEntries(
+      ["coach_summary", "trade_vision", "trade_text", "reflection", "mind_progress", "loss_debrief",
+        "premarket_plan", "coach_letter", "weekly_report", "trading_dna", "monthly_review"]
+        .map((f) => [f, process.env[`GEMINI_MAX_OUTPUT_${f.toUpperCase()}`] || ""])
+    ),
     // Spend alerts (Sentry, throttled). Alert only: nothing is blocked.
     // 0 = off.
     spendAlerts: {

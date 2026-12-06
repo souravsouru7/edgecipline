@@ -21,7 +21,7 @@ const ApiError = require("../utils/ApiError");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { applyFeatureThinking, modelFor, thinkingFor } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor, thinkingFor } = require("../utils/geminiConfig");
 const { withTimeout } = require("../utils/withTimeout");
 const { getTradeCacheVersion } = require("../utils/cacheUtils");
 const { loadTrades } = require("./analyticsSnapshotService");
@@ -155,7 +155,7 @@ async function generateAiSummary({ snapshot, userId }) {
         // report's, as before.
         generationConfig: applyFeatureThinking("monthly_review", modelName, {
           temperature: 0.2,
-          maxOutputTokens: 4096,
+          maxOutputTokens: maxOutputFor("monthly_review", 4096),
           responseMimeType: "application/json",
         }, thinkingFor(MODEL_FEATURE)),
       }),

@@ -105,3 +105,14 @@ describe("buildModelInput", () => {
     expect(a.contents[0].parts[0].text).not.toMatch(/generatedAt/);
   });
 });
+
+describe("toLastSentence", () => {
+  it("drops a half sentence left by a reply that hit its cap", () => {
+    const text = "Your win rate is 41.7% over 96 trades. Frustrated trades cost you -$690.54. Tomorrow, stop after two los";
+    expect(coachChatService.toLastSentence(text)).toBe("Your win rate is 41.7% over 96 trades. Frustrated trades cost you -$690.54.");
+  });
+
+  it("keeps the text when there is no full sentence to keep", () => {
+    expect(coachChatService.toLastSentence("short cut no end")).toBe("short cut no end");
+  });
+});

@@ -5,7 +5,7 @@
 // rejects budget 0; 3.8 Flash rejects "minimal" and ignores budget 0.
 
 const { appConfig } = require("../../config");
-const { applyFeatureThinking, parseThinking, thinkingFor, withThinking } = require("../../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, parseThinking, thinkingFor, withThinking } = require("../../utils/geminiConfig");
 
 const base = { temperature: 0.2 };
 
@@ -67,5 +67,21 @@ describe("thinkingFor / applyFeatureThinking", () => {
     expect(parseThinking(" LOW ")).toBe("low");
     expect(parseThinking("256")).toBe(256);
     expect(parseThinking("nonsense")).toBe("");
+  });
+});
+
+describe("maxOutputFor", () => {
+  const saved = { ...appConfig.ai.featureMaxOutput };
+  afterEach(() => { appConfig.ai.featureMaxOutput = { ...saved }; });
+
+  it("uses the service default when no env cap is set", () => {
+    expect(maxOutputFor("trading_dna", 4096)).toBe(4096);
+  });
+
+  it("uses GEMINI_MAX_OUTPUT_<FEATURE> when set", () => {
+    appConfig.ai.featureMaxOutput.loss_debrief = "250";
+    expect(maxOutputFor("loss_debrief", 300)).toBe(250);
+    appConfig.ai.featureMaxOutput.loss_debrief = "nope";
+    expect(maxOutputFor("loss_debrief", 300)).toBe(300);
   });
 });

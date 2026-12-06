@@ -3,7 +3,7 @@ const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
 const { isOverDailyBudget } = require("../utils/aiUsage");
-const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor } = require("../utils/geminiConfig");
 const {
   MAX_PATTERN_CHARS,
   buildFallbackPatternInsight,
@@ -180,8 +180,8 @@ async function generateInsight({ reflection, context, day, userId = null, premiu
         // Short output: no thinking. Uncapped, thinking spent most of
         // the 200-token budget and cut the line off mid-sentence.
         generationConfig: applyFeatureThinking("reflection", modelName, advanced
-          ? { temperature: 0.35, maxOutputTokens: 400, responseMimeType: "application/json" }
-          : { temperature: 0.35, maxOutputTokens: 200 }, "off"),
+          ? { temperature: 0.35, maxOutputTokens: maxOutputFor("reflection", 400), responseMimeType: "application/json" }
+          : { temperature: 0.35, maxOutputTokens: Math.round(maxOutputFor("reflection", 400) / 2) }, "off"),
       }),
     });
 

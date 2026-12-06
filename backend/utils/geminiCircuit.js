@@ -274,6 +274,22 @@ function recordHedgedAttempts(recordAiUsage, base, attempts, { response, error }
  * Throws GeminiCircuitOpenError without calling when the circuit is open, so
  * every caller's existing catch → fallback path handles it.
  */
+// An answer that stopped because it hit maxOutputTokens.
+function isCutOff(response) {
+  return response?.candidates?.[0]?.finishReason === "MAX_TOKENS";
+}
+
+class GeminiOutputCutOffError extends Error {
+  constructor(feature) {
+    super(`AI answer for ${feature} hit its output cap`);
+    this.name = "GeminiOutputCutOffError";
+    this.code = "OUTPUT_CUT_OFF";
+  }
+}
+
+// Screenshot reads repair or re-read a cut-off answer themselves.
+const CUT_OFF_HANDLED_BY_CALLER = new Set(["trade_vision", "trade_vision_escalation", "trade_text", "trade_text_openai", "leak_scan"]);
+
 async function guardedCall({ feature, userId, model, operationId, call }) {
   // Lazy require: aiUsage pulls in mongoose models, which unit tests of the
   // circuit alone don't need.
@@ -286,6 +302,14 @@ async function guardedCall({ feature, userId, model, operationId, call }) {
   try {
     const result = await call(meter);
     recordSuccess().catch(() => {});
+    // The answer hit its output cap: a cut-off sentence or broken JSON must
+    // never be shown. Metered (it was billed), then thrown so the caller's
+    // existing fallback runs. Not a Gemini outage, so the circuit ignores it.
+    if (isCutOff(result?.response) && !CUT_OFF_HANDLED_BY_CALLER.has(feature)) {
+      recordAiUsage({ ...base, response: result.response, ok: false, errorCode: "OUTPUT_CUT_OFF", latencyMs: Date.now() - started });
+      logger.warn("AI_OUTPUT_CUT_OFF", { feature, model, userId: userId ? String(userId) : undefined });
+      throw new GeminiOutputCutOffError(feature);
+    }
     if (attempts && attempts.length > 0) {
       recordHedgedAttempts(recordAiUsage, base, attempts, { response: result?.response });
     } else {
@@ -293,6 +317,7 @@ async function guardedCall({ feature, userId, model, operationId, call }) {
     }
     return result;
   } catch (error) {
+    if (error instanceof GeminiOutputCutOffError) throw error;
     recordFailure(error).catch(() => {});
     if (attempts && attempts.length > 0) {
       recordHedgedAttempts(recordAiUsage, base, attempts, { error });
@@ -314,6 +339,8 @@ function reset() {
 
 module.exports = {
   GeminiCircuitOpenError,
+  GeminiOutputCutOffError,
+  isCutOff,
   alertOnce,
   guardedCall,
   isOpen,

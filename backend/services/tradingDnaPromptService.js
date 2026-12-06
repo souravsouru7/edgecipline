@@ -4,7 +4,7 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor } = require("../utils/geminiConfig");
 const ApiError = require("../utils/ApiError");
 
 const PROMPT_VERSION = "v1";
@@ -302,7 +302,7 @@ async function generateTradingDna(bundle, { userId = null } = {}) {
           // language benefits from a little expressiveness, but not so much
           // that archetype assignment becomes unstable.
           temperature: 0.4,
-          maxOutputTokens: 4096,
+          maxOutputTokens: maxOutputFor("trading_dna", 4096),
           responseMimeType: "application/json",
         }),
       }),

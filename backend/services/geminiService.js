@@ -3,7 +3,7 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor } = require("../utils/geminiConfig");
 const {
   fallbackDeepInsights,
   normalizeDeepInsights,
@@ -357,7 +357,8 @@ ${snapshotJson}
         generationConfig: applyFeatureThinking("weekly_report", modelName, {
           temperature: 0.2,
           // The deep report returns one more JSON section; same model.
-          maxOutputTokens: reportLevel === "deep" ? 6144 : 4096,
+          // The deep report gets 2,048 more than the cap for its extra section.
+          maxOutputTokens: maxOutputFor("weekly_report", 4096) + (reportLevel === "deep" ? 2048 : 0),
           responseMimeType: "application/json",
         }),
       }),

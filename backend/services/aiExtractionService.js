@@ -4,7 +4,7 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { appConfig } = require("../config");
 const { guardedCall } = require("../utils/geminiCircuit");
 const { hedgedGenerate } = require("../utils/geminiHedge");
-const { modelFor, thinkingFor, withThinking } = require("../utils/geminiConfig");
+const { maxOutputFor, modelFor, thinkingFor, withThinking } = require("../utils/geminiConfig");
 const { recordAiUsage, readOpenAiUsage } = require("../utils/aiUsage");
 const { checkIndianExtraction } = require("../utils/indianExtractionChecks");
 const { resolveSymbol } = require("../utils/nseSymbolResolver");
@@ -258,7 +258,9 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
   const timeoutMs = options.timeoutMs || GEMINI_EXTRACTION_TIMEOUT_MS;
   const hedgeAfterMs = options.hedgeAfterMs || HEDGE_AFTER_MS;
   // Indian screens can hold many rows; 2048 tokens cut long ones off.
-  const maxOutputTokens = options.maxOutputTokens || (isIndian ? 4096 : 2048);
+  // GEMINI_MAX_OUTPUT_TRADE_VISION is the Forex cap; Indian reads get double
+  // (option chains list many legs).
+  const maxOutputTokens = options.maxOutputTokens || maxOutputFor("trade_vision", 2048) * (isIndian ? 2 : 1);
   // GEMINI_THINKING_TRADE_VISION (default off); the escalation passes its own.
   const thinking = options.thinkingBudget ?? thinkingFor("trade_vision", "off");
 
@@ -573,7 +575,7 @@ async function callAIForTradeExtraction(prompt, timeoutMs = TIMEOUT_CONFIG.aiTim
           contents: [{ role: "user", parts: [{ text: inputPrompt }] }],
           generationConfig: withThinking(modelName, {
             temperature: 0,
-            maxOutputTokens: 600,
+            maxOutputTokens: maxOutputFor("trade_text", 600),
           }, thinkingFor("trade_text", "off")),
         },
         {

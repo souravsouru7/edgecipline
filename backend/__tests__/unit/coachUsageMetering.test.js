@@ -24,6 +24,7 @@ jest.mock("../../utils/geminiCircuit", () => ({
   recordSuccess: jest.fn(async () => {}),
   recordFailure: jest.fn(async () => {}),
   noteUserFacingFailure: jest.fn(async () => {}),
+  isCutOff: jest.fn(() => false),
 }));
 jest.mock("../../utils/logger", () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 

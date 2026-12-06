@@ -104,8 +104,16 @@ function applyFeatureThinking(feature, modelName, generationConfig, fallback = "
   return withThinking(modelName, generationConfig, thinkingFor(feature, fallback));
 }
 
+// Output cap for a feature: GEMINI_MAX_OUTPUT_<FEATURE> if set, else the
+// service's default.
+function maxOutputFor(feature, fallback) {
+  const n = Number(appConfig.ai.featureMaxOutput?.[feature]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
 module.exports = {
   applyFeatureThinking,
+  maxOutputFor,
   modelFor,
   parseThinking,
   supportsThinkingConfig,

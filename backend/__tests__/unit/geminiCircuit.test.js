@@ -142,4 +142,24 @@ describe("guardedCall with a hedged call", () => {
     expect(recordAiUsage).toHaveBeenCalledTimes(2);
     expect(recordAiUsage).toHaveBeenCalledWith(expect.objectContaining({ attempt: 2, ok: false, errorCode: "503" }));
   });
+
+describe("guardedCall: answers that hit the output cap", () => {
+  beforeEach(() => { jest.clearAllMocks(); circuit.reset(); });
+  const cut = async () => ({ response: { candidates: [{ finishReason: "MAX_TOKENS" }], usageMetadata: { candidatesTokenCount: 300 } } });
+
+  it("meters the call, then throws so the caller falls back", async () => {
+    await expect(circuit.guardedCall({ feature: "loss_debrief", model: "m", call: cut })).rejects.toBeInstanceOf(circuit.GeminiOutputCutOffError);
+    expect(recordAiUsage).toHaveBeenCalledWith(expect.objectContaining({ feature: "loss_debrief", ok: false, errorCode: "OUTPUT_CUT_OFF" }));
+    expect(recordAiUsage).toHaveBeenCalledTimes(1);
+    expect(await circuit.isOpen()).toBe(false);
+  });
+
+  it("leaves screenshot reads to their own repair", async () => {
+    await expect(circuit.guardedCall({ feature: "trade_vision", model: "m", call: cut })).resolves.toBeTruthy();
+  });
+
+  it("does not treat a normal stop as cut off", () => {
+    expect(circuit.isCutOff({ candidates: [{ finishReason: "STOP" }] })).toBe(false);
+  });
+});
 });
