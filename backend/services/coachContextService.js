@@ -304,7 +304,7 @@ function trimIfTooLarge(context) {
   return context;
 }
 
-const COMPACT_TRADES = 5;
+const COMPACT_TRADES = 8;
 const COMPACT_LEAKS = 3;
 const COMPACT_REFLECTIONS = 2;
 
@@ -327,6 +327,27 @@ function prune(value) {
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;
+
+// Trades, wins and net P&L per session (or strategy) across the loaded
+// trades: answers "is London better for me?" without listing all 20.
+function rollUp(trades, key) {
+  const groups = new Map();
+  for (const t of trades) {
+    const name = t[key];
+    if (!name || !Number.isFinite(t.profit)) continue;
+    const g = groups.get(name) || { trades: 0, wins: 0, netPnL: 0 };
+    g.trades += 1;
+    if (t.profit > 0) g.wins += 1;
+    g.netPnL += t.profit;
+    groups.set(name, g);
+  }
+  return Object.fromEntries(
+    [...groups.entries()]
+      .sort((a, b) => b[1].trades - a[1].trades)
+      .slice(0, 5)
+      .map(([name, g]) => [name, { ...g, netPnL: round2(g.netPnL) }])
+  );
+}
 
 function dayOf(value) {
   if (!value) return null;
@@ -368,9 +389,14 @@ function toCompactContext(full = {}) {
       avgSetupScore: a.avgSetupScore,
       psychologyScore: a.psychology?.score,
       planAdherencePct: a.psychology?.planAdherencePct,
+      calmTradingPct: a.psychology?.calmTradingPct,
+      noRevengePct: a.psychology?.noRevengePct,
+      topEmotionalTags: a.psychology?.topEmotionalTags,
       bestSession: a.tradingDNA?.bestSession,
       bestStrategy: a.tradingDNA?.bestStrategy,
       mostExpensiveEmotion: a.tradingDNA?.mostExpensiveEmotion,
+      mostProfitableEmotion: a.tradingDNA?.mostProfitableEmotion,
+      tradingIdentity: a.tradingDNA?.identity,
     },
     lastTrades: trades.length
       ? {
@@ -378,6 +404,8 @@ function toCompactContext(full = {}) {
           wins,
           winRate: withProfit.length ? round2((wins / withProfit.length) * 100) : null,
           netPnL: round2(withProfit.reduce((sum, t) => sum + t.profit, 0)),
+          bySession: rollUp(trades, "session"),
+          byStrategy: rollUp(trades, "strategy"),
         }
       : null,
     topLeaks: {
@@ -385,7 +413,8 @@ function toCompactContext(full = {}) {
       mistakes: (full.topMistakes || []).slice(0, COMPACT_LEAKS),
       brokenRules: (full.topBrokenRules || []).slice(0, COMPACT_LEAKS),
     },
-    recentTrades: trades.slice(0, COMPACT_TRADES).map(({ market, ...t }) => ({
+    // Confidence and "would retake" are left out: low value, ~15 tokens a trade.
+    recentTrades: trades.slice(0, COMPACT_TRADES).map(({ market, confidence: _c, wouldRetake: _w, ...t }) => ({
       ...t,
       // One market per snapshot; repeating it on every trade is waste.
       ...(market && market !== full.market ? { market } : {}),

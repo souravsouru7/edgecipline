@@ -404,13 +404,16 @@ const appConfig = {
     // (about 1.7k input tokens a question); "full" sends the whole 20-trade
     // snapshot (3.3-4k). Set COACH_CONTEXT_MODE=full to roll back.
     coachContextMode: process.env.COACH_CONTEXT_MODE === "full" ? "full" : "compact",
-    // Turns (question + answer) of the thread sent with each question.
+    // Turns (question + answer) of the thread sent in full with each
+    // question. The trader's own older messages are still sent, short.
     coachHistoryTurns: readNumber("COACH_HISTORY_TURNS", 4),
     // Older coach answers in that window are cut to this many characters;
     // the trader's own messages are always sent whole.
     coachHistoryReplyChars: readNumber("COACH_HISTORY_REPLY_CHARS", 600),
-    // Includes thinking tokens. Answers are held to ~220 words by the prompt.
-    coachMaxOutputTokens: readNumber("COACH_MAX_OUTPUT_TOKENS", 1200),
+    // Includes thinking tokens. gemini-3.6-flash thinks ~700-800 tokens a
+    // reply whatever the thinking cap (runCoachEval 2026-12-06), so 1,200 cut
+    // answers mid-sentence. Answers are held to ~220 words by the prompt.
+    coachMaxOutputTokens: readNumber("COACH_MAX_OUTPUT_TOKENS", 2048),
     circuit: {
       failureThreshold: readNumber("GEMINI_CIRCUIT_FAILURE_THRESHOLD", 5),
       windowMs: readNumber("GEMINI_CIRCUIT_WINDOW_MS", 60_000),

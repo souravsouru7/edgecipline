@@ -16,6 +16,11 @@ const { modelFor, supportsThinkingConfig, withThinkingBudget } = require("../uti
 // Turns (question + answer) of the thread sent with each question.
 // COACH_HISTORY_TURNS, default 4.
 const HISTORY_TURNS = Math.max(1, Math.floor(Number(appConfig.ai.coachHistoryTurns) || 4));
+// Older turns read from the thread so the trader's own earlier messages
+// (rules they set, how they felt) can still be sent, short.
+const HISTORY_LOOKBACK_TURNS = 12;
+const OLDER_USER_MESSAGES = 8;
+const OLDER_USER_CHARS = 300;
 const MAX_USER_QUESTION_CHARS = 1200;
 
 // A healthy coach reply lands in ~5s. Without an upper bound a hung upstream
@@ -57,17 +62,38 @@ function buildGenerationConfig(
   return withThinkingBudget(modelName, { temperature: 0.35, maxOutputTokens: cap }, budget);
 }
 
-// Older coach answers are cut before they go back to the model: the gist is
-// enough to keep the thread going, and each full answer is ~250 tokens. The
-// trader's own messages are sent whole (they hold the facts to remember).
-function trimHistoryForModel(history, replyChars = appConfig.ai.coachHistoryReplyChars ?? 600) {
+// History sent to the model. The last `turns` turns go in full, with coach
+// answers cut to `replyChars` (each full answer is ~250 tokens and the gist
+// is enough). Before that, only the trader's own messages are kept, short, in
+// one "earlier in this chat" turn: that is where the rules they set and the
+// feelings they shared live, and dropping them made the coach forget
+// (runCoachEval 2026-12-06). Older coach answers are dropped.
+function trimHistoryForModel(
+  history,
+  replyChars = appConfig.ai.coachHistoryReplyChars ?? 600,
+  turns = HISTORY_TURNS
+) {
+  const list = Array.isArray(history) ? history : [];
   const limit = Math.floor(Number(replyChars));
-  if (!Number.isFinite(limit) || limit <= 0) return history || [];
-  return (history || []).map((msg) => {
-    if (msg?.role !== "assistant") return msg;
+  const cut = Math.max(0, list.length - Math.max(1, Math.floor(Number(turns) || HISTORY_TURNS)) * 2);
+  const recent = list.slice(cut).map((msg) => {
+    if (msg?.role !== "assistant" || !Number.isFinite(limit) || limit <= 0) return msg;
     const text = String(msg.content || "");
     return text.length > limit ? { ...msg, content: `${text.slice(0, limit).trimEnd()}…` } : msg;
   });
+  const older = list.slice(0, cut)
+    .filter((msg) => msg?.role === "user" && String(msg.content || "").trim())
+    .slice(-OLDER_USER_MESSAGES)
+    .map((msg) => {
+      const text = String(msg.content).replace(/\s+/g, " ").trim();
+      return `- ${text.length > OLDER_USER_CHARS ? `${text.slice(0, OLDER_USER_CHARS)}…` : text}`;
+    });
+  if (!older.length) return recent;
+  return [
+    { role: "user", content: `Earlier in this chat I said:\n${older.join("\n")}` },
+    { role: "assistant", content: "Noted. I'll keep what you said earlier in mind." },
+    ...recent,
+  ];
 }
 
 // What the model reads: the short snapshot by default, the full one when
@@ -327,7 +353,7 @@ async function recordAssistantMessage({ conversationId, userId, content, status,
   });
 }
 
-async function loadHistory(conversationId, { limit = HISTORY_TURNS } = {}) {
+async function loadHistory(conversationId, { limit = Math.max(HISTORY_TURNS, HISTORY_LOOKBACK_TURNS) } = {}) {
   // Last N turns of either role, chronological. +1 because the caller has
   // already saved the new question and filters it out again.
   const messages = await CoachMessage.find({

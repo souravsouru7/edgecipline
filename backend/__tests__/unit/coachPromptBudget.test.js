@@ -14,8 +14,9 @@ const coachChatService = require("../../services/coachChatService");
 const { buildModelInput } = require("../../services/coachPromptService");
 
 describe("coach generation config", () => {
-  it("defaults to a 1,200-token output cap with the 512 thinking cap", () => {
-    expect(appConfig.ai.coachMaxOutputTokens).toBe(1200);
+  it("defaults to a 2,048-token output cap with the 512 thinking cap", () => {
+    // 1,200 cut answers mid-sentence: the model thinks ~750 tokens anyway.
+    expect(appConfig.ai.coachMaxOutputTokens).toBe(2048);
     const cfg = coachChatService.buildGenerationConfig("gemini-3.6-flash", 512, 1200);
     expect(cfg.maxOutputTokens).toBe(1200);
     expect(cfg.thinkingConfig).toEqual({ thinkingBudget: 512 });
@@ -47,8 +48,24 @@ describe("trimHistoryForModel", () => {
     expect(history[1].content).toHaveLength(900);
   });
 
-  it("does nothing when the limit is 0", () => {
-    expect(coachChatService.trimHistoryForModel(history, 0)).toBe(history);
+  it("does not cut answers when the limit is 0", () => {
+    expect(coachChatService.trimHistoryForModel(history, 0)).toEqual(history);
+  });
+
+  it("keeps the last 4 turns and only the trader's own older messages, short", () => {
+    const thread = [];
+    for (let i = 1; i <= 7; i += 1) {
+      thread.push({ role: "user", content: `rule ${i} ${"y".repeat(i === 1 ? 400 : 0)}` });
+      thread.push({ role: "assistant", content: `answer ${i}` });
+    }
+    const out = coachChatService.trimHistoryForModel(thread, 600, 4);
+    expect(out).toHaveLength(2 + 8);
+    expect(out[0].role).toBe("user");
+    expect(out[0].content).toMatch(/^Earlier in this chat I said:\n- rule 1 y+…\n- rule 2\n- rule 3$/);
+    expect(out[0].content).not.toMatch(/answer/);
+    expect(out[1].role).toBe("assistant");
+    expect(out[2].content).toBe("rule 4 ");
+    expect(out.at(-1).content).toBe("answer 7");
   });
 });
 
@@ -59,7 +76,7 @@ describe("contextForModel", () => {
 
   it("sends the compact snapshot by default", () => {
     expect(original).toBe("compact");
-    expect(coachChatService.contextForModel(full).recentTrades).toHaveLength(5);
+    expect(coachChatService.contextForModel(full).recentTrades).toHaveLength(8);
   });
 
   it("sends the full snapshot when COACH_CONTEXT_MODE=full", () => {

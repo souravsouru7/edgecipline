@@ -154,10 +154,11 @@ describe("coachContextService.toCompactContext", () => {
     };
   }
 
-  it("sends only the last 5 trades, the top 3 leaks and a roll-up of the rest", () => {
+  it("sends only the last 8 trades, the top 3 leaks and a roll-up of the rest", () => {
     const compact = coachContextService.toCompactContext(bigContext(20));
-    expect(compact.recentTrades).toHaveLength(5);
-    expect(compact.lastTrades).toEqual({ count: 20, wins: 13, winRate: 65, netPnL: 51.5 });
+    expect(compact.recentTrades).toHaveLength(8);
+    expect(compact.lastTrades.bySession.London).toEqual({ trades: 20, wins: 13, netPnL: 51.5 });
+    expect(compact.lastTrades).toMatchObject({ count: 20, wins: 13, winRate: 65, netPnL: 51.5 });
     expect(compact.topLeaks.mistakes).toHaveLength(3);
     expect(compact.topLeaks.biggest.name).toBe("FOMO entries");
     expect(compact.reflections).toHaveLength(2);
