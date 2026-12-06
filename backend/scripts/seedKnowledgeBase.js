@@ -520,7 +520,7 @@ async function seed() {
   }
 
   console.log(
-    `\n${DRY_RUN ? "[dry run] " : ""}${created} created, ${updated} updated, ${skipped} skipped (${ARTICLES.length} total).`
+    `\n${DRY_RUN ? "[dry run] " : ""}${created} created, ${updated} updated, ${skipped} skipped (${ARTICLES.length + guideArticles.length} total).`
   );
 
   await mongoose.connection.close();
