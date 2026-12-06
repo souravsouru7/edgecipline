@@ -110,3 +110,78 @@ describe("coachContextService.buildContext", () => {
     expect(digest.sourceHash).toMatch(/^[a-f0-9]{40}$/);
   });
 });
+
+describe("coachContextService.toCompactContext", () => {
+  function bigContext(tradeCount) {
+    const trades = Array.from({ length: tradeCount }, (_, i) => ({
+      pair: i % 2 ? "EURUSD" : "GBPJPY",
+      type: i % 3 ? "BUY" : "SELL",
+      profit: i % 3 ? 25.5 : -40,
+      session: "London",
+      strategy: "Breakout retest with a long strategy name",
+      setupScore: 70,
+      mood: 3,
+      confidence: null,
+      tags: ["fomo", "rushed"],
+      mistake: i % 4 ? null : "FOMO",
+      brokeRules: i % 5 ? [] : ["Wait for candle close"],
+      wouldRetake: null,
+      quality: "B",
+      market: "Forex",
+      date: new Date(Date.UTC(2026, 10, 1 + (i % 28))).toISOString(),
+    }));
+    return {
+      version: "v2",
+      generatedAt: new Date().toISOString(),
+      market: "Forex",
+      currency: "USD",
+      currencySymbol: "$",
+      streak: { journal: { current: 5, longest: 9 }, checklist: { current: 3 }, rule: { current: 0 } },
+      analytics: {
+        period: "weekly", totalTrades: 18, wins: 9, losses: 9, winRate: 50, netPnL: -42.1, avgSetupScore: null,
+        psychology: { score: 62, planAdherencePct: 70 },
+        tradingDNA: { bestSession: "London", bestStrategy: null },
+        psychologyCost: { score: 40, biggestLeak: { name: "FOMO entries", cost: -120 } },
+      },
+      recentTrades: trades,
+      topMistakes: [{ tag: "FOMO", count: 5 }, { tag: "Late", count: 3 }, { tag: "Size", count: 2 }, { tag: "Other", count: 1 }],
+      topBrokenRules: [{ rule: "Wait for candle close", violations: 4 }],
+      reflections: Array.from({ length: 7 }, (_, i) => ({
+        day: `2026-11-0${i + 1}`, followedPlan: i % 2 ? "yes" : "no", mood: 3 + (i % 2), confidence: 4,
+        wouldRepeat: "yes", improvement: "wait for confirmation", skipped: false, tradeCount: 2, pnl: 10,
+      })),
+      latestWeeklyReport: { summary: "Choppy week.", nextWeekChecklist: ["A", "B", "C", "D"], mistakes: [{ title: "x" }] },
+    };
+  }
+
+  it("sends only the last 5 trades, the top 3 leaks and a roll-up of the rest", () => {
+    const compact = coachContextService.toCompactContext(bigContext(20));
+    expect(compact.recentTrades).toHaveLength(5);
+    expect(compact.lastTrades).toEqual({ count: 20, wins: 13, winRate: 65, netPnL: 51.5 });
+    expect(compact.topLeaks.mistakes).toHaveLength(3);
+    expect(compact.topLeaks.biggest.name).toBe("FOMO entries");
+    expect(compact.reflections).toHaveLength(2);
+    expect(compact.reflectionWeek).toEqual({ daysLogged: 7, followedPlanDays: 3, avgMood: 3.43 });
+    expect(compact.weeklyReport.checklist).toEqual(["A", "B", "C"]);
+    expect(compact.recentTrades[0].date).toBe("2026-11-01");
+  });
+
+  it("drops empty fields and the per-trade market when it matches the snapshot", () => {
+    const compact = coachContextService.toCompactContext(bigContext(20));
+    const json = JSON.stringify(compact);
+    expect(json).not.toMatch(/null/);
+    expect(json).not.toMatch(/generatedAt/);
+    expect(compact.stats.avgSetupScore).toBeUndefined();
+    expect(compact.recentTrades[0].market).toBeUndefined();
+    expect(compact.recentTrades[0].confidence).toBeUndefined();
+  });
+
+  it("stays small however many trades were loaded", () => {
+    const compact = coachContextService.toCompactContext(bigContext(500));
+    expect(Buffer.byteLength(JSON.stringify(compact), "utf8")).toBeLessThan(3000);
+  });
+
+  it("copes with an empty snapshot", () => {
+    expect(coachContextService.toCompactContext({ market: "Forex" })).toEqual({ market: "Forex" });
+  });
+});

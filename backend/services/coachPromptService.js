@@ -11,7 +11,7 @@ NON-NEGOTIABLE RULES — break any of these and the response is wrong:
    context's own "currencySymbol" — an Indian_Market trader's P&L is in ₹,
    never $.
 4. If the user asks about something not in the context, say so explicitly —
-   "I don't see that in your last 20 trades" — and suggest what they could
+   "I don't see that in your recent trades" — and suggest what they could
    log to make the answer possible. Check "topBrokenRules" and each trade's
    "brokeRules" before saying a rule is missing: questions anchored to an
    insight usually name a rule that is right there.
@@ -59,7 +59,7 @@ const QUICK_PROMPTS_BY_ANCHOR = {
   freeform: [
     { id: "summary",       label: "Where am I at?",             prompt: "Where am I at this week?" },
     { id: "leak",          label: "Biggest leak?",              prompt: "What is my biggest behavioural leak right now?" },
-    { id: "checklist",     label: "Pre-trade checklist?",       prompt: "Build me a 5-rule pre-trade checklist from my last 20 trades." },
+    { id: "checklist",     label: "Pre-trade checklist?",       prompt: "Build me a 5-rule pre-trade checklist from my recent trades." },
   ],
 };
 
@@ -71,8 +71,13 @@ function getQuickPrompts(anchorKind = "freeform") {
 // uses the `systemInstruction` field), then format the user/assistant history
 // into Gemini's `contents` shape.
 function buildModelInput({ systemPrompt = SYSTEM_PROMPT, context, anchor, history, nextUserMessage, conversationSummary = "" }) {
+  // Order for prompt caching: fixed system prompt, then this trader's data,
+  // then the thread. `generatedAt` changes on every snapshot rebuild and would
+  // break an otherwise identical prefix, and the model has no use for it.
+  // The anchor stays after the data for the same reason.
+  const { generatedAt: _generatedAt, ...modelContext } = context || {};
   const contextBlock = `Trader Context (JSON):
-${JSON.stringify(context)}
+${JSON.stringify(modelContext)}
 
 Anchor:
 ${JSON.stringify(anchor || { kind: "freeform" })}`;

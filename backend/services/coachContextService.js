@@ -304,6 +304,112 @@ function trimIfTooLarge(context) {
   return context;
 }
 
+const COMPACT_TRADES = 5;
+const COMPACT_LEAKS = 3;
+const COMPACT_REFLECTIONS = 2;
+
+const isEmpty = (v) =>
+  v == null || v === "" || (Array.isArray(v) && v.length === 0) ||
+  (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
+
+// Drops null / empty fields, deepest first. Every key costs tokens.
+function prune(value) {
+  if (Array.isArray(value)) return value.map(prune).filter((v) => !isEmpty(v));
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    const out = {};
+    for (const [key, v] of Object.entries(value)) {
+      const p = prune(v);
+      if (!isEmpty(p)) out[key] = p;
+    }
+    return out;
+  }
+  return value;
+}
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+function dayOf(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
+// The short snapshot the coach model reads (COACH_CONTEXT_MODE=compact):
+// key stats, the top leaks, a roll-up of the 20 loaded trades and only the
+// last 5 in full. Built from the full context, so data loading and the Redis
+// cache are unchanged. ~1/4 of the full snapshot's tokens.
+function toCompactContext(full = {}) {
+  const trades = Array.isArray(full.recentTrades) ? full.recentTrades : [];
+  const withProfit = trades.filter((t) => Number.isFinite(t.profit));
+  const wins = withProfit.filter((t) => t.profit > 0).length;
+  const reflections = Array.isArray(full.reflections) ? full.reflections : [];
+  const moods = reflections.map((r) => r.mood).filter((m) => Number.isFinite(m));
+  const a = full.analytics || {};
+  const report = full.latestWeeklyReport || null;
+
+  return prune({
+    market: full.market,
+    currency: full.currency,
+    currencySymbol: full.currencySymbol,
+    streak: full.streak
+      ? {
+          journalDays: full.streak.journal?.current,
+          checklistDays: full.streak.checklist?.current,
+          ruleDays: full.streak.rule?.current,
+        }
+      : null,
+    stats: {
+      period: a.period,
+      totalTrades: a.totalTrades,
+      wins: a.wins,
+      losses: a.losses,
+      winRate: a.winRate,
+      netPnL: a.netPnL,
+      avgSetupScore: a.avgSetupScore,
+      psychologyScore: a.psychology?.score,
+      planAdherencePct: a.psychology?.planAdherencePct,
+      bestSession: a.tradingDNA?.bestSession,
+      bestStrategy: a.tradingDNA?.bestStrategy,
+      mostExpensiveEmotion: a.tradingDNA?.mostExpensiveEmotion,
+    },
+    lastTrades: trades.length
+      ? {
+          count: trades.length,
+          wins,
+          winRate: withProfit.length ? round2((wins / withProfit.length) * 100) : null,
+          netPnL: round2(withProfit.reduce((sum, t) => sum + t.profit, 0)),
+        }
+      : null,
+    topLeaks: {
+      biggest: a.psychologyCost?.biggestLeak,
+      mistakes: (full.topMistakes || []).slice(0, COMPACT_LEAKS),
+      brokenRules: (full.topBrokenRules || []).slice(0, COMPACT_LEAKS),
+    },
+    recentTrades: trades.slice(0, COMPACT_TRADES).map(({ market, ...t }) => ({
+      ...t,
+      // One market per snapshot; repeating it on every trade is waste.
+      ...(market && market !== full.market ? { market } : {}),
+      date: dayOf(t.date),
+    })),
+    reflectionWeek: reflections.length
+      ? {
+          daysLogged: reflections.filter((r) => !r.skipped).length,
+          followedPlanDays: reflections.filter((r) => r.followedPlan === "yes").length,
+          avgMood: moods.length ? round2(moods.reduce((s, m) => s + m, 0) / moods.length) : null,
+        }
+      : null,
+    reflections: reflections.slice(0, COMPACT_REFLECTIONS).map((r) => ({
+      day: r.day,
+      followedPlan: r.followedPlan,
+      mood: r.mood,
+      improvement: r.improvement,
+    })),
+    weeklyReport: report
+      ? { summary: report.summary, checklist: (report.nextWeekChecklist || []).slice(0, 3) }
+      : null,
+  });
+}
+
 async function getContext({ userId, market = "Forex", forceRefresh = false } = {}) {
   if (!userId) throw new Error("getContext requires userId");
 
@@ -355,6 +461,7 @@ module.exports = {
   getContext,
   invalidate,
   resolveMarket,
+  toCompactContext,
   trimIfTooLarge,
   // Exported for testing
   summariseBrokenRules,

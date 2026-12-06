@@ -400,6 +400,17 @@ const appConfig = {
     // Coach thinking cap (tokens). 512 = today. Thinking was ~60% of a reply's
     // cost in the 2026-11-28 eval; lower only after runCoachEval passes.
     coachThinkingBudget: readNumber("COACH_THINKING_BUDGET", 512),
+    // Coach prompt size. "compact" sends a short summary + the last 5 trades
+    // (about 1.7k input tokens a question); "full" sends the whole 20-trade
+    // snapshot (3.3-4k). Set COACH_CONTEXT_MODE=full to roll back.
+    coachContextMode: process.env.COACH_CONTEXT_MODE === "full" ? "full" : "compact",
+    // Turns (question + answer) of the thread sent with each question.
+    coachHistoryTurns: readNumber("COACH_HISTORY_TURNS", 4),
+    // Older coach answers in that window are cut to this many characters;
+    // the trader's own messages are always sent whole.
+    coachHistoryReplyChars: readNumber("COACH_HISTORY_REPLY_CHARS", 600),
+    // Includes thinking tokens. Answers are held to ~220 words by the prompt.
+    coachMaxOutputTokens: readNumber("COACH_MAX_OUTPUT_TOKENS", 1200),
     circuit: {
       failureThreshold: readNumber("GEMINI_CIRCUIT_FAILURE_THRESHOLD", 5),
       windowMs: readNumber("GEMINI_CIRCUIT_WINDOW_MS", 60_000),

@@ -13,7 +13,9 @@ const geminiCircuit = require("../utils/geminiCircuit");
 const { isOverDailyBudget, recordAiUsage } = require("../utils/aiUsage");
 const { modelFor, supportsThinkingConfig, withThinkingBudget } = require("../utils/geminiConfig");
 
-const HISTORY_TURNS = 10;
+// Turns (question + answer) of the thread sent with each question.
+// COACH_HISTORY_TURNS, default 4.
+const HISTORY_TURNS = Math.max(1, Math.floor(Number(appConfig.ai.coachHistoryTurns) || 4));
 const MAX_USER_QUESTION_CHARS = 1200;
 
 // A healthy coach reply lands in ~5s. Without an upper bound a hung upstream
@@ -40,10 +42,38 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // At 700 the model routinely spent ~670 of them thinking and returned a reply
 // truncated mid-sentence (finishReason MAX_TOKENS), so bound the thinking and
 // leave real room for the answer.
-function buildGenerationConfig(modelName, thinkingBudget = appConfig.ai.coachThinkingBudget ?? 512) {
+function buildGenerationConfig(
+  modelName,
+  thinkingBudget = appConfig.ai.coachThinkingBudget ?? 512,
+  maxOutputTokens = appConfig.ai.coachMaxOutputTokens ?? 1200
+) {
   const budget = Number.isFinite(Number(thinkingBudget)) ? Math.max(0, Math.floor(Number(thinkingBudget))) : 512;
-  if (!supportsThinkingConfig(modelName)) return { temperature: 0.35, maxOutputTokens: 2048 };
-  return withThinkingBudget(modelName, { temperature: 0.35, maxOutputTokens: 2048 }, budget);
+  // Thinking counts against this cap, so it never goes below thinking + room
+  // for a full ~220-word answer.
+  const cap = Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0
+    ? Math.max(Math.floor(Number(maxOutputTokens)), budget + 512)
+    : 1200;
+  if (!supportsThinkingConfig(modelName)) return { temperature: 0.35, maxOutputTokens: cap };
+  return withThinkingBudget(modelName, { temperature: 0.35, maxOutputTokens: cap }, budget);
+}
+
+// Older coach answers are cut before they go back to the model: the gist is
+// enough to keep the thread going, and each full answer is ~250 tokens. The
+// trader's own messages are sent whole (they hold the facts to remember).
+function trimHistoryForModel(history, replyChars = appConfig.ai.coachHistoryReplyChars ?? 600) {
+  const limit = Math.floor(Number(replyChars));
+  if (!Number.isFinite(limit) || limit <= 0) return history || [];
+  return (history || []).map((msg) => {
+    if (msg?.role !== "assistant") return msg;
+    const text = String(msg.content || "");
+    return text.length > limit ? { ...msg, content: `${text.slice(0, limit).trimEnd()}…` } : msg;
+  });
+}
+
+// What the model reads: the short snapshot by default, the full one when
+// COACH_CONTEXT_MODE=full.
+function contextForModel(context) {
+  return appConfig.ai.coachContextMode === "full" ? context : coachContextService.toCompactContext(context);
 }
 
 function getGeminiModel() {
@@ -298,13 +328,14 @@ async function recordAssistantMessage({ conversationId, userId, content, status,
 }
 
 async function loadHistory(conversationId, { limit = HISTORY_TURNS } = {}) {
-  // Last N turns of either role, chronological.
+  // Last N turns of either role, chronological. +1 because the caller has
+  // already saved the new question and filters it out again.
   const messages = await CoachMessage.find({
     conversation: conversationId,
     superseded: { $ne: true },
   })
     .sort({ createdAt: -1, _id: -1 })
-    .limit(limit * 2)
+    .limit(limit * 2 + 1)
     .lean();
   return messages.reverse();
 }
@@ -459,9 +490,9 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     : { recent: history, summary: "" };
 
   const input = coachPromptService.buildModelInput({
-    context,
+    context: contextForModel(context),
     anchor: conversation.anchor,
-    history: window.recent,
+    history: trimHistoryForModel(window.recent),
     nextUserMessage: userMessage.content,
     conversationSummary: window.summary,
   });
@@ -655,7 +686,9 @@ module.exports = {
   ALERTING_CODES,
   // Exported for testing
   buildGenerationConfig,
+  contextForModel,
   describeFailure,
+  trimHistoryForModel,
   isNetworkError,
   isRetryableError,
   RETRY_DEADLINE_MS,
