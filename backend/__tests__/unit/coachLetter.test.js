@@ -72,3 +72,10 @@ test('names and month labels', () => {
   expect(firstName({})).toBe('');
   expect(monthLabel('2026-01')).toBe('January 2026');
 });
+
+test('money is written as symbol + digits, never spelled out, and still passes the facts check', () => {
+  const p = buildPrompt({ name: 'Sourav', facts: buildFacts(SNAP, '$'), maxChars: 450 });
+  expect(p).toMatch(/currency symbol and digits/);
+  expect(p).toMatch(/Never spell it out/);
+  expect(numbersMatchFacts('You finished at -$1,234.', { currency: '$', netPnL: -1234 })).toBe(true);
+});
