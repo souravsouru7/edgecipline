@@ -1,7 +1,7 @@
 # Edgecipline Product Requirements Document (v3 - App DNA)
 
-Version: 3.1
-Last updated: 2026-11-28
+Version: 4.0
+Last updated: 2026-12-06
 Owner: Edgecipline Private Limited
 Status: Living document. This file is the single source of truth for what Edgecipline is, how it makes money, what every feature does, how it is built, and what is still open.
 
@@ -16,7 +16,45 @@ Status: Living document. This file is the single source of truth for what Edgeci
 - Platform columns: **Web** = browser app. **Android** = Google Play app. **iOS** = App Store app (iPhone only). **Yes** = available, **No** = not available, **Native** = uses the phone's own system features.
 - All money values are in Indian Rupees and written as INR.
 
-### 0.2 What Changed Since v3.0 (2026-11-08)
+### 0.2 What Changed In v4.0 (Since v3.1, 2026-11-28)
+
+Plans and payments
+- Four plans replace "Pro only": Free, Starter (INR 349 a month), Pro (INR 699), Elite (INR 999). One file decides every limit and feature level: backend/config/entitlements.js (section 8).
+- Razorpay, Google Play and App Store each sell Starter, Pro and Elite monthly. Old Pro 3-month and 6-month buyers keep Pro until they expire.
+- 7-day Pro taste for new Starter buyers (once per account). Founding Member: the first 200 paying buyers get a numbered badge and today's price locked for 6 months.
+- Payment ledger: Razorpay entitlement is also worked out from a ledger (shadow mode), captured payments are reconciled every 15 minutes, and Apple notifications are de-duplicated.
+- Logging a trade is never paywalled. The free trade limit is now a switch (FREE_TRADE_LIMIT_ENFORCED, off by default); what Free pays for is AI screenshot reads (10 a month).
+
+New features by plan
+- Free: AI Leak Scan (what emotions cost you, from last month's P&L screenshots).
+- Starter: monthly Report Card (shareable image).
+- Pro: P&L without mistakes, Tilt Guard, AI Loss Debrief (shown in the "Logged" sheet), AI Pre-market Plan, rule-by-rule setup results, all 21 missions.
+- Elite: Monthly review, Coach Letter, PDF export, 30-Day Discipline Programme, Mentor Share, own missions, Trading DNA 30/90/365 compare, trade-by-trade drill-downs, priority support.
+
+Logging
+- One shared trade form for Add and Edit, Forex and Indian. Quick log (a trade in five taps), smart defaults (last instrument, size, setup), checklist ticks carried into the log, "Snap your trade" first on the + sheet, and a calm reward sheet after every save.
+- Indian screenshots: tickers come from NSE's stock list (not the AI's memory), a second careful read with Gemini 3.8 Flash when the first looks wrong, and the stock name shown as printed.
+- Uploads: a slow upload is retried once, failures are explained plainly, and Node's 5-second socket limit no longer cuts off slow images.
+
+Navigation and design
+- Four places: Home, Journal, Insights, You (phone tabs: Home, Journal, + Log, Insights, You).
+- Insights hub: Analytics plus a Reports hub, five plain questions answered from your own trades, one focus first, then strengths, then leaks as money to keep.
+- Home: one next-best-action hero, a calmer order, one coach card.
+- One lock style (LockedFeature, "Unlock with {Plan}"). Locks blur the trader's own numbers, never samples. Every upgrade goes to /pricing with the plan picked. At most one banner and one upsell prompt per session.
+- Design rules: only --ec-* colour tokens, one green accent, no purple, Inter only, sentence case, lucide icons (no emoji as icons), one global focus ring, dark and light both readable. Enforced by lint (frontend/eslint-rules).
+
+Guides and Help
+- "How it works" (ⓘ) on 19 features, a one-time "New here?" hint under page titles, a Help article per feature, and Help suggests the article for the page you are on.
+
+Other
+- Onboarding: market → about you → first trade → free Leak Scan → first leak.
+- Streaks: a reflection or a planned day off keeps the streak.
+- AI Coach: premium side panel, starter questions, one question count, a clear paid limit, rides out short connection drops.
+- Mind Score: calm coach voice everywhere; clearer locked card. Missions count screenshot batches and Indian trades.
+- AI cost: per-feature cost tracking with an admin dashboard; the Mind Score cron no longer calls Gemini for dormant users; Trading DNA has a thinking cap so reports aren't cut off.
+- Security: users can no longer delete other users' images; the free trade limit is atomic.
+
+### 0.3 What Changed In v3.1 (Since v3.0, 2026-11-08)
 
 - Mind Score (/progress): a 0-100 psychology score (never P&L) with 6 levels, Mind Wins, weekly targets, an instant reward after each journal save, a Home card, and at most one positive push a day.
 - App redesign: dark theme by default (Dark / Light / System), shared design system, a desktop sidebar, and a new phone bottom nav (Home, Journal, + Log, Coach, More) used by both markets.
@@ -29,7 +67,7 @@ Status: Living document. This file is the single source of truth for what Edgeci
 - iOS 1.0 approved on 2026-11-13 and live. 1.0.1 (build 13) submitted on 2026-11-22.
 - Signed-in users get a larger global rate limit (600 requests per 15 minutes).
 
-### 0.3 What Changed In v3.0 (Since v2, 2026-09-18)
+### 0.4 What Changed In v3.0 (Since v2, 2026-09-18)
 
 - iOS app 1.0 (build 7, iPhone only) submitted to App Review on 2026-11-01, with Apple In-App Purchase, Sign in with Apple, push, and checklist reminders.
 - Three billing systems now feed one Pro status: Razorpay (web), Google Play Billing (Android), Apple In-App Purchase (iOS).
@@ -42,7 +80,7 @@ Status: Living document. This file is the single source of truth for what Edgeci
 - RescueBanner close button now dismisses per touchpoint and stacks on small phones.
 - Default AI model is now gemini-3.5-flash (gemini-2.5-flash is closed to new API projects).
 
-### 0.4 Documents This Replaces Or Supplements
+### 0.5 Documents This Replaces Or Supplements
 
 - Replaces: the previous version of this file, docs/edgecipline-prd-v2.html (kept as a historical snapshot, dated 2026-07-11), and the product parts of AI_CONTEXT.md (dated 2026-04-25, out of date on plans and payments).
 - Deep-dive companions (still valid, this PRD summarises them): docs/coach-chat.md, docs/notifications-workflow.md, docs/discipline-streak-system.md, docs/reflections.md, docs/onboarding.md, docs/google-play-billing.md, docs/ios-app-store-handoff.md, docs/security-and-access-document.md, docs/failure-mode-audit.md, docs/discipline-ranking-spec.md (proposal), tests/performance/CAPACITY-REPORT.md.
@@ -69,7 +107,7 @@ Help retail traders become consistent by making journaling effortless and turnin
 | SEO description | The AI Discipline Coach for retail traders - auto-logs your trades via screenshot OCR, then coaches you toward consistency with psychology analytics, missions, and streaks. |
 | Promo lines | Every trade tells a story - most traders never read it. / Just screenshot your broker. Our AI reads it and logs the whole trade. Instantly. / Zero typing. / Forex. Indian F and O. One disciplined journal. |
 
-Messaging order (from strongest to supporting): screenshot-to-journal hook -> Indian broker support -> psychology cost ("what your emotions cost you") -> coaching layer (coach chat, missions, streaks, morning mentor) -> Trading DNA.
+Messaging order (from strongest to supporting): screenshot-to-journal hook → Indian broker support → psychology cost ("what your emotions cost you") → coaching layer (coach chat, missions, streaks, morning mentor) → Trading DNA.
 
 ### 1.4 Voice Rules
 
@@ -107,7 +145,7 @@ So traders cannot answer the questions that matter:
 - Which mistakes repeat most often?
 - What should I change next week?
 
-Edgecipline removes the journaling friction (screenshot -> structured trade) and turns the journal into coaching.
+Edgecipline removes the journaling friction (screenshot → structured trade) and turns the journal into coaching.
 
 ## 3. Target Users
 
@@ -167,7 +205,7 @@ Edgecipline saves time by turning screenshots into structured trades, then uses 
 ### 6.1 Business Goals
 
 - Acquire early retail traders in India and in Forex communities.
-- Convert free users to Pro after they experience screenshot extraction and their first insights.
+- Convert free users to a paid plan (Starter, Pro or Elite) after they see their own leaks in money (Leak Scan, first insights).
 - Build a defensible data layer on trade behaviour, psychology, setups, and outcomes.
 - Own the "discipline-first journal" position, clearly distinct from signal apps.
 
@@ -189,38 +227,38 @@ Edgecipline saves time by turning screenshots into structured trades, then uses 
 
 ## 7. Platforms And Release Status
 
-| Platform | Status (2026-11-28) | Details |
+| Platform | Status (2026-12-06) | Details |
 |---|---|---|
-| Web | Live | Next.js static export. Payments via Razorpay. Admin console lives here only. |
+| Web | Live. The four-plan release is on branch feat/three-tier-subscriptions, to be merged into staging and deployed | Next.js static export. Payments via Razorpay. Admin console lives here only. |
 | Android | Live on Google Play (1.1.2) | Capacitor 6, appId com.edgecipline, minSdk 24, targetSdk 36. Version set by EDGE_VERSION_CODE / EDGE_VERSION_NAME at build time. Latest AAB built is versionCode 24; check Play Console for the next free code before building. Google Play Billing. |
-| iOS | 1.0 approved 2026-11-13 and live. 1.0.1 (build 13) submitted 2026-11-22 with auto-release | iPhone only, rated 18+, free download, 175 countries, category Finance / Productivity. Apple In-App Purchase, Sign in with Apple, push via APNs -> FCM, checklist reminders. 1.0.1 adds the privacy manifest reason-code fix (ITMS-91055) and the Google sign-in fix. |
+| iOS | 1.0 approved 2026-11-13 and live. 1.0.1 (build 13) submitted 2026-11-22 with auto-release | iPhone only, rated 18+, free download, 175 countries, category Finance / Productivity. Apple In-App Purchase, Sign in with Apple, push via APNs → FCM, checklist reminders. 1.0.1 adds the privacy manifest reason-code fix (ITMS-91055) and the Google sign-in fix. |
 
-Company: Edgecipline Private Limited. Production API: api.edgecipline.com. Website: edgecipline.com. App Review demo account is on the Free plan (2 trades per market).
+Company: Edgecipline Private Limited. Production API: api.edgecipline.com. Website: edgecipline.com. App Review demo account is on the Free plan. Store builds with the four plans (Starter / Pro / Elite products) still need to be built and submitted; the founder handles the stores.
 
 ## 8. Business Model And Entitlement
 
 ### 8.1 Plans
 
-| Plan | Price | Days | Per month | Struck-through "was" price | Notes |
-|---|---|---|---|---|---|
-| Free | INR 0 | Lifetime | - | - | 2 trades per market, 5 coach questions per week |
-| Pro 1 month | INR 349 | 30 | INR 349 | none (reference rate) | Previously INR 199 |
-| Pro 3 months | INR 899 | 90 | about INR 300 | INR 1047 (349 x 3) | |
-| Pro 6 months | INR 1499 | 180 | about INR 250 | INR 2094 (349 x 6) | |
-| Yearly | - | - | - | - | Legacy plan type, not orderable |
+| Plan | Price (web) | Who it is for | Sold on |
+|---|---|---|---|
+| Free | INR 0 | Trying the journal | Logging with no cap (see 8.5), 10 AI screenshot reads a month, 5 coach questions a week, free Leak Scan |
+| Starter | INR 349 / 30 days | Building the habit | Monthly Report Card, more AI reads and coach questions |
+| Pro | INR 699 / 30 days | Finding and fixing leaks | P&L without mistakes, Tilt Guard, Loss Debrief, Pre-market Plan, full psychology cost and Trading DNA, all missions |
+| Elite | INR 999 / 30 days | Serious, coached traders | Monthly review, Coach Letter, PDF export, 30-Day Discipline Programme, Mentor Share, own missions, 30/90/365 compare, priority support |
 
-- Web prices live in backend/services/paymentService.js (PLAN_CONFIG). Old prices are kept in priorAmounts so in-flight orders and webhook retries still validate. Never remove entries.
-- Struck-through prices must be a real purchasable price (the monthly rate times the months). Invented "was" prices are rejected by a sanity check.
+- Prices: TIER_PRICES_INR in backend/constants/plans.js; web plans in backend/services/paymentService.js (PLAN_CONFIG). Old Pro plans (INR 349 / 899 / 1499 for 30 / 90 / 180 days) are kept as recognised, not orderable, so old payments and webhook retries still validate. Never remove entries.
+- Every pre-tier paid record maps to Pro (its limits were exactly today's Pro limits), so nobody lost anything.
 - Store prices are set in Play Console and App Store Connect, not in code. Store fees (15-30%) are absorbed.
+- Struck-through prices must be a real purchasable price; invented "was" prices are rejected by a sanity check.
 
 ### 8.2 Store Products
 
-| Store | Product | Plans |
+| Store | Sellable today | Kept for existing buyers |
 |---|---|---|
-| Google Play | edgecipline_pro (auto-renewing) | edgecipline-pro-monthly, edgecipline-pro-3month, edgecipline-pro-6month |
-| Apple App Store | Subscription group "Edgecipline Pro" | com.edgecipline.pro.monthly, com.edgecipline.pro.3month, com.edgecipline.pro.6month |
+| Google Play (product edgecipline_pro) | edgecipline-starter-monthly, edgecipline-pro-monthly, edgecipline-elite-monthly | edgecipline-pro-3month, edgecipline-pro-6month |
+| Apple App Store | com.edgecipline.starter.monthly, com.edgecipline.pro.monthly, com.edgecipline.elite.monthly | com.edgecipline.pro.3month, com.edgecipline.pro.6month |
 
-Google Play: 7-day grace period, 30-day account hold, Billing Library 8.0.0. Upgrades charge full price immediately; downgrades are prorated by time.
+Google Play: 7-day grace period, 30-day account hold, Billing Library 8.0.0. Each store purchase opens a tier window; the user gets the highest tier among their live windows.
 
 ### 8.3 Which Payment System Each Build Shows
 
@@ -231,64 +269,62 @@ Google Play: 7-day grace period, 30-day account hold, Billing Library 8.0.0. Upg
 | iOS | Off | Off | On |
 
 - Controlled by NEXT_PUBLIC_PAYMENTS_ENABLED, NEXT_PUBLIC_PLAY_BILLING_ENABLED, and NEXT_PUBLIC_APP_STORE_BILLING_ENABLED. scripts/build-mobile.mjs pins these per target and fails the build on a conflict; disabled paywalls are replaced with empty stubs.
-- Every upgrade button checks canShowPurchaseUI(). The paywall router picks SmartPaywall (web), PlayBillingPaywall (Android), or AppStorePaywall (iOS).
-- CI runs check-payment-isolation to make sure no build ships the wrong payment code.
+- Every upgrade button checks canShowPurchaseUI(). Plans live on /pricing (web) and in the store paywalls (Android, iPhone), each showing the four tier cards.
+- CI runs check-payment-isolation (now covering Apple IAP on iOS) so no build ships the wrong payment code.
 
-### 8.4 Who Is Pro
+### 8.4 Which Plan A User Has
 
-A user is Pro (isPremium in backend/utils/premium.js) if any of these is true:
+- The tier is resolved from every live entitlement: Razorpay (tier-aware ledger), Google Play tier windows, App Store tier windows, admin grants. The highest live tier wins; when it ends, the user drops to the next live tier or Free.
+- Admins count as Elite. The old signup trial stays retired (TRIAL_ENABLED off).
+- 7-day Pro taste: a new Starter buyer gets Pro for 7 days, once per account (PRO_TASTE).
+- Founding Member: the first 200 paying buyers on any store get a numbered badge and today's price locked for 6 months (FOUNDING_MEMBER). Admin grants and trials never take a seat.
+- Entitlement ledger: Razorpay entitlement is also derived from a ledger of payments and adjustments (ENTITLEMENT_LEDGER_MODE=shadow: computed and compared, not yet authoritative). Captured payments are reconciled every 15 minutes (CHECKOUT_RECONCILE_CRON).
+- The app reads entitlements.levels and entitlements.requiredTiers from /api/trial/status, so it keeps no copy of the matrix.
 
-- The user is an admin.
-- Razorpay subscription is active and subscriptionExpiry is in the future.
-- playEntitlementExpiry is in the future (Google Play).
-- appStoreEntitlementExpiry is in the future (Apple).
-- An active trial, only when TRIAL_ENABLED is on (it is off; the trial is retired).
+### 8.5 Limits And Feature Levels
 
-The three provider expiries are stored separately on purpose. The effective expiry shown to the user is the latest of them. Razorpay purchases stack: each one extends subscriptionExpiry by the plan's days.
-
-### 8.5 Free Tier Limits
-
-| Limit | Value | Where |
-|---|---|---|
-| Trades per market | 2 Forex + 2 Indian, lifetime | FREE_TRADE_LIMIT=2 |
-| Enforcement switch | On by default | FREE_TRADE_LIMIT_ENFORCED=true |
-| What counts | Saved trades, including soft-deleted ones; multi-trade placeholder rows do not count | tradeQuotaService |
-| Shared quota | Screenshot uploads and manual entries use the same quota | Checked before spending any OCR/AI call; charged at trade insert |
-| Failed extraction | Never uses up quota | |
-| Over the limit | HTTP 402 TRADE_LIMIT_REACHED | UI: TradeLimitDialog, LastFreeTradeSheet, TradeQuotaPill |
-| Coach questions | 5 per ISO week (resets Monday 00:00 UTC) | COACH_FREE_WEEKLY_LIMIT (default 5) |
-| Paid missions | 13 Pro missions and Elite custom missions show a lock with "Unlock with Pro/Elite" | missionService (locked, requiredTier) |
-
-Pro fair-use caps (protect AI cost; shaped so shipped app builds handle them):
-
-| Limit | Value | Response |
-|---|---|---|
-| Coach questions (Pro) | 40 per day | HTTP 402 COACH_DAILY_LIMIT (same shape as COACH_QUOTA_EXHAUSTED); COACH_PREMIUM_DAILY_LIMIT |
-| Screenshot uploads (Pro) | 50 per day (since 00:00 UTC) | HTTP 429 UPLOAD_DAILY_LIMIT; UPLOAD_PREMIUM_DAILY_LIMIT |
-
-Since Phase 3 there are four tiers: Free, Starter (₹349), Pro (₹699) and Elite (₹999). The only source of limits and feature levels is backend/config/entitlements.js; the Plans page, the "Compare all features" table and every lock in the app read from it.
+The only source is backend/config/entitlements.js. The Plans page, the "Compare all features" table, every lock and every guide read from it. Same AI models and the same output quality on every plan: plans change scope, never quality.
 
 | Area | Free | Starter | Pro | Elite |
 |---|---|---|---|---|
-| Trades | 2 per market | Unlimited | Unlimited | Unlimited |
-| Screenshot auto-fill | 10/day | 20/day (300/month) | 50/day (750/month) | 75/day (1,100/month) |
-| AI Coach | 5/week | 10/day (150/month) | 40/day (400/month) | 80/day (700/month) |
-| Analytics, Mind Score, streaks, checklist, CSV export | Yes | Yes | Yes | Yes |
+| Logging trades (typed, Quick log, screenshot) | No cap* | No cap | No cap | No cap |
+| AI screenshot reads | 10 a month | 20 a day (300 a month) | 50 a day (500 a month) | 75 a day (700 a month) |
+| AI Coach questions | 5 a week | 10 a day (100 a month) | 40 a day (200 a month) | 80 a day (300 a month) |
+| AI Loss Debrief | - | - | 15 a day (200 a month) | 25 a day (350 a month) |
+| Analytics, Mind Score, streaks, checklist, reflections, CSV export | Yes | Yes | Yes | Yes |
+| Leak Scan | Total + top leaks | Total + top leaks | + what each leak cost | + what each leak cost |
 | Psychology cost | Total + top 3 leaks | Total + top 3 leaks | Every emotion, mistake and rule | + trade-by-trade drill-down |
-| Trading DNA / weekly report | Basic (weekly) | Basic (weekly) | Full (every 24h) | + 30/90/365 compare, deep weekly report |
-| Execution report | Overview | Overview | By setup and session, stop/target adherence | + trade-by-trade |
-| Missions | 8 basic | 8 basic | All 21 | All 21 + custom missions |
-| Monthly Report Card | - | Yes | Yes | Yes |
-| P&L without mistakes, Tilt Guard, Loss Debrief, Pre-market Plan | - | - | Yes | Yes |
+| Trading DNA | Basic | Basic | Full | + 30 / 90 / 365-day compare |
+| Weekly report | Basic | Basic | Full | Deep week-on-week review |
+| Reflections, Morning Mentor | Basic | Basic | Personalised | Advanced |
+| Execution report | Overview | Overview | By setup and session, stop/target adherence | + trade by trade |
+| Missions | Basic set | Basic set | All 21 | All 21 + own missions |
+| Report Card | - | Yes | Yes | Yes |
+| P&L without mistakes, Tilt Guard, Pre-market Plan, rule-by-rule setup results | - | - | Yes | Yes |
 | Monthly review, Coach Letter, PDF export, Discipline Programme, Mentor Share, priority support | - | - | - | Yes |
 
-How locks look: the server shapes each response to the tier (a lower level gets empty fields plus a tierLimits block naming the upgrade tier), and the app shows LockedFeature (frontend/features/premium/components/LockedFeature.jsx) with "Unlock with {tier}" instead of an empty state or an error. The app reads entitlements.levels and entitlements.requiredTiers from /trial/status, so it keeps no copy of the matrix. Free is shown as a card on the Plans page but is never sold.
+*The old Free limit (2 trades per market, lifetime, shared between uploads and typing) still exists behind FREE_TRADE_LIMIT_ENFORCED. The code default is off; turn it on only on purpose (see section 24). When on, over-limit saves get HTTP 402 TRADE_LIMIT_REACHED.
+
+How limits answer:
+
+| Limit hit | Response |
+|---|---|
+| Coach (Free weekly / paid daily or monthly) | HTTP 402 COACH_QUOTA_EXHAUSTED / COACH_DAILY_LIMIT, with the plan that lifts it |
+| AI screenshot reads | HTTP 429 UPLOAD_DAILY_LIMIT (same shape shipped apps already handle). Free sees a calm "free screenshot reads used" card: "Type it in instead" first, "See plans" second |
+| Loss Debrief | Falls back to a simpler debrief built from the user's own numbers |
+| Feature below the user's plan | The server shapes the response (empty fields plus a tierLimits block naming the plan); the app shows LockedFeature with "Unlock with {Plan}" |
+
+Upsell rules:
+- Every upgrade goes to /pricing with the plan preselected; the pay modal only confirms and pays.
+- At most one banner and one upsell prompt per session. Upgrade prompts at the pain moment (a loss at least 2x the usual, after 5+ losses of history) at most once a day per kind.
+- Logging a trade is never blocked by a paywall. Free is shown as a card on the Plans page but never sold.
+- Button text: "Unlock with {Plan}" in context, "See plans" otherwise. Never "Premium".
 
 ### 8.6 Promotions And Referrals
 
 - Coupons: percent or flat discount, total caps, per-user caps, first-time-payer rules, atomic capacity reservation at checkout (web only).
 - Campaigns and influencers with attribution tracking (AttributionTouch).
-- Referral short links: edgecipline.com/r/<slug> -> /register?ref=<slug>. No user-to-user referral reward exists yet.
+- Referral short links: edgecipline.com/r/<slug> → /register?ref=<slug>. No user-to-user referral reward exists yet.
 - Admin can activate or extend a plan manually.
 
 ### 8.7 Lifecycle Funnels
@@ -326,9 +362,10 @@ The RescueBanner (frontend/components/RescueBanner.js) polls GET /rescue/banner 
 | Feature | What it does | Web | Android | iOS |
 |---|---|---|---|---|
 | First-login welcome | Full-screen 3-slide intro: what Edgecipline is, market picker, what a setup is. | Yes | Yes | Yes |
-| Guided onboarding | Resumable, skippable steps: welcome -> market -> trading style (Scalper, Intraday, Swing, Position, Investor) -> seeded first setup -> first trade (upload, manual, or "I haven't traded yet") -> first AI insight (with a fallback if AI is down). Ends on /dashboard?onboarded=1. | Yes | Yes | Yes |
+| Guided onboarding | Resumable, skippable steps: market → about you (trading style: Scalper, Intraday, Swing, Position, Investor) → first trade (snap, type, or "I haven't traded yet") → free Leak Scan → first leak shown in money. Ends on Home of the chosen market. | Yes | Yes | Yes |
+| Feature guides | An ⓘ next to 19 feature titles opens "How it works": what it is, what you do, when it updates, which plan. A one-time "New here? See how X works" hint shows under the title for the first 2 visits. Text lives in frontend/features/shared/guides/featureGuides.mjs. | Yes | Yes | Yes |
 | Getting started card | Dashboard checklist: start onboarding, create first setup, import first trade. | Yes | Yes | Yes |
-| Replay tutorial | Settings -> "Replay app tutorial" opens the dashboard with ?tour=1 and replays the welcome. | Yes | Yes | Yes |
+| Replay tutorial | Settings → "Replay app tutorial" opens the dashboard with ?tour=1 and replays the welcome. | Yes | Yes | Yes |
 | Existing users | Older accounts are migrated quietly and skip straight to the dashboard. | Yes | Yes | Yes |
 
 ### 9.3 Market Modes
@@ -364,7 +401,15 @@ The RescueBanner (frontend/components/RescueBanner.js) polls GET /rescue/banner 
 | Honest save result | The server replies as soon as the trade is committed; streaks, notifications, and onboarding run afterwards. A save with no answer is re-sent with the same key; if it still cannot be confirmed, the user sees "couldn't confirm" rather than a false "Request timed out". | Yes | Yes | Yes |
 | Shared validation | Forex and Indian forms and the API use the same validation and profit helpers (prices, risk:reward, option contracts, positive values). | Yes | Yes | Yes |
 | Instant Mind reward | After a journal save, a small reward shows how the entry moved the Mind Score (see 9.10a). | Yes | Yes | Yes |
-| Quota display | TradeQuotaPill shows free trades left; last free trade shows a sheet. | Yes | Yes | Yes |
+| Snap your trade | The main way in on the + sheet: photo of the broker screen → trade filled in. | Yes | Yes | Yes |
+| Quick log | A trade in five taps: instrument, long or short, result (money or R), one emotion, "followed my plan?". For when there is no screenshot. | Yes | Yes | Yes |
+| One shared form | One form for Add and Edit, Forex and Indian (TradeForm), with one shared list of moods, emotions and mistakes. The market switcher is hidden on Add and Upload. | Yes | Yes | Yes |
+| Smart defaults | Remembers the last instrument, size and setup. | Yes | Yes | Yes |
+| Checklist carry-over | Rules ticked on the pre-trade checklist are already ticked in the log. "Log anyway" and a real "Skip" appear below 80%. | Yes | Yes | Yes |
+| Calm reward sheet | After every save, a "Logged" sheet: a check, a haptic, one line (no confetti). Shows the AI Loss Debrief on a losing trade for Pro and Elite. | Yes | Yes | Yes |
+| Indian extraction | Tickers are picked from NSE's stock list with a name-to-ticker resolver, never from the AI's memory. When the first read looks wrong, a second careful read runs on Gemini 3.8 Flash (TRADE_VISION_ESCALATION). The stock name is shown as printed under the ticker. The upload page tells Indian traders what a screenshot can and can't fill in. | Yes | Yes | Yes |
+| Slow uploads | A slow upload is retried once (CLOUDINARY_UPLOAD_TIMEOUT_MS 45 s per try, UPLOAD_REQUEST_TIMEOUT_MS 100 s overall), and a failure is explained plainly. | Yes | Yes | Yes |
+| Free reads display | Free shows AI screenshot reads used this month; at the limit a calm card offers "Type it in instead" first and "See plans" second. | Yes | Yes | Yes |
 
 ### 9.5 Trade Journal
 
@@ -392,6 +437,7 @@ The RescueBanner (frontend/components/RescueBanner.js) polls GET /rescue/banner 
 | Live checklist notification | A notification with up to 8 rules you can tick from the shade; survives reboot. | No | Native | No |
 | Checklist reminder | Reminder at a chosen time, every day or weekdays. Web saves the setting only. | Settings only | Native | Native |
 | Checklist history | Every completed checklist is stored to show the habit over time. | Yes | Yes | Yes |
+| Rule-by-rule results (Pro and up) | Under each setup rule: money made when it was followed and lost when it was skipped. Last 90 days, shows once a setup has 5 trades; renaming a setup or rewording a rule starts it from zero (GET /api/setups/rule-stats). | Yes | Yes | Yes |
 
 ### 9.7 Dashboard
 
@@ -399,15 +445,16 @@ Home, top to bottom. All on Web, Android, and iOS; the Indian dashboard is the s
 
 | Block | What it does |
 |---|---|
-| Do next | The single most useful next action. |
+| Next best action | One hero card with the single most useful next step (calmer order below it). |
+| Pre-market Plan (Pro and up) | Made the first time Home opens each day, once per market: what to avoid today and three rules, built from the trader's own losses (needs 15 trades in the last 60 days; says so if no costly pattern shows). Code finds the patterns; the AI only phrases them. |
 | Mind Score card | Score, level, and latest win; opens /progress. |
 | Performance | Net P&L (counts up) and the equity curve. |
 | Today's plan | Always 3 rows: 1. Fix your biggest leak, 2. Protect discipline (checklist, then today's log), 3. Close the loop (reflect, then coach or lesson). Personalised once there are 5 trades. Badge reads "N of 3 done" or "Day closed". On weekends and exchange holidays it becomes "This week's review" (marketDay on the dashboard snapshot). Indian wording uses the 09:15 open and 15:30 close. Some rows open /coach?ask=..., which pre-fills the question without sending. |
 | KPIs | Win rate, average trade, average win/loss, discipline streak (opens /streaks). |
 | What to improve | Biggest leak from the user's data. |
-| AI coach card | Biggest Leak, Biggest Edge, Blind Spot, Priority Action, with "Ask coach". |
+| AI coach card | One coach card: Biggest Leak, Biggest Edge, Blind Spot, Priority Action, with "Ask coach". Empty AI fields are hidden, never filled with stand-in text. |
 | AI Coach Feed | Ranked coaching insights (#coach-feed). Forex from /analytics/ai-coach-feed, Indian from the Indian intelligence summary. The old /analytics/ai-coach, /indian-market/analytics/ai-coach, and Indian intelligence module routes now redirect here. |
-| Banners | RescueBanner in the header. |
+| Banners | RescueBanner in the header. At most one banner and one upsell prompt per session. |
 
 Live micro-animations (Home and across the app): KPI and P&L count-up, staggered entrance on Home and Journal, streak flame flicker, coach sparkle, tab-icon pop, a ring on the Log button, floating empty states, and a toast that slides in with a drawn check. All are off under prefers-reduced-motion.
 
@@ -427,8 +474,12 @@ Overview plus eight sections (the AI coach feed moved to Home, see 9.7). All are
 | Discipline | /analytics/discipline | Discipline trend and modules |
 | AI insights | /analytics/ai-insights | Plain-English insights from the journal |
 | Indian analytics | /indian-market/analytics | Same, plus a P&L breakdown (brokerage, taxes) |
+| P&L without mistakes (Pro and up) | /analytics | What P&L would be without trades driven by costly emotions or mistakes (GET /api/analytics/pnl-breakdown) |
+| Psychology breakdown, session card | /analytics | Where the money goes by emotion and mistake, and which session pays |
 
-All sections are available on Web, Android, and iOS.
+All sections are available on Web, Android, and iOS. With no trades yet, Analytics shows one early empty state instead of many empty cards. Elite can download Analytics as a PDF.
+
+Insights (/intelligence) is the hub for Analytics and every report: it opens on one focus, then strengths, then leaks shown as money to keep, and answers five plain questions from the trader's own trades. A Reports hub lists Weekly report, Report Card, Execution report, Monthly review and Coach Letter, each with its plan.
 
 ### 9.9 Psychology And Discipline
 
@@ -448,6 +499,7 @@ All sections are available on Web, Android, and iOS.
 | Checklist | Trading days | A day counts if you used the checklist |
 | Rule | Consecutive trades | Trade's setup score is at or above the threshold (default 70, user can change) |
 
+- A reflection or a planned day off ("No Trade Today") keeps the journal streak.
 - Grace: a streak of 7 or more that misses exactly one day can be recovered, at most once every 30 days.
 - Milestones: 3, 7, 14, 30, 60, 100, 180, 365.
 - Push: "streak at risk" at 21:00 IST for streaks of 3 or more; "streak broken" for streaks of 7 or more. Copy never shames.
@@ -496,7 +548,8 @@ Unlock thresholds and formulas are in section 12.
 | Quick prompts | Suggested questions, on one row. | Yes | Yes | Yes |
 | Pre-filled question | /coach?ask=... fills the composer without sending (used by Today's plan). | Yes | Yes | Yes |
 | Mobile layout | Below 820px only the list or the chat shows; the chat goes full screen over the tab bar. Android back or Escape returns to the list. Page behind is scroll-locked; the chat follows the on-screen keyboard. 16px auto-growing composer, full-width replies, auto-scroll while streaming, relative timestamps. | Yes | Yes | Yes |
-| Quota pill | Free: 5 questions per ISO week. Pro: 40 per day fair use (HTTP 402 COACH_DAILY_LIMIT), plus a 20 per minute rate limit. Out of quota -> upgrade message (HTTP 402). | Yes | Yes | Yes |
+| Quota pill | One question count. Free: 5 per ISO week. Starter 10, Pro 40, Elite 80 per day, with monthly ceilings of 150 / 400 / 700 (HTTP 402 COACH_DAILY_LIMIT), plus a 20 per minute rate limit. Out of quota → a clear paid-limit message naming the plan that lifts it. | Yes | Yes | Yes |
+| Coach panel | A side panel opened from "Ask coach" on Home, with starter questions. Short connection drops are ridden out; when the coach can't answer, the chat stays calm and heals itself. Answers never show internal field names. | Yes | Yes | Yes |
 | Honest failures | Each failure has a specific message (bad request, blocked, busy, empty response, unavailable, stream errors). | Yes | Yes | Yes |
 | Automatic refund | If the AI fails to answer, the question is not counted. Blocked and invalid questions are not refunded. | Yes | Yes | Yes |
 | Retry in place | Retry re-asks the same question; the failed pair is marked superseded and never counts. Hidden when out of quota or blocked. | Yes | Yes | Yes |
@@ -512,10 +565,11 @@ Coach rules: never invent numbers, no signals, end with one action, at most 6 pa
 | Limits | At most 3 active missions |
 | Progress | Updated automatically by trades, reflections, and weekly reports; evaluated nightly at 21:30 IST with reminders at 07:30 IST |
 | Recommendations | Rule-based picks for the user's weakest area, with optional AI-written copy |
-| Free vs Pro | Some templates require Pro |
+| Plans | Free and Starter: the basic set (8). Pro: all 21. Elite: all 21 plus own missions (write a habit with a target, POST /api/missions/custom). Locked templates show "Unlock with Pro" or "Unlock with Elite" |
+| What counts | Trade missions update on every save, including screenshot batches and Indian trades; day missions are checked the evening after each day. The list refreshes after a save |
 | History | Completed and archived missions |
 
-Available on Web, Android, and iOS. Note: today the page is reached only from a push notification (the dashboard mission widget is not shown) - see section 22.
+Available on Web, Android, and iOS. Reached from You, the sidebar, the More sheet and the drawer.
 
 ### 9.14 Reflection And Reviews
 
@@ -524,7 +578,12 @@ Available on Web, Android, and iOS. Note: today the page is reached only from a 
 | Evening reflection | 30-second check-in: followed plan (yes / partly / no / no trades), mood 1-5, confidence 1-5, would repeat, a 280-character improvement note. An AI line responds (with a fixed fallback). Can be skipped. | Yes | Yes | Yes |
 | Weekly report (/weekly-reports) | Performance breakdown, psychology read, next-week checklist. Placeholder AI output is visibly labelled. Can be generated on demand (throttled). | Yes | Yes | Yes |
 | Weekly report reminder | 09:00 IST reminder (never calls AI by itself). | Yes | Yes | Yes |
-| Morning mentor | 07:00 IST message setting the focus for the day; also shown in the inbox. | Yes | Yes | Yes |
+| Morning mentor | 07:00 local message setting the focus for the day; also shown in the inbox. Basic on Free and Starter, personalised on Pro, advanced on Elite. Leak priority shows its money sign, one market only. | Yes | Yes | Yes |
+| Report Card (/report-card, Starter and up) | A one-page image of a month in one market, ready to keep or share. | Yes | Yes | Yes |
+| Execution report (/execution-report) | How trades were run: overview on every plan; by setup and session plus stop and target adherence on Pro; trade by trade on Elite. | Yes | Yes | Yes |
+| Monthly review (/monthly-review, Elite) | A finished month against the month before, what emotions cost, and a plan for next month. One per finished month per market; up to 2 minutes (the user can leave the page); 3 AI tries a day; a review stays readable after a plan change. | Yes | Yes | Yes |
+| Coach Letter (/coach-letter, Elite) | A personal letter on the month: what went well, what cost money, one focus for next month. Every number must come from the month's facts (otherwise a plain fallback letter is shown); money is written as -$629 or INR 4,949, never in words. One per finished month per market; PDF download. | Yes | Yes | Yes |
+| Weekly report | Basic on Free and Starter, full on Pro, deep week-on-week review on Elite. AI wait times shown match the real timeouts. Elite can download it as a PDF. | Yes | Yes | Yes |
 
 ### 9.15 Notifications
 
@@ -554,22 +613,24 @@ Sections, top to bottom:
   - Trading limits (/settings/trading-limits): per market, a daily loss limit (positive amount, 2 decimals) and max trades per day (1-100). Blank clears a limit. Limits never block a trade; they drive trade alerts at 80% and 100% of the daily loss limit (net of wins) and on reaching max trades, and the "Protect Your Daily Limit" mission.
 - Shortcuts: Analytics, Upload a trade, Weekly reports, switch market.
 - Help: Replay app tutorial, Help and support.
-- Your data: CSV export, one file per market (edgecipline-{forex|indian}-trades-YYYY-MM-DD.csv). Downloads on web; opens the share sheet in the app. No PDF yet.
+- Your data: CSV export, one file per market (edgecipline-{forex|indian}-trades-YYYY-MM-DD.csv). Downloads on web; opens the share sheet in the app. PDF export of reports is Elite (Weekly report, Analytics, Coach Letter).
   - Forex columns: Date, Pair, Direction, Lot size, Entry, Exit, Stop loss, Take profit, Profit, Commission, Swap, Broker.
   - Indian columns: Date, Symbol, Segment, Instrument, Option type, Strike, Expiry, Direction, Quantity (lots), Lot size, Entry, Exit, Stop loss, Target, P&L (INR), Brokerage, Exchange.
   - Both: Session, Strategy, Setup, Setup score %, Risk:reward, Entry reason, Mood, Confidence, Emotions, Mistake, Lesson, Would take again, Trade quality, Notes.
 - Delete account.
 
-Plan labels: Free, Monthly Pro, 3-month Pro, 6-month Pro (web plans are named from the latest payment's plan type), plus legacy Annual Pro and Premium Trial. Statuses: Active, Inactive, Expired, Trial.
+Plan labels: Free, Starter, Pro, Elite (the sidebar and Settings show the real plan name; never "Premium"). Old 3-month and 6-month Pro buyers show as Pro. Statuses: Active, Inactive, Expired, Trial.
 
 ### 9.17 Support And Feedback
 
 | Feature | What it does | Web | Android | iOS |
 |---|---|---|---|---|
 | Help center (/support) | Public, works when logged out. Articles at /support/article?slug=. | Yes | Yes | Yes |
-| Support assistant | Retrieval only: suggests help articles, never writes its own answers. | Yes | Yes | Yes |
+| Support assistant | Retrieval only: suggests help articles, never writes its own answers. On a feature page it first offers "About this page: How X works". | Yes | Yes | Yes |
+| Feature articles | One "How X works" article per guided feature (19), built from the same guide text and seeded idempotently (backend/scripts/seedKnowledgeBase.js). | Yes | Yes | Yes |
+| Priority support (Elite) | Elite tickets sort first in the admin queue. | Yes | Yes | Yes |
 | Tickets | Create, reply, attach screenshots, reopen, rate satisfaction; duplicate suggestions. Resolved tickets auto-close after 7 days. | Yes | Yes | Yes |
-| Floating support widget | On every screen except auth, admin, onboarding, support. | Yes | Yes | Yes |
+| Floating support widget | Laptop and desktop only (hidden on phones and in the native apps), on every screen except auth, admin, onboarding, support. Pages get room at the bottom so the bubble never covers the last button. | Yes | No | No |
 | WhatsApp contact | Tap to chat with the team. | Yes | Yes | Yes |
 | Issue reports | Legacy bug reports (redirect to tickets), with OCR snapshot and fix notification. | Yes | Yes | Yes |
 | Feedback | Suggestions and ratings. | Yes | Yes | Yes |
@@ -591,6 +652,28 @@ Plan labels: Free, Monthly Pro, 3-month Pro, 6-month Pro (web plans are named fr
 | Missions | Template CRUD, assign, analytics, seed |
 | Monitoring | Cache health, auth cache metrics, notification analytics |
 
+### 9.19 Paid Plan Features (Strategy Build, December 2026)
+
+| Feature | Plan | Where | What it does and its limits |
+|---|---|---|---|
+| AI Leak Scan | Free (everyone) | /leak-scan | Upload last month's P&L screenshots (up to 10) and see what emotions cost in money. Needs 5 trades; one scan every 30 days; saved journal trades from the last 30 days are added without AI. Everyone sees the total; Pro and Elite see each leak's cost, and the Pro price is shown next to what the leaks cost |
+| P&L without mistakes | Pro | Analytics | "Without revenge trades you'd be +X, not -Y". Updates with every trade |
+| Tilt Guard | Pro | After a save | After 2 losses in a row (trade dated within 24 h), shows what the next trade usually did the last 5 times (needs 3 past streaks, else a general warning). Up to 3 a day per market |
+| AI Loss Debrief | Pro | "Logged" sheet and the trade | Two lines on every losing trade: why, and what next. Pro 15 a day / 200 a month, Elite 25 / 350; after that a simpler debrief from the user's numbers |
+| AI Pre-market Plan | Pro | Home | See 9.7. One AI plan per market per local day |
+| Rule-by-rule setup results | Pro | Setups | See 9.6 |
+| Report Card | Starter | /report-card | See 9.14 |
+| Monthly review | Elite | /monthly-review | See 9.14 |
+| Coach Letter | Elite | /coach-letter | See 9.14 |
+| PDF export | Elite | Weekly report, Analytics, Coach Letter | Download as PDF (frontend/features/export/reportPdf.js) |
+| 30-Day Discipline Programme | Elite | Top of /missions | Four guided weeks. A new week opens every 7 days; unfinished weeks stay open ("Catch up"). Nothing to tick: saved trades (including screenshots) and reflections count by themselves, only after a week opens (back-dated trades don't count). Missing a day never resets progress. Finish all 4 weeks within 45 days or it ends (it can be restarted). Pauses if Elite lapses and keeps progress. Finishing earns the 30-Day Discipline badge |
+| Mentor Share | Elite | /mentor-share (owner), /mentor (viewer) | A read-only link for a mentor: last 90 days, up to 100 trades and the last 4 weekly reports. 7, 30 or 90 days; up to 3 links at once; can be turned off any time (a revoked link returns 404) |
+| Own missions | Elite | /missions | Write a habit with a target |
+| Trading DNA compare | Elite | /trading-dna | 30 / 90 / 365-day reports side by side: how you changed |
+| Founding Member badge | Any paid | Settings, Plans page | First 200 paying buyers; numbered badge, price locked 6 months |
+
+Rewards stay about discipline (rules followed, journaled, sat out on purpose), never trade count or winning; celebrations are calm.
+
 ## 10. Information Architecture
 
 ### 10.1 Route Map
@@ -605,6 +688,10 @@ Plan labels: Free, Monthly Pro, 3-month Pro, 6-month Pro (web plans are named fr
 | Upload | /upload-trade, /indian-market/upload-trade (legacy /upload is unlinked) |
 | Setups and checklist | /setups, /indian-market/setups, /checklist, /checklist/psychology, /checklist/notification-settings |
 | Analytics | /analytics and 8 sub-routes, /indian-market/analytics (/analytics/ai-coach and /indian-market/analytics/ai-coach redirect to Home) |
+| Insights | /intelligence (hub), /indian-market/intelligence, /execution-report, /monthly-review, /report-card, /coach-letter, /leak-scan, /mentor-share |
+| You | /you (tabs), /progress, /streaks, /reflection, /missions |
+| Plans | /pricing (plan preselected by ?plan=) |
+| Mentor view | /mentor?token= (public, read-only, no app chrome) |
 | Mind Score | /progress |
 | Discipline | /discipline, /indian-market/discipline, /psychology-timeline, /streaks |
 | Intelligence | /intelligence, /indian-market/intelligence, /indian-market/intelligence/<module> (redirects to Home), /trading-dna, /trading-dna/share?token= |
@@ -618,12 +705,14 @@ Plan labels: Free, Monthly Pro, 3-month Pro, 6-month Pro (web plans are named fr
 | Admin (web) | /admin/login, dashboard, users, expired-users, trades, payments, promotions, feedback, issues, monitoring, support, support/articles |
 | Not found | Custom 404 page |
 
-Pricing has no page; it is a modal (PricingModal -> PaywallGate).
+Plans have their own page, /pricing, with the four tier cards and "Compare all features". Every upgrade button in the app links there with the plan preselected; the pay modal only confirms and pays.
 
 ### 10.2 Navigation
 
-- Desktop sidebar (AppSidebar, 1024px and wider): 248px wide from 1280px, a 72px icon rail from 1024px to 1279px. Top: brand, "Log trade" button, then Home, Journal, Checklist, Setups, Analytics, Insights, Coach, Reports. Footer: Upgrade to Pro (only when purchase is possible and not Pro), Notifications, Settings, Help, theme toggle, Log out.
-- Phone bottom nav, the same in both markets (only the link targets change, frontend/features/shared/navigation.js): Home, Journal, + Log (raised), Coach, More. More opens a sheet with Checklist, Setups, Analytics, Insights, Reports, Notifications, Settings, Help.
+- Four places everywhere: Home, Journal, Insights (Analytics and every report), You (Mind Score, streaks, reflections, missions). Source: frontend/features/shared/navigation.js and navMatch.mjs.
+- Desktop sidebar (AppSidebar, 1024px and wider): 248px wide from 1280px, a 72px icon rail from 1024px to 1279px (logout and theme stay in the rail). Top: brand, "Log trade", then the four places; tools: Checklist, Setups, Coach, Missions; footer: Notifications, Settings, Help, theme toggle, Log out, and the real plan name.
+- Phone bottom nav, the same in both markets: Home, Journal, + Log (raised), Insights, You. The + sheet leads with "Snap your trade", then Quick log and the full form. More sheet and drawer add Checklist, Setups, Coach, Missions, Notifications, Settings, Help.
+- Paid features show a plan label (Starter / Pro / Elite) next to their name; a padlock always means a paid plan, while missing data shows progress instead of a lock.
 - Bottom nav is hidden on auth, legal, admin, support, add-trade, and upload screens.
 - Avatar drawer (MobileUserDrawer): profile (initials avatar, name, Pro/Free pill, email), a tile grid of sections, Market switcher, account rows (Notifications, Settings, Help and Support), a payment slot, and Sign out. Escape or Android back closes it.
 - Android back button is handled natively.
@@ -634,52 +723,52 @@ Pricing has no page; it is a modal (PricingModal -> PaywallGate).
 
 ### 11.1 New User
 
-1. Open app -> session check -> login screen.
+1. Open app → session check → login screen.
 2. Register with email (OTP) or Google / Apple.
 3. Accept Terms and Privacy.
-4. First-login welcome (3 slides) -> guided onboarding (market, style, seeded setup, first trade, first AI insight).
-5. Land on dashboard with the getting-started card.
+4. First-login welcome (3 slides) → guided onboarding: market → about you → first trade → free Leak Scan → first leak in money.
+5. Land on Home of their market: one next-best-action hero.
 6. Log more trades; locked insights unlock as data grows.
-7. Daily loop (Today's plan on Home): morning mentor -> checklist before trading -> log trades (instant Mind reward) -> evening reflection; the Mind Score updates and its daily push arrives at 08:00 local.
-8. Weekly loop: weekly report -> pick a mission -> act on the priority action.
+7. Daily loop (Today's plan on Home): morning mentor → checklist before trading → log trades (instant Mind reward) → evening reflection; the Mind Score updates and its daily push arrives at 08:00 local.
+8. Weekly loop: weekly report → pick a mission → act on the priority action.
 
 ### 11.2 Screenshot Upload
 
-1. Tap Add -> choose market (and broker in Indian mode).
-2. Pick image -> preview -> confirm.
+1. Tap Add → choose market (and broker in Indian mode).
+2. Pick image → preview → confirm.
 3. Server checks quota before spending any OCR/AI call, stores the image, queues an OCR job.
-4. Pipeline: Google Vision OCR -> Tesseract fallback -> Gemini Vision -> text-AI fallback.
+4. Pipeline: Google Vision OCR → Tesseract fallback → Gemini Vision → text-AI fallback.
 5. Client polls every 2s for 30s, then every 4s (up to 10 minutes); stalled jobs are reaped by the server. Pro users are capped at 50 uploads per day.
 6. Review one or more extracted trades, fix fields, add psychology and checklist. Trades from one screenshot can be saved together or one at a time.
-7. Save (with idempotency key) -> quota charged -> reply right after the commit -> journal, analytics, streaks, and Mind Score refresh.
+7. Save (with idempotency key) → quota charged → reply right after the commit → journal, analytics, streaks, and Mind Score refresh.
 
 ### 11.3 Manual Trade
 
-1. Log Trade -> enter core fields -> optional setup and checklist -> psychology, mistake, lesson, notes -> save -> analytics update.
+1. Log Trade → enter core fields → optional setup and checklist → psychology, mistake, lesson, notes → save → analytics update.
 
 ### 11.4 Coach Chat
 
 1. Open /coach or tap "Ask coach" on an insight, trade, reflection, or report.
-2. Ask a question -> quota checked -> answer streams.
+2. Ask a question → quota checked → answer streams.
 3. On failure: specific message, question refunded, Retry re-asks in place.
-4. Free user out of quota -> upgrade prompt. Pro user past 40 questions in a day -> "come back tomorrow" message.
+4. Free user out of quota → upgrade prompt. Pro user past 40 questions in a day → "come back tomorrow" message.
 
 ### 11.5 Upgrade - Web
 
-1. Hit the trade limit or tap Upgrade -> SmartPaywall shows plans, per-month price, savings.
-2. Optional coupon -> server quote and reservation -> Razorpay checkout (UPI, card, net banking).
-3. Client verifies; Razorpay webhook confirms -> subscriptionExpiry extended -> Pro.
+1. Tap a lock ("Unlock with Pro") or "See plans" → /pricing opens with that plan preselected (Starter, Pro or Elite).
+2. Optional coupon → server quote and reservation → Razorpay checkout (UPI, card, net banking).
+3. Client verifies; Razorpay webhook confirms → the tier is recorded (ledger) → every plan-gated screen refreshes. A new Starter buyer also gets the 7-day Pro taste. The first 200 paying buyers become Founding Members.
 
 ### 11.6 Upgrade - Android
 
-1. PlayBillingPaywall -> Google Play purchase sheet (purchase bound to the account).
-2. App sends the purchase token -> server re-reads state from Google -> acknowledges -> playEntitlementExpiry set -> Pro.
+1. PlayBillingPaywall → Google Play purchase sheet (purchase bound to the account).
+2. App sends the purchase token → server re-reads state from Google → acknowledges → playEntitlementExpiry set → Pro.
 3. Renewals, cancellations, grace, hold arrive by real-time developer notifications; a 30-minute sweep acknowledges anything missed. The app reconciles on launch and resume.
 
 ### 11.7 Upgrade - iOS
 
-1. AppStorePaywall -> Apple purchase sheet (appAccountToken binds it to the account).
-2. App sends the signed transaction -> server verifies up to Apple Root CA G3 -> appStoreEntitlementExpiry set -> Pro.
+1. AppStorePaywall → Apple purchase sheet (appAccountToken binds it to the account).
+2. App sends the signed transaction → server verifies up to Apple Root CA G3 → appStoreEntitlementExpiry set → Pro.
 3. Renewals, refunds, revocations arrive by App Store Server Notifications V2. Restore purchases is supported.
 
 ### 11.8 Expiry And Rescue
@@ -690,14 +779,22 @@ Pricing has no page; it is a modal (PricingModal -> PaywallGate).
 
 ### 11.9 Account Deletion
 
-1. Settings -> Delete account -> confirm (Apple users confirm with Apple on iOS).
-2. Account disabled and sessions revoked -> Firebase user deleted -> every user-owned collection purged -> store subscription rows detached (not deleted) so tokens cannot be reused -> user record deleted last -> images removed.
+1. Settings → Delete account → confirm (Apple users confirm with Apple on iOS).
+2. Account disabled and sessions revoked → Firebase user deleted → every user-owned collection purged → store subscription rows detached (not deleted) so tokens cannot be reused → user record deleted last → images removed.
 3. Payment and webhook records are kept for legal reasons.
 4. A live store subscription is not cancelled by deletion; the user is pointed to the store's cancel page.
 
 ### 11.10 Referral
 
-1. Visitor opens edgecipline.com/r/<slug> -> attribution recorded -> /register?ref=<slug> -> attribution stored on the user.
+1. Visitor opens edgecipline.com/r/<slug> → attribution recorded → /register?ref=<slug> → attribution stored on the user.
+
+### 11.11 30-Day Discipline Programme (Elite)
+
+1. /missions → "Start the programme" (the "How it works" panel explains the rules).
+2. Week 1 opens. Saving trades (typed or screenshot) and reflections fill it; nothing to tick.
+3. Every 7 days a new week opens; behind → "Catch up" shows the real deadline.
+4. Finish all 4 weeks within 45 days → 30-Day Discipline badge. Miss the 45 days → it ends; start again any time.
+5. If Elite lapses the programme pauses and keeps progress; leaving is a confirmed choice.
 
 ## 12. Scoring And Formula Reference
 
@@ -803,6 +900,14 @@ Intelligence loads up to the 10,000 most recent trades and caches results for 90
 - Unlocks after 3 journaled days. Level thresholds in 9.10a, with a 3-point drop buffer.
 - Recomputed after each trade save and reflection, and finalised daily at 08:00 local.
 
+### 12.12 Leak Scan, Tilt Guard, Pre-market Plan (backend/config/entitlements.js)
+
+- Leak Scan: cost is plain maths (utils/leakScan.js). Held a loser = a loss at least 2x the median loss. Revenge = the next trade after a loss on the same pair at 1.5x the usual size (needs 3 trades of that pair). Overtrading = losing trades after 5 trades in a day.
+- Tilt Guard: 2 losses in a row; looks at the next trade in up to 5 past streaks (needs 3), from the last 300 trades.
+- Pre-market Plan: code finds danger patterns (a time window, a weekday, trades after the Nth of a day, one instrument) that carry a bigger share of losses than of trades; the AI only phrases them.
+- Coach Letter and Monthly review: every number in the AI text must match a fact (rounding allowed); otherwise a plain letter from the same facts is shown. Money is written with the currency symbol and digits.
+- Trading DNA: AI thinking is capped (GEMINI_THINKING_BUDGET_TRADING_DNA, default 1024) so the report is never cut off; a fallback report is labelled "Your numbers", never a made-up style.
+
 ## 13. Technical Architecture
 
 ### 13.1 Stack
@@ -815,7 +920,7 @@ Intelligence loads up to the 10,000 most recent trades and caches results for 90
 | Custom native code | Android: ChecklistNotification, EdgeBilling (Play Billing 8.0.0), EdgeAuthStorage (Keystore AES-GCM). iOS: ChecklistNotificationPlugin, EdgeStoreKitPlugin (StoreKit), EdgeAuthStoragePlugin (Keychain) |
 | Backend | Node 20, Express 5, Mongoose 9 (MongoDB), Redis (ioredis), BullMQ, node-cron, zod validation, helmet, multer + sharp + file-type, winston + morgan |
 | AI | Google Gemini (default gemini-3.5-flash via GEMINI_MODEL / GEMINI_TRADE_MODEL); optional OpenAI gpt-4o-mini for text extraction. Every Gemini call is metered (AiUsage: feature, model, input/output/thinking tokens, ok, error, latency). Shared circuit breaker (utils/geminiCircuit.js, state in Redis): 5 transient failures in 60s skip Gemini for 60s, then one probe call; every feature uses its fallback meanwhile. Optional daily token budget: over it, free-tier AI falls back to deterministic output. Extraction calls are hedged (utils/geminiHedge.js). |
-| OCR | Google Cloud Vision -> Tesseract.js -> Gemini Vision -> text-AI fallback |
+| OCR | Google Cloud Vision → Tesseract.js → Gemini Vision → text-AI fallback |
 | Storage | Cloudinary (screenshots, setup images) |
 | Email | Resend (domain edgecipline.com) with SMTP fallback |
 | Push | Firebase Cloud Messaging; iOS APNs token handed to Firebase Messaging |
@@ -826,7 +931,7 @@ Intelligence loads up to the 10,000 most recent trades and caches results for 90
 
 ### 13.2 Request Pipeline
 
-Request context -> Sentry -> HTTPS redirect -> CORS allowlist (including capacitor://localhost) -> helmet (strict CSP and HSTS in production) -> timeout -> logging -> no-store cache headers -> standard response envelope -> input sanitising -> global rate limiter -> route (protect -> Redis user cache -> tokenVersion check -> terms gate).
+Request context → Sentry → HTTPS redirect → CORS allowlist (including capacitor://localhost) → helmet (strict CSP and HSTS in production) → timeout → logging → no-store cache headers → standard response envelope → input sanitising → global rate limiter → route (protect → Redis user cache → tokenVersion check → terms gate).
 
 Webhooks are mounted before JSON parsing so their raw bodies can be verified.
 
@@ -856,7 +961,7 @@ Local-time jobs (utils/localTimeSchedule.js, services/localTimeJobRunner.js) tic
 | OCR screenshot retention | Hourly at :20 | Delete screenshots before the 24h job record expires |
 | Session reminders | Every 15 min | London 12:45 (Europe/London), New York 18:15 (America/New_York), India 09:00 (Asia/Kolkata); each in its market's own timezone so DST is handled. Weekdays only, NSE holidays skipped, user weekend and night skipped, 45-minute lock per occurrence |
 | Morning mentor | 07:00 user local (MORNING_MENTOR_LOCAL_TIME) | Daily focus message |
-| Mind Score | 08:00 user local (MIND_PROGRESS_LOCAL_TIME) | Finalise the day's score, send at most one positive push |
+| Mind Score | 08:00 user local (MIND_PROGRESS_LOCAL_TIME) | Finalise the day's score, send at most one positive push. No Gemini call for dormant users |
 | Mission progress | 21:30 evaluate and expire; 07:30 reminders (IST day bounds, ENABLE_MISSION_CRON, 20h lock per IST day) | Missions, including per-market trading-limit checks |
 | Reflection reminder | 19:30 user local (REFLECTION_REMINDER_LOCAL_TIME) | Evening check-in |
 | Streak protector | 21:00 user local (STREAK_PROTECTOR_LOCAL_TIME) | Streak at risk |
@@ -865,6 +970,7 @@ Local-time jobs (utils/localTimeSchedule.js, services/localTimeJobRunner.js) tic
 | Subscription rescue | Hourly at :15 | Rescue touchpoints |
 | Free-tier nudge | Hourly at :35 | Free-tier touchpoints |
 | Webhook reconciliation | Every 15 min | Replay failed webhook events |
+| Checkout reconciliation | Every 15 min (CHECKOUT_RECONCILE_CRON) | Grant captured Razorpay payments whose checkout never finished |
 | Webhook retention | 03:30 | Prune payloads after 90 days, token secrets after 30 |
 | Play acknowledgement sweep | Every 30 min | Acknowledge Play purchases (Google refunds after 3 days otherwise) |
 | Support auto-close | 02:00 | Close resolved tickets after 7 days |
@@ -894,7 +1000,8 @@ Local-time jobs (utils/localTimeSchedule.js, services/localTimeJobRunner.js) tic
 | Requests | RATE_LIMIT_USER_MAX_REQUESTS (600 per 15 min for signed-in users), IDEMPOTENCY_STALE_CLAIM_MS (120000) |
 | Storage, email, push | CLOUD_*, RESEND_*, SMTP_*, EMAIL_* (including EMAIL_LOGO_URL, an https PNG or JPG; empty uses the frontend /public logo), FIREBASE_* |
 | Payments | RAZORPAY_KEY_ID / KEY_SECRET / WEBHOOK_SECRET, GOOGLE_PLAY_* (enabled flag, package, service account, RTDN audience, account salt), APPLE_IAP_* (enabled, bundle id, issuer, key, sandbox flags, account salt) |
-| Free tier | FREE_TRADE_LIMIT, FREE_TRADE_LIMIT_ENFORCED, TRIAL_ENABLED, TRIAL_DAYS, FREE_TIER_NUDGE_* |
+| Free tier | FREE_TRADE_LIMIT (2), FREE_TRADE_LIMIT_ENFORCED (default false), FREE_AI_READS_PER_MONTH (10), FREE_UPLOAD_CAP_MODE (observe or enforce), FREE_UPLOAD_DAILY_LIMIT (10), FREE_UNSAVED_EXTRACTION_LIMIT (5), TRIAL_ENABLED, TRIAL_DAYS, FREE_TIER_NUDGE_* |
+| New in v4 (all optional, safe defaults) | UPLOAD_REQUEST_TIMEOUT_MS (100000), CLOUDINARY_UPLOAD_TIMEOUT_MS (45000), LEAK_SCAN_REQUEST_TIMEOUT_MS (150000), TRADE_VISION_ESCALATION (on), GEMINI_MODEL_TRADE_VISION_STRONG (gemini-3.8-flash), GEMINI_THINKING_BUDGET_TRADING_DNA (1024), CHECKOUT_RECONCILE_CRON (*/15 * * * *), ENTITLEMENT_LEDGER_MODE (shadow) |
 | Frontend builds | NEXT_PUBLIC_API_URL, NEXT_PUBLIC_PAYMENTS_ENABLED, NEXT_PUBLIC_PLAY_BILLING_ENABLED, NEXT_PUBLIC_APP_STORE_BILLING_ENABLED, NEXT_PUBLIC_FIREBASE_*, NEXT_PUBLIC_SENTRY_* |
 | Monitoring | SENTRY_* |
 
@@ -910,15 +1017,18 @@ All user routes require login unless marked public. Responses use a standard env
 | /api/trades | Forex trades: quota, create, batch create (idempotent), list (keyset; ?export=1 returns every exported field with its own cache key), get, status, update, soft delete, restore |
 | /api/indian/trades | Same for Indian trades (create, batch, and update validated by validation/indianTradeSchemas.js) |
 | /api/upload | Screenshot upload, trade evidence, job status, cancel, queue health |
-| /api/setups | Strategies and reference images |
+| /api/setups | Strategies, reference images, GET /rule-stats (Pro and up) |
 | /api/checklists | Checklist tracking and reminder settings |
 | /api/dashboard | Dashboard snapshot |
-| /api/analytics, /api/indian/analytics | Snapshot, summary, weekly, risk-reward, distribution, performance, time, quality, drawdown, insights, advanced, psychology, self-awareness, psychology cost, DNA, patterns, coach feed, timeline, discipline (Indian adds P&L breakdown) |
+| /api/analytics, /api/indian/analytics | P&L without mistakes (pnl-breakdown), snapshot, summary, weekly, risk-reward, distribution, performance, time, quality, drawdown, insights, advanced, psychology, self-awareness, psychology cost, DNA, patterns, coach feed, timeline, discipline (Indian adds P&L breakdown) |
 | /api/indian/intelligence | Indian intelligence summary |
-| /api/reports | Weekly reports, generate now |
+| /api/reports | Weekly (list, get, generate now), monthly review (GET, POST), execution report, report card, coach letter |
+| /api/leak-scan | Get the latest scan; POST screenshots (up to 10, slow-request timeout) |
+| /api/premarket-plan | Today's plan for a market (Pro and up) |
+| /api/mentor-share | Owner: list, create, revoke links; public GET /view?token= (rate limited) |
 | /api/trading-dna | Get, list, generate (sync and async), job status, share token; public share view |
 | /api/coach | Quota, quick prompts, refresh context, conversations, messages (streaming) |
-| /api/missions | Templates, active, stats, history, profile, recommend, accept, archive |
+| /api/missions | Templates, active, stats, history, profile, recommend, accept, archive, POST /custom (Elite), programme (GET, POST start, POST leave) |
 | /api/streaks | Get, no-trade-today, recompute, set threshold |
 | /api/mind-progress | GET / (full report), GET /card, GET /micro (reward after a save), POST /wins/seen, GET /targets/suggestions, PUT /target, DELETE /target |
 | /api/reflections | Today, summary, list, submit, skip |
@@ -928,7 +1038,7 @@ All user routes require login unless marked public. Responses use a standard env
 | /api/payments | Razorpay order and verify |
 | /api/payments/google-play, /api/payments/app-store | Config, subscription, verify, restore |
 | /api/promotions | Referral link resolve (public), attribution touch, coupon validate |
-| /api/trial, /api/rescue | Paywall context, free-tier events, rescue banner and events |
+| /api/trial, /api/rescue | Status (tier, entitlements.levels, requiredTiers, limits used), paywall context, free-tier events, rescue banner and events |
 | /api/support | Public config, home, articles; assistant and tickets need login |
 | /api/feedback, /api/issues | Feedback and issue reports |
 | Health | GET / and /health (database, Redis, rate limiter; 503 when degraded) |
@@ -946,7 +1056,7 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 | Collection | Holds |
 |---|---|
 | User | Identity, auth provider, Google/Apple ids, role, support role, status, pending deletion, OTP and lockout, Razorpay subscription fields, Play and App Store entitlement expiries, trial and free-tier state, onboarding, preferred market, trading style, terms acceptance, token version, streaks (including timezone), attribution, riskLimits per market (dailyLossLimit, maxTradesPerDay, promptAnsweredAt), welcomeEmailSentAt |
-| Trade | Forex trade: prices, SL/TP, P&L, fees, session, dates, OCR fields (raw text, AI response, confidence, job id), psychology fields, setup rules snapshot and score, quality, soft-delete fields |
+| Trade | Forex trade: prices, SL/TP, P&L, fees, session, dates, OCR fields (raw text, AI response, confidence, job id), psychology fields, setup rules snapshot and score, quality, AI loss debrief, soft-delete fields |
 | IndianTrade | Indian trade: segment, instrument, underlying, option type, strike, expiry, lot size, quantity, exchange, sector, brokerage, taxes, ocrJobId, plus the same psychology and soft-delete fields |
 | OCRJob | Upload job: market, broker, image, hash, status, attempts, extracted data, confirmed trade, recovery attempts, 24h expiry |
 | ExtractionLog | Audit of each extraction |
@@ -957,7 +1067,7 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 | WeeklyReport | Snapshot, AI feedback, model, prompt version |
 | TradingDnaReport | Period, window, data bundle, AI output, model, versions, share token |
 | CoachConversation, CoachMessage | Chats; messages carry status, billable, superseded, model, tokens, latency |
-| MissionTemplate, MissionAssignment | Mission definitions and per-user progress |
+| MissionTemplate, MissionAssignment | Mission definitions (including Elite users' own templates) and per-user progress |
 | MindProfile, MindScoreDaily, MindMilestone, MindTarget, MindInsight | Mind Score profile and level, daily scores, wins, weekly targets, AI insights |
 | AiUsage | One row per Gemini call (feature, model, tokens, ok, error, latency); expires after 180 days |
 | Notification, NotificationHistory, NotificationPreference, NotificationDebugLog, DeviceToken | Inbox, delivery history and dedupe, preferences and quiet hours, debug, push tokens |
@@ -970,6 +1080,14 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 | SupportTicket, SupportMessage, SupportAuditLog, KnowledgeBaseArticle, ArticleFeedback | Support system |
 | Feedback, IssueReport | Feedback and bug reports |
 | RefreshToken, IdempotencyRecord | Sessions and request dedupe |
+| MonthlyReview, CoachLetter | Elite monthly review and coach letter, one per user, market and month |
+| LeakScan | Leak Scan results and the 30-day window |
+| PremarketPlan | One plan per user, market and local day |
+| MentorShare | Share links (hashed token, expiry, revoked) |
+| DisciplineProgramme | Programme weeks, progress, status, pause |
+| EntitlementAdjustment | Ledger entries behind the Razorpay tier (shadow mode) |
+| UsageCounter, GlobalCounter, FreeTradeSlot | Atomic counters for AI reads, coach and debrief caps, Founding Member seats, and free trade slots |
+| UserAsset | Uploaded images owned by a user (stops cross-user deletes) |
 
 ## 16. Security, Privacy, And Compliance
 
@@ -1018,7 +1136,7 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 
 ### 18.1 Activation
 
-- Signup -> first saved trade (target 60%+).
+- Signup → first saved trade (target 60%+).
 - New users who try screenshot upload (target 40%+).
 - Valid uploads that complete (target 80%+).
 - Extracted trades saved after review; time from signup to first trade; onboarding completion.
@@ -1038,7 +1156,7 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 
 ### 18.4 Monetisation
 
-- Free-to-Pro conversion, split by platform (Razorpay, Play, Apple).
+- Free-to-paid conversion by plan (Starter, Pro, Elite) and by platform (Razorpay, Play, Apple); upgrades Starter → Pro → Elite; Pro taste → Pro conversion; Leak Scan → paid conversion.
 - Conversion after hitting the trade limit vs not.
 - Checkout start rate, payment success rate, MRR, churn, rescue funnel win-back rate, coupon and referral attribution.
 
@@ -1066,7 +1184,7 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 - Traders will correct extracted fields when most are right.
 - Psychology and discipline insights differentiate more than P&L charts.
 - Indian traders are underserved by generic journals.
-- 2 free trades per market plus visible locked insights drive paid conversion.
+- Free logging plus a free Leak Scan that shows leaks in money, and plan-labelled locked insights, drive conversion to Starter, Pro and Elite.
 - Many retail traders operate from phones, on both Android and iPhone.
 - A coach that answers with the user's own data is worth paying for.
 
@@ -1079,7 +1197,7 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 | Analytics feel generic | Locked states until data exists, insights tied to user data, always end with an action |
 | Users expect signals | Clear positioning and voice rules; coach prompt forbids signals |
 | AI provider outages or model retirement | Multi-step OCR fallback, deterministic fallbacks for reflections and onboarding, model set by env, coach refunds |
-| Three billing systems drift apart | One isPremium rule, separate expiries, webhook reconciliation, Play sweep, CI payment-isolation check |
+| Three billing systems drift apart | One tier resolver, separate expiries and tier windows, webhook reconciliation, Play sweep, CI payment-isolation check |
 | Store review rejection | Handoff docs, demo account, in-app deletion, Apple revocation, 18+ rating |
 | Weak paid conversion | Immediate free value, gate trade volume not basic journaling, rescue and nudge funnels |
 | Forex and Indian complexity slows the team | Separate models and routes, shared UI where possible |
@@ -1089,22 +1207,19 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 
 | Gap | Impact | Suggested fix |
 |---|---|---|
-| Recent work not yet on production | Mind Score, cost controls, trade-save fix, notification overhaul, and welcome email only go live after an EC2 deploy (start the new edgecipline-smart-notification-worker PM2 app) and new app builds | Deploy, then build and submit Android and iOS |
+| The four-plan release is not on production yet | Users still see the old Pro-only plans | Merge feat/three-tier-subscriptions into staging, deploy to EC2, then build and submit Android and iOS with the Starter / Pro / Elite store products |
+| Free trade limit switch differs between code and local env | Code default is off (logging free), the founder's local .env has FREE_TRADE_LIMIT_ENFORCED=true, and the "Log a trade" guide still says "Free: 2 trades per market" | Decide (section 24), set it on EC2, and align the guide text |
 | Production box has 908 MB RAM and no swap | Kernel kills the OCR worker mid-job; uploads stall | Add swap or move to a larger instance |
-| Shipped apps (iOS 1.0, Android 1.1.2) must keep working | Tightening validation can break them (e.g. empty customDays) | Check old payloads before tightening; new pushes use data.screen, not new deepLinks |
+| Local dev machine has about 6 GB RAM | Next dev server and MongoDB crash under load ("Insufficient system resources") | Close other apps during dev; run one heavy step at a time |
+| Shipped apps (iOS 1.0, Android 1.1.2) must keep working | Tightening responses can break them | Keep old response shapes (for example 429 UPLOAD_DAILY_LIMIT, 402 COACH_DAILY_LIMIT) |
+| Entitlement ledger still in shadow mode | Ledger is computed but not authoritative | Compare for a few weeks, then switch ENTITLEMENT_LEDGER_MODE |
+| Lint warnings in older files (hex colours, legacy tokens) | Design drift in old screens | Fix file by file; baselines must never grow |
+| A local test build folder (frontend/out) holds a dummy payment key | Must never be deployed | Delete it; always build with real env on the server |
 | Server push payload has no explicit APNs block | iOS push behaviour should be verified on device | Add an apns section to the FCM payload |
-| .env.example drift (broken first line, gemini-2.5 default, wrong admin secret name) | New environments boot wrong | Fix the example file; keep the server .env in step |
-| About 43 failing trade-quota tests and 2 integration tests | CI signal is weak | Update tests to the shared-quota rules |
+| .env.example drift; many variables only in backend/config/index.js | New environments rely on code defaults | Add the v4 variables (13.7) to .env.example |
 | Production runs staging; CI deploys main | A careless merge drops iOS work | Merge staging into main deliberately, then deploy from main |
-| No lint script; server deploy uses npm install | Lint never runs; installs not reproducible | Add lint; use npm ci on the server |
-| Missions have no in-app entry point (the inbox is now in the nav) | Users only reach missions via push or direct URL | Add Missions to the More sheet and sidebar, or show the mission widget |
-| Unused UI: WelcomeGuide, MissionWidget, InstallPWA, DailyThought, legacy /upload, react-joyride, trial banner | Bundle weight, confusion | Remove or wire up |
-| Timezone is only learned from push registration | Web-only users and users who never allow push stay on Asia/Kolkata; missions and weekly reports still use IST | Let users pick a timezone in Settings |
-| Mission cron times hardcoded | Cannot tune without a deploy | Move to env (as the *_LOCAL_TIME jobs already are) |
-| Settings page requests the Inter font, which is not loaded | Falls back to another font | Use Plus Jakarta Sans |
+| Timezone is only learned from push registration | Web-only users stay on Asia/Kolkata | Let users pick a timezone in Settings |
 | Google Play RTDN and Sentry upload token not finished | Missed renewals rely on sweeps; less readable crash reports | Finish setup |
-| Plan labels partly aligned (3-month and 6-month Pro now named correctly; legacy Annual Pro and Premium Trial labels remain) | Minor confusion | Remove the legacy labels |
-| Many new env vars are missing from .env.example | New environments rely on code defaults | Add them to .env.example |
 
 ## 23. Roadmap
 
@@ -1118,16 +1233,16 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 - Phase 6, behavioural gamification: streaks, missions, reflections, morning mentor.
 - Phase 7, coach and iOS: coach chat, iOS app with Apple IAP and Sign in with Apple, reliability hardening.
 - Phase 8, mind and polish (November 2026): Mind Score, dark theme and app redesign, Today's plan, trading limits, CSV export, Gemini cost controls, local-time notifications, welcome email, iOS 1.0 live.
+- Phase 9, plans and paid features (December 2026): Free / Starter / Pro / Elite on all three stores, Leak Scan, Report Card, P&L without mistakes, Tilt Guard, Loss Debrief, Pre-market Plan, rule-by-rule results, Monthly review, Coach Letter, PDF export, Discipline Programme, Mentor Share, own missions, DNA compare, Quick log and the shared form, four-place navigation, Insights hub, feature guides and Help articles, NSE ticker resolver.
 
 ### 23.2 Next
 
-- Deploy the November work to EC2 and ship new Android and iOS builds; iOS 1.1 checklist Live Activity (lock screen and Dynamic Island).
+- Deploy Phase 9 to EC2; build and submit Android and iOS with the tier products; iOS 1.1 checklist Live Activity.
+- Switch the entitlement ledger from shadow to live after a clean comparison period.
 - Close the known gaps in section 22.
-- Coach: Ask Coach on trade rows and weekly reports, settings toggle, token cost tracking, cross-chat memory, weekly coach digest push, voice input, suggested tags.
-- Onboarding analytics, A/B tests, day 1/3/7 drip pushes.
-- Reflection streak, open reflection directly from the push, mentor that responds to reflections.
-- Timezone picker in Settings (local-time delivery already works for push users).
-- PDF export; batch upload; more broker templates.
+- Coach: cross-chat memory, weekly coach digest push, voice input, suggested tags.
+- Onboarding analytics, A/B tests on the plan cards, day 1/3/7 drip pushes.
+- Timezone picker in Settings; batch upload; more broker templates.
 
 ### 23.3 Proposed (Not Built)
 
@@ -1136,15 +1251,17 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 
 ## 24. Open Questions
 
-- Do the Apple subscription prices in App Store Connect match INR 349 / 899 / 1499?
+- Production setting for FREE_TRADE_LIMIT_ENFORCED: keep logging free for everyone (code default), or keep the 2-trades-per-market limit?
+- Do the store prices for Starter / Pro / Elite in Play Console and App Store Connect match INR 349 / 699 / 999?
+- When should the entitlement ledger leave shadow mode?
 - Which market do we lead with publicly: Indian options, Forex, or both equally?
-- Should manual journaling stay unlimited for free users, or keep the shared 2-trade limit?
 - Which brokers are launch-critical for extraction quality?
 - Discipline ranking: do mission points count, minimum group size, keep the "Tilted" name, monthly or 2-week seasons?
 - Should Trading DNA share links expire?
 - Should we add badges or a leaderboard before the ranking system?
 - What compliance disclaimer is shown on analytics and coach answers in each country?
-- Should parts of the Mind Score (targets, AI insight) become Pro-only, or stay free as an engagement hook?
+- Should parts of the Mind Score (targets, AI insight) become paid, or stay free as an engagement hook?
+- Should Mentor Share links allow longer than 90 days for coaches with many students?
 
 ## 25. Glossary
 
@@ -1165,7 +1282,7 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 | Mind Win | A milestone moment in the Mind Score (level-up, calm under pressure, zero-revenge week, and so on) |
 | Today's plan | The 3-step daily loop card on Home |
 | Trading limits | User-set daily loss limit and max trades per day, per market; they drive alerts, never block |
-| Fair-use cap | Daily ceiling on Pro AI use (coach 40, uploads 50) |
+| Fair-use cap | Daily and monthly ceiling on AI use per plan (section 8.5) |
 | Circuit breaker | Shared switch that skips Gemini for 60s after repeated failures so features fall back fast |
 | Streak | Consecutive days or trades meeting a habit rule |
 | Reflection | 30-second evening check-in |
@@ -1173,6 +1290,13 @@ Timeouts: the timeout middleware sends 408 REQUEST_TIMEOUT and closes the socket
 | Rescue funnel | Reminders around subscription expiry |
 | Free-tier nudge | Reminders after the last free trade is used |
 | ISO week | Monday-to-Sunday week used for the coach quota |
-| Pro | Any active paid entitlement (Razorpay, Play, or Apple) |
+| Starter / Pro / Elite | The three paid plans (INR 349 / 699 / 999 a month); the highest live entitlement from Razorpay, Play, Apple or an admin grant wins |
+| Tier | A user's plan level: free, starter, pro or elite |
+| LockedFeature | The one lock style: blurred own numbers plus "Unlock with {Plan}" |
+| Leak Scan | Free AI scan of last month's P&L screenshots that prices emotional leaks |
+| Tilt Guard | Pro warning after 2 losses in a row |
+| Loss Debrief | Pro two-line AI note on every losing trade |
+| Founding Member | One of the first 200 paying buyers; price locked 6 months |
+| Feature guide | The ⓘ "How it works" panel on a feature |
 | RTDN | Google Play real-time developer notifications |
 | Idempotency key | A request id that stops a retried request from creating a duplicate |

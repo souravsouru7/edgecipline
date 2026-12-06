@@ -110,3 +110,79 @@ describe("coachContextService.buildContext", () => {
     expect(digest.sourceHash).toMatch(/^[a-f0-9]{40}$/);
   });
 });
+
+describe("coachContextService.compactPromptParts", () => {
+  const traderData = require("../../services/coachTraderData");
+  const NOW = new Date("2026-12-06T12:00:00Z");
+
+  function context(tradeCount) {
+    const raw = Array.from({ length: tradeCount }, (_, i) => ({
+      pair: ["EURUSD.x", "GBPJPY", "XAUUSD.x"][i % 3],
+      type: i % 2 ? "BUY" : "SELL",
+      profit: i % 3 === 2 ? -40 : 25.5,
+      session: i % 2 ? "London" : "Asia",
+      strategy: i % 4 ? "Breakout" : "Pullback",
+      setupScore: 70,
+      mood: 3,
+      emotionalTags: i % 5 === 0 ? ["Frustrated"] : ["Calm"],
+      mistakeTag: i % 6 === 0 ? "Chased entry" : "",
+      setupRules: i % 7 === 0 ? [{ label: "Wait for candle close", followed: false }] : [],
+      tradeQuality: "B",
+      effectiveTradeDate: new Date(Date.UTC(2026, 11, 5) - i * 864e5).toISOString(),
+    }));
+    const tradePool = raw.map(traderData.poolTrade);
+    return {
+      market: "Forex", currency: "USD", currencySymbol: "$",
+      streak: { journal: { current: 5 }, checklist: { current: 3 }, rule: { current: 0 } },
+      reflections: [{ day: "2026-12-05", followedPlan: "yes", mood: 4, improvement: "wait" }],
+      latestWeeklyReport: { weekEnd: "2026-12-01", summary: "Choppy week.", nextWeekChecklist: ["A", "B", "C", "D"] },
+      summary: traderData.summaryFromTrades({ totalTrades: tradeCount, winRate: 66.7, netPnL: 100 }, tradePool),
+      tradePool,
+    };
+  }
+
+  it("sends the summary of all trades as plain lines, not JSON", () => {
+    const { contextText } = coachContextService.compactPromptParts(context(30), "hi", { now: NOW });
+    expect(contextText).toMatch(/^Market: Forex\. Money is in USD \(\$\)\./);
+    expect(contextText).toMatch(/All trades: 30 trades, win rate 66\.7%/);
+    expect(contextText).toMatch(/Setup: best/);
+    expect(contextText).toMatch(/Streaks: .*journal streak 5 days/);
+    expect(contextText).toMatch(/Checklist: A; B; C\./);
+    expect(contextText).not.toMatch(/[{}]/);
+  });
+
+  it("sends the last 5 trades for a general question", () => {
+    const { selection, tradesText } = coachContextService.compactPromptParts(context(30), "How am I doing?", { now: NOW });
+    expect(selection.trades).toHaveLength(5);
+    expect(tradesText.split("\n")[1]).toBe(traderData.TRADE_HEADER);
+    expect(tradesText.split("\n")[2]).toMatch(/^2026-12-05 \| EURUSD\.x SELL \| \+\$25\.50 \| Asia \| Pullback/);
+  });
+
+  it("picks up to 10 trades matching an instrument, emotion or date in the question", () => {
+    const ctx = context(60);
+    const gold = coachContextService.compactPromptParts(ctx, "Why do I lose on gold?", { now: NOW }).selection;
+    expect(gold.trades.length).toBeLessThanOrEqual(10);
+    expect(gold.trades.every((t) => t.p === "XAUUSD.x" && t.pl < 0)).toBe(true);
+    const frustrated = coachContextService.compactPromptParts(ctx, "How do I trade when frustrated?", { now: NOW }).selection;
+    expect(frustrated.trades.every((t) => t.t.includes("Frustrated"))).toBe(true);
+    const yesterday = coachContextService.compactPromptParts(ctx, "What went wrong yesterday?", { now: NOW }).selection;
+    expect(yesterday.trades.map((t) => t.d)).toEqual(["2026-12-05"]);
+  });
+
+  it("leaves comparisons to the summary", () => {
+    const { selection } = coachContextService.compactPromptParts(context(30), "Is London better than Asia for me?", { now: NOW });
+    expect(selection.matched).toBe(false);
+    expect(selection.trades).toHaveLength(5);
+  });
+
+  it("drops a weekly report older than two weeks", () => {
+    const ctx = context(10);
+    ctx.latestWeeklyReport.weekEnd = "2026-08-02";
+    expect(coachContextService.compactPromptParts(ctx, "hi", { now: NOW }).contextText).not.toMatch(/weekly report/);
+  });
+
+  it("stays small however many trades are in the pool", () => {
+    const { contextText, tradesText } = coachContextService.compactPromptParts(context(300), "Why do I lose on gold?", { now: NOW });
+    expect(Buffer.byteLength(contextText + tradesText, "utf8")).toBeLessThan(4500);
+  });
+});

@@ -21,6 +21,7 @@ jest.mock('../../services/coachChatService', () => ({
   streamCompletion: jest.fn(),
   isRefundable: jest.fn(),
   refundTurn: jest.fn(),
+  refundFailedTurn: jest.fn(),
 }));
 jest.mock('../../utils/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 
@@ -97,7 +98,7 @@ describe('coach SSE lifecycle', () => {
     await sendMessage(fakeReq(), res, jest.fn());
 
     expect(observedSignal.aborted).toBe(true);
-    expect(coachChatService.refundTurn).toHaveBeenCalledWith({ user: { _id: 'user-1' }, userMessageId: 'um-1' });
+    expect(coachChatService.refundFailedTurn).toHaveBeenCalledWith({ user: { _id: 'user-1' }, userMessageId: 'um-1', code: 'COACH_CLIENT_DISCONNECTED', geminiCalled: undefined });
     // Nothing is written to a closed connection.
     expect(res.chunks.join('')).not.toContain('event: error');
     expect(res.end).not.toHaveBeenCalled();
@@ -111,6 +112,6 @@ describe('coach SSE lifecycle', () => {
     });
     await sendMessage(fakeReq(), fakeRes(), jest.fn());
     expect(observedSignal.aborted).toBe(false);
-    expect(coachChatService.refundTurn).not.toHaveBeenCalled();
+    expect(coachChatService.refundFailedTurn).not.toHaveBeenCalled();
   });
 });

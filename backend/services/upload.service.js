@@ -66,6 +66,17 @@ async function assertFreeMonthlyReads(user, now = new Date()) {
 
 async function assertFreeUploadAllowance(user) {
   if (isPremium(user)) return null;
+  // Over the day's AI budget, Free screenshot reads pause (typing a trade in
+  // is never blocked). Same 429 shape shipped apps already handle.
+  if (await require("../utils/aiUsage").isOverDailyBudget()) {
+    throw new ApiError(
+      429,
+      "AI screenshot reads are paused for today. You can still log the trade by typing it in.",
+      "UPLOAD_DAILY_LIMIT",
+      { limit: 0, used: 0, reason: "paused" },
+      true
+    );
+  }
   await assertFreeMonthlyReads(user);
   const mode = String(appConfig.ai.freeUploadCapMode || "observe").toLowerCase();
   if (mode === "off") return null;

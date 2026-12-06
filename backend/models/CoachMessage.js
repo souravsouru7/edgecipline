@@ -52,6 +52,10 @@ const coachMessageSchema = new mongoose.Schema(
     // the retried turn doesn't leave a duplicate question in the thread or in
     // the model's history window.
     superseded: { type: Boolean, default: false },
+    // The connection dropped after the answer had started, and the trader had
+    // used up the day's free refunds for that: the question counts, and a
+    // retry must not turn it free again (coachChatService.refundFailedTurn).
+    refundDenied: { type: Boolean, default: false },
 
     model: { type: String, default: "" },
     tokensIn:  { type: Number, default: 0 },

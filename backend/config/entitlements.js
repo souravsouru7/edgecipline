@@ -102,7 +102,7 @@ function buildMatrix() {
     starter: Object.freeze({
       limits: Object.freeze({
         tradesLifetimePerMarket: null,
-        coach: Object.freeze({ period: "day", weekly: null, daily: 10, monthly: 150 }),
+        coach: Object.freeze({ period: "day", weekly: null, daily: 10, monthly: 100 }),
         ocr: Object.freeze({ daily: 20, monthly: 300, unsaved: null, mode: "enforce" }),
         lossDebrief: null,
       }),
@@ -113,8 +113,8 @@ function buildMatrix() {
         tradesLifetimePerMarket: null,
         // The pre-tier premium caps were exactly these; the env overrides keep
         // working for PRO so an operator tweak is not silently dropped.
-        coach: Object.freeze({ period: "day", weekly: null, daily: Number(ai.coachPremiumDailyLimit ?? 40), monthly: 400 }),
-        ocr: Object.freeze({ daily: Number(ai.uploadPremiumDailyLimit ?? 50), monthly: 750, unsaved: null, mode: "enforce" }),
+        coach: Object.freeze({ period: "day", weekly: null, daily: Number(ai.coachPremiumDailyLimit ?? 40), monthly: 200 }),
+        ocr: Object.freeze({ daily: Number(ai.uploadPremiumDailyLimit ?? 50), monthly: 500, unsaved: null, mode: "enforce" }),
         // AI Loss Debrief (one Gemini call per losing trade, saved on the trade).
         lossDebrief: Object.freeze({ daily: 15, monthly: 200 }),
       }),
@@ -145,8 +145,8 @@ function buildMatrix() {
     elite: Object.freeze({
       limits: Object.freeze({
         tradesLifetimePerMarket: null,
-        coach: Object.freeze({ period: "day", weekly: null, daily: 80, monthly: 700 }),
-        ocr: Object.freeze({ daily: 75, monthly: 1100, unsaved: null, mode: "enforce" }),
+        coach: Object.freeze({ period: "day", weekly: null, daily: 80, monthly: 300 }),
+        ocr: Object.freeze({ daily: 75, monthly: 700, unsaved: null, mode: "enforce" }),
         lossDebrief: Object.freeze({ daily: 25, monthly: 350 }),
       }),
       features: Object.freeze({
@@ -294,6 +294,15 @@ const COACH_LETTER = Object.freeze({
   maxSectionChars: 450,
 });
 
+// Trading DNA: AI builds per user, market and UTC day, across all periods,
+// by the tier's tradingDna level. On top of the 24h / 7-day lockout, which a
+// rebuild after any trade change skips (adding a trade is free), so without
+// this a loop of "add a trade, rebuild" was unlimited paid calls. Elite gets
+// more because it builds 30 / 90 / 180-day periods. Admins are not capped.
+const TRADING_DNA = Object.freeze({
+  aiBuildsPerDay: Object.freeze({ basic: 1, full: 3, multi_period: 6 }),
+});
+
 // Mentor Share (build-plan job 29): read-only links an Elite trader gives a
 // mentor. At most `maxActiveLinks` live links; each lasts one of
 // `expiryDays`. The shared view covers the last `lookbackDays`, up to
@@ -307,4 +316,4 @@ const MENTOR_SHARE = Object.freeze({
   weeklyReports: 4,
 });
 
-module.exports = { COACH_LETTER, MENTOR_SHARE, ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+module.exports = { COACH_LETTER, MENTOR_SHARE, TRADING_DNA, ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };

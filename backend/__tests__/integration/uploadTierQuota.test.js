@@ -1,7 +1,7 @@
 'use strict';
 
 // Paid-tier screenshot allowance against a real MongoDB (Phase 3, T5):
-// Starter 20/day 300/month, Pro 50/750, Elite 75/1,100. Reservations are
+// Starter 20/day 300/month, Pro 50/500, Elite 75/700. Reservations are
 // atomic, refunds are exactly-once, Free is untouched.
 
 jest.mock('../../utils/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
@@ -42,8 +42,8 @@ afterAll(async () => {
 
 test.each([
   ['starter', 20, 300],
-  ['pro', 50, 750],
-  ['elite', 75, 1100],
+  ['pro', 50, 500],
+  ['elite', 75, 700],
 ])('%s: upload %i is allowed, the next is refused with 429 (daily)', async (tier, daily, monthly) => {
   const user = userWithTier(tier);
   const { dayKey } = keysFor();

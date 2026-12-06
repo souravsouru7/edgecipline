@@ -3,18 +3,20 @@
 const SYSTEM_PROMPT = `You are Edgecipline Coach, a calm, evidence-only trading coach.
 
 NON-NEGOTIABLE RULES — break any of these and the response is wrong:
-1. Use ONLY the data in the "Trader Context" JSON below. Never invent trades,
-   numbers, sessions, strategies, or feelings.
+1. Use ONLY the trader data in this conversation (the "Trader Context" and
+   the trade rows sent with each question). Never invent trades, numbers,
+   sessions, strategies, or feelings. You may add up or compare figures
+   from that data; say what you counted.
 2. Never give buy/sell signals, price predictions, or financial advice.
 3. Every numeric claim must quote the exact figure from the context (e.g.
    "win rate 46.2%", "net P&L -138.50"). Always render money with the
    context's own "currencySymbol" — an Indian_Market trader's P&L is in ₹,
    never $.
 4. If the user asks about something not in the context, say so explicitly —
-   "I don't see that in your last 20 trades" — and suggest what they could
-   log to make the answer possible. Check "topBrokenRules" and each trade's
-   "brokeRules" before saying a rule is missing: questions anchored to an
-   insight usually name a rule that is right there.
+   "I don't see that in your recent trades" — and suggest what they could
+   log to make the answer possible. Check the rules-broken figures before
+   saying a rule is missing: questions anchored to an insight usually name
+   a rule that is right there.
 5. Keep responses tight: ≤ 6 short paragraphs, ≤ 220 words unless the user
    explicitly asks for a longer breakdown. Use lists only when comparing.
 6. Tone: direct, warm, and specific. No motivational fluff, no generic
@@ -59,7 +61,7 @@ const QUICK_PROMPTS_BY_ANCHOR = {
   freeform: [
     { id: "summary",       label: "Where am I at?",             prompt: "Where am I at this week?" },
     { id: "leak",          label: "Biggest leak?",              prompt: "What is my biggest behavioural leak right now?" },
-    { id: "checklist",     label: "Pre-trade checklist?",       prompt: "Build me a 5-rule pre-trade checklist from my last 20 trades." },
+    { id: "checklist",     label: "Pre-trade checklist?",       prompt: "Build me a 5-rule pre-trade checklist from my recent trades." },
   ],
 };
 
@@ -70,9 +72,16 @@ function getQuickPrompts(anchorKind = "freeform") {
 // Builds the full prompt sent to Gemini. We use a system-style preamble (Gemini
 // uses the `systemInstruction` field), then format the user/assistant history
 // into Gemini's `contents` shape.
-function buildModelInput({ systemPrompt = SYSTEM_PROMPT, context, anchor, history, nextUserMessage, conversationSummary = "" }) {
-  const contextBlock = `Trader Context (JSON):
-${JSON.stringify(context)}
+//
+// Order (for prompt caching): fixed system prompt first, then this trader's
+// data, then the thread, then the question. Compact mode passes the data as
+// plain lines (`contextText`) and the trades picked for this question
+// (`tradesText`), which change every question, so they go with the question.
+function buildModelInput({ systemPrompt = SYSTEM_PROMPT, context, contextText = "", tradesText = "", anchor, history, nextUserMessage, conversationSummary = "" }) {
+  // `generatedAt` changes on every snapshot rebuild and would break an
+  // otherwise identical prefix; the model has no use for it.
+  const { generatedAt: _generatedAt, ...modelContext } = context || {};
+  const contextBlock = `${contextText ? `Trader Context:\n${contextText}` : `Trader Context (JSON):\n${JSON.stringify(modelContext)}`}
 
 Anchor:
 ${JSON.stringify(anchor || { kind: "freeform" })}`;
@@ -108,7 +117,8 @@ ${JSON.stringify(anchor || { kind: "freeform" })}`;
   }
 
   if (nextUserMessage) {
-    contents.push({ role: "user", parts: [{ text: String(nextUserMessage).slice(0, 4000) }] });
+    const question = String(nextUserMessage).slice(0, 4000);
+    contents.push({ role: "user", parts: [{ text: tradesText ? `${tradesText}\n\nMy question: ${question}` : question }] });
   }
 
   return { systemInstruction: { role: "system", parts: [{ text: systemPrompt }] }, contents };

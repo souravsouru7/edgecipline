@@ -6,14 +6,22 @@ const coachPromptService = require("./coachPromptService");
 const coachQuotaService = require("./coachQuotaService");
 const coachSummaryService = require("./coachSummaryService");
 const { isPremium } = require("../utils/premium");
+const usageCounterService = require("./usageCounterService");
 const { appConfig } = require("../config");
 const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const geminiCircuit = require("../utils/geminiCircuit");
 const { isOverDailyBudget, recordAiUsage } = require("../utils/aiUsage");
-const { modelFor, supportsThinkingConfig, withThinkingBudget } = require("../utils/geminiConfig");
+const { modelFor, supportsThinkingConfig, thinkingFor, withThinking } = require("../utils/geminiConfig");
 
-const HISTORY_TURNS = 10;
+// Turns (question + answer) of the thread sent with each question.
+// COACH_HISTORY_TURNS, default 4.
+const HISTORY_TURNS = Math.max(1, Math.floor(Number(appConfig.ai.coachHistoryTurns) || 4));
+// Older turns read from the thread so the trader's own earlier messages
+// (rules they set, how they felt) can still be sent, short.
+const HISTORY_LOOKBACK_TURNS = 12;
+const OLDER_USER_MESSAGES = 8;
+const OLDER_USER_CHARS = 300;
 const MAX_USER_QUESTION_CHARS = 1200;
 
 // A healthy coach reply lands in ~5s. Without an upper bound a hung upstream
@@ -40,10 +48,64 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // At 700 the model routinely spent ~670 of them thinking and returned a reply
 // truncated mid-sentence (finishReason MAX_TOKENS), so bound the thinking and
 // leave real room for the answer.
-function buildGenerationConfig(modelName, thinkingBudget = appConfig.ai.coachThinkingBudget ?? 512) {
-  const budget = Number.isFinite(Number(thinkingBudget)) ? Math.max(0, Math.floor(Number(thinkingBudget))) : 512;
-  if (!supportsThinkingConfig(modelName)) return { temperature: 0.35, maxOutputTokens: 2048 };
-  return withThinkingBudget(modelName, { temperature: 0.35, maxOutputTokens: 2048 }, budget);
+function buildGenerationConfig(
+  modelName,
+  thinking = thinkingFor("coach", "512"),
+  maxOutputTokens = appConfig.ai.coachMaxOutputTokens ?? 1200
+) {
+  // GEMINI_THINKING_COACH: a level (off/minimal/low/medium/high) or a budget.
+  const budget = typeof thinking === "number" ? thinking : Number(thinking);
+  const room = Number.isFinite(budget) && budget > 0 ? budget : 0;
+  // Thinking counts against this cap, so it never goes below thinking + room
+  // for a full ~220-word answer.
+  const cap = Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0
+    ? Math.max(Math.floor(Number(maxOutputTokens)), room + 512)
+    : 1200;
+  if (!supportsThinkingConfig(modelName)) return { temperature: 0.35, maxOutputTokens: cap };
+  return withThinking(modelName, { temperature: 0.35, maxOutputTokens: cap }, thinking);
+}
+
+// History sent to the model. The last `turns` turns go in full, with coach
+// answers cut to `replyChars` (each full answer is ~250 tokens and the gist
+// is enough). Before that, only the trader's own messages are kept, short, in
+// one "earlier in this chat" turn: that is where the rules they set and the
+// feelings they shared live, and dropping them made the coach forget
+// (runCoachEval 2026-12-06). Older coach answers are dropped.
+function trimHistoryForModel(
+  history,
+  replyChars = appConfig.ai.coachHistoryReplyChars ?? 600,
+  turns = HISTORY_TURNS
+) {
+  const list = Array.isArray(history) ? history : [];
+  const limit = Math.floor(Number(replyChars));
+  const cut = Math.max(0, list.length - Math.max(1, Math.floor(Number(turns) || HISTORY_TURNS)) * 2);
+  const recent = list.slice(cut).map((msg) => {
+    if (msg?.role !== "assistant" || !Number.isFinite(limit) || limit <= 0) return msg;
+    const text = String(msg.content || "");
+    return text.length > limit ? { ...msg, content: `${text.slice(0, limit).trimEnd()}…` } : msg;
+  });
+  const older = list.slice(0, cut)
+    .filter((msg) => msg?.role === "user" && String(msg.content || "").trim())
+    .slice(-OLDER_USER_MESSAGES)
+    .map((msg) => {
+      const text = String(msg.content).replace(/\s+/g, " ").trim();
+      return `- ${text.length > OLDER_USER_CHARS ? `${text.slice(0, OLDER_USER_CHARS)}…` : text}`;
+    });
+  if (!older.length) return recent;
+  return [
+    { role: "user", content: `Earlier in this chat I said:\n${older.join("\n")}` },
+    { role: "assistant", content: "Noted. I'll keep what you said earlier in mind." },
+    ...recent,
+  ];
+}
+
+// What the model reads, as buildModelInput params. Compact (default): a
+// summary of all trades + up to 10 trades picked for this question.
+// COACH_CONTEXT_MODE=full: the old 20-trade JSON snapshot.
+function contextForModel(context, question = "") {
+  if (appConfig.ai.coachContextMode === "full") return { context: coachContextService.fullView(context) };
+  const { contextText, tradesText } = coachContextService.compactPromptParts(context, question);
+  return { contextText, tradesText };
 }
 
 function getGeminiModel() {
@@ -212,18 +274,65 @@ async function supersedeTurn({ user, conversationId, userMessageId }) {
     return false;
   }
 
-  await CoachMessage.updateMany(
-    {
-      conversation: conversationId,
-      user: user._id,
-      createdAt: { $gte: original.createdAt },
-      // Only the failed tail of the thread is retired. A successful turn that
-      // happened to come later must never be swept up by a retry.
-      $or: [{ _id: original._id }, { role: "assistant", status: "error" }],
-    },
-    { $set: { superseded: true, billable: false } }
-  );
+  const tail = {
+    conversation: conversationId,
+    user: user._id,
+    createdAt: { $gte: original.createdAt },
+    // Only the failed tail of the thread is retired. A successful turn that
+    // happened to come later must never be swept up by a retry.
+    $or: [{ _id: original._id }, { role: "assistant", status: "error" }],
+  };
+  // A question charged after a dropped connection (refundDenied) stays
+  // charged: otherwise "disconnect, then retry" would make it free again.
+  await CoachMessage.updateMany({ ...tail, refundDenied: { $ne: true } }, { $set: { superseded: true, billable: false } });
+  await CoachMessage.updateMany({ ...tail, refundDenied: true }, { $set: { superseded: true } });
   return true;
+}
+
+// Free refunds a day for questions whose connection dropped after the model
+// had started answering (COACH_DISCONNECT_REFUNDS_PER_DAY, default 5).
+const DISCONNECT_CODE = "COACH_CLIENT_DISCONNECTED";
+
+function disconnectRefundsPerDay() {
+  const n = Number(appConfig.ai.coachDisconnectRefundsPerDay);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 5;
+}
+
+// Refunds a failed turn when that is fair, and returns whether it did.
+//   - Our failures (Google down, busy, empty answer): always refunded.
+//   - Connection dropped before Gemini was called: refunded (nothing paid).
+//   - Connection dropped after Gemini was called: refunded up to the daily
+//     allowance. Past it the question counts, so "ask, read most of the
+//     answer, close the tab" can no longer get around the caps.
+// If the allowance counter itself fails, the trader is refunded: our own
+// error must never cost them a question.
+async function refundFailedTurn({ user, userMessageId, code, geminiCalled = true, now = new Date() }) {
+  if (!isRefundable(code)) return false;
+  if (code !== DISCONNECT_CODE || geminiCalled === false) return refundTurn({ user, userMessageId });
+
+  const limit = disconnectRefundsPerDay();
+  let allowed = true;
+  if (limit <= 0) {
+    allowed = false;
+  } else {
+    try {
+      const day = now.toISOString().slice(0, 10);
+      const expiresAt = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+      const { ok } = await usageCounterService.tryIncrement(user._id, `coach-disconnect-refund:${day}`, limit, expiresAt);
+      allowed = ok;
+    } catch (error) {
+      logger.warn("COACH_DISCONNECT_REFUND_COUNTER_FAILED", { userId: String(user._id), error: error?.message });
+      allowed = true;
+    }
+  }
+  if (allowed) return refundTurn({ user, userMessageId });
+
+  logger.warn("COACH_DISCONNECT_REFUND_LIMIT", { userId: String(user._id), userMessageId: String(userMessageId || ""), limit });
+  if (userMessageId) {
+    await CoachMessage.updateOne({ _id: userMessageId, user: user._id }, { $set: { refundDenied: true } })
+      .catch((error) => logger.warn("COACH_REFUND_DENIED_MARK_FAILED", { userId: String(user._id), error: error?.message }));
+  }
+  return false;
 }
 
 // Retries only when the failure happened before any token reached the client —
@@ -275,6 +384,14 @@ async function streamWithRetry({ model, request, onChunk, onRetry, onComplete, s
   throw lastError;
 }
 
+// Text up to its last complete sentence (or line); the whole text if none.
+function toLastSentence(text) {
+  const value = String(text || "");
+  const match = value.match(/^[\s\S]*[.!?…)\]](?=\s|$)|^[\s\S]*\n/);
+  const cut = match ? match[0].trimEnd() : "";
+  return cut.length >= 40 ? cut : value;
+}
+
 function previewOf(text) {
   return String(text || "")
     .replace(/\s+/g, " ")
@@ -297,14 +414,15 @@ async function recordAssistantMessage({ conversationId, userId, content, status,
   });
 }
 
-async function loadHistory(conversationId, { limit = HISTORY_TURNS } = {}) {
-  // Last N turns of either role, chronological.
+async function loadHistory(conversationId, { limit = Math.max(HISTORY_TURNS, HISTORY_LOOKBACK_TURNS) } = {}) {
+  // Last N turns of either role, chronological. +1 because the caller has
+  // already saved the new question and filters it out again.
   const messages = await CoachMessage.find({
     conversation: conversationId,
     superseded: { $ne: true },
   })
     .sort({ createdAt: -1, _id: -1 })
-    .limit(limit * 2)
+    .limit(limit * 2 + 1)
     .lean();
   return messages.reverse();
 }
@@ -459,9 +577,9 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     : { recent: history, summary: "" };
 
   const input = coachPromptService.buildModelInput({
-    context,
+    ...contextForModel(context, userMessage.content),
     anchor: conversation.anchor,
-    history: window.recent,
+    history: trimHistoryForModel(window.recent),
     nextUserMessage: userMessage.content,
     conversationSummary: window.summary,
   });
@@ -483,6 +601,8 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
   let fullText = "";
   let attemptNo = 1;
   let geminiCalled = false;
+  // Set when the reply stopped at its output cap (finishReason MAX_TOKENS).
+  let cutOff = false;
 
   try {
     // Fail fast instead of making the trader wait out retries and a 60s
@@ -497,6 +617,11 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
       throw new ApiError(503, "Coach is taking a short break. Your question wasn't counted — try again later.", "COACH_BUSY");
     }
 
+    // Gone before we asked: nothing was sent, so nothing is charged and the
+    // refund allowance is not touched.
+    if (signal?.aborted) {
+      throw Object.assign(new Error("Coach stream aborted: client disconnected"), { name: "AbortError" });
+    }
     geminiCalled = true;
     fullText = await streamWithRetry({
       signal,
@@ -507,6 +632,7 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
         generationConfig: buildGenerationConfig(coachModel),
       },
       onComplete: (response) => {
+        cutOff = geminiCircuit.isCutOff(response);
         geminiCircuit.recordSuccess().catch(() => {});
         recordAiUsage({
           userId: user._id,
@@ -546,6 +672,13 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     // A blocked or empty completion used to resolve as "done", leaving the
     // trader watching an assistant bubble that never filled in. Fail loudly
     // instead so the UI shows a retry affordance.
+    // A reply that hit its cap is saved up to its last full sentence, so the
+    // thread never keeps a half sentence (the stream itself cannot be undone).
+    if (cutOff) {
+      logger.warn("COACH_REPLY_CUT_OFF", { userId: String(user._id), conversationId: String(conversation._id), chars: fullText.length });
+      fullText = toLastSentence(fullText);
+    }
+
     if (!fullText.trim()) {
       throw new ApiError(502, "Coach returned an empty response. Try asking again.", "COACH_EMPTY_RESPONSE");
     }
@@ -637,6 +770,8 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
       contextDigest: digest,
     });
 
+    // Lets the caller tell a disconnect that cost nothing from one that did.
+    described.geminiCalled = geminiCalled;
     throw described;
   }
 }
@@ -650,12 +785,16 @@ module.exports = {
   persistUserMessage,
   streamCompletion,
   isRefundable,
+  refundFailedTurn,
   refundTurn,
   supersedeTurn,
   ALERTING_CODES,
   // Exported for testing
   buildGenerationConfig,
+  contextForModel,
   describeFailure,
+  toLastSentence,
+  trimHistoryForModel,
   isNetworkError,
   isRetryableError,
   RETRY_DEADLINE_MS,

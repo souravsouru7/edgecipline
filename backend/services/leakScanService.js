@@ -22,6 +22,7 @@ const ApiError = require("../utils/ApiError");
 const { LEAK_SCAN } = require("../config/entitlements");
 const { hasFeatureLevel, requiredTierFor } = require("./entitlementService");
 const usageCounter = require("./usageCounterService");
+const { isPremium } = require("../utils/premium");
 const aiExtraction = require("./aiExtractionService");
 const LeakScan = require("../models/LeakScan");
 const UsageCounter = require("../models/UsageCounter");
@@ -179,6 +180,18 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
   if (list.length === 0) throw new ApiError(400, "Add at least one screenshot.", "NO_IMAGES", null, true);
   if (list.length > LEAK_SCAN.maxImages) {
     throw new ApiError(400, `You can add up to ${LEAK_SCAN.maxImages} screenshots.`, "TOO_MANY_IMAGES", { max: LEAK_SCAN.maxImages }, true);
+  }
+
+  // Over the day's AI budget, the Free Leak Scan pauses before a scan is
+  // used up. Paying users are never paused.
+  if (!isPremium(user) && await require("../utils/aiUsage").isOverDailyBudget()) {
+    throw new ApiError(
+      429,
+      "Leak Scan is busy right now and paused for today. Your scan wasn't used — please try again tomorrow.",
+      "LEAK_SCAN_LIMIT",
+      await getQuota(user._id, now),
+      true
+    );
   }
 
   await reserveScan(user._id, now);

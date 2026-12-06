@@ -331,6 +331,9 @@ const appConfig = {
     coachFreeWeeklyLimit: readNumber("COACH_FREE_WEEKLY_LIMIT", 5),
     // Premium fair use: no real trader asks 40 questions a day; a script does.
     coachPremiumDailyLimit: readNumber("COACH_PREMIUM_DAILY_LIMIT", 40),
+    // Questions a day refunded after the connection dropped mid-answer. Past
+    // this they count, so closing the tab cannot get around the caps.
+    coachDisconnectRefundsPerDay: readNumber("COACH_DISCONNECT_REFUNDS_PER_DAY", 5),
     // Request deadline for a streamed coach answer. The global API timeout
     // (15s) destroys the socket once headers are sent, which cut long answers
     // mid-sentence. Covers 2 attempts x 60s SDK timeout plus context build.
@@ -346,8 +349,12 @@ const appConfig = {
     // Free (the paid-for part of logging); typing a trade in is unlimited.
     freeAiReadsPerMonth: readNumber("FREE_AI_READS_PER_MONTH", 10),
     freeUnsavedExtractionLimit: readNumber("FREE_UNSAVED_EXTRACTION_LIMIT", 5),
-    // 0 = off. Over budget, free-tier AI falls back to deterministic output.
-    dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 0),
+    // Tokens a day across all users. Over it, Free-plan AI pauses (coach,
+    // reflection, mind progress, screenshot reads, Leak Scan, Trading DNA)
+    // and paying users are never blocked. 20M is far above real use (~30k a
+    // day on 2026-12-06), so it only trips on abuse such as farmed Free
+    // accounts. 0 = off. Redis down counts as under budget.
+    dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 20_000_000),
     // Screenshot extraction: ~1 in 4 Gemini calls hangs. Send a backup
     // request after hedgeAfterMs; give up on both at extractionTimeoutMs.
     hedgeAfterMs: readNumber("GEMINI_HEDGE_AFTER_MS", 8_000),
@@ -358,7 +365,11 @@ const appConfig = {
     featureModels: {
       coach: process.env.GEMINI_MODEL_COACH || "",
       coach_summary: process.env.GEMINI_MODEL_COACH_SUMMARY || "",
-      trade_vision: process.env.GEMINI_MODEL_TRADE_VISION || "",
+      // Flash-Lite for the simple jobs (2026-12-06). Screenshot first read:
+      // same accuracy as 3.6 Flash on 31 real screenshots (74.2% fully
+      // correct, same misses), 54% cheaper, 1.8s vs 3.2s. Indian reads that
+      // fail the checks still get the 3.8 Flash second look.
+      trade_vision: process.env.GEMINI_MODEL_TRADE_VISION || "gemini-3.5-flash-lite",
       // Second, careful read of an Indian screenshot that failed the checks.
       // Newest Flash, same price as 3.6. 5/5 calls answered on 2026-12-03 at
       // 2-6s (3.6: ~1.4s); it runs only on the few reads that fail the
@@ -367,8 +378,16 @@ const appConfig = {
       trade_text: process.env.GEMINI_MODEL_TRADE_TEXT || "",
       weekly_report: process.env.GEMINI_MODEL_WEEKLY_REPORT || "",
       trading_dna: process.env.GEMINI_MODEL_TRADING_DNA || "",
-      reflection: process.env.GEMINI_MODEL_REFLECTION || "",
-      mind_progress: process.env.GEMINI_MODEL_MIND_PROGRESS || "",
+      // runInsightEval 2026-12-06: reflection line 3 win / 1 loss vs 3.6
+      // Flash at half the cost; Mind Score line 2 win / 1 loss, all usable.
+      reflection: process.env.GEMINI_MODEL_REFLECTION || "gemini-3.5-flash-lite",
+      mind_progress: process.env.GEMINI_MODEL_MIND_PROGRESS || "gemini-3.5-flash-lite",
+      // Stays on the main model: on 8 real losing trades Flash-Lite was
+      // vaguer 3 times ("log the trade details", blamed price action) for
+      // ~₹0.07 a debrief. GEMINI_MODEL_LOSS_DEBRIEF=gemini-3.5-flash-lite to switch.
+      loss_debrief: process.env.GEMINI_MODEL_LOSS_DEBRIEF || "",
+      premarket_plan: process.env.GEMINI_MODEL_PREMARKET_PLAN || "",
+      coach_letter: process.env.GEMINI_MODEL_COACH_LETTER || "",
     },
     // Indian screenshots: when the fast read fails the sanity checks
     // (utils/indianExtractionChecks), read once more with thinking on.
@@ -378,21 +397,51 @@ const appConfig = {
       enabled: process.env.TRADE_VISION_ESCALATION !== "off",
       thinkingBudget: readNumber("TRADE_VISION_ESCALATION_THINKING", 2048),
     },
-    // Thinking cap for the long JSON generations ("" = model default).
-    featureThinkingBudget: {
-      // 1024 by default: uncapped, thinking used 3.4-3.9k of the 4,096-token
-      // limit, the JSON was cut off and every report fell back to the template
-      // (runInsightEval, 2026-11-28). Capped: real AI report at half the cost.
-      // Trading DNA had the same cut-off (thinking 3.1-3.3k + JSON 0.8-1k =
-      // 4,092 of 4,096, 2026-12-05), so it gets the same cap.
-      weekly_report: process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "1024",
-      trading_dna: process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "1024",
+    // Thinking per feature: GEMINI_THINKING_<FEATURE> = off | minimal | low |
+    // medium | high | <budget number> | default. Read via
+    // utils/geminiConfig#applyFeatureThinking, which maps the level to what
+    // each model accepts. Unset = the value below (today's behaviour).
+    // Gemini 3 ignores a non-zero budget (it thinks fully), so "1024" here
+    // means "model default"; only 0 / levels actually limit thinking.
+    featureThinking: {
+      // Coach: 512 behaves as full thinking (~870 tokens). runCoachEval
+      // 2026-12-06: "low" -19% cost but judge 6 win / 6 tie / 11 loss;
+      // "minimal" -63% but invented numbers twice. Kept until one is as good.
+      coach: process.env.GEMINI_THINKING_COACH ?? process.env.COACH_THINKING_BUDGET ?? "512",
+      coach_summary: process.env.GEMINI_THINKING_COACH_SUMMARY ?? "off",
+      trade_vision: process.env.GEMINI_THINKING_TRADE_VISION ?? "off",
+      trade_text: process.env.GEMINI_THINKING_TRADE_TEXT ?? "off",
+      reflection: process.env.GEMINI_THINKING_REFLECTION ?? "off",
+      mind_progress: process.env.GEMINI_THINKING_MIND_PROGRESS ?? "off",
+      loss_debrief: process.env.GEMINI_THINKING_LOSS_DEBRIEF ?? "off",
+      premarket_plan: process.env.GEMINI_THINKING_PREMARKET_PLAN ?? "off",
+      coach_letter: process.env.GEMINI_THINKING_COACH_LETTER ?? "off",
+      // Long JSON reports: thinking kept, capped at "low" (runInsightEval
+      // 2026-12-06: 1 win / 1 tie vs the old 1024, grounded 100%). The old
+      // 1024 was not a cap on Gemini 3; Trading DNA used ~1.7k thinking.
+      weekly_report: process.env.GEMINI_THINKING_WEEKLY_REPORT ?? process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "low",
+      trading_dna: process.env.GEMINI_THINKING_TRADING_DNA ?? process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "low",
+      monthly_review: process.env.GEMINI_THINKING_MONTHLY_REVIEW ?? "low",
     },
+    // Output cap per feature: GEMINI_MAX_OUTPUT_<FEATURE> (tokens, thinking
+    // included). Unset = the service's default, which sits well above real
+    // answers (max seen 2026-12-06: coach 1,869 incl. thinking of 2,048;
+    // Trading DNA 4,092 of 4,096 before thinking was capped; short features
+    // under 100). A cap only guards against runaway answers: tokens are
+    // billed as generated, so a lower cap does not cut normal cost. An answer
+    // that hits its cap falls back (utils/geminiCircuit, AI_OUTPUT_CUT_OFF).
+    featureMaxOutput: Object.fromEntries(
+      ["coach_summary", "trade_vision", "trade_text", "reflection", "mind_progress", "loss_debrief",
+        "premarket_plan", "coach_letter", "weekly_report", "trading_dna", "monthly_review"]
+        .map((f) => [f, process.env[`GEMINI_MAX_OUTPUT_${f.toUpperCase()}`] || ""])
+    ),
     // Spend alerts (Sentry, throttled). Alert only: nothing is blocked.
     // 0 = off.
     spendAlerts: {
-      dailyUsd: readNumber("AI_DAILY_SPEND_ALERT_USD", 0),
-      userDailyUsd: readNumber("AI_USER_DAILY_SPEND_ALERT_USD", 0),
+      // On by default (2026-12-06): an alert only, it never blocks. The
+      // heaviest real Pro day is ~$0.20 (40 questions + 50 screenshots).
+      dailyUsd: readNumber("AI_DAILY_SPEND_ALERT_USD", 5),
+      userDailyUsd: readNumber("AI_USER_DAILY_SPEND_ALERT_USD", 0.5),
     },
     // Coach history: "full" = last 10 turns (today). "summary" = last 4 turns
     // plus a rolling summary of older turns. Off until the eval passes.
@@ -400,6 +449,20 @@ const appConfig = {
     // Coach thinking cap (tokens). 512 = today. Thinking was ~60% of a reply's
     // cost in the 2026-11-28 eval; lower only after runCoachEval passes.
     coachThinkingBudget: readNumber("COACH_THINKING_BUDGET", 512),
+    // Coach prompt size. "compact" sends a short summary + the last 5 trades
+    // (about 1.7k input tokens a question); "full" sends the whole 20-trade
+    // snapshot (3.3-4k). Set COACH_CONTEXT_MODE=full to roll back.
+    coachContextMode: process.env.COACH_CONTEXT_MODE === "full" ? "full" : "compact",
+    // Turns (question + answer) of the thread sent in full with each
+    // question. The trader's own older messages are still sent, short.
+    coachHistoryTurns: readNumber("COACH_HISTORY_TURNS", 4),
+    // Older coach answers in that window are cut to this many characters;
+    // the trader's own messages are always sent whole.
+    coachHistoryReplyChars: readNumber("COACH_HISTORY_REPLY_CHARS", 600),
+    // Includes thinking tokens. gemini-3.6-flash thinks ~700-800 tokens a
+    // reply whatever the thinking cap (runCoachEval 2026-12-06), so 1,200 cut
+    // answers mid-sentence. Answers are held to ~220 words by the prompt.
+    coachMaxOutputTokens: readNumber("COACH_MAX_OUTPUT_TOKENS", 2048),
     circuit: {
       failureThreshold: readNumber("GEMINI_CIRCUIT_FAILURE_THRESHOLD", 5),
       windowMs: readNumber("GEMINI_CIRCUIT_WINDOW_MS", 60_000),

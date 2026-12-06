@@ -4,7 +4,7 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor } = require("../utils/geminiConfig");
 const ApiError = require("../utils/ApiError");
 
 const PROMPT_VERSION = "v1";
@@ -278,6 +278,9 @@ async function generateTradingDna(bundle, { userId = null } = {}) {
   }
 
   const modelName = modelFor("trading_dna");
+  // True once the request is actually sent to Gemini (so it may be billed).
+  // Lets the caller give back a daily build that cost nothing.
+  let aiCalled = false;
 
   try {
     const genAI = getGeminiClient();
@@ -295,17 +298,20 @@ async function generateTradingDna(bundle, { userId = null } = {}) {
       feature: "trading_dna",
       userId,
       model: modelName,
-      call: () => model.generateContent({
+      call: () => {
+        aiCalled = true;
+        return model.generateContent({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: applyFeatureThinking("trading_dna", modelName, {
           // Slightly warmer than weekly feedback (0.2) — the personality
           // language benefits from a little expressiveness, but not so much
           // that archetype assignment becomes unstable.
           temperature: 0.4,
-          maxOutputTokens: 4096,
+          maxOutputTokens: maxOutputFor("trading_dna", 4096),
           responseMimeType: "application/json",
         }),
-      }),
+        });
+      },
     });
 
     let text = "";
@@ -331,6 +337,7 @@ async function generateTradingDna(bundle, { userId = null } = {}) {
       promptVersion: PROMPT_VERSION,
       dna: normalizeDna(parsed, bundle),
       raw: cleaned,
+      aiCalled,
     };
   } catch (err) {
     const message = err?.message || String(err);
@@ -342,6 +349,7 @@ async function generateTradingDna(bundle, { userId = null } = {}) {
       promptVersion: PROMPT_VERSION,
       dna: normalizeDna(buildFallbackDna(bundle), bundle),
       raw: "",
+      aiCalled,
     };
   }
 }

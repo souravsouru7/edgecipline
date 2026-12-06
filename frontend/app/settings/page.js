@@ -29,7 +29,7 @@ import DeleteAccountSection from "@/components/DeleteAccountSection";
 // all three tiers and buys through PricingModal → PaywallGate, so every
 // platform keeps its own checkout.
 import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
-import { foundingBadge, foundingLockLine } from "@/features/premium/utils/foundingMember.mjs";
+import { foundingBadge, foundingLockLine, foundingMemberVisible } from "@/features/premium/utils/foundingMember.mjs";
 import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 const PLANS_PAGE = "/pricing";
 
@@ -391,7 +391,7 @@ export default function SettingsPage() {
                 {profile?.isPremium && (
                   <div className="st-access"><Check size={16} strokeWidth={2.6} /> Full access enabled</div>
                 )}
-                {foundingBadge(profile?.foundingMember) && (
+                {foundingMemberVisible() && foundingBadge(profile?.foundingMember) && (
                   <div className="st-access" style={{ color: "var(--ec-warning)" }}>
                     <span style={{ fontWeight: 800 }}>{foundingBadge(profile.foundingMember)}</span>
                     {foundingLockLine(profile.foundingMember) && (

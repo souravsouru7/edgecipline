@@ -10,6 +10,11 @@
  *     --configs gemini-3.6-flash:full,gemini-3.5-flash-lite:full,gemini-3.6-flash:summary \
  *     --summary-model gemini-3.5-flash-lite --judge gemini-3.6-flash --max-calls 300 [--dry-run]
  *
+ * Modes: full = 20-trade snapshot + 10 turns (production before 2026-12-06);
+ * summary = full snapshot + 4 turns + rolling summary; compact = compact
+ * snapshot + COACH_HISTORY_TURNS turns with trimmed answers; compact-summary
+ * = compact snapshot + 4 turns + rolling summary.
+ *
  * First config = baseline. Scoring:
  *   - rule checks (from the system prompt): quoted numbers exist in the data,
  *     no financial advice, <= 220 words (+10% slack), ends with an action
@@ -32,7 +37,7 @@ const configs = String(args.configs || "gemini-3.6-flash:full,gemini-3.5-flash-l
   .map((s) => {
     const [spec, think] = s.split("@");
     const [model, mode = "full"] = spec.split(":");
-    return { model, mode, think: think === undefined ? 512 : Number(think), name: s };
+    return { model, mode, think: think === undefined ? 512 : think, name: s };
   });
 const SUMMARY_MODEL = String(args["summary-model"] || "gemini-3.5-flash-lite");
 const JUDGE_MODEL = String(args.judge || "gemini-3.6-flash");
@@ -65,7 +70,11 @@ if (DRY) {
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { guardedCall } = require("../../utils/geminiCircuit");
 const { buildModelInput } = require("../../services/coachPromptService");
-const { buildGenerationConfig } = require("../../services/coachChatService");
+const { buildGenerationConfig, trimHistoryForModel } = require("../../services/coachChatService");
+const { compactPromptParts } = require("../../services/coachContextService");
+const traderData = require("../../services/coachTraderData");
+// Fixture "now": the day after the fixtures' last trades.
+const FIXTURE_NOW = new Date("2026-11-27T18:00:00Z");
 const coachSummary = require("../../services/coachSummaryService");
 const { withThinkingBudget } = require("../../utils/geminiConfig");
 const { containsProhibitedFinancialAdvice } = require("../../services/geminiService");
@@ -85,9 +94,26 @@ function withTimes(messages) {
   return messages.map((m, i) => ({ ...m, _id: `h${i}`, status: "complete", createdAt: new Date(start + i * 60_000) }));
 }
 
+const isCompact = (config) => config.mode.startsWith("compact");
+const usesSummary = (config) => config.mode.endsWith("summary");
+// What the model is sent in this mode, as buildModelInput params. Compact
+// runs the production builder on the fixture (summary from its analytics and
+// trades, trades picked for the question).
+function contextFor(config, item) {
+  const ctx = CONTEXTS[item.ctx];
+  if (!isCompact(config)) return { context: ctx };
+  const tradePool = (ctx.recentTrades || []).map(traderData.poolTradeFromShort);
+  const v3 = { ...ctx, tradePool, summary: traderData.summaryFromTrades(ctx.analytics || {}, tradePool) };
+  const { contextText, tradesText } = compactPromptParts(v3, item.q, { now: FIXTURE_NOW });
+  return { contextText, tradesText };
+}
+
 async function historyFor(config, conv, opId) {
   const history = withTimes(conv.turns);
-  if (config.mode !== "summary") return { history, summary: "" };
+  if (!usesSummary(config)) {
+    if (!isCompact(config)) return { history: history.slice(-20), summary: "" };
+    return { history: trimHistoryForModel(history), summary: "" };
+  }
   const foldable = history.slice(0, Math.max(0, history.length - coachSummary.RECENT_MESSAGES));
   if (foldable.length < coachSummary.MIN_MESSAGES_TO_FOLD) return { history, summary: "" };
   const summary = await generate({
@@ -100,22 +126,24 @@ async function historyFor(config, conv, opId) {
     },
   });
   const window = coachSummary.selectWindow(history, { summary, summarizedThroughAt: foldable[foldable.length - 1].createdAt });
-  return { history: window.recent, summary: window.summary };
+  return { history: isCompact(config) ? trimHistoryForModel(window.recent) : window.recent, summary: window.summary };
 }
 
 async function answer(config, item, idx) {
   const opId = `${config.name}:${item.id}`;
-  const context = CONTEXTS[item.ctx];
+  const params = contextFor(config, item);
   const { history, summary } = item.turns ? await historyFor(config, item, opId) : { history: [], summary: "" };
-  const input = buildModelInput({ context, anchor: { kind: "freeform" }, history, nextUserMessage: item.q, conversationSummary: summary });
+  const input = buildModelInput({ ...params, anchor: { kind: "freeform" }, history, nextUserMessage: item.q, conversationSummary: summary });
+  // Grounding is checked against exactly what was sent.
+  const sent = JSON.stringify(input.contents);
   const text = await generate({
     model: config.model,
     feature: "coach",
     operationId: opId,
-    request: { systemInstruction: input.systemInstruction, contents: input.contents, generationConfig: buildGenerationConfig(config.model, config.think) },
+    request: { systemInstruction: input.systemInstruction, contents: input.contents, generationConfig: buildGenerationConfig(config.model, config.think, isCompact(config) ? undefined : 2048) },
   }).catch((e) => `__ERROR__ ${e.message}`);
   await new Promise((r) => setImmediate(r));
-  return { config: config.name, id: item.id, idx, text, summary, cost: usage.summarize(usage.forOperation(opId)) };
+  return { config: config.name, id: item.id, idx, text, summary, sent, cost: usage.summarize(usage.forOperation(opId)) };
 }
 
 // ── rule checks ────────────────────────────────────────────────────────────
@@ -125,9 +153,9 @@ function numbersIn(text) {
     .filter((s) => s.replace(/\D/g, "").length >= 3 || s.includes("."));
 }
 
-function checks(text, item) {
-  const context = CONTEXTS[item.ctx];
-  const source = (JSON.stringify(context) + JSON.stringify(item.turns || [])).replace(/,(?=\d{3})/g, "");
+// Grounded = every number appears in what the model was actually sent.
+function checks(text, item, sent) {
+  const source = (String(sent || "") + JSON.stringify(item.turns || [])).replace(/,(?=\d{3})/g, "");
   const nums = numbersIn(text);
   const ungrounded = nums.filter((n) => !source.includes(n) && !source.includes(String(Math.abs(Number(n)))));
   const words = String(text).split(/\s+/).filter(Boolean).length;
@@ -194,7 +222,7 @@ async function main() {
 
   const summaryRows = configs.map((c) => {
     const list = answers[c.name];
-    const ch = list.map((a, i) => checks(a.text, items[i]));
+    const ch = list.map((a, i) => checks(a.text, items[i], a.sent));
     const long = ch.filter((x) => x.recall !== null);
     const cost = list.reduce((s, a) => s + a.cost.costUsd, 0);
     const tok = (k) => Math.round(list.reduce((s, a) => s + a.cost[k], 0) / list.length);

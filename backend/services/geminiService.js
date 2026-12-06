@@ -3,7 +3,7 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor } = require("../utils/geminiConfig");
 const {
   fallbackDeepInsights,
   normalizeDeepInsights,
@@ -296,7 +296,6 @@ STRICT DATA RULES — follow every rule without exception:
 6. Every "evidence" field MUST quote at least one exact number from the snapshot.
 7. If totalTrades < 10, prefix every section with a low-sample-size warning.
 8. If the snapshot shows a _dataInconsistency field, return a summary stating "Data inconsistency detected" and skip all other analysis.
-${lowSampleWarning}
 
 ANALYSIS REQUIREMENTS:
 - Summary: 2–4 paragraphs. Cover net P&L, win rate, profit factor, best/worst trades, and high-level themes. State the exact trade count.
@@ -342,7 +341,7 @@ Return ONLY valid JSON (no markdown, no backticks, no explanation outside the JS
     "detailedRecommendations": [{ "title": string, "why": string, "how": string, "successMetric": string }]
   }` : ""}
 }
-
+${lowSampleWarning}
 Week: ${weekLabel}
 Snapshot JSON:
 ${snapshotJson}
@@ -358,7 +357,8 @@ ${snapshotJson}
         generationConfig: applyFeatureThinking("weekly_report", modelName, {
           temperature: 0.2,
           // The deep report returns one more JSON section; same model.
-          maxOutputTokens: reportLevel === "deep" ? 6144 : 4096,
+          // The deep report gets 2,048 more than the cap for its extra section.
+          maxOutputTokens: maxOutputFor("weekly_report", 4096) + (reportLevel === "deep" ? 2048 : 0),
           responseMimeType: "application/json",
         }),
       }),

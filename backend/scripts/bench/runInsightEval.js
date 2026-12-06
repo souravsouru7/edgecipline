@@ -146,7 +146,7 @@ async function main() {
   // Weekly report: production function, sequential so metering rows line up.
   for (const spec of WEEKLY.map(parseSpec)) {
     appConfig.ai.featureModels.weekly_report = spec.model;
-    appConfig.ai.featureThinkingBudget.weekly_report = spec.think;
+    appConfig.ai.featureThinking.weekly_report = spec.think;
     report.weekly[spec.name] = [];
     for (const c of WEEKLY_CASES) {
       budget.take(1);

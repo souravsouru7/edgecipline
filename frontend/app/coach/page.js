@@ -248,7 +248,7 @@ function Page() {
             <div className="coach-empty-list">
               <Sparkles size={22} color="var(--ec-accent)" />
               <strong>Your coach is ready</strong>
-              <span>It already knows your last 20 trades, reflections and weekly report. Start with any question.</span>
+              <span>It already knows your recent trades, reflections and weekly report. Start with any question.</span>
             </div>
           )}
 
@@ -312,7 +312,7 @@ function Page() {
               <span className="coach-welcome-badge"><Sparkles size={26} /></span>
               <h2>Ask your coach anything.</h2>
               <p>
-                Every reply is grounded in your last 20 trades, your reflections, your discipline streak, and your most recent weekly report.
+                Every reply is grounded in your recent trades, your reflections, your discipline streak, and your most recent weekly report.
                 Nothing generic.
               </p>
               <button type="button" onClick={handleNew} disabled={createConversation.isPending} className="coach-new coach-welcome-cta">

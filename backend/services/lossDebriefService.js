@@ -18,7 +18,7 @@ const { appConfig } = require("../config");
 const { getEntitlements, hasFeatureLevel, requiredTierFor } = require("./entitlementService");
 const usageCounter = require("./usageCounterService");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor } = require("../utils/geminiConfig");
 const { buildContext, buildFacts, buildPrompt, fallbackDebrief, parseDebrief } = require("../utils/lossDebrief");
 const { logger } = require("../utils/logger");
 
@@ -93,7 +93,7 @@ async function callGemini({ prompt, userId }) {
     model: modelName,
     call: () => model.generateContent({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: withThinkingBudget(modelName, { temperature: 0.3, maxOutputTokens: 300, responseMimeType: "application/json" }, 0),
+      generationConfig: applyFeatureThinking("loss_debrief", modelName, { temperature: 0.3, maxOutputTokens: maxOutputFor("loss_debrief", 300), responseMimeType: "application/json" }, "off"),
     }),
   });
   const cand = result?.response?.candidates?.[0];

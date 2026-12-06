@@ -21,7 +21,7 @@ const ApiError = require("../utils/ApiError");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
-const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
+const { applyFeatureThinking, maxOutputFor, modelFor, thinkingFor } = require("../utils/geminiConfig");
 const { withTimeout } = require("../utils/withTimeout");
 const { getTradeCacheVersion } = require("../utils/cacheUtils");
 const { loadTrades } = require("./analyticsSnapshotService");
@@ -151,11 +151,13 @@ async function generateAiSummary({ snapshot, userId }) {
       model: modelName,
       call: () => model.generateContent({
         contents: [{ role: "user", parts: [{ text: buildPrompt(snapshot) }] }],
-        generationConfig: applyFeatureThinking(MODEL_FEATURE, modelName, {
+        // Own setting (GEMINI_THINKING_MONTHLY_REVIEW); unset = the weekly
+        // report's, as before.
+        generationConfig: applyFeatureThinking("monthly_review", modelName, {
           temperature: 0.2,
-          maxOutputTokens: 4096,
+          maxOutputTokens: maxOutputFor("monthly_review", 4096),
           responseMimeType: "application/json",
-        }),
+        }, thinkingFor(MODEL_FEATURE)),
       }),
     }), "monthlyReviewAi", AI_TIMEOUT_MS + 5000);
 
