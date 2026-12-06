@@ -12,6 +12,7 @@ import TradeLimitDialog from "@/features/trade/components/TradeLimitDialog";
 import PageHeader            from "@/features/shared/components/PageHeader";
 import LastFreeTradeSheet    from "@/features/trade/components/LastFreeTradeSheet";
 import LoggedSheet from "@/features/trade/components/LoggedSheet";
+import { Check } from "lucide-react";
 import TradeQuotaPill        from "@/features/trade/components/TradeQuotaPill";
 import FileUploadZone        from "@/features/trade/components/FileUploadZone";
 import SetupChecklist        from "@/features/trade/components/SetupChecklist";
@@ -1103,31 +1104,33 @@ function UploadTradeContent() {
     );
   }
 
+  // Sheets render on every branch: the saved screen below waits on them.
+  const sheets = (
+    <>
+      <LoggedSheet trade={state.loggedTrade} onViewTrade={state.viewLoggedTrade} onDone={state.doneLoggedTrade} />
+      <LastFreeTradeSheet
+        open={Boolean(state.lastFreeTradeSheet)}
+        quota={state.lastFreeTradeSheet?.quota}
+        onClose={state.closeLastFreeTradeSheet}
+      />
+    </>
+  );
+
   if (isRedirecting) {
+    const toOnboarding = state.redirectDest === "/onboarding";
     return (
-      <div className="ec-app" style={{ minHeight: "100vh", background: "var(--lg-soft, #F0EEE9)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--ec-font-sans)" }}>
-        <div style={{ textAlign: "center", padding: 40 }}>
-          {/* Animated checkmark circle */}
-          <div style={{ width: 72, height: 72, borderRadius: "50%", background: "linear-gradient(135deg,var(--lg-green, #0D9E6E),var(--lg-green, #22C78E))", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px", boxShadow: "0 12px 32px rgba(13,158,110,0.35)", animation: "journalPop 0.5s cubic-bezier(0.22,1,0.36,1) both" }}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.8">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: "var(--lg-ink, #0F1923)", marginBottom: 8, letterSpacing: "-0.01em" }}>
-            Trade saved!
-          </div>
-          <div style={{ fontSize: 13, color: "var(--lg-sub, #64748B)", marginBottom: 28, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.04em" }}>
-            Taking you to your Journal…
-          </div>
-          {/* Progress bar */}
-          <div style={{ width: 200, height: 4, background: "var(--lg-line, #E2E8F0)", borderRadius: 99, margin: "0 auto", overflow: "hidden" }}>
-            <div style={{ height: "100%", background: "linear-gradient(90deg,var(--lg-green, #0D9E6E),var(--lg-green, #22C78E))", borderRadius: 99, animation: "journalProgress 1.1s ease-out forwards" }} />
-          </div>
+      <div className="ec-app ec-saved">
+        <div className="ec-saved__body" role="status">
+          <span className="ec-saved__check" aria-hidden="true"><Check size={32} strokeWidth={2.8} /></span>
+          <h1 className="ec-saved__title">Trade saved</h1>
+          {!state.awaitingSheet && (
+            <>
+              <p className="ec-saved__sub">{toOnboarding ? "Next: your free Leak Scan…" : "Taking you to your Journal…"}</p>
+              <span className="ec-saved__bar" aria-hidden="true"><span /></span>
+            </>
+          )}
         </div>
-        <style>{`
-          @keyframes journalPop { from { opacity:0; transform:scale(0.6); } to { opacity:1; transform:scale(1); } }
-          @keyframes journalProgress { from { width:0%; } to { width:100%; } }
-        `}</style>
+        {sheets}
       </div>
     );
   }
@@ -1142,12 +1145,7 @@ function UploadTradeContent() {
         onClose={state.dismissLimitBlock}
       />
 
-      <LoggedSheet trade={state.loggedTrade} onViewTrade={state.viewLoggedTrade} onDone={state.doneLoggedTrade} />
-      <LastFreeTradeSheet
-        open={Boolean(state.lastFreeTradeSheet)}
-        quota={state.lastFreeTradeSheet?.quota}
-        onClose={state.closeLastFreeTradeSheet}
-      />
+      {sheets}
 
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
         <PageHeader themed showMarketSwitcher={false} title="Log trade" />

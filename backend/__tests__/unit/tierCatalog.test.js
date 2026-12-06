@@ -7,7 +7,7 @@
 const { ENTITLEMENT_MATRIX } = require('../../config/entitlements');
 const { MISSION_TEMPLATES } = require('../../data/missionTemplates');
 const { listOrderablePlans } = require('../../services/paymentService');
-const { buildTierPlanCards, cardCopyFor, missionCountFor } = require('../../utils/tierCatalog');
+const { buildComparison, buildFreeCard, buildTierPlanCards, cardCopyFor, featureItem, missionCountFor } = require('../../utils/tierCatalog');
 
 const cards = (opts = {}) => buildTierPlanCards({ plans: listOrderablePlans(), ...opts });
 const byTier = (list) => Object.fromEntries(list.map((c) => [c.tier, c]));
@@ -24,8 +24,8 @@ describe('strategy copy on plan cards', () => {
     expect(c.elite.valueLine).toBe('A monthly coach review costs ₹3,000+ elsewhere');
   });
 
-  test('Pro and Elite build on the tier below', () => {
-    expect(c.starter.everythingIn).toBeNull();
+  test('every paid tier builds on the tier below (Starter on Free)', () => {
+    expect(c.starter).toMatchObject({ everythingIn: 'free', everythingInLabel: 'Free' });
     expect(c.pro).toMatchObject({ everythingIn: 'starter', everythingInLabel: 'Starter' });
     expect(c.elite).toMatchObject({ everythingIn: 'pro', everythingInLabel: 'Pro' });
   });
@@ -39,17 +39,17 @@ describe('strategy copy on plan cards', () => {
 
   test('limits in the text come from the entitlement matrix', () => {
     const m = ENTITLEMENT_MATRIX;
-    expect(c.starter.features[0]).toBe(`Unlimited journal + screenshot auto-fill (${m.starter.limits.ocr.daily}/day, ${m.starter.limits.ocr.monthly}/month)`);
-    expect(c.starter.features).toContain(`AI Coach ${m.starter.limits.coach.daily}/day (${m.starter.limits.coach.monthly}/month) · CSV export`);
+    expect(c.starter.features[0]).toBe(`Unlimited journal · screenshot auto-fill ${m.starter.limits.ocr.daily}/day (${m.starter.limits.ocr.monthly}/month)`);
+    expect(c.starter.features).toContain(`AI Coach ${m.starter.limits.coach.daily}/day (${m.starter.limits.coach.monthly}/month)`);
     expect(c.starter.features.at(-1)).toBe('Monthly Report Card — share your month on Instagram');
-    expect(c.pro.features.at(-1)).toBe(`AI Coach ${m.pro.limits.coach.daily}/day (${m.pro.limits.coach.monthly}/month) · screenshots ${m.pro.limits.ocr.daily}/day`);
-    expect(c.elite.features.at(-1)).toBe(`AI Coach ${m.elite.limits.coach.daily}/day (${m.elite.limits.coach.monthly}/month) · screenshots ${m.elite.limits.ocr.daily}/day`);
+    expect(c.pro.features.at(-1)).toBe(`AI Coach ${m.pro.limits.coach.daily}/day (${m.pro.limits.coach.monthly}/month) · screenshots ${m.pro.limits.ocr.daily}/day (${m.pro.limits.ocr.monthly}/month)`);
+    expect(c.elite.features.at(-1)).toBe(`AI Coach ${m.elite.limits.coach.daily}/day (${m.elite.limits.coach.monthly}/month) · screenshots ${m.elite.limits.ocr.daily}/day (${m.elite.limits.ocr.monthly.toLocaleString('en-IN')}/month)`);
   });
 
   test('today the text matches the strategy numbers exactly', () => {
-    expect(c.starter.features[0]).toBe('Unlimited journal + screenshot auto-fill (20/day, 300/month)');
-    expect(c.pro.features.at(-1)).toBe('AI Coach 40/day (400/month) · screenshots 50/day');
-    expect(c.elite.features.at(-1)).toBe('AI Coach 80/day (700/month) · screenshots 75/day');
+    expect(c.starter.features[0]).toBe('Unlimited journal · screenshot auto-fill 20/day (300/month)');
+    expect(c.pro.features.at(-1)).toBe('AI Coach 40/day (400/month) · screenshots 50/day (750/month)');
+    expect(c.elite.features.at(-1)).toBe('AI Coach 80/day (700/month) · screenshots 75/day (1,100/month)');
     expect(c.pro.features).toContain('Full Trading DNA and weekly report (refresh every 24h)');
   });
 
@@ -86,6 +86,89 @@ describe('strategy copy on plan cards', () => {
     expect(JSON.stringify(c.elite.features)).toContain('Mentor Share');
     expect(JSON.stringify(c.pro.features)).not.toContain('PDF');
     expect(JSON.stringify(c.starter.features)).not.toContain('Tilt Guard');
+  });
+});
+
+describe('feature items', () => {
+  test('a line splits into a bold title and a muted detail at " — "', () => {
+    expect(featureItem('Tilt Guard — after 2 losses')).toEqual({ title: 'Tilt Guard', detail: 'after 2 losses' });
+    expect(featureItem('Full P&L analytics')).toEqual({ title: 'Full P&L analytics', detail: null });
+  });
+
+  test('every card carries featureItems matching its features', () => {
+    for (const card of cards()) {
+      expect(card.featureItems).toHaveLength(card.features.length);
+    }
+  });
+});
+
+describe('Free card (shown, never sold)', () => {
+  test('lists what Free gets, from the matrix', () => {
+    const free = buildFreeCard('free');
+    const m = ENTITLEMENT_MATRIX.free.limits;
+    expect(free).toMatchObject({ tier: 'free', tierLabel: 'Free', perMonth: 0, sellable: false, planType: null, current: true });
+    const text = JSON.stringify(free.features);
+    expect(text).toContain(`Journal ${m.tradesLifetimePerMarket} trades in each market`);
+    expect(text).toContain(`${m.coach.weekly} questions a week`);
+    expect(text).toContain(`${m.ocr.daily} imports a day`);
+    expect(text).toContain('CSV export');
+  });
+
+  test('a paying user sees Free as a downgrade, not current', () => {
+    expect(buildFreeCard('pro')).toMatchObject({ current: false, isDowngrade: true });
+  });
+});
+
+describe('comparison table', () => {
+  const table = buildComparison();
+  const row = (label) => table.groups.flatMap((g) => g.rows).find((r) => r.label === label);
+
+  test('four tier columns, every row has a value for each', () => {
+    expect(table.tiers.map((t) => t.tier)).toEqual(['free', 'starter', 'pro', 'elite']);
+    for (const g of table.groups) {
+      for (const r of g.rows) {
+        expect(Object.keys(r.values)).toEqual(['free', 'starter', 'pro', 'elite']);
+      }
+    }
+  });
+
+  test('on/off cells follow the matrix feature flags', () => {
+    const flags = {
+      'P&L without mistakes': 'pnlWithoutMistakes',
+      'Tilt Guard': 'tiltGuard',
+      'AI Pre-market Plan': 'premarketPlan',
+      'Monthly Report Card': 'monthlyReportCard',
+      'Monthly review': 'monthlyReview',
+      'Download reports as PDF': 'pdfExport',
+      'Mentor Share link': 'mentorShare',
+      '30-Day Discipline Programme': 'disciplineProgramme',
+      'AI Monthly Coach Letter': 'coachLetter',
+      'Priority support': 'prioritySupport',
+    };
+    for (const [label, feature] of Object.entries(flags)) {
+      for (const tier of ['free', 'starter', 'pro', 'elite']) {
+        expect(row(label).values[tier]).toBe(ENTITLEMENT_MATRIX[tier].features[feature]);
+      }
+    }
+  });
+
+  test('limits follow the matrix', () => {
+    const m = ENTITLEMENT_MATRIX;
+    expect(row('Trades you can log').values).toEqual({ free: `${m.free.limits.tradesLifetimePerMarket} per market`, starter: 'Unlimited', pro: 'Unlimited', elite: 'Unlimited' });
+    expect(row('AI Coach').values.free).toBe(`${m.free.limits.coach.weekly}/week`);
+    expect(row('AI Coach').values.elite).toBe(`${m.elite.limits.coach.daily}/day`);
+    expect(row('AI Loss Debrief').values.starter).toBe(false);
+    expect(row('AI Loss Debrief').values.pro).toBe(`${m.pro.limits.lossDebrief.daily}/day`);
+    expect(row('Missions').values.pro).toBe(`All ${MISSION_TEMPLATES.length}`);
+    // Free has the same basic mission set as Starter (missionService allows it).
+    expect(row('Missions').values.free).toBe(row('Missions').values.starter);
+    expect(missionCountFor('free')).toBe(8);
+  });
+
+  test('level cells are text for every tier that has the feature', () => {
+    for (const label of ['Psychology cost', 'Trading DNA', 'Execution report', 'Weekly AI report']) {
+      for (const v of Object.values(row(label).values)) expect(typeof v).toBe('string');
+    }
   });
 });
 

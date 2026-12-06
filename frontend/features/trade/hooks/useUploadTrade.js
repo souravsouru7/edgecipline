@@ -570,9 +570,12 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
   const pendingRedirectRef = useRef(null);
   // Single save: the reward sheet (create response + where "Done" goes).
   const [loggedSheet, setLoggedSheet] = useState(null);
+  // Where the saved screen goes next (journal, or /onboarding in onboarding).
+  const [redirectDest, setRedirectDest] = useState(null);
 
   // Single place that decides "redirect now, or after the sheet closes".
   const scheduleRedirect = (res, dest) => {
+    setRedirectDest(dest);
     const quota = applyQuotaFromResponse(queryClient, marketType, res);
     if (res?.showLastFreeTradeSheet && quota) {
       pendingRedirectRef.current = dest;
@@ -1452,6 +1455,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         // Onboarding continues with the free Leak Scan.
         const dest = onboardingMode ? "/onboarding" : journalRoute;
         const quota = applyQuotaFromResponse(queryClient, marketType, res);
+        setRedirectDest(dest);
         setLoggedSheet({
           trade: res && typeof res === "object" ? res : {},
           dest,
@@ -1785,9 +1789,20 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     setPreExtractDate(val);
   };
 
+  // Safety net: the saved screen must never be a dead end. With no sheet
+  // waiting for a tap, move on even if the scheduled redirect was lost.
+  useEffect(() => {
+    if (!isRedirecting || loggedSheet || lastFreeTradeSheet || !redirectDest) return undefined;
+    const id = setTimeout(() => router.push(redirectDest), 4000);
+    return () => clearTimeout(id);
+  }, [isRedirecting, loggedSheet, lastFreeTradeSheet, redirectDest, router]);
+
   return {
     file, setFile: handleFileSelect, trade, setTrade, trades, savedTrades, loading, error, errorDetail, setError,
     extractedText, extractionInsights, strategies, setupsLoading, jobId, processingStatus, mounted, saved, isRedirecting,
+    redirectDest,
+    // True while the saved screen waits on a sheet tap rather than a timer.
+    awaitingSheet: Boolean(loggedSheet || lastFreeTradeSheet),
     showCustomRR, setShowCustomRR, broker, setBroker, setupRules, isInd, marketType,
     tradeCount, tradeSubType, setTradeSubType,
     limitBlock,

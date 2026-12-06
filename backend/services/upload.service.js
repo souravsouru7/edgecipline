@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const cloudinary = require("../config/cloudinary");
 const ApiError = require("../utils/ApiError");
 const { cancelOcrJob, createOcrJob, getOcrJobStatus, jobHasUnsavedTrades } = require("./ocrJob.service");
-const { OCRJob } = require("../models/OCRJob");
+const { OCRJob, EXTRACTION_VERSION } = require("../models/OCRJob");
 const { ocrQueue } = require("../queues/ocrQueue");
 const { logger } = require("../utils/logger");
 const { normalizeTradeDate } = require("../utils/dateUtils");
@@ -110,8 +110,15 @@ async function findDuplicateUploadJob(userId, imageHash) {
     status: { $in: ACTIVE_DUPLICATE_STATUSES },
   })
     .sort({ createdAt: -1 })
-    .select("status marketType extractedData confirmedTradeId")
+    .select("status marketType extractedData confirmedTradeId extractionVersion")
     .lean();
+  // An unsaved result read by older extraction code may be wrong (e.g. a
+  // guessed ticker). Retire it and read the screenshot again. Saved
+  // (CONFIRMED) jobs are left alone: a trade already points at them.
+  if (job?.status === "COMPLETED" && (job.extractionVersion || 0) < EXTRACTION_VERSION) {
+    await OCRJob.updateOne({ _id: job._id, user: userId, status: "COMPLETED" }, { $set: { status: "CANCELLED" } });
+    return null;
+  }
   // A confirmed screenshot that still has unsaved trades (one of several was
   // saved, or a saved one was deleted) reopens like a completed one, so the
   // user can save what is left instead of being blocked.

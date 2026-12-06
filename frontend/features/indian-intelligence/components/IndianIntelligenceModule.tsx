@@ -140,7 +140,7 @@ function IndianCoachFeedWidget({ data }: { data: IndianIntelligenceSummary }) {
 function InsightCard({ insight, accent, index }: { insight: IndianInsight; accent: string; index: number }) {
   return (
     <article className="insight-card">
-      <div className="insight-rank" style={{ color: accent, background: `${accent}12` }}>{String(index + 1).padStart(2, "0")}</div>
+      <div className="insight-rank" style={{ color: accent, background: `color-mix(in srgb, ${accent} 7%, transparent)` }}>{String(index + 1).padStart(2, "0")}</div>
       <div className="insight-copy">
         <div className="insight-tags">
           <span>{insight.theme}</span>
@@ -163,7 +163,7 @@ function EmptyEvidence({ data, accent }: { data: IndianIntelligenceSummary; acce
   const tradesNeeded = Math.max(0, 5 - data.sample.totalTrades);
   return (
     <div className="empty-state">
-      <div className="empty-icon" style={{ color: accent, background: `${accent}10` }}><Search size={25} /></div>
+      <div className="empty-icon" style={{ color: accent, background: `color-mix(in srgb, ${accent} 6%, transparent)` }}><Search size={25} /></div>
       <h3>No reliable pattern yet</h3>
       <p>
         {tradesNeeded > 0
@@ -192,7 +192,7 @@ function InterpretationGrid({ items, accent }: { items: Array<{ label: string; t
   return (
     <div className="interpretation-grid">
       {items.map((item) => (
-        <div key={item.label} style={{ borderColor: `${accent}24`, background: `${accent}08` }}>
+        <div key={item.label} style={{ borderColor: `color-mix(in srgb, ${accent} 14%, transparent)`, background: `color-mix(in srgb, ${accent} 3%, transparent)` }}>
           <div className="interpretation-label" style={{ color: accent }}>{item.label}</div>
           <p>{item.text}</p>
         </div>
@@ -324,7 +324,7 @@ function IntelligenceWorkspace({ module }: { module: IndianIntelligenceModuleSlu
           <Link href="/indian-market/intelligence" className="back-link"><ArrowLeft size={15} /> Insights</Link>
           <header className="module-header">
             <div className="module-title-row">
-              <div className="module-icon" style={{ color: config.accent, background: `${config.accent}10`, borderColor: `${config.accent}28` }}><Icon size={24} strokeWidth={2} /></div>
+              <div className="module-icon" style={{ color: config.accent, background: `color-mix(in srgb, ${config.accent} 6%, transparent)`, borderColor: `color-mix(in srgb, ${config.accent} 16%, transparent)` }}><Icon size={24} strokeWidth={2} /></div>
               <div>
                 <div className="eyebrow" style={{ color: config.accent }}>{config.eyebrow}</div>
                 <h1>{config.title}</h1>

@@ -55,6 +55,26 @@ export const runLeakScan = async ({ files, marketType }) => {
 export const getPremarketPlan = async (market = "Forex") =>
   apiClient.get(`/premarket-plan?market=${encodeURIComponent(market)}`, { timeout: 35000 });
 
+// Execution report (every tier; depth by plan). period: 30d | 90d | 365d.
+export const getExecutionReport = async ({ marketType = "Forex", period = "30d" } = {}) => {
+  const qs = new URLSearchParams({ marketType, period });
+  return apiClient.get(`/reports/execution?${qs.toString()}`);
+};
+
+// Elite Monthly Review. Without a month: { items, eligible }. With a month:
+// the stored review (404 MONTHLY_REVIEW_NOT_FOUND until it is generated).
+export const listMonthlyReviews = async ({ marketType = "Forex" } = {}) =>
+  apiClient.get(`/reports/monthly?marketType=${encodeURIComponent(marketType)}`);
+
+export const getMonthlyReview = async ({ month, marketType = "Forex" }) => {
+  const qs = new URLSearchParams({ marketType, month });
+  return apiClient.get(`/reports/monthly?${qs.toString()}`);
+};
+
+// One AI call per month on the server; can take up to ~80s.
+export const generateMonthlyReview = async ({ month, marketType = "Forex" }) =>
+  apiClient.post("/reports/monthly", { month, marketType }, { timeout: 130000, skipRateLimitRetry: true });
+
 // AI Monthly Coach Letter (Elite). The first read of a month may make one AI
 // call on the server.
 export const getCoachLetter = async ({ month, marketType = "Forex" } = {}) => {

@@ -6,6 +6,8 @@ import { ChevronDown, Award } from "lucide-react";
 import { Button } from "@/features/shared/components/ui";
 import { useAcceptMission, useArchiveMission } from "@/features/missions/hooks/useMissions";
 import { CATEGORY_COLOR, CategoryBadge, DifficultyDot, ProgressBar, ProgressLabel } from "./MissionProgress";
+import LockedFeature from "@/features/premium/components/LockedFeature";
+import { TIER_LABELS, tierRequiredFromError } from "@/features/premium/utils/entitlement.mjs";
 
 const STATUS = {
   available: { label: "Recommended", tone: "info" },
@@ -38,6 +40,10 @@ export default function MissionCard({ mission, showActions = true }) {
   const isAvailable = status === "available";
   const isComplete = status === "completed";
   const busy = accept.isPending || archive.isPending;
+  // The server marks missions above the user's plan (locked + requiredTier);
+  // a 403 TIER_REQUIRED on accept is shown the same way.
+  const lockedBy = mission.locked ? (TIER_LABELS[mission.requiredTier] || "a higher plan") : null;
+  const acceptTier = tierRequiredFromError(accept.error);
 
   return (
     <article className={`ec-mission${isActive ? " is-active" : ""}`} style={{ "--mission-accent": accent }}>
@@ -92,9 +98,13 @@ export default function MissionCard({ mission, showActions = true }) {
 
           {recommendationReason && isAvailable && <p className="ec-mission__why">{recommendationReason}</p>}
 
+          {showActions && isAvailable && lockedBy && (
+            <LockedFeature compact tierLabel={lockedBy} text={`This mission is part of ${lockedBy}.`} />
+          )}
+
           {showActions && (isAvailable || isActive) && (
             <div className="ec-mission__actions">
-              {isAvailable && (
+              {isAvailable && !lockedBy && (
                 <Button size="sm" onClick={() => accept.mutate(id, { onSuccess: () => { void hapticSuccess(); } })} loading={accept.isPending} disabled={busy}>
                   Accept mission
                 </Button>
@@ -104,7 +114,9 @@ export default function MissionCard({ mission, showActions = true }) {
               </Button>
             </div>
           )}
-          {(accept.isError || archive.isError) && (
+          {acceptTier ? (
+            <LockedFeature compact tierLabel={acceptTier.label} text={`This mission is part of ${acceptTier.label}.`} />
+          ) : (accept.isError || archive.isError) && (
             <p className="ec-streak__err" role="alert">{"That didn't go through. Try again."}</p>
           )}
         </div>

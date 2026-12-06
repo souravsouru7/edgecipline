@@ -33,6 +33,17 @@ export async function getLatestTradingDna({ marketType, period } = {}, signal) {
 }
 
 /**
+ * Elite: the latest 30d / 90d / 365d reports side by side
+ * ({ marketType, periods: [{ periodType, reportId, sample, performance, … }] }).
+ */
+export async function getTradingDnaCompare({ marketType } = {}, signal) {
+  return apiClient.get(`${BASE}/compare`, {
+    params: { marketType: normalizeMarket(marketType) },
+    signal,
+  });
+}
+
+/**
  * List recent Trading DNA reports across periods for this user / market.
  */
 export async function listTradingDnaReports({ marketType, limit = 12 } = {}, signal) {

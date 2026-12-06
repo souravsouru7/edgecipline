@@ -9,7 +9,7 @@ const NotificationHistory = require("../models/NotificationHistory");
 const { listOrderablePlans } = require("../services/paymentService");
 const { entitlementPayload, getPaidTier } = require("../services/entitlementService");
 const { FOUNDING_MEMBER } = require("../config/entitlements");
-const { buildTierPlanCards, defaultCardFor } = require("../utils/tierCatalog");
+const { buildComparison, buildFreeCard, buildTierPlanCards, defaultCardFor } = require("../utils/tierCatalog");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const WeeklyReport = require("../models/WeeklyReport");
@@ -289,6 +289,10 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
     // Served from PLAN_CONFIG so the paywall can never advertise a price the
     // order endpoint would refuse to charge.
     plans,
+    // Plans page: the Free card (what a user has without paying) and the
+    // "Compare all features" table, both read from the entitlement matrix.
+    freeCard: buildFreeCard(paidTier),
+    comparison: buildComparison(),
     cta: {
       label: "Continue improving",
       priceLabel: `₹${defaultPlan.perMonth}/month`,

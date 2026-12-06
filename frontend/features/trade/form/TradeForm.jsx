@@ -136,7 +136,7 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
         <div className="ec-edit__head ec-tform__head">
           <div>
             <h1 className="ec-edit__title">{title}{!editing && <FeatureGuide id="logTrade" />}</h1>
-            <FeatureHint id="logTrade" />
+            {!editing && <FeatureHint id="logTrade" />}
             <p className="ec-edit__sub">
               {editing ? "Change anything, then save." : "Trade and Risk take a minute. Review is where the learning is."}
             </p>

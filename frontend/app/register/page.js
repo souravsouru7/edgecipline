@@ -247,6 +247,8 @@ export default function RegisterPage() {
       hero
       title="Start trading with a plan."
       subtitle="Free to start. Your first strategy takes about five minutes."
+      deskTitle="Create your account"
+      deskSubtitle="Free to start. Your first setup takes about five minutes."
     >
       <div className="ec-auth__social">
         {showAppleSignIn && (

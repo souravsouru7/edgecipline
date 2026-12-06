@@ -38,6 +38,10 @@ export const archiveMission = (id) =>
 export const getRecommendations = ({ lookback = 30 } = {}) =>
   apiClient.post(`/missions/recommend?lookback=${lookback}`, {});
 
+// Elite: a mission the trader writes themself. body: { name, validationType,
+// progressMode?, target, threshold?, description? }. Answers the new mission.
+export const createCustomMission = (body) => apiClient.post("/missions/custom", body);
+
 // 30-Day Discipline Programme (Elite). These answer the plain payload.
 export const getProgramme = (signal) =>
   apiClient.get("/missions/programme", signal ? { signal } : undefined);

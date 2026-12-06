@@ -1,24 +1,27 @@
 "use client";
 
-// Plans page (build-plan job 3): the three tier cards side by side with the
-// strategy copy (promise, value line, features) served by
-// GET /trial/paywall-context. Buying always goes through PricingModal →
-// PaywallGate, so each platform keeps its own checkout (Razorpay on web,
-// Play / App Store in the apps). What each card's button may do comes from
-// planCardAction, which mirrors the server's purchase rules.
+// Plans page: Free + the three paid tier cards, a "Compare all features"
+// table and a short FAQ. Every number, feature line and table cell is served
+// by GET /trial/paywall-context (built from the backend entitlement matrix),
+// so the page can never promise more than the server gives. Buying always
+// goes through PricingModal → PaywallGate, so each platform keeps its own
+// checkout (Razorpay on web, Play / App Store in the apps). What each card's
+// button may do comes from planCardAction, which mirrors the server's
+// purchase rules. Styles: app/design-system.css (.pr-*).
 
 import { Suspense, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, ChevronDown, Minus, ScanSearch, ShieldCheck, Sparkles } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Placeholder as Skeleton } from "@/features/shared/components/ui";
+import { Placeholder as Skeleton, SegmentedControl } from "@/features/shared/components/ui";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { planCardAction } from "@/features/premium/utils/planCardAction.mjs";
 import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
 import { foundingBadge, foundingLockLine, foundingOfferLine } from "@/features/premium/utils/foundingMember.mjs";
+import { cardItems, comparisonCell, freeCardAction, perDayChip, seatsProgress } from "@/features/premium/utils/pricingView.mjs";
 import { getPaywallContext } from "@/services/api";
 import { canShowPurchaseUI } from "@/config/payments";
 import { getNativePlatform } from "@/utils/platform";
@@ -28,25 +31,59 @@ import { requestedTier } from "@/features/premium/utils/pricingLink.mjs";
 const NEVER_CHANGES = () => () => {};
 const UNKNOWN_PLATFORM = () => null;
 
+const FAQ = [
+  {
+    q: "Can I cancel anytime?",
+    a: "Yes. Plans are monthly. Cancel whenever you like and you keep your plan until the end of the month you paid for.",
+  },
+  {
+    q: "Is GST included?",
+    a: "Yes. The price you see is the price you pay — GST is already included.",
+  },
+  {
+    q: "What happens to my trades if I stop paying?",
+    a: "Nothing is deleted. You move to Free, all your trades and reports stay, and you can export everything as CSV at any time.",
+  },
+  {
+    q: "Can I switch plans later?",
+    a: "Yes. Upgrade any time and the new features unlock straight away. On the web you can move to a lower plan when your current month ends.",
+  },
+];
+
 function PlanCard({ plan, action, highlighted, purchaseAllowed, onChoose }) {
+  const items = cardItems(plan);
+  const perDay = perDayChip(plan);
+  const isFree = plan.tier === "free";
+  const showButton = isFree || purchaseAllowed;
+  const blocked = !isFree && !purchaseAllowed;
+
   return (
-    <section className={`pr-card${highlighted ? " pr-card--hl" : ""}`} aria-label={`${plan.tierLabel} plan`}>
+    <section
+      className={`pr-card${highlighted ? " pr-card--hl" : ""}${plan.current ? " pr-card--current" : ""}`}
+      aria-label={`${plan.tierLabel} plan`}
+    >
+      {highlighted && (
+        <div className="pr-ribbon">
+          <Sparkles size={12} aria-hidden="true" /> Recommended for you
+        </div>
+      )}
+
       <div className="pr-card-top">
-        <span className="pr-tier">{plan.tierLabel}</span>
-        {action.badge ? (
+        <h2 className="pr-tier">{plan.tierLabel}</h2>
+        {action.badge && (
           <span className={`pr-badge${action.badge === "Current plan" ? " pr-badge--current" : ""}`}>{action.badge}</span>
-        ) : highlighted ? (
-          <span className="pr-badge">Recommended</span>
-        ) : null}
+        )}
       </div>
       {plan.promise && <p className="pr-promise">{plan.promise}</p>}
+
       <div className="pr-price">
         <span className="pr-amount">₹{plan.perMonth}</span>
-        <span className="pr-per">/month</span>
+        <span className="pr-per">{isFree ? "forever" : "/month"}</span>
+        {perDay && <span className="pr-perday">{perDay}</span>}
       </div>
       {plan.valueLine && <p className="pr-value">{plan.valueLine}</p>}
 
-      {purchaseAllowed && (
+      {showButton ? (
         <button
           type="button"
           className={`pr-btn${highlighted && !action.disabled ? " pr-btn--primary" : ""}`}
@@ -55,24 +92,104 @@ function PlanCard({ plan, action, highlighted, purchaseAllowed, onChoose }) {
         >
           {action.label}
         </button>
-      )}
+      ) : blocked ? (
+        <button type="button" className="pr-btn" disabled title="Purchases aren't available in this version of the app">
+          Not available in this app
+        </button>
+      ) : null}
       {action.note && <p className={`pr-note${action.disabled ? " pr-note--warn" : ""}`}>{action.note}</p>}
 
-      {Array.isArray(plan.features) && plan.features.length > 0 && (
+      {items.length > 0 && (
         <div className="pr-features">
           <div className="pr-features-head">
-            {plan.everythingInLabel ? `Everything in ${plan.everythingInLabel}, plus:` : "Includes:"}
+            {plan.everythingInLabel ? `Everything in ${plan.everythingInLabel}, plus` : "What you get"}
           </div>
           <ul>
-            {plan.features.map((line) => (
-              <li key={line}>
-                <Check size={15} strokeWidth={2.6} aria-hidden="true" />
-                <span>{line}</span>
+            {items.map((item) => (
+              <li key={item.title}>
+                <span className="pr-check" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
+                <span>
+                  <span className={item.detail ? "pr-item-title" : "pr-item-plain"}>{item.title}</span>
+                  {item.detail && <span className="pr-item-detail"> — {item.detail}</span>}
+                </span>
               </li>
             ))}
           </ul>
         </div>
       )}
+    </section>
+  );
+}
+
+function Cell({ value }) {
+  const cell = comparisonCell(value);
+  if (cell.kind === "yes") return <Check size={16} strokeWidth={2.6} className="pr-cmp-yes" aria-label="Included" />;
+  if (cell.kind === "no") return <Minus size={16} className="pr-cmp-no" aria-label="Not included" />;
+  return <span className="pr-cmp-text">{cell.text}</span>;
+}
+
+function Comparison({ comparison, highlightTier, currentTier }) {
+  const [mobileTier, setMobileTier] = useState(highlightTier || "pro");
+  if (!comparison?.groups?.length) return null;
+  const tiers = comparison.tiers;
+
+  return (
+    <section className="pr-compare" aria-labelledby="pr-compare-title">
+      <h2 id="pr-compare-title" className="pr-section-title">Compare all features</h2>
+
+      {/* Phone: one tier at a time. */}
+      <div className="pr-compare-tabs">
+        <SegmentedControl
+          label="Plan to compare"
+          mode="tabs"
+          block
+          value={mobileTier}
+          onChange={setMobileTier}
+          options={tiers.map((t) => ({ value: t.tier, label: t.label }))}
+        />
+      </div>
+
+      <div className="pr-table-wrap">
+        <table className="pr-table" data-mobile-tier={mobileTier}>
+          <thead>
+            <tr>
+              <th scope="col" className="pr-table-feature"><span className="pr-sr-only">Feature</span></th>
+              {tiers.map((t) => (
+                <th
+                  key={t.tier}
+                  scope="col"
+                  data-tier={t.tier}
+                  className={`${t.tier === highlightTier ? "is-hl" : ""}${t.tier === mobileTier ? " is-mobile" : ""}`}
+                >
+                  {t.label}
+                  {t.tier === currentTier && <span className="pr-th-you">You</span>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {comparison.groups.map((g) => (
+            <tbody key={g.group}>
+              <tr className="pr-group-row">
+                <th scope="colgroup" colSpan={tiers.length + 1}>{g.group}</th>
+              </tr>
+              {g.rows.map((r) => (
+                <tr key={r.label}>
+                  <th scope="row" className="pr-table-feature">{r.label}</th>
+                  {tiers.map((t) => (
+                    <td
+                      key={t.tier}
+                      data-tier={t.tier}
+                      className={`${t.tier === highlightTier ? "is-hl" : ""}${t.tier === mobileTier ? " is-mobile" : ""}`}
+                    >
+                      <Cell value={r.values[t.tier]} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
     </section>
   );
 }
@@ -105,12 +222,16 @@ function PricingContent() {
   const loadError = contextQuery.isError;
   const load = () => contextQuery.refetch();
 
-  const plans = Array.isArray(ctx?.plans) ? ctx.plans : [];
+  const paidPlans = Array.isArray(ctx?.plans) ? ctx.plans : [];
+  const plans = ctx?.freeCard ? [ctx.freeCard, ...paidPlans] : paidPlans;
   const founder = ctx?.foundingMember || null;
   const founderBadge = foundingBadge(founder);
   const founderLock = foundingLockLine(founder);
   const founderOffer = founder ? null : foundingOfferLine(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
-  const preselected = plans.find((p) => askedTier && p.tier === askedTier)?.planType || ctx?.cta?.planType || null;
+  const seats = seatsProgress(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
+  const preselected = paidPlans.find((p) => askedTier && p.tier === askedTier)?.planType || ctx?.cta?.planType || null;
+  const highlightTier = paidPlans.find((p) => p.planType === preselected)?.tier || null;
+  const currentTier = trialStatus.tier || ctx?.tier || "free";
   const status = {
     tier: trialStatus.tier,
     tierLabel: trialStatus.tierLabel,
@@ -119,73 +240,35 @@ function PricingContent() {
 
   return (
     <div className="pr-root ec-app">
-      <style>{`
-        .pr-root { min-height: 100vh; background: var(--ec-bg); color: var(--ec-text); font-family: var(--ec-font-sans); }
-        .pr-root *, .pr-root *::before, .pr-root *::after { box-sizing: border-box; }
-        .pr-main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
-        .pr-title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
-        .pr-sub { margin: 6px 0 22px; font-size: 15px; color: var(--ec-text-2); }
-        .pr-current { margin: 0 0 18px; font-size: 14px; color: var(--ec-text-2); }
-        .pr-taste { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; background: var(--ec-accent-soft); border: 1px solid var(--ec-accent); }
-        .pr-taste-title { font-size: 15px; font-weight: 800; color: var(--ec-accent-text); }
-        .pr-taste-text { font-size: 13px; color: var(--ec-text-2); margin-top: 2px; }
-        .pr-current b { color: var(--ec-text); }
-        .pr-founder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; }
-        .pr-founder-chip { font-size: 12px; font-weight: 800; letter-spacing: 0.03em; padding: 4px 12px; border-radius: 999px; background: linear-gradient(90deg, #F5C542, #E0A526); color: #3B2A00; }
-        .pr-founder-text { font-size: 13px; color: var(--ec-text-2); }
-        .pr-offer { margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; border: 1px dashed #E0A526; background: rgba(245, 197, 66, 0.1); }
-        .pr-offer-title { font-size: 15px; font-weight: 800; }
-        .pr-offer-text { font-size: 13px; color: var(--ec-text-2); margin-top: 2px; }
-        .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
-        .pr-card { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 16px; box-shadow: var(--ec-shadow-1); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
-        .pr-card--hl { border: 2px solid var(--ec-accent); }
-        .pr-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .pr-tier { font-size: 18px; font-weight: 800; }
-        .pr-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: var(--ec-accent-soft); color: var(--ec-accent-text); white-space: nowrap; }
-        .pr-badge--current { background: var(--ec-surface-2, #E2E8F0); color: var(--ec-text-2); }
-        .pr-promise { margin: 0; font-size: 15px; font-weight: 700; color: var(--ec-accent-text); }
-        .pr-price { display: flex; align-items: baseline; gap: 4px; margin-top: 4px; }
-        .pr-amount { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
-        .pr-per { font-size: 14px; color: var(--ec-text-2); font-weight: 600; }
-        .pr-value { margin: 0; font-size: 13px; color: var(--ec-text-2); font-style: italic; }
-        .pr-btn { margin-top: 8px; width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; }
-        .pr-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
-        .pr-btn:disabled { cursor: not-allowed; opacity: 0.6; }
-        .pr-note { margin: 0; font-size: 12px; color: var(--ec-text-2); }
-        .pr-note--warn { color: var(--ec-warning, #92400E); }
-        .pr-features { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--ec-border); }
-        .pr-features-head { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
-        .pr-features ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-        .pr-features li { display: flex; gap: 8px; font-size: 13px; line-height: 1.4; color: var(--ec-text-2); }
-        .pr-features li svg { flex-shrink: 0; margin-top: 2px; color: var(--ec-accent); }
-        .pr-empty { padding: 24px; text-align: center; color: var(--ec-text-2); }
-        .pr-empty button { margin-top: 10px; }
-        .pr-footnote { margin-top: 18px; font-size: 12px; color: var(--ec-text-3); text-align: center; }
-      `}</style>
-
       <PageHeader themed title="Plans" showMarketSwitcher={false} />
 
       <main className="pr-main">
-        <h1 className="pr-title">Choose your plan</h1>
-        <p className="pr-sub">Your emotions are costing you money. Pick the plan that helps you stop it.</p>
-        <p className="pr-current">
-          Not sure? <Link href="/leak-scan" style={{ fontWeight: 700, color: "var(--ec-accent-text)" }}>Run a free Leak Scan</Link> — see what emotions cost you last month.
-        </p>
+        <header className="pr-hero">
+          <span className="pr-eyebrow">Plans &amp; pricing</span>
+          <h1 className="pr-title">Your emotions are costing you money.</h1>
+          <p className="pr-sub">Start free. Upgrade when you want Edgecipline to show you exactly where — and help you stop it.</p>
+          <div className="pr-hero-row">
+            {trialStatus.tierLabel && (
+              <span className="pr-you">You&apos;re on <b>{trialStatus.tierLabel}</b></span>
+            )}
+            <Link href="/leak-scan" className="pr-pill">
+              <ScanSearch size={15} aria-hidden="true" /> Not sure? Run a free Leak Scan
+            </Link>
+          </div>
+        </header>
 
-        {tasteBanner ? (
+        {tasteBanner && (
           <div className="pr-taste" role="status">
             <div>
               <div className="pr-taste-title">{tasteBanner.title}</div>
               <div className="pr-taste-text">{tasteBanner.text}</div>
             </div>
             {purchaseAllowed && (
-              <button type="button" className="pr-btn pr-btn--primary" style={{ width: "auto", marginTop: 0, padding: "0 18px" }} onClick={() => setOpenPlan({ planType: "pro_monthly", tier: "pro" })}>
+              <button type="button" className="pr-btn pr-btn--primary pr-btn--inline" onClick={() => setOpenPlan({ planType: "pro_monthly", tier: "pro" })}>
                 {tasteBanner.cta}
               </button>
             )}
           </div>
-        ) : trialStatus.tier && trialStatus.tier !== "free" && (
-          <p className="pr-current">You&apos;re on <b>{trialStatus.tierLabel}</b>.</p>
         )}
 
         {founderBadge && (
@@ -196,40 +279,69 @@ function PricingContent() {
         )}
         {founderOffer && (
           <div className="pr-offer">
-            <div className="pr-offer-title">{founderOffer.title}</div>
-            <div className="pr-offer-text">{founderOffer.text}</div>
+            <div className="pr-offer-copy">
+              <div className="pr-offer-title">{founderOffer.title}</div>
+              <div className="pr-offer-text">{founderOffer.text}</div>
+            </div>
+            {seats && (
+              <div className="pr-offer-meter" aria-label={`${seats.taken} of ${seats.total} spots taken`}>
+                <div className="pr-offer-bar"><span style={{ width: `${seats.pct}%` }} /></div>
+                <div className="pr-offer-count">{seats.left} of {seats.total} left</div>
+              </div>
+            )}
           </div>
         )}
 
         {loading || !ready ? (
           <div className="pr-grid" aria-busy="true">
-            {[0, 1, 2].map((i) => <Skeleton key={i} height={420} radius={16} style={{ display: "block" }} />)}
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={520} radius={20} style={{ display: "block" }} />)}
           </div>
-        ) : loadError || plans.length === 0 ? (
+        ) : loadError || paidPlans.length === 0 ? (
           <div className="pr-card pr-empty">
             Plans couldn&apos;t be loaded.
             <button type="button" className="pr-btn" onClick={load}>Try again</button>
           </div>
         ) : (
-          <div className="pr-grid">
-            {plans.map((plan) => (
-              <PlanCard
-                key={plan.planType}
-                plan={plan}
-                action={planCardAction(plan, { status, platform: platform || "web" })}
-                highlighted={plan.planType === preselected}
-                purchaseAllowed={purchaseAllowed}
-                onChoose={(planType) => setOpenPlan({ planType, tier: plan.tier })}
-              />
-            ))}
-          </div>
-        )}
+          <>
+            <div className={`pr-grid pr-grid--${plans.length}`}>
+              {plans.map((plan) => (
+                <PlanCard
+                  key={plan.tier}
+                  plan={plan}
+                  action={plan.tier === "free"
+                    ? freeCardAction(plan)
+                    : planCardAction(plan, { status, platform: platform || "web" })}
+                  highlighted={Boolean(plan.planType) && plan.planType === preselected}
+                  purchaseAllowed={purchaseAllowed}
+                  onChoose={(planType) => setOpenPlan({ planType, tier: plan.tier })}
+                />
+              ))}
+            </div>
 
-        {!purchaseAllowed && plans.length > 0 && (
-          <p className="pr-footnote">Purchases aren&apos;t available in this version of the app.</p>
-        )}
-        {purchaseAllowed && plans.length > 0 && (
-          <p className="pr-footnote">Monthly plans · prices include GST · cancel anytime</p>
+            <div className="pr-trust">
+              <span><ShieldCheck size={15} aria-hidden="true" /> Prices include GST</span>
+              <span><Check size={15} aria-hidden="true" /> Cancel anytime</span>
+              <span><Check size={15} aria-hidden="true" /> Your data stays yours</span>
+            </div>
+            {!purchaseAllowed && (
+              <p className="pr-footnote">Purchases aren&apos;t available in this version of the app.</p>
+            )}
+
+            <Comparison comparison={ctx?.comparison} highlightTier={highlightTier} currentTier={currentTier} />
+
+            <section className="pr-faq" aria-labelledby="pr-faq-title">
+              <h2 id="pr-faq-title" className="pr-section-title">Questions</h2>
+              {FAQ.map((f) => (
+                <details key={f.q} className="pr-faq-item">
+                  <summary>
+                    <span>{f.q}</span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
+            </section>
+          </>
         )}
       </main>
 

@@ -6,6 +6,49 @@ import { Moon, Sparkles, ChevronRight, ChevronDown, HelpCircle } from "lucide-re
 import ReflectionScoreRing from "./ReflectionScoreRing";
 import ReflectionSheet from "./ReflectionSheet";
 import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
+import LockedFeature from "@/features/premium/components/LockedFeature";
+import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+
+// Pro: what the weekly score is made of (server: weekly.breakdown, 0–10 per
+// part, completion 0–100). Free / Starter: breakdown is null + tierLimits.
+const BREAKDOWN_PARTS = [
+  { key: "plan", label: "Followed plan", weight: "40%", max: 10 },
+  { key: "repeat", label: "Would repeat", weight: "20%", max: 10 },
+  { key: "mood", label: "Mood & confidence", weight: "20%", max: 10 },
+  { key: "completion", label: "Showed up", weight: "20%", max: 100 },
+];
+
+function WeeklyBreakdown({ weekly }) {
+  if (!weekly || !(weekly.submittedDays > 0)) return null;
+  if (!weekly.breakdown) {
+    const tier = TIER_LABELS[weekly.tierLimits?.upgradeTier];
+    if (!tier) return null;
+    return (
+      <div style={{ marginTop: 12 }}>
+        <LockedFeature compact tierLabel={tier} title="Score breakdown" text="See which part of your week pulled the score down." />
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+      {BREAKDOWN_PARTS.map((p) => {
+        const value = Number(weekly.breakdown[p.key]) || 0;
+        const pct = Math.max(0, Math.min(100, (value / p.max) * 100));
+        return (
+          <div key={p.key}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--lg-sub, #64748B)", marginBottom: 4 }}>
+              <span>{p.label} <span style={{ opacity: 0.7 }}>· {p.weight}</span></span>
+              <b style={{ color: "var(--lg-ink, #0F1923)" }}>{Math.round(pct)}%</b>
+            </div>
+            <div style={{ height: 6, borderRadius: 999, background: "var(--lg-line, #E2E8F0)", overflow: "hidden" }}>
+              <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: pct >= 70 ? "var(--lg-green, #0D9E6E)" : pct >= 40 ? "var(--lg-gold, #B8860B)" : "var(--lg-red, #D63B3B)" }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 // Dashboard widget anchoring the End-of-Day Reflection loop.
 //
@@ -169,6 +212,8 @@ export default function ReflectionCard({ data, loading }) {
               </button>
             </div>
           )}
+
+          {!loading && <WeeklyBreakdown weekly={weekly} />}
 
           {latestInsight?.insight && (
             <div

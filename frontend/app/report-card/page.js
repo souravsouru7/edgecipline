@@ -18,6 +18,7 @@ import { getReportCard } from "@/services/reportsApi";
 import ReportCardImage from "@/features/report-card/ReportCardImage";
 import { monthOptions, previousMonth, reportCardFilename } from "@/features/report-card/reportCardView.mjs";
 import { downloadDataUrl, renderNodePng, shareImage } from "@/features/shared/utils/shareImage";
+import { hasFeature } from "@/features/premium/utils/entitlement.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
 
 // The card is drawn at 1080×1350 for a sharp export and scaled down on screen.
@@ -52,7 +53,12 @@ export default function ReportCardPage() {
   const [busy, setBusy] = useState(null);
   const cardRef = useRef(null);
 
-  const locked = !trialStatus.loading && trialStatus.tier === "free";
+  // Locked by the server's entitlement (monthlyReportCard), not by tier name.
+  // An older server without the features map falls back to "Free is locked".
+  const reportCardFeature = trialStatus.entitlements?.features?.monthlyReportCard;
+  const locked = !trialStatus.loading && (
+    reportCardFeature === undefined ? trialStatus.tier === "free" : !hasFeature(trialStatus.entitlements, "monthlyReportCard")
+  );
 
   const query = useQuery({
     queryKey: ["reports", "report-card", marketType, month],

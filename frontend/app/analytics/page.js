@@ -18,8 +18,10 @@ import { useAnalytics }      from "@/features/analytics/hooks/useAnalytics";
 import PatternInsightsCard   from "@/features/analytics/components/PatternInsightsCard";
 import AICoachFeedWidget     from "@/features/ai-coach/components/AICoachFeedWidget";
 import { Skeleton }          from "@/features/shared";
-import { Button, EmptyState, FeatureGuide, FeatureHint, NeedsMoreData } from "@/features/shared/components/ui";
+import { Button, EmptyState, FeatureGuide, FeatureHint, NeedsMoreData, formatValue } from "@/features/shared/components/ui";
+import { sessionCardRows } from "@/features/analytics/utils/sessionCard.mjs";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
+import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
@@ -573,6 +575,7 @@ function AnalyticsContent({ section = "overview" }) {
   } = data || {};
 
   const has    = summary?.totalTrades > 0;
+  const sessionCard = sessionCardRows(timeAnalysis);
   // Net, not gross: `totalProfit` is the pre-cost figure. The card is "Net P&L".
   const pnl    = parseFloat(summary?.netPnL ?? summary?.netProfit ?? summary?.totalProfit ?? 0);
   const bullPnl = pnl >= 0;
@@ -840,11 +843,18 @@ function AnalyticsContent({ section = "overview" }) {
                 {/* Session cards */}
                 {timeAnalysis && (
                   <SectionCard title="Session Performance" subtitle="Best & worst sessions" delay={0.4} accentColor={C.primary}>
-                    {timeAnalysis.bestSession ? (
+                    {sessionCard.rows.length > 0 ? (
                       <div>
-                        <ListItem label="Best Session"    value={`$${timeAnalysis.bestSession.profit || 0}`}  color={C.bull} sub={`${timeAnalysis.bestSession.name} · ${timeAnalysis.bestSession.winRate}% WR`} />
-                        <ListItem label="Worst Session"   value={timeAnalysis.worstSession ? `$${timeAnalysis.worstSession.profit}` : "—"} color={C.bear} sub={timeAnalysis.worstSession ? `${timeAnalysis.worstSession.name} · ${timeAnalysis.worstSession.winRate}% WR` : "Need more data"} />
-                        <ListItem label="Highest WR"      value={timeAnalysis.bestSessionWR ? `${timeAnalysis.bestSessionWR.winRate}%` : "—"} color={C.gold} sub={timeAnalysis.bestSessionWR?.name || "Need more data"} />
+                        {sessionCard.rows.map((r) => (
+                          <ListItem
+                            key={r.key}
+                            label={r.label}
+                            value={formatValue(r.value, { kind: r.kind, currency: "USD", signed: r.kind === "money" })}
+                            color={r.tone === "profit" ? C.bull : r.tone === "loss" ? C.bear : C.primary}
+                            sub={r.sub}
+                          />
+                        ))}
+                        {sessionCard.notes.map((n) => <p key={n} className="ec-session-note">{n}</p>)}
                       </div>
                     ) : <p style={{ color: C.muted, fontSize: 12 }}>Tag trades with sessions to see breakdown.</p>}
                   </SectionCard>
@@ -1096,9 +1106,16 @@ function AnalyticsContent({ section = "overview" }) {
                           ))}
                         </div>
                       )}
+                      <PsychologyBreakdownCard psychologyCost={psychologyCost} currency="$" />
                       <WithoutMistakesCard data={psychologyCost.withoutMistakes} topLeaks={psychologyCost.topLeaks} currency="$" />
                       <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10 }}>
                         Report Card — share your month →
+                      </Link>{" "}
+                      <Link href="/execution-report" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
+                        Execution report →
+                      </Link>{" "}
+                      <Link href="/monthly-review" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
+                        Monthly review →
                       </Link>{" "}
                       <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
                         Leak Scan (free) — upload last month&apos;s P&amp;L →

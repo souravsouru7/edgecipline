@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const cloudinary = require("../config/cloudinary");
 const ApiError = require("../utils/ApiError");
-const { OCRJob } = require("../models/OCRJob");
+const { OCRJob, EXTRACTION_VERSION } = require("../models/OCRJob");
 const { enqueueOcrJob, getOcrJobSnapshot, ocrQueue } = require("../queues/ocrQueue");
 const { processTradeUpload, getFriendlyProcessingError } = require("./tradeProcessingService");
 const { logger } = require("../utils/logger");
@@ -658,6 +658,7 @@ async function processOcrJob(jobId, { attempt = 1, queueJobId = "" } = {}) {
           status: "COMPLETED",
           extractedData: result.data,
           extractionConfidence: result.data?.extractionConfidence || 0,
+          extractionVersion: EXTRACTION_VERSION,
           broker: result.data?.brokerType || preCheck.broker || "",
           processedAt: new Date(),
           expiresAt: getExpiryDate(),

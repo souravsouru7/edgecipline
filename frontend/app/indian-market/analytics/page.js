@@ -13,6 +13,7 @@ import { MARKETS } from "@/context/MarketContext";
 import CalendarPnL from "@/features/analytics/components/CalendarPnL";
 import PatternInsightsCard from "@/features/analytics/components/PatternInsightsCard";
 import WithoutMistakesCard from "@/features/analytics/components/WithoutMistakesCard";
+import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
 import LazyRecharts from "@/features/shared/components/charts/LazyRecharts";
 
 const theme = {
@@ -1246,6 +1247,11 @@ export default function IndianAnalyticsPage() {
               )}
             </div>
 
+            {/* FULL PSYCHOLOGY COST (Pro) + DRILL-DOWN (Elite) — same card as Forex */}
+            {hasAnyTrades && data.snapshot?.psychologyCost && (
+              <PsychologyBreakdownCard psychologyCost={data.snapshot.psychologyCost} currency={currency} style={{ marginBottom: 8 }} />
+            )}
+
             {/* P&L WITHOUT MISTAKES (Pro) — same card as Forex, in ₹ */}
             {hasAnyTrades && data.snapshot?.psychologyCost?.withoutMistakes && (
               <WithoutMistakesCard
@@ -1259,6 +1265,16 @@ export default function IndianAnalyticsPage() {
               <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24 }}>
                 Report Card — share your month →
               </Link>
+            )}
+            {hasAnyTrades && (
+              <>
+                <Link href="/execution-report" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24, marginLeft: 12 }}>
+                  Execution report →
+                </Link>
+                <Link href="/monthly-review" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24, marginLeft: 12 }}>
+                  Monthly review →
+                </Link>
+              </>
             )}
             <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24, marginLeft: hasAnyTrades ? 12 : 0 }}>
               Leak Scan (free) — upload last month&apos;s P&amp;L →

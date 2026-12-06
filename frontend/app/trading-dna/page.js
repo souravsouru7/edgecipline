@@ -26,6 +26,7 @@ import {
   useTradingDna,
 } from "@/features/trading-dna";
 import { DNA_PERIODS } from "@/features/trading-dna/components/ControlsBar";
+import PeriodCompareCard from "@/features/trading-dna/components/PeriodCompareCard";
 
 function Notice({ tone = "warn", icon, children, action }) {
   return (
@@ -140,6 +141,7 @@ function TradingDnaContent() {
         <BehaviorPatternsCard items={ai.behaviorPatterns} />
         <EvolutionChart data={bundle?.monthlyEvolution || []} />
         <QuarterlyCompareCard comparison={bundle?.quarterlyComparison} market={marketType} />
+        <PeriodCompareCard market={marketType} />
       </div>
     );
   }

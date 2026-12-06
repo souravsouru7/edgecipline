@@ -11,6 +11,7 @@ import PageHeader from "@/features/shared/components/PageHeader";
 import { Button, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
+import DeepInsightsSection from "@/features/weekly-reports/DeepInsightsSection";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", blue: "#3B82F6", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
@@ -267,6 +268,9 @@ function normalizeAiFeedback(raw) {
     improvements,
     nextWeekChecklist,
     psychologyFeedback,
+    // Elite "deep" report extras (weekOverWeek, behaviouralInsights,
+    // setupReview, detailedRecommendations); absent below Elite.
+    deepInsights: obj.deepInsights && typeof obj.deepInsights === "object" ? obj.deepInsights : null,
   };
 }
 
@@ -840,6 +844,11 @@ function WeeklyReportsContent() {
                   </div>
                 )}
               </div>
+
+              {/* -- Elite: week-over-week, behaviour, setups -------- */}
+              {ai && (ai.summaryParagraphs.length > 0 || ai.mistakes.length > 0) && (
+                <DeepInsightsSection deep={ai.deepInsights} />
+              )}
 
               {/* No AI feedback yet */}
               {ai && !ai.summaryParagraphs.length && !ai.mistakes.length && !ai.improvements.length && !ai.nextWeekChecklist.length && (

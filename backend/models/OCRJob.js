@@ -1,5 +1,11 @@
 const mongoose = require("mongoose");
 
+// Bump when a change to screenshot reading makes earlier unsaved results
+// wrong. Re-uploading such a screenshot then reads it again instead of
+// reopening the old result.
+//   1: Indian tickers come from NSE's list, not the AI's memory (2026-12-03)
+const EXTRACTION_VERSION = 1;
+
 const OCR_JOB_STATUSES = [
   "PENDING",
   "PROCESSING",
@@ -125,6 +131,12 @@ const ocrJobSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    // EXTRACTION_VERSION the result was read with. A re-upload of the same
+    // screenshot reads it again when this is older (see upload.service).
+    extractionVersion: {
+      type: Number,
+      default: 0,
+    },
     legacyDraftFailureRetryCount: {
       type: Number,
       default: 0,
@@ -148,6 +160,7 @@ ocrJobSchema.index({ user: 1, status: 1, createdAt: -1 });
 ocrJobSchema.index({ user: 1, imageHash: 1 });
 
 module.exports = {
+  EXTRACTION_VERSION,
   OCR_JOB_STATUSES,
   OCRJob: mongoose.model("OCRJob", ocrJobSchema),
 };
