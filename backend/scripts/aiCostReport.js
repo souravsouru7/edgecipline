@@ -213,7 +213,7 @@ async function topUsers(db, since, tiers) {
 // first attempts only, so a retry or hedge backup is not a second "use".
 async function usageByPlan(db, since, tiers) {
   const rows = await db.collection("aiusages").aggregate([
-    { $match: { createdAt: { $gte: since }, user: { $ne: null }, attempt: { $lte: 1 }, feature: { $ne: "ocr_vision" } } },
+    { $match: { createdAt: { $gte: since }, user: { $ne: null }, attempt: { $not: { $gt: 1 } }, feature: { $ne: "ocr_vision" } } },
     { $addFields: { reportUsd: COST_USD } },
     { $group: { _id: { user: "$user", feature: "$feature" }, calls: { $sum: 1 } } },
   ]).toArray();
@@ -294,6 +294,9 @@ function toMarkdown(data) {
 
 async function main() {
   const uri = process.env.REPORT_MONGO_URI || appConfig.mongoUri;
+  // Same fix as config/db.js: some networks refuse the SRV lookup for Atlas.
+  const dnsServers = String(process.env.REPORT_DNS_SERVERS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (dnsServers.length) require("dns").setServers(dnsServers);
   await mongoose.connect(uri, { readPreference: "secondaryPreferred", serverSelectionTimeoutMS: 15_000 });
   const db = mongoose.connection.db;
   const now = Date.now();
