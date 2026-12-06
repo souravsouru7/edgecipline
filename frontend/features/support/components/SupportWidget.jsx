@@ -271,6 +271,15 @@ export default function SupportWidget() {
   // the flag set there is what the click handler checks.
   const suppressClick = useRef(false);
 
+  // While the bubble shows, the page gets room at the bottom (globals.css) so
+  // the last button on a page can scroll out from under it.
+  useEffect(() => {
+    if (hidden) return undefined;
+    const root = document.documentElement;
+    root.dataset.helpBubble = "1";
+    return () => { delete root.dataset.helpBubble; };
+  }, [hidden]);
+
   // Esc closes, and focus returns to the bubble rather than being dumped at the
   // top of the page.
   useEffect(() => {

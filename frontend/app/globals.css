@@ -69,6 +69,22 @@ html {
   min-height: 100dvh;
 }
 
+/* Room under the last thing on a page so the floating Help bubble
+   (SupportWidget, 52px tall, 24px from the bottom) never sits on a button.
+   scroll-padding keeps a focused or scrolled-to field clear of it too.
+   Phones and the native app hide the bubble (design-system.css), so no room. */
+@media (min-width: 769px) {
+  html[data-help-bubble]:not([data-platform="android"], [data-platform="ios"]) {
+    scroll-padding-bottom: 88px;
+  }
+
+  html[data-help-bubble]:not([data-platform="android"], [data-platform="ios"]) #main-content::after {
+    content: "";
+    display: block;
+    height: 88px;
+  }
+}
+
 /* Prevent accidental text selection on UI elements to feel more like an app */
 button, nav, .tab-bar {
   user-select: none;
