@@ -2,6 +2,13 @@
 // `fm` is the server's { seat, since, lockedUntil, priceLocked } or null.
 // `offer` is paywall-context's { seats, priceLockMonths }.
 
+// Founding Member is hidden for now (founder's call, 2026-12-06). Seats are
+// still recorded on the server, so turning this on later shows the right
+// badges. NEXT_PUBLIC_SHOW_FOUNDING_MEMBER=true shows it again.
+export function foundingMemberVisible() {
+  return process.env.NEXT_PUBLIC_SHOW_FOUNDING_MEMBER === "true";
+}
+
 function shortDate(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;

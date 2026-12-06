@@ -20,7 +20,7 @@ import { Placeholder as Skeleton, SegmentedControl } from "@/features/shared/com
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { planCardAction } from "@/features/premium/utils/planCardAction.mjs";
 import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
-import { foundingBadge, foundingLockLine, foundingOfferLine } from "@/features/premium/utils/foundingMember.mjs";
+import { foundingBadge, foundingLockLine, foundingMemberVisible, foundingOfferLine } from "@/features/premium/utils/foundingMember.mjs";
 import { cardItems, comparisonCell, freeCardAction, perDayChip, seatsProgress } from "@/features/premium/utils/pricingView.mjs";
 import { getPaywallContext } from "@/services/api";
 import { canShowPurchaseUI } from "@/config/payments";
@@ -224,10 +224,11 @@ function PricingContent() {
 
   const paidPlans = Array.isArray(ctx?.plans) ? ctx.plans : [];
   const plans = ctx?.freeCard ? [ctx.freeCard, ...paidPlans] : paidPlans;
-  const founder = ctx?.foundingMember || null;
+  // Hidden until NEXT_PUBLIC_SHOW_FOUNDING_MEMBER=true (badge, lock line, offer and seats meter).
+  const founder = foundingMemberVisible() ? ctx?.foundingMember || null : null;
   const founderBadge = foundingBadge(founder);
   const founderLock = foundingLockLine(founder);
-  const founderOffer = founder ? null : foundingOfferLine(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
+  const founderOffer = founder || !foundingMemberVisible() ? null : foundingOfferLine(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
   const seats = seatsProgress(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
   const preselected = paidPlans.find((p) => askedTier && p.tier === askedTier)?.planType || ctx?.cta?.planType || null;
   const highlightTier = paidPlans.find((p) => p.planType === preselected)?.tier || null;
