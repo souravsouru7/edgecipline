@@ -95,9 +95,9 @@ describe('who sees prompts', () => {
 
 describe('coachUpgradeFor', () => {
   test('points to the next tier with a bigger AI Coach allowance', () => {
-    expect(coachUpgradeFor(user('free'))).toEqual({ tier: 'starter', tierLabel: 'Starter', daily: 10, monthly: 150 });
-    expect(coachUpgradeFor(user('starter'))).toEqual({ tier: 'pro', tierLabel: 'Pro', daily: 40, monthly: 400 });
-    expect(coachUpgradeFor(user('pro'))).toEqual({ tier: 'elite', tierLabel: 'Elite', daily: 80, monthly: 700 });
+    expect(coachUpgradeFor(user('free'))).toEqual({ tier: 'starter', tierLabel: 'Starter', daily: 10, monthly: 100 });
+    expect(coachUpgradeFor(user('starter'))).toEqual({ tier: 'pro', tierLabel: 'Pro', daily: 40, monthly: 200 });
+    expect(coachUpgradeFor(user('pro'))).toEqual({ tier: 'elite', tierLabel: 'Elite', daily: 80, monthly: 300 });
     expect(coachUpgradeFor(user('elite'))).toBeNull();
   });
 });

@@ -289,7 +289,7 @@ The only source is backend/config/entitlements.js. The Plans page, the "Compare 
 |---|---|---|---|---|
 | Logging trades (typed, Quick log, screenshot) | No cap* | No cap | No cap | No cap |
 | AI screenshot reads | 10 a month | 20 a day (300 a month) | 50 a day (750 a month) | 75 a day (1,100 a month) |
-| AI Coach questions | 5 a week | 10 a day (150 a month) | 40 a day (400 a month) | 80 a day (700 a month) |
+| AI Coach questions | 5 a week | 10 a day (100 a month) | 40 a day (200 a month) | 80 a day (300 a month) |
 | AI Loss Debrief | - | - | 15 a day (200 a month) | 25 a day (350 a month) |
 | Analytics, Mind Score, streaks, checklist, reflections, CSV export | Yes | Yes | Yes | Yes |
 | Leak Scan | Total + top leaks | Total + top leaks | + what each leak cost | + what each leak cost |

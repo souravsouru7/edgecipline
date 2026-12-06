@@ -1,7 +1,7 @@
 'use strict';
 
 // Tier-aware AI Coach quotas (Phase 3, T4): daily caps 10/40/80, monthly
-// fair-use ceilings 150/400/700, Free keeps 5 per ISO week. Counters are
+// fair-use ceilings 100/200/300, Free keeps 5 per ISO week. Counters are
 // atomic; a request that crosses a cap gives back every slot it took;
 // failed/interrupted turns are refunded.
 
@@ -49,9 +49,9 @@ beforeEach(() => {
 });
 
 describe.each([
-  ['starter', 10, 150],
-  ['pro', 40, 400],
-  ['elite', 80, 700],
+  ['starter', 10, 100],
+  ['pro', 40, 200],
+  ['elite', 80, 300],
 ])('%s tier', (tier, daily, monthly) => {
   test(`quota reports daily ${daily} and monthly ${monthly}`, async () => {
     const quota = await coachQuotaService.getQuota(userWithTier(tier));

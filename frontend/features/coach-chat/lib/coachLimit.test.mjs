@@ -15,10 +15,10 @@ test("out of questions: free weekly and paid daily/monthly", () => {
 });
 
 test("paid line says when Coach is back", () => {
-  const q = { premium: true, daily: { limit: 80, remaining: 0, resetsAt: at(6, 5, 30) }, monthly: { limit: 700, remaining: 600 } };
+  const q = { premium: true, daily: { limit: 80, remaining: 0, resetsAt: at(6, 5, 30) }, monthly: { limit: 300, remaining: 200 } };
   assert.match(paidLimitLine(q, now), /^You've used today's 80 questions\. Coach is back at 5:30 AM tomorrow\.$/);
-  const month = { premium: true, daily: { limit: 80, remaining: 0 }, monthly: { limit: 700, remaining: 0, resetsAt: at(31, 23, 0) } };
-  assert.equal(paidLimitLine(month, now), "You've used this month's 700 questions. Coach is back on 31 Dec.");
+  const month = { premium: true, daily: { limit: 80, remaining: 0 }, monthly: { limit: 300, remaining: 0, resetsAt: at(31, 23, 0) } };
+  assert.equal(paidLimitLine(month, now), "You've used this month's 300 questions. Coach is back on 31 Dec.");
 });
 
 test("edge cases: free plan, not out, missing or bad reset time", () => {
