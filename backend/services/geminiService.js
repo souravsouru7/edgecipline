@@ -296,7 +296,6 @@ STRICT DATA RULES — follow every rule without exception:
 6. Every "evidence" field MUST quote at least one exact number from the snapshot.
 7. If totalTrades < 10, prefix every section with a low-sample-size warning.
 8. If the snapshot shows a _dataInconsistency field, return a summary stating "Data inconsistency detected" and skip all other analysis.
-${lowSampleWarning}
 
 ANALYSIS REQUIREMENTS:
 - Summary: 2–4 paragraphs. Cover net P&L, win rate, profit factor, best/worst trades, and high-level themes. State the exact trade count.
@@ -342,7 +341,7 @@ Return ONLY valid JSON (no markdown, no backticks, no explanation outside the JS
     "detailedRecommendations": [{ "title": string, "why": string, "how": string, "successMetric": string }]
   }` : ""}
 }
-
+${lowSampleWarning}
 Week: ${weekLabel}
 Snapshot JSON:
 ${snapshotJson}
