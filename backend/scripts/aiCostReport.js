@@ -13,13 +13,15 @@
  * Options (defaults in brackets):
  *   --days   look-back window for per-call numbers [14]
  *   --usage-days  window for per-user usage per plan [30]
- *   --in     USD per 1M input tokens [1.5]
- *   --out    USD per 1M output + thinking tokens [9]
+ *   --in     what-if: one USD per 1M input rate for every model [off]
+ *   --out    what-if: one USD per 1M output + thinking rate [off]
  *   --cached share of the input rate charged for cached tokens [0.1]
  *   --fx     INR per USD [90]
  *
- * Cost is recomputed from tokens at the rates above. The cost stored on each
- * row (config/aiPricing.js rates) is shown beside it for comparison.
+ * By default every call is costed at the real price of the model that
+ * served it, as recorded on the row (config/aiPricing.js, dated rows, so the
+ * 2027 price change applies by itself). Pass --in and --out together to see
+ * a flat what-if rate instead; "Stored ₹" always shows the real price.
  *
  * Output: bench-data/cost/report-<timestamp>.{md,json} (git-ignored).
  */
@@ -43,17 +45,19 @@ const args = parseArgs();
 const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
 const DAYS = num(args.days, 14);
 const USAGE_DAYS = num(args["usage-days"], 30);
-const RATE_IN = num(args.in, 1.5);
-const RATE_OUT = num(args.out, 9);
+const FLAT = args.in !== undefined && args.out !== undefined;
+const RATE_IN = num(args.in, 0);
+const RATE_OUT = num(args.out, 0);
 const CACHED_SHARE = Number.isFinite(Number(args.cached)) ? Number(args.cached) : 0.1;
 const FX = num(args.fx, 90);
 const DAY_MS = 864e5;
 
 const EXTRACTION = ["trade_vision", "trade_vision_escalation", "trade_text", "trade_text_openai", "ocr_vision"];
 
-// Cost of one row in USD at the report's rates. Unit-priced rows (Cloud
-// Vision) carry no tokens, so their stored cost is used.
-const COST_USD = {
+// Cost of one row in USD: the real per-model cost stored on the row, or the
+// flat what-if rate. Unit-priced rows (Cloud Vision) always use their stored
+// cost.
+const COST_USD = !FLAT ? { $ifNull: ["$costUsd", 0] } : {
   $cond: [
     { $eq: ["$costSource", "unit"] },
     { $ifNull: ["$costUsd", 0] },
@@ -81,8 +85,32 @@ const maskEmail = (e) => {
   return `${name.slice(0, 2)}***@${domain}`;
 };
 
+// Rows written before cost tracking carry tokens but no price: price them
+// here from their tokens at the real rate of their model on their day.
+async function legacyCostByFeature(db, since) {
+  const { estimateCost } = require("../config/aiPricing");
+  const rows = await db.collection("aiusages").find(
+    { createdAt: { $gte: since }, costUsd: { $exists: false } },
+    { projection: { feature: 1, model: 1, servedModel: 1, inputTokens: 1, outputTokens: 1, thinkingTokens: 1, cachedTokens: 1, createdAt: 1 } }
+  ).toArray();
+  const out = {};
+  for (const r of rows) {
+    const cost = estimateCost({
+      model: r.servedModel || r.model,
+      inputTokens: r.inputTokens || 0,
+      outputTokens: r.outputTokens || 0,
+      thinkingTokens: r.thinkingTokens || 0,
+      cachedTokens: r.cachedTokens || 0,
+      at: r.createdAt,
+    });
+    out[r.feature] = (out[r.feature] || 0) + cost.usd;
+  }
+  return out;
+}
+
 async function byFeature(db, since) {
-  return db.collection("aiusages").aggregate([
+  const legacy = FLAT ? {} : await legacyCostByFeature(db, since);
+  const rows = await db.collection("aiusages").aggregate([
     { $match: { createdAt: { $gte: since } } },
     { $addFields: { reportUsd: COST_USD } },
     {
@@ -99,11 +127,15 @@ async function byFeature(db, since) {
         storedUsd: { $sum: { $ifNull: ["$costUsd", 0] } },
         failures: { $sum: { $cond: [{ $and: [{ $eq: ["$ok", false] }, { $ne: ["$aborted", true] }] }, 1, 0] } },
         estimatedRows: { $sum: { $cond: [{ $eq: ["$costSource", "estimated"] }, 1, 0] } },
+        // Written before cost tracking (2026-11-28): tokens but no price.
+        unpricedRows: { $sum: { $cond: [{ $eq: [{ $type: "$costUsd" }, "missing"] }, 1, 0] } },
         models: { $addToSet: { $cond: [{ $gt: ["$servedModel", ""] }, "$servedModel", "$model"] } },
       },
     },
     { $sort: { reportUsd: -1 } },
   ]).toArray();
+  for (const row of rows) row.reportUsd += legacy[row._id] || 0;
+  return rows.sort((a, b) => b.reportUsd - a.reportUsd);
 }
 
 // One user action (a coach reply, an upload) can be several rows: retries,
@@ -252,7 +284,9 @@ function toMarkdown(data) {
   const L = [];
   L.push(`# AI cost report`, "");
   L.push(`Generated ${data.generatedAt}. Per-call window: last ${DAYS} days. Usage window: last ${USAGE_DAYS} days.`);
-  L.push(`Rates: input $${RATE_IN}/1M, output + thinking $${RATE_OUT}/1M, cached input ${CACHED_SHARE * 100}% of input, $1 = ₹${FX}.`);
+  L.push(FLAT
+    ? `What-if rates for every model: input $${RATE_IN}/1M, output + thinking $${RATE_OUT}/1M, cached input ${CACHED_SHARE * 100}% of input, $1 = ₹${FX}.`
+    : `Each call at the real price of the model that served it (config/aiPricing.js), $1 = ₹${FX}.`);
   L.push(`"Stored ₹" is what the app recorded with config/aiPricing.js rates.`, "");
 
   L.push(`## Cost per call, by feature`, "");
@@ -261,7 +295,10 @@ function toMarkdown(data) {
   for (const f of data.byFeature) {
     L.push(`| ${f.feature} | ${f.calls} | ${f.users} | ${r(f.inputTokens, 0)} | ${r(f.outputTokens, 0)} | ${r(f.thinkingTokens, 0)} | ${r(f.cachedTokens, 0)} | ${f.maxInputTokens} | ${r(f.inrPerCall, 3)} | ${r(f.storedInrPerCall, 3)} | ${r(f.totalInr)} | ${f.failures} | ${f.estimatedRows} | ${f.models.join(", ")} |`);
   }
-  L.push("", `Total: ₹${r(data.totalInr)} at report rates (stored ₹${r(data.totalStoredInr)}).`, "");
+  L.push("", `Total: ₹${r(data.totalInr)} at report rates (stored ₹${r(data.totalStoredInr)}).`);
+  const unpriced = data.byFeature.filter((f) => f.unpricedRows > 0);
+  if (unpriced.length) L.push(`Rows from before cost tracking, priced here from their tokens (per-action and per-user tables count them as ₹0): ${unpriced.map((f) => `${f.feature} ${f.unpricedRows}`).join(", ")}.`);
+  L.push("");
 
   const u = data.uploads;
   L.push(`## Per user action`, "");
@@ -316,7 +353,7 @@ async function main() {
   const data = {
     generatedAt: new Date(now).toISOString(),
     database: mongoose.connection.name,
-    rates: { inputPer1M: RATE_IN, outputPer1M: RATE_OUT, cachedShare: CACHED_SHARE, usdInr: FX },
+    rates: FLAT ? { inputPer1M: RATE_IN, outputPer1M: RATE_OUT, cachedShare: CACHED_SHARE, usdInr: FX } : { perModel: true, usdInr: FX },
     byFeature: features.map((f) => ({
       feature: f._id,
       calls: f.calls,
@@ -331,6 +368,7 @@ async function main() {
       totalInr: inr(f.reportUsd),
       failures: f.failures,
       estimatedRows: f.estimatedRows,
+      unpricedRows: f.unpricedRows || 0,
       models: f.models.filter(Boolean),
     })),
     coachOps,
