@@ -6,7 +6,44 @@ const User = require("../models/Users");
 const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const { toObjectId } = require("../utils/objectId");
-const { isPremium: userIsPremium } = require("../utils/premium");
+const usageCounterService = require("./usageCounterService");
+const {
+  MAX_OPEN_CUSTOM_MISSIONS,
+  buildProgressDetail,
+  canUseLevel,
+  missionLevelRank,
+  normalizeMissionLevel,
+  requiredTierForLevel,
+  templateLevel,
+  validateCustomMission,
+} = require("../utils/missionTiers");
+
+// ── Tiers (Phase 3, T10) ─────────────────────────────────────────────────────
+const ENTITLEMENT_FIELDS = "role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements";
+const MISSION_LEASE_MS = 30 * 1000;
+
+async function resolveMissionLevel(userId, user = null) {
+  const { featureLevel } = require("./entitlementService");
+  const doc = user || await User.findById(userId).select(ENTITLEMENT_FIELDS).lean();
+  return { level: normalizeMissionLevel(featureLevel(doc, "missions")), doc };
+}
+
+function tierRequired(doc, level) {
+  const { tierRequiredError } = require("./entitlementService");
+  return tierRequiredError({ user: doc, feature: "missions", level });
+}
+
+async function withUserLease(userId, key, fn) {
+  const lease = await usageCounterService.tryLock(userId, key, MISSION_LEASE_MS);
+  if (!lease) {
+    throw new ApiError(409, "Another mission update is in progress. Please try again.", "MISSION_BUSY");
+  }
+  try {
+    return await fn();
+  } finally {
+    await usageCounterService.unlock(userId, key, lease).catch(() => {});
+  }
+}
 
 // Maximum number of simultaneous active missions per user
 const MAX_ACTIVE_MISSIONS = 3;
@@ -43,9 +80,22 @@ function progressPercent(assignment) {
   return Math.min(Math.round((currentProgress / target) * 100), 100);
 }
 
-function formatAssignment(a) {
+// `level` (optional): the viewer's mission level. Adds tier annotations and,
+// for Pro and Elite, the richer progress detail. Without it the shape is
+// exactly the pre-tier one plus requiredTier.
+function formatAssignment(a, { level = null } = {}) {
   const snap = a.missionSnapshot || {};
+  const required = templateLevel(snap);
+  const tierFields = {
+    requiredTier: requiredTierForLevel(required),
+    personalised: Boolean(a.personalisation),
+    isCustom: Boolean(a.isCustom),
+    ...(a.personalisation ? { personalisation: a.personalisation } : {}),
+    ...(level ? { locked: a.status === "available" && !canUseLevel(level, required) } : {}),
+    ...(level && missionLevelRank(level) >= missionLevelRank("advanced") ? { progressDetail: buildProgressDetail(a) } : {}),
+  };
   return {
+    ...tierFields,
     id: a._id,
     templateId: a.template,
     status: a.status,
@@ -79,13 +129,19 @@ function formatAssignment(a) {
 
 // ─── Mission Template CRUD ───────────────────────────────────────────────────
 
-async function getAllTemplates({ category, difficulty, isActive = true } = {}) {
+async function getAllTemplates({ category, difficulty, isActive = true, level = null } = {}) {
   const filter = {};
   if (isActive !== null) filter.isActive = isActive;
   if (category) filter.category = category;
   if (difficulty) filter.difficulty = difficulty;
 
-  return MissionTemplate.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  const templates = await MissionTemplate.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  if (!level) return templates;
+  // Everything stays listed (browse / upsell); locked ones can't be accepted.
+  return templates.map((t) => {
+    const required = templateLevel(t);
+    return { ...t, requiredTier: requiredTierForLevel(required), locked: !canUseLevel(level, required) };
+  });
 }
 
 async function getTemplateById(templateId) {
@@ -121,7 +177,12 @@ async function deactivateTemplate(templateId) {
  * Called by the AI recommendation engine or by admin push.
  * Idempotent — if an active/available assignment already exists, returns it.
  */
-async function assignMission(userId, templateId, { recommendedBy = "system", recommendationReason = null } = {}) {
+async function assignMission(userId, templateId, {
+  recommendedBy = "system",
+  recommendationReason = null,
+  personalisation = null,
+  snapshotOverrides = null,
+} = {}) {
   const template = await getTemplateById(templateId);
   if (!template.isActive) {
     throw new ApiError(400, "Mission template is not active", "MISSION_INACTIVE");
@@ -143,13 +204,28 @@ async function assignMission(userId, templateId, { recommendedBy = "system", rec
     user: userId,
     template: templateId,
     status: "available",
-    missionSnapshot: buildSnapshot(template),
+    missionSnapshot: { ...buildSnapshot(template), ...(snapshotOverrides || {}) },
     recommendedBy,
     recommendationReason,
+    personalisation,
     expiresAt,
   });
 
-  await assignment.save();
+  try {
+    await assignment.save();
+  } catch (error) {
+    // Concurrent assign of the same template: the partial unique index lets
+    // exactly one through; the other returns that one.
+    if (error?.code === 11000) {
+      const winner = await MissionAssignment.findOne({
+        user: userId,
+        template: templateId,
+        status: { $in: ["available", "accepted", "active"] },
+      }).lean();
+      if (winner) return formatAssignment(winner);
+    }
+    throw error;
+  }
   logger.info("[Mission] Assigned mission", { userId, templateId, recommendedBy });
   return formatAssignment(assignment.toObject());
 }
@@ -158,33 +234,33 @@ async function assignMission(userId, templateId, { recommendedBy = "system", rec
  * User accepts a mission → status: 'available' → 'active'.
  * Enforces the 3-mission cap.
  */
-async function acceptMission(userId, assignmentId) {
+async function acceptMission(userId, assignmentId, { user = null } = {}) {
+  const { level, doc } = await resolveMissionLevel(userId, user);
+  // One accept per user at a time, so the 3-active cap can't be overshot by
+  // parallel requests (count-then-activate is otherwise racy).
+  return withUserLease(userId, "missions-accept", () => acceptUnlocked(userId, assignmentId, level, doc));
+}
+
+async function acceptUnlocked(userId, assignmentId, level, doc) {
   const assignment = await MissionAssignment.findOne({ _id: assignmentId, user: userId });
   if (!assignment) throw new ApiError(404, "Mission not found", "MISSION_NOT_FOUND");
-  if (assignment.status === "active") return formatAssignment(assignment.toObject()); // idempotent
+  if (assignment.status === "active") return formatAssignment(assignment.toObject(), { level }); // idempotent
   if (!["available", "accepted"].includes(assignment.status)) {
     throw new ApiError(400, `Cannot accept a mission with status '${assignment.status}'`, "INVALID_MISSION_STATUS");
   }
 
-  // Plan gate: if the template requires premium, check the user's subscription
-  if (assignment.missionSnapshot?.requiredPlan === "premium") {
-    const user = await User.findById(userId)
-      .select("role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial")
-      .lean();
-    if (!userIsPremium(user)) {
-      throw new ApiError(
-        403,
-        "This mission requires a premium subscription",
-        "PREMIUM_REQUIRED"
-      );
-    }
-  }
+  // Tier gate (replaces the legacy premium check; "premium" snapshots = Pro).
+  // Missions already active are never touched by a tier change.
+  const required = templateLevel(assignment.missionSnapshot || {});
+  if (!canUseLevel(level, required)) throw tierRequired(doc, required);
 
   // Cap at 3 active missions
   const activeCount = await MissionAssignment.countDocuments({
     user: userId,
     status: { $in: ["accepted", "active"] },
     _id: { $ne: assignmentId },
+    // Discipline Programme weeks never use up the user's own mission slots.
+    recommendedBy: { $ne: "programme" },
   });
   if (activeCount >= MAX_ACTIVE_MISSIONS) {
     throw new ApiError(
@@ -201,7 +277,7 @@ async function acceptMission(userId, assignmentId) {
   await assignment.save();
 
   logger.info("[Mission] Mission accepted", { userId, assignmentId });
-  return formatAssignment(assignment.toObject());
+  return formatAssignment(assignment.toObject(), { level });
 }
 
 /**
@@ -255,7 +331,7 @@ async function completeMission(userId, assignmentId) {
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
-async function getActiveMissions(userId) {
+async function getActiveMissions(userId, { level = null } = {}) {
   const assignments = await MissionAssignment.find({
     user: userId,
     status: { $in: ["active", "available"] },
@@ -263,10 +339,44 @@ async function getActiveMissions(userId) {
     .sort({ startedAt: -1, createdAt: -1 })
     .lean();
 
-  return assignments.map(formatAssignment);
+  return assignments.map((a) => formatAssignment(a, { level }));
 }
 
-async function getMissionHistory(userId, { limit = 20, page = 1 } = {}) {
+// Elite: a mission the trader defines from metrics the progress engine
+// already tracks. Private template (never browsable or recommended) + an
+// available assignment, then the normal accept / progress / completion path.
+async function createCustomMission(userId, body = {}, { user = null } = {}) {
+  const { level, doc } = await resolveMissionLevel(userId, user);
+  if (!canUseLevel(level, "custom")) throw tierRequired(doc, "custom");
+  const checked = validateCustomMission(body);
+  if (!checked.ok) {
+    throw new ApiError(400, checked.errors.join("; "), "VALIDATION_ERROR", { errors: checked.errors });
+  }
+  return withUserLease(userId, "missions-custom", async () => {
+    const open = await MissionAssignment.countDocuments({
+      user: userId,
+      isCustom: true,
+      status: { $in: ["available", "accepted", "active"] },
+    });
+    if (open >= MAX_OPEN_CUSTOM_MISSIONS) {
+      throw new ApiError(422, `You can have at most ${MAX_OPEN_CUSTOM_MISSIONS} open custom missions`, "MAX_CUSTOM_MISSIONS_REACHED");
+    }
+    const template = await MissionTemplate.create({ ...checked.template, ownerUser: userId });
+    const assignment = await MissionAssignment.create({
+      user: userId,
+      template: template._id,
+      status: "available",
+      missionSnapshot: buildSnapshot(template.toObject()),
+      recommendedBy: "system",
+      recommendationReason: "Custom mission",
+      isCustom: true,
+    });
+    logger.info("[Mission] Custom mission created", { userId, templateId: template._id });
+    return formatAssignment(assignment.toObject(), { level });
+  });
+}
+
+async function getMissionHistory(userId, { limit = 20, page = 1, level = null } = {}) {
   const skip = (page - 1) * limit;
   const [items, total] = await Promise.all([
     MissionAssignment.find({ user: userId, status: { $in: ["completed", "archived", "expired"] } })
@@ -280,13 +390,13 @@ async function getMissionHistory(userId, { limit = 20, page = 1 } = {}) {
     }),
   ]);
 
-  return { items: items.map(formatAssignment), total, page, limit };
+  return { items: items.map((a) => formatAssignment(a, { level })), total, page, limit };
 }
 
-async function getMissionById(userId, assignmentId) {
+async function getMissionById(userId, assignmentId, { level = null } = {}) {
   const assignment = await MissionAssignment.findOne({ _id: assignmentId, user: userId }).lean();
   if (!assignment) throw new ApiError(404, "Mission not found", "MISSION_NOT_FOUND");
-  return formatAssignment(assignment);
+  return formatAssignment(assignment, { level });
 }
 
 async function getMissionStats(userId) {
@@ -380,6 +490,7 @@ async function seedMissionTemplates() {
 
 module.exports = {
   // Helpers
+  buildSnapshot,
   progressPercent,
   formatAssignment,
   // Templates
@@ -388,6 +499,9 @@ module.exports = {
   createTemplate,
   updateTemplate,
   deactivateTemplate,
+  // Tiers
+  resolveMissionLevel,
+  createCustomMission,
   // Assignment lifecycle
   assignMission,
   acceptMission,

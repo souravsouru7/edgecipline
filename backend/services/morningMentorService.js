@@ -1,6 +1,12 @@
 const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const notificationService = require("./notificationService");
+const { featureLevel } = require("./entitlementService");
+const {
+  BASIC_MENTOR_MESSAGES,
+  MENTOR_VERSION,
+  buildAdvancedPriorities,
+} = require("../utils/reflectionTiers");
 const {
   getDayRange,
   getLocalCalendarDateAfter,
@@ -231,6 +237,90 @@ const NO_TRADE_MESSAGES = [
   },
 ];
 
+// ─── Tiers (Phase 3) ─────────────────────────────────────────────────────────
+// basic: generic guidance · personalised: today's analysis · advanced:
+// personalised + streak, top-leak and mission priorities. Deterministic.
+
+const MENTOR_USER_PROJECTION = Object.freeze({
+  role: 1,
+  subscriptionStatus: 1,
+  subscriptionPlan: 1,
+  subscriptionExpiry: 1,
+  playEntitlementExpiry: 1,
+  appStoreEntitlementExpiry: 1,
+  trial: 1,
+  entitlements: 1,
+  "streaks.journal": 1,
+});
+
+// The cron passes users loaded with MENTOR_USER_PROJECTION; any other caller
+// (a bare id, or a user object without tier fields) is looked up once. A
+// failed lookup resolves to the basic level rather than failing the send.
+const TIER_KEYS = ["entitlements", "subscriptionStatus", "role", "playEntitlementExpiry", "appStoreEntitlementExpiry"];
+
+async function loadMentorUser(user) {
+  const base = user && typeof user === "object" ? user : null;
+  if (base && TIER_KEYS.some((key) => key in base)) return base;
+  const id = base?._id ?? user;
+  try {
+    const doc = await require("../models/Users")
+      .findById(id)
+      .select({ _id: 1, preferredMarket: 1, "streaks.timezone": 1, ...MENTOR_USER_PROJECTION })
+      .lean();
+    if (doc) return { ...(base || {}), ...doc };
+  } catch (_error) {
+    // fall through
+  }
+  return base || { _id: id };
+}
+
+const LEAK_EMOTIONS = new Set(["fomo", "revenge", "fear", "frustrated", "stressed", "greedy", "impatient", "hesitant", "overconfident", "anxiety"]);
+
+// Costliest emotion tag or mistake by net P&L over the last 30 days.
+// Only the given market: $ and ₹ must never be added together.
+async function findTopLeak(userId, now, market = "Forex") {
+  const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const range = { $or: [{ tradeDate: { $gte: since, $lt: now } }, { tradeDate: null, createdAt: { $gte: since, $lt: now } }] };
+  const fields = { profit: 1, emotionalTags: 1, mistakeTag: 1 };
+  const rows = market === "Indian_Market"
+    ? await IndianTrade.find({ user: userId, deletedAt: null, ...range }, fields).lean()
+    : await Trade.find({ user: userId, deletedAt: null, "parsedData.multiTradeGhost": { $ne: true }, ...range }, fields).lean();
+  const totals = new Map();
+  const add = (name, profit) => totals.set(name, (totals.get(name) || 0) + (Number(profit) || 0));
+  for (const t of rows) {
+    for (const tag of Array.isArray(t.emotionalTags) ? t.emotionalTags : []) {
+      if (LEAK_EMOTIONS.has(String(tag).toLowerCase())) add(String(tag), t.profit);
+    }
+    if (t.mistakeTag) add(String(t.mistakeTag), t.profit);
+  }
+  let worst = null;
+  for (const [name, netPnL] of totals) {
+    if (netPnL < 0 && (!worst || netPnL < worst.netPnL)) worst = { name, netPnL: Math.round(netPnL * 100) / 100 };
+  }
+  return worst;
+}
+
+async function findActiveMission(userId) {
+  const MissionAssignment = require("../models/MissionAssignment");
+  const row = await MissionAssignment.findOne({ user: userId, status: { $in: ["accepted", "active"] } })
+    .sort({ updatedAt: -1 })
+    .select("missionSnapshot.name missionSnapshot.target currentProgress")
+    .lean();
+  return row ? { name: row.missionSnapshot?.name, target: row.missionSnapshot?.target, progress: row.currentProgress } : null;
+}
+
+async function advancedPriorities(user, now) {
+  const userId = user?._id ?? user;
+  const market = user?.preferredMarket === "Indian_Market" ? "Indian_Market" : "Forex";
+  const [leak, mission] = await Promise.all([findTopLeak(userId, now, market), findActiveMission(userId)]);
+  const topLeak = leak ? { ...leak, currency: market === "Indian_Market" ? "₹" : "$" } : null;
+  return buildAdvancedPriorities({ streak: user?.streaks?.journal?.current || 0, topLeak, mission });
+}
+
+function withPriorities(body, priorities) {
+  return priorities.length ? `${body} Priority: ${priorities[0]}` : body;
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 function tradesRoute(user) {
@@ -248,9 +338,12 @@ function dayNumber(dateKey) {
  * @param {object|string} user  { _id, preferredMarket, streaks.timezone } (or an id)
  * @param {{ now?: Date }} options
  */
-async function sendMorningMentor(user, options = {}) {
-  const userId = user?._id ?? user;
+async function sendMorningMentor(rawUser, options = {}) {
+  const user = await loadMentorUser(rawUser);
+  const userId = user?._id ?? rawUser;
   const now = options.now || new Date();
+  const level = featureLevel(user, "morningMentor");
+  const tierData = { tierLevel: level, mentorVersion: MENTOR_VERSION };
   const timezone = getUserNotificationTimezone(typeof user === "object" ? user : null);
   const dayOfWeek = localDayOfWeek(now, timezone);
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
@@ -269,8 +362,32 @@ async function sendMorningMentor(user, options = {}) {
       sourceType: "cron",
       dedupeKey,
       deepLink:   route.deepLink,
-      data:       { screen: route.screen, scenario: "weekend" },
+      data:       { screen: route.screen, scenario: "weekend", ...tierData },
     });
+  }
+
+  // ── Basic: generic daily guidance, no trade analysis ─────────────────────
+  if (level === "basic") {
+    const msg = BASIC_MENTOR_MESSAGES[rotation % BASIC_MENTOR_MESSAGES.length];
+    return notificationService.notifyUser(userId, {
+      type:       "morning_mentor",
+      title:      msg.title,
+      body:       msg.body,
+      sourceType: "cron",
+      dedupeKey,
+      deepLink:   route.deepLink,
+      data:       { screen: route.screen, scenario: "basic", ...tierData },
+    });
+  }
+
+  // Elite priorities; any failure falls back to the personalised message.
+  let priorities = [];
+  if (level === "advanced") {
+    try {
+      priorities = await advancedPriorities(user, now);
+    } catch (_error) {
+      priorities = [];
+    }
   }
 
   // ── Fetch the previous trading day's trades (by trade date) ──────────────
@@ -297,11 +414,11 @@ async function sendMorningMentor(user, options = {}) {
     return notificationService.notifyUser(userId, {
       type:       "morning_mentor",
       title:      msg.title,
-      body:       msg.body.replace("WHEN", label),
+      body:       withPriorities(msg.body.replace("WHEN", label), priorities),
       sourceType: "cron",
       dedupeKey,
       deepLink:   route.deepLink,
-      data:       { screen: route.screen, scenario: "no_trade" },
+      data:       { screen: route.screen, scenario: "no_trade", ...tierData, ...(level === "advanced" ? { priorities } : {}) },
     });
   }
 
@@ -312,7 +429,7 @@ async function sendMorningMentor(user, options = {}) {
   return notificationService.notifyUser(userId, {
     type:       "morning_mentor",
     title:      message.title,
-    body:       message.body,
+    body:       withPriorities(message.body, priorities),
     sourceType: "cron",
     dedupeKey,
     deepLink:   route.deepLink,
@@ -320,8 +437,10 @@ async function sendMorningMentor(user, options = {}) {
       screen:      route.screen,
       scenario:    message.scenario,
       totalTrades: allTrades.length,
+      ...tierData,
+      ...(level === "advanced" ? { priorities } : {}),
     },
   });
 }
 
-module.exports = { sendMorningMentor, analyzeTrades, generateTradedMessage, previousTradingDay };
+module.exports = { MENTOR_USER_PROJECTION, sendMorningMentor, analyzeTrades, generateTradedMessage, previousTradingDay };

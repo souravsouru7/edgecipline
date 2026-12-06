@@ -125,7 +125,7 @@ async function recomputePlayEntitlement(userId, { session = null } = {}) {
   const now = Date.now();
 
   let query = PlaySubscription.find({ user: userId, supersededAt: null, detachedAt: null })
-    .select("state expiryTime basePlanId supersededAt detachedAt")
+    .select("state expiryTime startTime basePlanId supersededAt detachedAt")
     .lean();
   if (session) query = query.session(session);
   const rows = (await query) || [];
@@ -133,6 +133,9 @@ async function recomputePlayEntitlement(userId, { session = null } = {}) {
   let entitledExpiry = null;
   let entitlingRow = null;
   let latestExpiry = null;
+  // Tier windows (Phase 3): one per entitling purchase, at its base plan's
+  // tier. Legacy base plans carry tier "pro".
+  const windows = [];
 
   for (const row of rows) {
     const expiry = row.expiryTime ? new Date(row.expiryTime) : null;
@@ -140,9 +143,17 @@ async function recomputePlayEntitlement(userId, { session = null } = {}) {
     // date behind — that would tell a first-time buyer they had expired.
     const everPaid = expiry && row.state !== SUBSCRIPTION_STATES.PENDING;
     if (everPaid && (!latestExpiry || expiry > latestExpiry)) latestExpiry = expiry;
-    if (grantsEntitlement(row.state, row.expiryTime, now) && (!entitledExpiry || expiry > entitledExpiry)) {
-      entitledExpiry = expiry;
-      entitlingRow = row;
+    if (grantsEntitlement(row.state, row.expiryTime, now)) {
+      windows.push({
+        tier: getBasePlan(row.basePlanId)?.tier || "pro",
+        startsAt: row.startTime || null,
+        expiresAt: expiry,
+        ref: row._id ? `play:${row._id}` : null,
+      });
+      if (!entitledExpiry || expiry > entitledExpiry) {
+        entitledExpiry = expiry;
+        entitlingRow = row;
+      }
     }
   }
 
@@ -168,6 +179,18 @@ async function recomputePlayEntitlement(userId, { session = null } = {}) {
   }
 
   await User.updateOne({ _id: userId }, update, { session });
+  // Tier windows: a separate, atomic pipeline write that replaces only the
+  // google_play windows (never another source's).
+  const { sourceWindowsStage } = require("./entitlementService");
+  await User.updateOne(
+    { _id: userId },
+    [sourceWindowsStage("google_play", windows)],
+    { session, updatePipeline: true }
+  );
+  // First Starter purchase on any store: 7 days of Pro (once per account).
+  await require("./proTasteService").maybeGrantProTaste(userId, "google_play", { session });
+  // Founding Member seats are taken outside any transaction (shared counter).
+  if (!session) await require("./foundingMemberService").maybeGrantFoundingMember(userId, "google_play");
 
   // A stale cache entry keeps the OLD entitlement for up to the cache TTL
   // (~300s). On a grant that is a paying user still being told to upgrade; on

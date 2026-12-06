@@ -27,6 +27,9 @@ const crypto = require("crypto");
 const mongoose = require("mongoose");
 const connectDB = require("../config/db");
 const KnowledgeBaseArticle = require("../models/KnowledgeBaseArticle");
+const path = require("path");
+const { pathToFileURL } = require("url");
+const { buildGuideArticles } = require("../utils/guideArticles");
 
 const args = process.argv.slice(2);
 const FORCE = args.includes("--force");
@@ -421,14 +424,33 @@ WhatsApp for quick questions, email for anything long or with documents attached
   },
 ];
 
+/**
+ * "How X works" articles, built from the in-app guides (one source of truth).
+ * The guides live in the frontend; if that folder isn't next to this one
+ * (e.g. a backend-only deploy), only the articles above are seeded.
+ */
+async function loadGuideArticles() {
+  const file = path.resolve(__dirname, "../../frontend/features/shared/guides/featureGuides.mjs");
+  try {
+    const mod = await import(pathToFileURL(file).href);
+    const { requiredTierFor } = require("../services/entitlementService");
+    return buildGuideArticles(mod, requiredTierFor);
+  } catch (error) {
+    console.warn(`  guide articles skipped: ${error.message}`);
+    return [];
+  }
+}
+
 async function seed() {
   await connectDB();
+  const guideArticles = await loadGuideArticles();
+  console.log(`  ${ARTICLES.length} help articles + ${guideArticles.length} feature guides`);
 
   let created = 0;
   let updated = 0;
   let skipped = 0;
 
-  for (const article of ARTICLES) {
+  for (const article of [...ARTICLES, ...guideArticles]) {
     const nextHash = contentHash(article);
 
     const existing = await KnowledgeBaseArticle.findOne({ slug: article.slug })
@@ -498,7 +520,7 @@ async function seed() {
   }
 
   console.log(
-    `\n${DRY_RUN ? "[dry run] " : ""}${created} created, ${updated} updated, ${skipped} skipped (${ARTICLES.length} total).`
+    `\n${DRY_RUN ? "[dry run] " : ""}${created} created, ${updated} updated, ${skipped} skipped (${ARTICLES.length + guideArticles.length} total).`
   );
 
   await mongoose.connection.close();

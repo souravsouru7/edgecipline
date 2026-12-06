@@ -232,8 +232,8 @@ export default function CalendarPnL({ byDate, activeMonth, onPrevMonth, onNextMo
           </div>
         </div>
         <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" className="cal-nav-btn" onClick={() => guardedNavigate("prev")}>‹</button>
-          <button type="button" className="cal-nav-btn" onClick={() => guardedNavigate("next")}>›</button>
+          <button type="button" className="cal-nav-btn" aria-label="Previous month" onClick={() => guardedNavigate("prev")}>‹</button>
+          <button type="button" className="cal-nav-btn" aria-label="Next month" onClick={() => guardedNavigate("next")}>›</button>
         </div>
       </div>
 

@@ -1,23 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { Crown } from "lucide-react";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
-// Compact quota indicator. Premium users see a quiet "Unlimited" badge so they
-// know the feature is on; free users see the remaining count with a path to
-// upgrade once they're near the wall.
+const pill = {
+  display: "inline-flex", alignItems: "center", gap: 4,
+  fontSize: 12, fontWeight: 700, padding: "4px 8px",
+  borderRadius: 999, textDecoration: "none",
+};
+
+// Compact quota indicator. Paid plans see the real daily limit ("12/30
+// today"), never "unlimited" — no plan is. Free users see what's left this
+// week, with a path to plans once they're near the wall.
 export default function CoachQuotaPill({ quota }) {
   if (!quota) return null;
 
   if (quota.premium) {
+    const daily = quota.daily;
     return (
-      <span style={{
-        display: "inline-flex", alignItems: "center", gap: 4,
-        fontSize: "var(--fs-2xs)", fontWeight: 800, color: "#7C3AED",
-        background: "rgba(139, 92, 246, 0.12)", padding: "3px 8px",
-        borderRadius: 999, letterSpacing: "0.04em", textTransform: "uppercase",
-      }}>
-        <Crown size={11} /> Unlimited
+      <span style={{ ...pill, color: "var(--ec-text-2)", background: "var(--ec-surface-2)" }}>
+        {daily ? `${daily.remaining}/${daily.limit} today` : quota.tierLabel || "Paid plan"}
       </span>
     );
   }
@@ -25,15 +27,11 @@ export default function CoachQuotaPill({ quota }) {
   const low = quota.remaining <= 1;
   return (
     <Link
-      href="/settings?section=billing"
+      href={pricingHref("pro", "coach-quota")}
       style={{
-        display: "inline-flex", alignItems: "center", gap: 4,
-        fontSize: "var(--fs-2xs)", fontWeight: 800,
-        color: low ? "var(--lg-red, #D63B3B)" : "var(--lg-sub, #475569)",
-        background: low ? "rgba(214,59,59,0.08)" : "var(--lg-line, #F1F5F9)",
-        padding: "3px 8px", borderRadius: 999,
-        letterSpacing: "0.04em", textTransform: "uppercase",
-        textDecoration: "none",
+        ...pill,
+        color: low ? "var(--ec-loss)" : "var(--ec-text-2)",
+        background: low ? "var(--ec-loss-soft)" : "var(--ec-surface-2)",
       }}
     >
       {quota.remaining}/{quota.limit} this week

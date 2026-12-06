@@ -28,6 +28,46 @@ const {
   getTradingDnaJobSnapshot,
 } = require("../queues/tradingDnaQueue");
 
+// ── Tiers (Phase 3) ─────────────────────────────────────────────────────────
+// Same model and prompt for every tier; the tier decides what is STORED.
+//   basic         overview: identity, top 3 strengths & weaknesses, one
+//                 priority, the coach summary; regenerable every 7 days
+//   full          the complete report, every 24 hours
+//   multi_period  full + the quarter-on-quarter and month-by-month evolution
+//                 blocks, and the cross-period comparison endpoint
+const BASIC_LOCKOUT_HOURS = 7 * 24;
+
+function scopeDnaForLevel(dna, level) {
+  if (level !== "basic" || !dna) return dna;
+  return {
+    ...dna,
+    strengths: (dna.strengths || []).slice(0, 3),
+    weaknesses: (dna.weaknesses || []).slice(0, 3),
+    blindSpots: [],
+    behaviorPatterns: [],
+    improvementPriorities: (dna.improvementPriorities || []).slice(0, 1),
+  };
+}
+
+function scopeBundleForLevel(bundle, level) {
+  if (level === "multi_period" || !bundle) return bundle;
+  const { monthlyEvolution, quarterlyComparison, ...rest } = bundle;
+  return rest;
+}
+
+async function resolveDnaLevel(userId, user = null) {
+  const { featureLevel } = require("./entitlementService");
+  const doc = user || await require("../models/Users")
+    .findById(userId)
+    .select("role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements")
+    .lean();
+  return featureLevel(doc, "tradingDna");
+}
+
+function lockoutHoursFor(level) {
+  return level === "basic" ? BASIC_LOCKOUT_HOURS : GENERATE_LOCKOUT_HOURS;
+}
+
 const PERIOD_DAYS = {
   "30d": 30,
   "90d": 90,
@@ -174,7 +214,12 @@ async function generateReport({
   userId,
   marketType = "Forex",
   periodType = DEFAULT_PERIOD,
+  level = null,
+  user = null,
 } = {}) {
+  // Resolved here so the sync path and the queue worker behave the same: the
+  // tier at generation time decides what is stored.
+  const tierLevel = level || await resolveDnaLevel(userId, user);
   const market = normalizeMarket(marketType);
   const period = resolvePeriod(periodType);
   const previous = resolvePreviousPeriod(period);
@@ -247,11 +292,12 @@ async function generateReport({
     periodType: period.periodType,
     windowStart: period.from,
     windowEnd: period.to,
-    bundle,
-    ai: aiPayload.dna,
+    bundle: scopeBundleForLevel(bundle, tierLevel),
+    ai: scopeDnaForLevel(aiPayload.dna, tierLevel),
     aiModel: aiPayload.model,
     promptVersion: aiPayload.promptVersion || PROMPT_VERSION,
     dataVersion,
+    tierLevel,
   });
 }
 
@@ -282,9 +328,9 @@ async function attachStaleness(report) {
 // trades changed since the recent report (what the app's "Rebuild" buttons
 // promise); otherwise it was a free way to burn a Gemini call on every tap.
 // Admins can always force.
-async function assertNotLockedOut({ userId, market, periodType, force, isAdmin }) {
+async function assertNotLockedOut({ userId, market, periodType, force, isAdmin, lockoutHours = GENERATE_LOCKOUT_HOURS }) {
   if (force && isAdmin) return;
-  const since = new Date(Date.now() - GENERATE_LOCKOUT_HOURS * 60 * 60 * 1000);
+  const since = new Date(Date.now() - lockoutHours * 60 * 60 * 1000);
   const recent = await tradingDnaReportRepository.findRecentlyGenerated(
     userId,
     market,
@@ -302,8 +348,8 @@ async function assertNotLockedOut({ userId, market, periodType, force, isAdmin }
   throw new ApiError(
     409,
     force
-      ? `Your trades haven't changed since this report was built. You can rebuild it ${GENERATE_LOCKOUT_HOURS} hours after the last one.`
-      : `Trading DNA was generated within the last ${GENERATE_LOCKOUT_HOURS} hours. Pass force=true to regenerate.`,
+      ? `Your trades haven't changed since this report was built. You can rebuild it ${lockoutHours} hours after the last one.`
+      : `Trading DNA was generated within the last ${lockoutHours} hours. Pass force=true to regenerate.`,
     "CONFLICT",
     { reportId: recent._id }
   );
@@ -315,15 +361,43 @@ async function generateNowOnce({
   periodType = DEFAULT_PERIOD,
   force = false,
   isAdmin = false,
+  user = null,
 } = {}) {
+  const level = await resolveDnaLevel(userId, user);
   await assertNotLockedOut({
     userId,
     market: normalizeMarket(marketType),
     periodType,
     force,
     isAdmin,
+    lockoutHours: lockoutHoursFor(level),
   });
-  return generateReport({ userId, marketType, periodType });
+  return generateReport({ userId, marketType, periodType, level });
+}
+
+// Elite (multi_period): the latest report for each period side by side.
+// Read-only; no AI call.
+async function comparePeriods({ user, marketType = "Forex" } = {}) {
+  const { assertFeatureLevel } = require("./entitlementService");
+  assertFeatureLevel(user, "tradingDna", "multi_period");
+  const market = normalizeMarket(marketType);
+  const periods = [];
+  for (const periodType of Object.keys(PERIOD_DAYS)) {
+    const report = await tradingDnaReportRepository.findLatest(user._id, market, periodType);
+    periods.push(report ? {
+      periodType,
+      reportId: report._id,
+      generatedAt: report.updatedAt || report.createdAt || null,
+      sample: report.bundle?.sample || null,
+      performance: report.bundle?.performance || null,
+      psychologySummary: report.bundle?.psychologySummary || null,
+      archetype: report.ai?.identity?.archetype || null,
+      strengths: (report.ai?.strengths || []).slice(0, 3),
+      weaknesses: (report.ai?.weaknesses || []).slice(0, 3),
+      quarterlyComparison: report.bundle?.quarterlyComparison || null,
+    } : { periodType, reportId: null });
+  }
+  return { marketType: market, periods };
 }
 
 async function listReports(userId, marketType = "Forex", rawLimit = 12) {
@@ -476,6 +550,7 @@ async function enqueueGeneration({
   periodType = DEFAULT_PERIOD,
   force = false,
   isAdmin = false,
+  user = null,
 } = {}) {
   if (!userId) {
     throw new ApiError(400, "userId is required", "VALIDATION_ERROR");
@@ -489,7 +564,8 @@ async function enqueueGeneration({
   }
   const market = normalizeMarket(marketType);
 
-  await assertNotLockedOut({ userId, market, periodType, force, isAdmin });
+  const level = await resolveDnaLevel(userId, user);
+  await assertNotLockedOut({ userId, market, periodType, force, isAdmin, lockoutHours: lockoutHoursFor(level) });
 
   const enqueued = await enqueueTradingDnaJob({
     userId,
@@ -569,6 +645,10 @@ async function getSharedReport(token) {
 }
 
 module.exports = {
+  BASIC_LOCKOUT_HOURS,
+  comparePeriods,
+  scopeBundleForLevel,
+  scopeDnaForLevel,
   DEFAULT_PERIOD,
   GENERATE_LOCKOUT_HOURS,
   PERIOD_DAYS,

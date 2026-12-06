@@ -59,58 +59,66 @@ describe("onboardingService.computeFunnel", () => {
     expect(funnel.completedCount).toBe(0);
     expect(funnel.totalCount).toBe(onboardingService.FLOW_STEPS.length);
     expect(funnel.isComplete).toBe(false);
-    expect(funnel.nextStepKey).toBe("welcomeSeen");
+    expect(funnel.nextStepKey).toBe("marketSelected");
   });
 
   it("flips isComplete when all flow steps are done", () => {
-    const o = {
-      welcomeSeen: true,
-      marketSelected: true,
-      setupAdded: true,
-      tradeAdded: true,
-      journalSeen: true,
-    };
+    const o = { marketSelected: true, profileSet: true, tradeAdded: true, leakScanSeen: true };
     const funnel = onboardingService.computeFunnel(o);
     expect(funnel.percent).toBe(100);
     expect(funnel.isComplete).toBe(true);
     expect(funnel.nextStepKey).toBeNull();
   });
 
-  it("moves from setup to first trade import", () => {
-    const o = {
-      welcomeSeen: true,
-      marketSelected: true,
-      setupAdded: true,
-    };
-    const funnel = onboardingService.computeFunnel(o);
-    expect(funnel.nextStepKey).toBe("tradeAdded");
+  it("asks about the trader right after the market", () => {
+    expect(onboardingService.computeFunnel({ marketSelected: true }).nextStepKey).toBe("profileSet");
   });
 
-  it("moves from a saved trade to journal review", () => {
-    const o = {
-      welcomeSeen: true,
-      marketSelected: true,
-      setupAdded: true,
-      tradeAdded: true,
-    };
-    const funnel = onboardingService.computeFunnel(o);
-    expect(onboardingService.computeFunnel(o).isComplete).toBe(false);
-    expect(funnel.nextStepKey).toBe("journalSeen");
+  it("moves from the profile to the first trade, then the Leak Scan", () => {
+    expect(onboardingService.computeFunnel({ marketSelected: true, profileSet: true }).nextStepKey).toBe("tradeAdded");
+    const afterTrade = onboardingService.computeFunnel({ marketSelected: true, profileSet: true, tradeAdded: true });
+    expect(afterTrade.isComplete).toBe(false);
+    expect(afterTrade.nextStepKey).toBe("leakScanSeen");
   });
 
-  it("keeps progress proportional across the activation loop", () => {
-    const earlySteps = onboardingService.computeFunnel({ welcomeSeen: true, marketSelected: true });
-    const setupStep  = onboardingService.computeFunnel({ welcomeSeen: true, marketSelected: true, setupAdded: true });
-    expect(setupStep.percent).toBeGreaterThan(earlySteps.percent);
-    expect(setupStep.nextStepKey).toBe("tradeAdded");
+  it("a skipped first trade still moves on to the Leak Scan", () => {
+    expect(onboardingService.computeFunnel({ marketSelected: true, profileSet: true, tradeSkipped: true }).nextStepKey).toBe("leakScanSeen");
   });
 
-  it("identifies the next step in flow order", () => {
-    const funnel = onboardingService.computeFunnel({
-      welcomeSeen: true,
-      marketSelected: true,
-    });
-    expect(funnel.nextStepKey).toBe("setupAdded");
+  it("no longer needs a setup or a journal visit", () => {
+    const funnel = onboardingService.computeFunnel({ marketSelected: true, profileSet: true, tradeAdded: true, leakScanSeen: true, setupAdded: false, journalSeen: false });
+    expect(funnel.isComplete).toBe(true);
+  });
+
+  it("keeps progress proportional across the flow", () => {
+    const early = onboardingService.computeFunnel({ marketSelected: true });
+    const later = onboardingService.computeFunnel({ marketSelected: true, profileSet: true });
+    expect(later.percent).toBeGreaterThan(early.percent);
+  });
+});
+
+describe("onboardingService.setProfile", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it("saves experience and biggest pain and marks the step", async () => {
+    await onboardingService.setProfile("u1", { experienceLevel: "under_1y", biggestPain: "revenge" });
+    expect(User.updateOne).toHaveBeenCalledWith(
+      { _id: "u1" },
+      { $set: { experienceLevel: "under_1y", biggestPain: "revenge", "onboarding.profileSet": true } }
+    );
+  });
+
+  it("rejects unknown answers", async () => {
+    await expect(onboardingService.setProfile("u1", { experienceLevel: "pro", biggestPain: "revenge" })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(onboardingService.setProfile("u1", { experienceLevel: "new", biggestPain: "fomo" })).rejects.toMatchObject({ statusCode: 400 });
+    expect(User.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("onboardingService.markLeakScanSeen", () => {
+  it("marks the Leak Scan step", async () => {
+    await onboardingService.markLeakScanSeen("u1");
+    expect(User.updateOne).toHaveBeenCalledWith({ _id: "u1" }, { $set: { "onboarding.leakScanSeen": true } });
   });
 });
 
@@ -144,7 +152,7 @@ describe("onboardingService.getState", () => {
 
     expect(state.isPreActivated).toBe(false);
     expect(state.funnel.isComplete).toBe(false);
-    expect(state.funnel.nextStepKey).toBe("setupAdded");
+    expect(state.funnel.nextStepKey).toBe("profileSet");
   });
 
   it("pre-activates when the legacy bit has an activation completion stamp", async () => {

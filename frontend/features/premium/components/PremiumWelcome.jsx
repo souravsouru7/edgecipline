@@ -3,6 +3,8 @@
 import { useEffect, useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Crown, Check } from "lucide-react";
+import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
+import { PRO_TASTE_WELCOME } from "@/features/premium/utils/proTaste.mjs";
 
 // Shown once, immediately after a payment is verified. This is the only moment
 // the app gets to make the purchase feel like it landed, so it is deliberately
@@ -17,7 +19,7 @@ function seededParticles(count) {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  const palette = ["#0D9E6E", "#22C78E", "#B8860B", "#F5D272", "#7C3AED", "#38BDF8"];
+  const palette = ["#0D9E6E", "#22C78E", "#B8860B", "#F5D272", "var(--ec-accent)", "#38BDF8"];
   return Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * Math.PI * 2 + next() * 0.5;
     const distance = 120 + next() * 190;
@@ -35,13 +37,16 @@ function seededParticles(count) {
 }
 
 const PERKS = [
-  "Unlimited trade logging on both markets",
+  "Trade logging on both markets",
   "Full analytics, psychology and Trading DNA",
   "AI coach with your complete history",
 ];
 
-export default function PremiumWelcome({ open, onClose, planLabel = "Premium", expiresAt = null }) {
+export default function PremiumWelcome({ open, onClose, planLabel = "your new plan", expiresAt = null }) {
   const reduceMotion = useReducedMotion();
+  // A first Starter purchase also unlocks Pro for 7 days (server decides;
+  // the status is refetched right after every purchase).
+  const { proTaste } = useTrialStatus();
   const particles = useMemo(() => seededParticles(reduceMotion ? 0 : 34), [reduceMotion]);
 
   // Escape closes, matching every other modal in the app.
@@ -111,7 +116,7 @@ export default function PremiumWelcome({ open, onClose, planLabel = "Premium", e
               border: "1px solid rgba(34,199,142,0.35)",
               boxShadow: "0 40px 120px -24px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.04) inset",
               overflow: "hidden",
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
+              fontFamily: "var(--ec-font-sans)",
             }}
           >
             {/* Slow breathing glow behind the crown. */}
@@ -151,7 +156,7 @@ export default function PremiumWelcome({ open, onClose, planLabel = "Premium", e
               transition={{ delay: 0.28 }}
               style={{
                 margin: "0 0 8px", fontSize: 11, fontWeight: 800, letterSpacing: "0.16em",
-                color: "#22C78E", textTransform: "uppercase",
+                color: "#22C78E",
               }}
             >
               You&apos;re in
@@ -173,9 +178,14 @@ export default function PremiumWelcome({ open, onClose, planLabel = "Premium", e
               transition={{ delay: 0.4 }}
               style={{ margin: "0 0 22px", fontSize: 13.5, lineHeight: 1.6, color: "#94A3B8" }}
             >
-              Every limit is lifted. Your journal, your analytics and your coach are
-              now working with the full picture.
+              Your journal, your analytics and your coach now work with more of
+              your data. See Settings for what your plan includes.
             </motion.p>
+            {proTaste?.active && (
+              <p style={{ margin: "-10px 0 20px", fontSize: 14, fontWeight: 800, color: "#22C78E" }}>
+                {PRO_TASTE_WELCOME}
+              </p>
+            )}
 
             <div style={{ textAlign: "left", margin: "0 0 24px", display: "flex", flexDirection: "column", gap: 10 }}>
               {PERKS.map((perk, index) => (

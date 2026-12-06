@@ -47,8 +47,11 @@ const {
 
 // activate() and createOrder() both fall back to the catalogue price when the
 // caller does not pass one, so these track PLAN_CONFIG rather than a literal.
+// Activation tests run the legacy 3-month plan on purpose: it is no longer
+// sold, but an order created before the tier switch must still activate.
 const PLAN_PRICE = PLAN_CONFIG['3_months'].amount;
-const PLAN_PAISE = PLAN_PRICE * 100;
+// New orders (createOrder) default to the PRO tier.
+const ORDER_PAISE = PLAN_CONFIG['pro_monthly'].amount * 100;
 
 const USER_ID = '507f1f77bcf86cd799439011';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -172,7 +175,7 @@ describe('Phase 20 — duplicate checkout behaviour', () => {
     );
 
     for (const call of mockOrderCreate.mock.calls) {
-      expect(call[0].amount).toBe(PLAN_PAISE);
+      expect(call[0].amount).toBe(ORDER_PAISE);
       expect(call[0].currency).toBe('INR');
     }
   });
@@ -182,7 +185,7 @@ describe('Phase 20 — duplicate checkout behaviour', () => {
 
     expect(mockOrderCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        notes: expect.objectContaining({ userId: USER_ID, planType: '3_months' }),
+        notes: expect.objectContaining({ userId: USER_ID, planType: 'pro_monthly' }),
       })
     );
   });

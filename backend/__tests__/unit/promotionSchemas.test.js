@@ -85,9 +85,14 @@ describe("userPromotionSchemas.createOrder", () => {
   const { userPromotionSchemas } = require("../../validation/promotionSchemas");
   const parse = (body) => userPromotionSchemas.createOrder.safeParse({ body, query: {}, params: {} });
   test("accepts the paywall payload and defaults the plan", () => {
-    const r = parse({ planType: "monthly", couponCode: "SAVE20" });
+    const r = parse({ planType: "starter_monthly", couponCode: "SAVE20" });
     expect(r.success).toBe(true);
-    expect(parse({}).data.body.planType).toBe("3_months");
+    expect(parse({}).data.body.planType).toBe("pro_monthly");
+  });
+  test("retired single-level durations can no longer be ordered", () => {
+    for (const legacy of ["monthly", "3_months", "6_months"]) {
+      expect(parse({ planType: legacy }).success).toBe(false);
+    }
   });
   test("rejects arrays, unknown plans and oversized codes", () => {
     expect(parse({ planType: ["monthly"] }).success).toBe(false);

@@ -1,16 +1,19 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, TrendingUp, TrendingDown, Target, AlertTriangle, CheckSquare, Lightbulb, Sparkles, Brain } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { generateWeeklyFeedbackNow, listWeeklyReports } from "@/services/reportsApi";
 import { useMarket } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button } from "@/features/shared/components/ui";
+import { Button, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
+import DownloadPdfButton from "@/features/export/DownloadPdfButton";
+import DeepInsightsSection from "@/features/weekly-reports/DeepInsightsSection";
 
-const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", blue: "#3B82F6", purple: "#8B5CF6", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
+const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", blue: "#3B82F6", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
 // aiModel is set to one of these placeholder values whenever the shown
 // feedback isn't genuine model output (Gemini failed, the response didn't
@@ -48,7 +51,7 @@ function unescapeForDisplay(value) {
   s = s.replace(/\n{3,}/g, "\n\n");
   // Ensure spacing after sentence punctuation
   s = s.replace(/([.!?])([A-Z0-9])/g, "$1 $2");
-  // Fix broken decimal formatting like "33. 3" -> "33.3", "-13. 01" -> "-13.01"
+  // Fix broken decimal formatting like "33. 3" → "33.3", "-13. 01" → "-13.01"
   s = s.replace(/(\d)\.\s+(\d)/g, "$1.$2");
   return s;
 }
@@ -265,6 +268,9 @@ function normalizeAiFeedback(raw) {
     improvements,
     nextWeekChecklist,
     psychologyFeedback,
+    // Elite "deep" report extras (weekOverWeek, behaviouralInsights,
+    // setupReview, detailedRecommendations); absent below Elite.
+    deepInsights: obj.deepInsights && typeof obj.deepInsights === "object" ? obj.deepInsights : null,
   };
 }
 
@@ -306,7 +312,7 @@ function MistakeCard({ mistake, index }) {
       </div>
       {mistake.evidence && (
         <div style={{ padding: "10px 14px", borderBottom: mistake.fix ? "1px solid var(--lg-red-soft, #FED7D7)" : "none" }}>
-          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>EVIDENCE</div>
+          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>Evidence</div>
           <p style={{ margin: 0, fontSize: 12, color: "var(--lg-sub, #4A5568)", lineHeight: 1.65 }}>{mistake.evidence}</p>
         </div>
       )}
@@ -497,13 +503,13 @@ function EmptyReportsState({ onGenerate, busy }) {
         </button>
 
         <div style={{ fontSize: 11.5, color: C.muted, marginTop: 12, lineHeight: 1.5 }}>
-          Takes a few seconds · Refreshes once every 7 days
+          Takes up to 2 minutes · Refreshes once every 7 days
         </div>
       </div>
 
       <div style={{ borderTop: "1px solid var(--lg-line, #EEF2F6)", background: "var(--lg-soft, #FBFCFD)", padding: "18px 20px 20px" }}>
         <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.09em", color: C.muted, marginBottom: 14 }}>
-          WHAT YOU GET
+          What you get
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
           {preview.map(({ Icon, tint, title, body }) => (
@@ -539,6 +545,8 @@ function WeeklyReportsContent() {
   const [busy, setBusy]         = useState(false);
   const [error, setError]       = useState("");
   const [info, setInfo]         = useState("");
+  // PDF export (Elite): the open report is captured as shown.
+  const reportRef = useRef(null);
 
   const fetchReports = async () => {
     const data = await listWeeklyReports(20, currentMarket);
@@ -586,13 +594,15 @@ function WeeklyReportsContent() {
 
   return (
     <div className="ec-app ec-home">
-      <PageHeader themed showMarketSwitcher={false} title="Reports" />
+      <PageHeader themed showMarketSwitcher={false} title="Weekly report" />
 
       <div className="ec-page ec-analytics" style={{ paddingBottom: 0 }}>
         <div className="ec-log__head" style={{ marginBottom: 0 }}>
           <div style={{ minWidth: 0 }}>
-            <h1 className="ec-log__title">Weekly reports</h1>
-            <p className="ec-log__sub">{isIndian ? "Indian market" : "Forex"} · an AI review of each week's discipline, mistakes and what to work on next</p>
+            <h1 className="ec-log__title">Weekly reports<FeatureGuide id="weeklyReport" /></h1>
+            <FeatureHint id="weeklyReport" />
+            <p className="ec-log__sub">{isIndian ? "Indian market" : "Forex"} · an AI review of each week&apos;s discipline, mistakes and what to work on next</p>
+            <Link href="/coach-letter" style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>
           </div>
           {/* Always keeps a visible text label: the empty state points at it. */}
           <Button
@@ -633,7 +643,7 @@ function WeeklyReportsContent() {
         {/* Sidebar */}
         <aside style={{ background: "var(--lg-card, #FFFFFF)", borderRadius: 14, border: "1px solid var(--lg-line, #E8EDF2)", overflow: "hidden", boxShadow: "0 2px 12px rgba(15,25,35,0.04)", position: "sticky", top: 110 }}>
           <div style={{ padding: "14px 16px", borderBottom: "1px solid var(--lg-line, #E8EDF2)" }}>
-            <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>REPORT HISTORY</div>
+            <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Report history</div>
           </div>
 
           {!reports ? (
@@ -683,7 +693,17 @@ function WeeklyReportsContent() {
               <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.6 }}>Pick a week from your report history to read its full breakdown.</div>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <>
+            <div data-pdf-ignore="" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+              <DownloadPdfButton
+                targetRef={reportRef}
+                kind="weekly-report"
+                title="Weekly report"
+                subtitle={`${snap?.week?.label?.replace(" (Last 7 days)", "") || "Last 7 days"} · ${currentMarket === "Indian_Market" ? "Indian market" : "Forex"}`}
+                date={selected?.weekEnd ? new Date(selected.weekEnd) : undefined}
+              />
+            </div>
+            <div ref={reportRef} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
               {/* -- Week header ------------------------------------ */}
               <div style={{ background: "var(--lg-card, #FFFFFF)", borderRadius: 14, border: "1px solid var(--lg-line, #E8EDF2)", padding: "16px 18px", boxShadow: "0 2px 12px rgba(15,25,35,0.04)" }}>
@@ -729,7 +749,7 @@ function WeeklyReportsContent() {
                   <div style={{ height: 3, background: isGenuineAiModel(selected.aiModel) ? `linear-gradient(90deg, ${C.bull}, transparent)` : `linear-gradient(90deg, ${C.gold}, transparent)` }} />
                   <div style={{ padding: "18px 22px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>AI COACHING SUMMARY</div>
+                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>AI coaching summary</div>
                       {!isGenuineAiModel(selected.aiModel) && (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.gold, background: "rgba(184,134,11,0.1)", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 5, padding: "1px 6px" }}>
                           <AlertTriangle size={10} /> Unavailable, showing fallback
@@ -755,7 +775,7 @@ function WeeklyReportsContent() {
                   <div style={{ height: 3, background: `linear-gradient(90deg, ${C.purple}, transparent)` }} />
                   <div style={{ padding: "18px 22px" }}>
                     <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 10 }}>
-                      PSYCHOLOGY FEEDBACK
+                      Psychology feedback
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                       {ai.psychologyFeedback.split(/\n{2,}/).map((block, idx) => (
@@ -775,7 +795,7 @@ function WeeklyReportsContent() {
                   <div style={{ padding: "18px 22px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
                       <AlertTriangle size={14} color={C.bear} />
-                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>TOP MISTAKES THIS WEEK</div>
+                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Top mistakes this week</div>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                       {ai.mistakes.slice(0, 5).map((m, i) => <MistakeCard key={i} mistake={m} index={i} />)}
@@ -793,7 +813,7 @@ function WeeklyReportsContent() {
                     <div style={{ padding: "18px 22px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
                         <Lightbulb size={14} color={C.blue} />
-                        <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>FOCUS AREAS</div>
+                        <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Focus areas</div>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                         {ai.improvements.slice(0, 5).map((item, i) => <ImprovementCard key={i} item={item} />)}
@@ -808,7 +828,7 @@ function WeeklyReportsContent() {
                     <div style={{ padding: "18px 22px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
                         <CheckSquare size={14} color={C.gold} />
-                        <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>NEXT WEEK CHECKLIST</div>
+                        <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Next week checklist</div>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         {ai.nextWeekChecklist.slice(0, 10).map((item, i) => (
@@ -825,6 +845,11 @@ function WeeklyReportsContent() {
                 )}
               </div>
 
+              {/* -- Elite: week-over-week, behaviour, setups -------- */}
+              {ai && (ai.summaryParagraphs.length > 0 || ai.mistakes.length > 0) && (
+                <DeepInsightsSection deep={ai.deepInsights} />
+              )}
+
               {/* No AI feedback yet */}
               {ai && !ai.summaryParagraphs.length && !ai.mistakes.length && !ai.improvements.length && !ai.nextWeekChecklist.length && (
                 <div style={{ background: "var(--lg-card, #FFFFFF)", borderRadius: 14, border: "1px solid var(--lg-line, #E8EDF2)", padding: "40px 24px", textAlign: "center" }}>
@@ -836,6 +861,7 @@ function WeeklyReportsContent() {
               )}
 
             </div>
+            </>
           )}
         </main>
       </div>

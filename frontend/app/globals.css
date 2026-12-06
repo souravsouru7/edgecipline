@@ -30,7 +30,6 @@
   --color-border-subtle: #E8EDF2;
 
   /* Fonts */
-  --font-plus-jakarta-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-jetbrains-mono: "JetBrains Mono", "Courier New", monospace;
 
   /* Type scale — rem so Android/iOS font-scale settings apply. 11px is the
@@ -46,14 +45,14 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-plus-jakarta-sans);
+  --font-sans: var(--ec-font-sans);
   --font-mono: var(--font-jetbrains-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-plus-jakarta-sans);
+  font-family: var(--ec-font-sans);
   font-weight: 400;
   min-height: 100dvh;
   margin: 0;
@@ -68,6 +67,22 @@ html {
 
 #main-content {
   min-height: 100dvh;
+}
+
+/* Room under the last thing on a page so the floating Help bubble
+   (SupportWidget, 52px tall, 24px from the bottom) never sits on a button.
+   scroll-padding keeps a focused or scrolled-to field clear of it too.
+   Phones and the native app hide the bubble (design-system.css), so no room. */
+@media (min-width: 769px) {
+  html[data-help-bubble]:not([data-platform="android"], [data-platform="ios"]) {
+    scroll-padding-bottom: 88px;
+  }
+
+  html[data-help-bubble]:not([data-platform="android"], [data-platform="ios"]) #main-content::after {
+    content: "";
+    display: block;
+    height: 88px;
+  }
 }
 
 /* Prevent accidental text selection on UI elements to feel more like an app */

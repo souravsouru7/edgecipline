@@ -2,13 +2,37 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Brain, ChevronRight, Target } from "lucide-react";
+import { Brain, Check, ChevronRight, HeartPulse, Info, NotebookPen, ShieldCheck, Target } from "lucide-react";
 import { Button, Card, Placeholder } from "@/features/shared/components/ui";
 import { useMindCard } from "@/features/mind-progress/hooks/useMindProgress";
 import { enqueueCelebrations } from "@/features/mind-progress/rewardBus";
-import { DeltaChip, LevelBar, ReasonList, TargetPips, UnlockDots } from "@/features/mind-progress/components/MindBits";
+import { DeltaChip, LevelBar, ReasonList, TargetPips } from "@/features/mind-progress/components/MindBits";
 import TargetPicker from "@/features/mind-progress/components/TargetPicker";
 import MindInfoButton from "@/features/mind-progress/components/MindHowItWorks";
+
+const MEASURES = [
+  { Icon: HeartPulse, label: "Calm after losses" },
+  { Icon: ShieldCheck, label: "Discipline" },
+  { Icon: NotebookPen, label: "Honest journaling" },
+];
+
+// Locked state: one step per journal day needed to unlock the score.
+function DaySteps({ have, need }) {
+  const total = Number(need) > 0 ? Number(need) : 3;
+  const done = Math.max(0, Math.min(total, Number(have) || 0));
+  return (
+    <div className="ec-mind__steps-wrap">
+      <div className="ec-mind__steps" role="img" aria-label={`${done} of ${total} journal days`}>
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`ec-mind__step${i < done ? " ec-mind__step--done" : ""}`}>
+            {i < done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+          </span>
+        ))}
+      </div>
+      <span className="ec-mind__steps-label">{done} of {total} journal days</span>
+    </div>
+  );
+}
 
 /**
  * Dashboard Mind Score card. Every sentence on it is rendered server-side from
@@ -52,7 +76,7 @@ export default function MindScoreCard({ onLogTrade }) {
     return (
       <Card className="ec-mind">
         {header}
-        <p className="ec-mind__locked-line">Reading your journal to build your Mind Score… 🧠</p>
+        <p className="ec-mind__locked-line">Reading your journal to build your Mind Score…</p>
         <Placeholder height={14} width="60%" />
       </Card>
     );
@@ -63,12 +87,14 @@ export default function MindScoreCard({ onLogTrade }) {
       <Card className="ec-mind ec-mind--locked">
         {header}
         <div className="ec-mind__locked">
-          <UnlockDots have={data.journaledDays} need={data.unlockDays} />
           <p className="ec-mind__locked-line">{data.lockedLine}</p>
-          <p className="ec-mind__locked-sub">
-            A score for your trading mind: calm after losses, discipline, honest journaling. Not P&amp;L.
-            It counts days, not trades: one journaled day per date.
-          </p>
+          <DaySteps have={data.journaledDays} need={data.unlockDays} />
+          <ul className="ec-mind__measures" aria-label="What Mind Score measures">
+            {MEASURES.map(({ Icon, label }) => (
+              <li key={label}><Icon size={16} aria-hidden="true" /> {label}</li>
+            ))}
+          </ul>
+          <p className="ec-mind__locked-sub">Not P&amp;L. One journaled day counts once, however many trades.</p>
           {onLogTrade && !data.journaledToday && (
             <Button size="sm" variant="secondary" onClick={onLogTrade}>Journal today</Button>
           )}
@@ -108,9 +134,9 @@ export default function MindScoreCard({ onLogTrade }) {
             </>
           )}
           {data.earlyRead && data.earlyReadHint && (
-            <p className="ec-mind__hint">🔓 {data.earlyReadHint}</p>
+            <p className="ec-mind__hint"><Info size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> {data.earlyReadHint}</p>
           )}
-          {data.insight && <blockquote className="ec-mind__insight">💬 {data.insight}</blockquote>}
+          {data.insight && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
         </div>
 
         <div className="ec-mind__focus">

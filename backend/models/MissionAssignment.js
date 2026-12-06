@@ -4,7 +4,8 @@ const mongoose = require("mongoose");
 // available → accepted → active → completed
 //                      ↘ archived (user gives up or mission expires)
 const STATUSES = ["available", "accepted", "active", "completed", "archived", "expired"];
-const RECOMMENDED_BY = ["ai", "system", "admin"];
+// "programme": a week of the 30-Day Discipline Programme (Elite).
+const RECOMMENDED_BY = ["ai", "system", "admin", "programme"];
 
 // ─── Progress event schema (embedded, capped at 200 events) ──────────────────
 // Used for audit trail and rollback when a trade is deleted or modified.
@@ -63,7 +64,7 @@ const missionAssignmentSchema = new mongoose.Schema(
       // silently stripped it on every save -- acceptMission's premium gate
       // (`missionSnapshot?.requiredPlan === "premium"`) compared against
       // undefined and never fired for any user, premium or not.
-      requiredPlan:      { type: String, enum: [null, "free", "premium"], default: null },
+      requiredPlan:      { type: String, enum: [null, "free", "premium", "starter", "pro", "elite"], default: null },
     },
 
     // Progress counters
@@ -87,6 +88,13 @@ const missionAssignmentSchema = new mongoose.Schema(
     // AI recommendation metadata
     recommendedBy: { type: String, enum: RECOMMENDED_BY, default: "system" },
     recommendationReason: { type: String, default: null, maxlength: 400 },
+    // Elite (Phase 3): how the target was personalised from the trader's own
+    // behaviour profile. null for standard assignments.
+    personalisation: { type: mongoose.Schema.Types.Mixed, default: null },
+    // Elite custom mission (created by the user).
+    isCustom: { type: Boolean, default: false },
+    // 30-Day Discipline Programme week (1-4), or null.
+    programmeWeek: { type: Number, default: null },
 
     // Lifecycle timestamps
     acceptedAt:   { type: Date, default: null },

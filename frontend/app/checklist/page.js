@@ -8,6 +8,7 @@ import { Brain, ChevronRight, ClipboardList, PartyPopper } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import { fetchSetups } from "@/services/setupApi";
 import { logChecklistEvent } from "@/services/checklistApi";
+import { putHandoff } from "@/features/trade/lib/logHandoff.mjs";
 import { useMarket } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
 import {
@@ -134,19 +135,34 @@ export default function PreTradeChecklistPage() {
 
   const goToUpload = useCallback(() => router.push(routes.uploadTrade), [router, routes.uploadTrade]);
 
+  // Carry the ticked rules into the trade form so they aren't ticked twice.
+  const handOffToLog = () => {
+    if (!selected) return;
+    putHandoff("checklist", currentMarket, {
+      setupName: selected.name,
+      rules: rules.map((r, i) => ({ label: r.label, followed: Boolean(checked[ruleItemId(r, i)]) })),
+      score,
+      setupSimilarity,
+    });
+  };
+
+  const logEvent = (decision) => logChecklistEvent({
+    market: currentMarket,
+    strategyName: selected.name,
+    totalRules,
+    followedRules: checkedCount,
+    score,
+    isAPlus: score >= 80,
+    setupSimilarity,
+    decision,
+  });
+
   const handleTakeTrade = async () => {
     if (!selected || isSubmitting) return;
     setIsSubmitting(true);
+    handOffToLog();
     try {
-      await logChecklistEvent({
-        market: currentMarket,
-        strategyName: selected.name,
-        totalRules,
-        followedRules: checkedCount,
-        score,
-        isAPlus: score >= 80,
-        setupSimilarity,
-      });
+      await logEvent("took");
       setShowSuccess(true);
       redirectTimer.current = setTimeout(goToUpload, REDIRECT_DELAY_MS);
     } catch {
@@ -158,10 +174,43 @@ export default function PreTradeChecklistPage() {
     }
   };
 
+  // Below 80%: the trade still gets logged, so the journal isn't only A+ trades.
+  const handleLogAnyway = async () => {
+    if (!selected || isSubmitting) return;
+    setIsSubmitting(true);
+    handOffToLog();
+    try {
+      await logEvent("took_anyway");
+    } catch {
+      // Best effort: never block logging a trade.
+    } finally {
+      setIsSubmitting(false);
+      goToUpload();
+    }
+  };
+
+  // Sitting out on purpose is a rule followed — record it and stay here.
+  const handleSkip = async () => {
+    if (!selected || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await logEvent("skipped");
+      void tapLight();
+      addToast("Skipped. Sitting out is a rule followed too.", "success");
+      setChecked({});
+      setSetupSimilarity("");
+    } catch {
+      addToast("Couldn't save the skip. Try again.", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const showPanel = !loading && !loadError && selected && totalRules > 0;
   const panelProps = {
     score, checkedCount, totalRules,
-    onTakeTrade: handleTakeTrade, onReset: clearAll, submitting: isSubmitting,
+    onTakeTrade: handleTakeTrade, onLogAnyway: handleLogAnyway, onSkip: handleSkip,
+    onReset: clearAll, submitting: isSubmitting,
   };
 
   return (

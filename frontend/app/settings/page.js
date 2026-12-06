@@ -11,7 +11,7 @@ import AppearancePicker from "@/features/settings/components/AppearancePicker";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
 import { useMarket, MARKETS } from "@/context/MarketContext";
-import { BarChart3, Bell, Check, ChevronRight, ClipboardList, Download, GraduationCap, Globe2, LifeBuoy, ShieldCheck, Upload, BellRing, Brain } from "lucide-react";
+import { BarChart3, Bell, Check, ChevronRight, ClipboardList, Download, GraduationCap, Globe2, LifeBuoy, Link2, ShieldCheck, Upload, BellRing, Brain } from "lucide-react";
 import { useToast } from "@/features/shared/components/ui";
 import { exportFilename, fetchAllTrades, saveCsv, tradesToCsv } from "@/features/export/exportTrades";
 import { canShowPurchaseUI } from "@/config/payments";
@@ -25,10 +25,13 @@ import {
   showsAppStoreActions,
 } from "@/features/premium/utils/subscriptionCard.mjs";
 import DeleteAccountSection from "@/components/DeleteAccountSection";
-// Same upgrade surface the header uses. PricingModal is a shim over
-// PaywallGate, so the whole chunk is dropped when payments are disabled
-// rather than merely hidden — and there is no route to 404 on.
-import PricingModal from "@/components/PricingModal";
+// "Upgrade plan" / "Change plan" open the Plans page (/pricing), which shows
+// all three tiers and buys through PricingModal → PaywallGate, so every
+// platform keeps its own checkout.
+import { proTasteBanner } from "@/features/premium/utils/proTaste.mjs";
+import { foundingBadge, foundingLockLine } from "@/features/premium/utils/foundingMember.mjs";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+const PLANS_PAGE = "/pricing";
 
 // Pill colours are design-system tokens so they hold contrast in both themes.
 const TONE = {
@@ -40,8 +43,8 @@ const TONE = {
 
 const PLAN_CONFIG = {
   free: { label: "Free", ...TONE.neutral },
-  monthly: { label: "Monthly Pro", ...TONE.accent },
-  yearly: { label: "Annual Pro", ...TONE.warning },
+  monthly: { label: "Pro · Monthly", ...TONE.accent },
+  yearly: { label: "Pro · Yearly", ...TONE.warning },
 };
 
 const STATUS_CONFIG = {
@@ -95,7 +98,6 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [replayingTutorial, setReplayingTutorial] = useState(false);
-  const [pricingOpen, setPricingOpen] = useState(false);
   const { addToast } = useToast();
   // { market, count } while a CSV export is running.
   const [exporting, setExporting] = useState(null);
@@ -207,7 +209,7 @@ export default function SettingsPage() {
   // to the local table only for a server that predates `planLabel`.
   const basePlanCfg = PLAN_CONFIG[subscription.plan] || PLAN_CONFIG.free;
   const planCfg = onTrial
-    ? { label: "Premium Trial", ...TONE.accent }
+    ? { label: profile?.trial?.tierLabel ? `${profile.trial.tierLabel} trial` : "Trial", ...TONE.accent }
     : subscription.planLabel
       ? { ...basePlanCfg, label: subscription.planLabel, ...(subscription.planLabel === "Free" ? PLAN_CONFIG.free : {}) }
       : basePlanCfg;
@@ -250,7 +252,7 @@ export default function SettingsPage() {
 
         .st-card { background: var(--ec-surface); border: 1px solid var(--st-line); border-radius: 16px; box-shadow: var(--ec-shadow-1); overflow: hidden; }
         .st-section { margin-top: 28px; }
-        .st-section-title { margin: 0 0 8px 4px; font-size: 12px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; color: var(--st-faint); }
+        .st-section-title { margin: 0 0 8px 4px; font-size: 12px; font-weight: 500; color: var(--st-faint); }
 
         .st-profile { display: flex; align-items: center; gap: 16px; padding: 20px; }
         .st-avatar { width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--ec-accent-soft); color: var(--ec-accent-text); font-size: 20px; font-weight: 600; }
@@ -389,11 +391,32 @@ export default function SettingsPage() {
                 {profile?.isPremium && (
                   <div className="st-access"><Check size={16} strokeWidth={2.6} /> Full access enabled</div>
                 )}
-                {(playActions || appStoreActions || (!profile?.isPremium && canShowPurchaseUI())) && (
+                {foundingBadge(profile?.foundingMember) && (
+                  <div className="st-access" style={{ color: "var(--ec-warning)" }}>
+                    <span style={{ fontWeight: 800 }}>{foundingBadge(profile.foundingMember)}</span>
+                    {foundingLockLine(profile.foundingMember) && (
+                      <span style={{ fontWeight: 500, color: "var(--ec-text-2)" }}> · {foundingLockLine(profile.foundingMember)}</span>
+                    )}
+                  </div>
+                )}
+                {proTasteBanner(profile?.proTaste) && (
+                  <div className="st-notice" style={{ background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)" }}>
+                    {proTasteBanner(profile.proTaste).title}{" "}
+                    <Link href={pricingHref("pro", "settings-pro-taste")} style={{ fontWeight: 700, color: "inherit" }}>Keep Pro</Link>
+                  </div>
+                )}
+                {(playActions || appStoreActions || canShowPurchaseUI()) && (
                   <div className="st-actions">
                     {!profile?.isPremium && canShowPurchaseUI() && (
-                      <button type="button" className="st-btn st-btn--primary" onClick={() => setPricingOpen(true)}>
-                        Upgrade plan
+                      <button type="button" className="st-btn st-btn--primary" onClick={() => router.push(PLANS_PAGE)}>
+                        See plans
+                      </button>
+                    )}
+                    {/* Web (Razorpay) subscribers: see all tiers, upgrade, or
+                        add a month. Store subscribers get their own button below. */}
+                    {profile?.isPremium && !playActions && !appStoreActions && canShowPurchaseUI() && (
+                      <button type="button" className="st-btn st-btn--secondary" onClick={() => router.push(PLANS_PAGE)}>
+                        Change plan
                       </button>
                     )}
                     {(playActions || appStoreActions) && (
@@ -410,7 +433,7 @@ export default function SettingsPage() {
                       </button>
                     )}
                     {(playActions || appStoreActions) && canShowPurchaseUI() && (
-                      <button type="button" className="st-btn st-btn--secondary" onClick={() => setPricingOpen(true)}>
+                      <button type="button" className="st-btn st-btn--secondary" onClick={() => router.push(PLANS_PAGE)}>
                         Change plan
                       </button>
                     )}
@@ -497,6 +520,12 @@ export default function SettingsPage() {
               label={exportLabel("Indian_Market", "Indian market")}
               hint="Every Indian market trade as a spreadsheet (CSV)"
             />
+            <NavRow
+              href="/mentor-share"
+              Icon={Link2}
+              label="Share with your mentor"
+              hint="A read-only link to your journal and reports (Elite)"
+            />
           </div>
         </section>
 
@@ -505,17 +534,6 @@ export default function SettingsPage() {
         <DeleteAccountSection email={profile?.email} subscription={subscription} authProvider={profile?.authProvider} />
 
       </main>
-
-      {/* Every button that can open this is already behind canShowPurchaseUI(),
-          so on iOS nothing sets pricingOpen. Gating the mount too means the
-          paywall chunk is never even requested there. */}
-      {canShowPurchaseUI() && (
-        <PricingModal
-          isOpen={pricingOpen}
-          onClose={() => setPricingOpen(false)}
-          onSuccess={loadProfile}
-        />
-      )}
     </div>
   );
 }

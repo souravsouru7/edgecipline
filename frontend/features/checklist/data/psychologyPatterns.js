@@ -41,7 +41,7 @@ export const PSYCHOLOGY_PATTERNS = [
   { id: 10, icon: "Shuffle", title: "Inconsistency", tag: "Chaotic",
     desc: "You use different rules every single session",
     symptoms: ["Breaking your own rules 'just this once'", "Applying different criteria every day"],
-    solutions: ["Written trading plan — print and pin it", "Trade log — fill every session", "Weekly review to catch pattern breaks"] },
+    solutions: ["Written trading plan — print and pin it", "Journal — fill every session", "Weekly review to catch pattern breaks"] },
 ];
 
 export function findPattern(id) {

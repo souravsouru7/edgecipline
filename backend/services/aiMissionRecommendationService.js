@@ -17,7 +17,8 @@ const WeeklyReport = require("../models/WeeklyReport");
 const ChecklistTracking = require("../models/ChecklistTracking");
 const MissionTemplate = require("../models/MissionTemplate");
 const MissionAssignment = require("../models/MissionAssignment");
-const { assignMission } = require("./missionService");
+const { assignMission, resolveMissionLevel } = require("./missionService");
+const { canUseLevel, personalisedCoachLine, personalisedTarget, templateLevel } = require("../utils/missionTiers");
 const { logger } = require("../utils/logger");
 
 const DEFAULT_LOOKBACK_DAYS = 30;
@@ -253,7 +254,11 @@ function buildReason(template, profile, metricValue) {
  * @param {number} opts.lookbackDays       - Behavior analysis window (default 30)
  * @returns {{ assigned: object[], profile: object, reason: string }}
  */
-async function recommendMissions(userId, { maxRecommendations = 3, lookbackDays = DEFAULT_LOOKBACK_DAYS } = {}) {
+// Tier rules (Phase 3): basic recommends from the basic set only, advanced
+// from every template, custom (Elite) also personalises the target and the
+// coaching line from the trader's own numbers. Rule-based; no AI call.
+async function recommendMissions(userId, { maxRecommendations = 3, lookbackDays = DEFAULT_LOOKBACK_DAYS, user = null } = {}) {
+  const { level } = await resolveMissionLevel(userId, user);
   const profile = await buildBehaviorProfile(userId, lookbackDays);
 
   if (profile.insufficient) {
@@ -276,7 +281,9 @@ async function recommendMissions(userId, { maxRecommendations = 3, lookbackDays 
     .lean();
   const existingTemplateIds = new Set(existingAssignments.map(a => String(a.template)));
 
-  const eligibleTemplates = templates.filter(t => !existingTemplateIds.has(String(t._id)));
+  const eligibleTemplates = templates.filter(
+    (t) => !existingTemplateIds.has(String(t._id)) && canUseLevel(level, templateLevel(t))
+  );
 
   // Score and rank
   const scored = scoreTemplates(eligibleTemplates, profile);
@@ -292,11 +299,26 @@ async function recommendMissions(userId, { maxRecommendations = 3, lookbackDays 
 
   // Assign (create available assignments)
   const assigned = [];
-  for (const { template, reason } of topCandidates.slice(0, maxRecommendations)) {
+  for (const { template, reason, score } of topCandidates.slice(0, maxRecommendations)) {
     try {
+      let personal = {};
+      if (level === "custom") {
+        const target = personalisedTarget(template, score);
+        const value = template.triggerMetric ? profile[template.triggerMetric] : null;
+        personal = {
+          personalisation: {
+            metric: template.triggerMetric || null,
+            value: Number.isFinite(value) ? Math.round(value * 1000) / 1000 : null,
+            baseTarget: template.target,
+            target,
+          },
+          snapshotOverrides: { target, coachMessage: personalisedCoachLine(template, reason, target) },
+        };
+      }
       const assignment = await assignMission(userId, template._id, {
         recommendedBy: "ai",
         recommendationReason: reason,
+        ...personal,
       });
       assigned.push(assignment);
     } catch (err) {

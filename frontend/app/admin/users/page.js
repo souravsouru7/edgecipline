@@ -2,14 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { 
-  getAllAdminUsers, 
-  deleteAdminUser, 
-  toggleAdminUserStatus, 
-  extendAdminUserPlan,
+  getAdminUsers,
+  getAdminTierSummary,
+  deleteAdminUser,
+  toggleAdminUserStatus,
+  extendAdminUserPlanAtTier,
   sendAdminCustomNotification
 } from "@/services/adminApi";
 
 import AdminHeader from "@/components/AdminHeader";
+
+const TIER_STYLE = {
+  free: { label: "Free", color: "#64748B" },
+  starter: { label: "Starter", color: "#16A34A" },
+  pro: { label: "Pro", color: "#2563EB" },
+  elite: { label: "Elite", color: "#B8860B" },
+};
+const PAID_TIER_KEYS = ["starter", "pro", "elite"];
+const PROVIDER_LABEL = { razorpay: "Web", google_play: "Play", app_store: "App Store", trial: "Trial" };
 
 const notificationTemplates = [
   {
@@ -60,6 +70,9 @@ export default function UserManagementPage() {
   const [success, setSuccess] = useState("");
   const [extendingId, setExtendingId] = useState(null);
   const [extensionDays, setExtensionDays] = useState(30);
+  const [extensionTier, setExtensionTier] = useState("pro");
+  const [tierFilter, setTierFilter] = useState("");
+  const [tierSummary, setTierSummary] = useState(null);
   const [selectedUserIds, setSelectedUserIds] = useState([]);
   const [sendToAll, setSendToAll] = useState(false);
   const [customTitle, setCustomTitle] = useState("");
@@ -69,12 +82,15 @@ export default function UserManagementPage() {
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tierFilter]);
 
   const fetchUsers = async () => {
+    // The summary is informational; a failure must not block the user list.
+    getAdminTierSummary().then(setTierSummary).catch(() => setTierSummary(null));
     try {
       setLoading(true);
-      const data = await getAllAdminUsers();
+      const data = await getAdminUsers({ tier: tierFilter });
       const fetchedUsers = Array.isArray(data) ? data : data?.users;
       if (Array.isArray(fetchedUsers)) {
         setUsers(fetchedUsers);
@@ -112,8 +128,8 @@ export default function UserManagementPage() {
 
   const handleExtend = async (id) => {
     try {
-      await extendAdminUserPlan(id, extensionDays);
-      setSuccess(`Plan extended by ${extensionDays} days`);
+      await extendAdminUserPlanAtTier(id, extensionDays, extensionTier);
+      setSuccess(`Plan extended by ${extensionDays} days at ${TIER_STYLE[extensionTier].label}`);
       setExtendingId(null);
       fetchUsers();
     } catch (err) {
@@ -187,7 +203,7 @@ export default function UserManagementPage() {
   return (
     <div style={{
       minHeight: "100vh", background: "#F0EEE9",
-      fontFamily: "'Plus Jakarta Sans',sans-serif",
+      fontFamily: "var(--ec-font-sans)",
       color: "#0F1923",
     }}>
 
@@ -307,6 +323,28 @@ export default function UserManagementPage() {
           </div>
         </div>
 
+        {tierSummary && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 20 }}>
+            <div style={{ background: "white", borderRadius: 12, border: "1px solid #E2E8F0", padding: "14px 16px" }}>
+              <div style={{ fontSize: 10, fontWeight: 800, color: TIER_STYLE.free.color, letterSpacing: "0.05em" }}>FREE</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#0F1923" }}>{tierSummary.free}</div>
+              <div style={{ fontSize: 11, color: "#94A3B8" }}>of {tierSummary.totalUsers} users · {tierSummary.paid} paying</div>
+            </div>
+            {PAID_TIER_KEYS.map((tier) => {
+              const row = tierSummary.byTier?.[tier] || {};
+              return (
+                <div key={tier} style={{ background: "white", borderRadius: 12, border: "1px solid #E2E8F0", padding: "14px 16px" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: TIER_STYLE[tier].color, letterSpacing: "0.05em" }}>{TIER_STYLE[tier].label.toUpperCase()}</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#0F1923" }}>{row.total || 0}</div>
+                  <div style={{ fontSize: 11, color: "#94A3B8" }}>
+                    Web {row.razorpay || 0} · Play {row.google_play || 0} · iOS {row.app_store || 0}{row.trial ? ` · Trial ${row.trial}` : ""}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         <div style={{
           background: "white", borderRadius: 16, border: "1px solid #E2E8F0",
           boxShadow: "0 1px 6px rgba(0,0,0,0.05)", overflow: "hidden"
@@ -314,6 +352,17 @@ export default function UserManagementPage() {
           <div style={{ padding: "24px", borderBottom: "1px solid #F1F5F9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h2 style={{ fontSize: 18, fontWeight: 800, color: "#0F1923", margin: 0 }}>Registered Users</h2>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <select
+                value={tierFilter}
+                onChange={(e) => { setSelectedUserIds([]); setTierFilter(e.target.value); }}
+                aria-label="Filter by tier"
+                style={{ border: "1px solid #CBD5E1", background: "white", borderRadius: 8, padding: "7px 10px", fontSize: 11, fontWeight: 800, color: "#334155" }}
+              >
+                <option value="">ALL TIERS</option>
+                {Object.entries(TIER_STYLE).map(([key, t]) => (
+                  <option key={key} value={key}>{t.label.toUpperCase()}</option>
+                ))}
+              </select>
               <button
                 onClick={toggleSelectAllVisible}
                 style={{ border: "1px solid #CBD5E1", background: "white", borderRadius: 8, padding: "8px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer", color: "#334155" }}
@@ -374,12 +423,25 @@ export default function UserManagementPage() {
                           {user.subscriptionStatus || "inactive"}
                         </div>
                         <div style={{ fontSize: 10, color: "#94A3B8", marginTop: 4 }}>{user.subscriptionPlan?.toUpperCase() || "FREE"}</div>
+                        {user.tier && (
+                          <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ fontSize: 10, fontWeight: 800, color: (TIER_STYLE[user.tier] || TIER_STYLE.free).color }}>
+                              {(user.tierLabel || user.tier).toUpperCase()}
+                            </span>
+                            {PROVIDER_LABEL[user.tierSource || user.provider] && (
+                              <span style={{ fontSize: 9, color: "#94A3B8" }}>via {PROVIDER_LABEL[user.tierSource || user.provider]}</span>
+                            )}
+                          </div>
+                        )}
+                        {user.foundingSeat && (
+                          <div style={{ marginTop: 4, fontSize: 10, fontWeight: 800, color: "#B7791F" }}>FOUNDER #{user.foundingSeat}</div>
+                        )}
                       </td>
                       <td style={{ padding: "16px 24px", color: "#4A5568", fontFamily: "'JetBrains Mono',monospace", fontSize: 12 }}>
                         {new Date(user.createdAt).toLocaleDateString()}
                       </td>
                       <td style={{ padding: "16px 24px", color: "#4A5568", fontFamily: "'JetBrains Mono',monospace", fontSize: 12 }}>
-                        {user.subscriptionExpiry ? new Date(user.subscriptionExpiry).toLocaleDateString() : "N/A"}
+                        {(user.effectiveExpiry || user.subscriptionExpiry) ? new Date(user.effectiveExpiry || user.subscriptionExpiry).toLocaleDateString() : "N/A"}
                       </td>
                       <td style={{ padding: "16px 24px" }}>
                          <div style={{ fontWeight: 700, color: "#0F1923" }}>{user.tradeCount || 0}</div>
@@ -402,9 +464,15 @@ export default function UserManagementPage() {
                             </button>
                             
                             {extendingId === user._id && (
-                              <div style={{ position: "absolute", right: 0, top: "100%", marginTop: 8, background: "white", padding: "12px", borderRadius: 8, border: "1px solid #E2E8F0", boxShadow: "0 4px 12px rgba(0,0,0,0.1)", zIndex: 10, width: 140 }}>
+                              <div style={{ position: "absolute", right: 0, top: "100%", marginTop: 8, background: "white", padding: "12px", borderRadius: 8, border: "1px solid #E2E8F0", boxShadow: "0 4px 12px rgba(0,0,0,0.1)", zIndex: 10, width: 160, textAlign: "left" }}>
                                 <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", marginBottom: 8 }}>DAYS TO ADD</div>
                                 <input type="number" value={extensionDays} onChange={e => setExtensionDays(e.target.value)} style={{ width: "100%", padding: "6px", border: "1px solid #E2E8F0", borderRadius: 4, fontSize: 12, marginBottom: 8 }} />
+                                <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", marginBottom: 8 }}>TIER</div>
+                                <select value={extensionTier} onChange={e => setExtensionTier(e.target.value)} style={{ width: "100%", padding: "6px", border: "1px solid #E2E8F0", borderRadius: 4, fontSize: 12, marginBottom: 8 }}>
+                                  {PAID_TIER_KEYS.map((tier) => (
+                                    <option key={tier} value={tier}>{TIER_STYLE[tier].label}</option>
+                                  ))}
+                                </select>
                                 <button onClick={() => handleExtend(user._id)} style={{ width: "100%", background: "#B8860B", color: "white", border: "none", borderRadius: 4, padding: "6px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>APPLY</button>
                               </div>
                             )}

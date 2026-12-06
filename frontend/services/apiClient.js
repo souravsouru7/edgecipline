@@ -656,6 +656,8 @@ let _refreshInFlight = null;
 let _consecutiveTransientRefreshFailures = 0;
 
 const MAX_TRANSIENT_REFRESH_FAILURES = 3;
+// Pauses before re-sending a refresh that lost a race (409 REFRESH_TOKEN_RACE).
+const RACE_RETRY_DELAYS_MS = [250, 1000];
 
 function resetTransientRefreshFailureCount() {
   _consecutiveTransientRefreshFailures = 0;
@@ -742,14 +744,40 @@ export function silentRefresh({ force = false } = {}) {
 
       try {
         return await executeRefreshRequest();
-      } catch (error) {
+      } catch (firstError) {
+        let error = firstError;
         if (isRefreshRace(error)) {
           console.warn('[Auth] refresh:race', { at: new Date().toISOString() });
           const peerToken = await waitForPeerRefresh(REFRESH_WAIT_TIMEOUT_MS, tokenBeforeRefresh);
           if (peerToken) return peerToken;
 
-          await sleep(250);
-          return await executeRefreshRequest();
+          // Another request rotated the cookie. Its response normally lands
+          // the new cookie in the browser within moments, so retry a few
+          // times. Every retry goes through the same classification below;
+          // an uncaught retry used to surface as a raw 409 AxiosError.
+          for (const delay of RACE_RETRY_DELAYS_MS) {
+            await sleep(delay);
+            try {
+              return await executeRefreshRequest();
+            } catch (retryError) {
+              error = retryError;
+              if (!isRefreshRace(retryError)) break;
+            }
+          }
+
+          // Still racing: the winning response (and the new cookie) never
+          // reached this browser, e.g. a reload cut it off. The cookie we
+          // hold is spent and cannot be refreshed, so end the session
+          // cleanly instead of throwing.
+          if (isRefreshRace(error)) {
+            resetTransientRefreshFailureCount();
+            console.warn('[Auth] refresh:race-unresolved', {
+              at: new Date().toISOString(),
+              tokenState: getAuthDiagnostics(),
+            });
+            await clearAuthToken();
+            return null;
+          }
         }
         if (!isTerminalRefreshFailure(error)) {
           const reason = getRefreshFailureReason(error);

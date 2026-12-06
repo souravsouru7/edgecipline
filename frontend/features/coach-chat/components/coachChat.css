@@ -1,0 +1,12 @@
+/* Coach chat: the empty state (its own component, so not covered by the
+   styled-jsx block in CoachChat). Tokens only. */
+.cc-empty {
+  margin: auto 0; padding: var(--ec-s-6) 0 var(--ec-s-3);
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--ec-s-2);
+}
+.cc-empty-badge {
+  display: inline-grid; place-items: center; width: 40px; height: 40px;
+  border-radius: var(--ec-r-md); background: var(--ec-accent-soft); color: var(--ec-accent-text);
+}
+.cc-empty-title { margin: var(--ec-s-2) 0 0; font-size: var(--ec-fs-3); font-weight: 700; color: var(--ec-text); }
+.cc-empty-sub { margin: 0 0 var(--ec-s-4); font-size: var(--ec-fs-2); line-height: 1.5; color: var(--ec-text-2); max-width: 32ch; }

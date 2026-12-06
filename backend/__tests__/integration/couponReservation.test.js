@@ -210,7 +210,7 @@ describe("CPN-001 global limit", () => {
   test("Test 1 — maxRedemptions=1, two concurrent users: exactly one redemption", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const [a, b] = await Promise.all([makeUser(), makeUser()]);
-    const results = await Promise.all([orderAndPay(a.token, "monthly", coupon.codeNormalized), orderAndPay(b.token, "monthly", coupon.codeNormalized)]);
+    const results = await Promise.all([orderAndPay(a.token, "pro_monthly", coupon.codeNormalized), orderAndPay(b.token, "pro_monthly", coupon.codeNormalized)]);
     const orderOk = results.filter((r) => r.orderStatus === 200);
     expect(orderOk).toHaveLength(1);
     expect(results.filter((r) => r.orderStatus === 400)).toHaveLength(1);
@@ -221,7 +221,7 @@ describe("CPN-001 global limit", () => {
   test("Test 2 — maxRedemptions=1, five concurrent users: exactly one redemption", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const users = await Promise.all([1, 2, 3, 4, 5].map(() => makeUser()));
-    const results = await Promise.all(users.map((u) => orderAndPay(u.token, "monthly", coupon.codeNormalized)));
+    const results = await Promise.all(users.map((u) => orderAndPay(u.token, "pro_monthly", coupon.codeNormalized)));
     expect(results.filter((r) => r.orderStatus === 200)).toHaveLength(1);
     expect(results.filter((r) => r.orderStatus === 400)).toHaveLength(4);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 1, reservedCount: 0, applied: 1 });
@@ -230,7 +230,7 @@ describe("CPN-001 global limit", () => {
   test("maxRedemptions=2 admits exactly two of five concurrent users", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 2 });
     const users = await Promise.all([1, 2, 3, 4, 5].map(() => makeUser()));
-    const results = await Promise.all(users.map((u) => orderAndPay(u.token, "monthly", coupon.codeNormalized)));
+    const results = await Promise.all(users.map((u) => orderAndPay(u.token, "pro_monthly", coupon.codeNormalized)));
     expect(results.filter((r) => r.orderStatus === 200)).toHaveLength(2);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 2, reservedCount: 0, applied: 2 });
   });
@@ -239,16 +239,16 @@ describe("CPN-001 global limit", () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const a = await makeUser();
     const b = await makeUser();
-    expect((await order(a.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(200);
-    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "monthly" })).status).toBe(400);
-    expect((await order(b.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
+    expect((await order(a.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(200);
+    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status).toBe(400);
+    expect((await order(b.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 0, reservedCount: 1, reservedSessions: 1 });
   });
 
   test("unlimited coupon (maxRedemptions null) is unaffected by reservation", async () => {
     const coupon = await makeCoupon({ maxRedemptions: null, maxPerUser: 5 });
     const users = await Promise.all([1, 2, 3].map(() => makeUser()));
-    const results = await Promise.all(users.map((u) => orderAndPay(u.token, "monthly", coupon.codeNormalized)));
+    const results = await Promise.all(users.map((u) => orderAndPay(u.token, "pro_monthly", coupon.codeNormalized)));
     expect(results.every((r) => r.orderStatus === 200 && r.verifyStatus === 200)).toBe(true);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 3, reservedCount: 0, applied: 3 });
   });
@@ -260,7 +260,7 @@ describe("CPN-001 per-user limit", () => {
   test("Test 3 — maxPerUser=1, same user, five concurrent orders: one hold, one redemption", async () => {
     const coupon = await makeCoupon({ maxPerUser: 1 });
     const u = await makeUser();
-    const orders = await Promise.all([1, 2, 3, 4, 5].map(() => order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized })));
+    const orders = await Promise.all([1, 2, 3, 4, 5].map(() => order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })));
     // Requests that overlap race on the per-user counter and lose (400). A
     // request that lands after another has already persisted its session
     // supersedes it — the same path a buyer takes when reopening checkout —
@@ -276,11 +276,11 @@ describe("CPN-001 per-user limit", () => {
     expect(await couponState(coupon)).toMatchObject({ reservedCount: 1, reservedSessions: 1 });
 
     const paymentId = pay(open[0].razorpayOrderId);
-    expect((await verify(u.token, open[0].razorpayOrderId, paymentId, "monthly")).status).toBe(200);
+    expect((await verify(u.token, open[0].razorpayOrderId, paymentId, "pro_monthly")).status).toBe(200);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 1, reservedCount: 0, applied: 1 });
     // A second purchase attempt after redeeming is refused at quote and at order.
-    expect((await validate(u.token, { code: coupon.codeNormalized, planType: "monthly" })).status).toBe(400);
-    expect((await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
+    expect((await validate(u.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status).toBe(400);
+    expect((await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
   });
 
   test("maxPerUser=2 admits exactly two of five concurrent orders", async () => {
@@ -289,7 +289,7 @@ describe("CPN-001 per-user limit", () => {
     // Concurrent orders by ONE user race on the per-user counter; each new
     // order also supersedes the earlier open session, so the surviving holds
     // are counted on the usage document, never more than maxPerUser.
-    const orders = await Promise.all([1, 2, 3, 4, 5].map(() => order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized })));
+    const orders = await Promise.all([1, 2, 3, 4, 5].map(() => order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })));
     const usage = await CouponUserUsage.findOne({ coupon: coupon._id, user: u.user._id }).lean();
     expect(orders.filter((r) => r.status === 200).length).toBeLessThanOrEqual(2);
     expect(usage.usedCount).toBeLessThanOrEqual(2);
@@ -299,20 +299,20 @@ describe("CPN-001 per-user limit", () => {
     const coupon = await makeCoupon({ maxPerUser: 1 });
     const a = await makeUser();
     const b = await makeUser();
-    expect((await orderAndPay(a.token, "monthly", coupon.codeNormalized)).verifyStatus).toBe(200);
-    expect((await orderAndPay(a.token, "monthly", coupon.codeNormalized)).orderStatus).toBe(400);
-    expect((await orderAndPay(b.token, "monthly", coupon.codeNormalized)).verifyStatus).toBe(200);
+    expect((await orderAndPay(a.token, "pro_monthly", coupon.codeNormalized)).verifyStatus).toBe(200);
+    expect((await orderAndPay(a.token, "pro_monthly", coupon.codeNormalized)).orderStatus).toBe(400);
+    expect((await orderAndPay(b.token, "pro_monthly", coupon.codeNormalized)).verifyStatus).toBe(200);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 2, applied: 2 });
   });
 
   test("a buyer who reopens checkout is not blocked by their own hold", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 1, maxPerUser: 1 });
     const u = await makeUser();
-    const first = await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized });
+    const first = await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized });
     expect(first.status).toBe(200);
     // Validate again (paywall re-apply) and open a fresh order: both succeed.
-    expect((await validate(u.token, { code: coupon.codeNormalized, planType: "3_months" })).status).toBe(200);
-    const second = await order(u.token, { planType: "3_months", couponCode: coupon.codeNormalized });
+    expect((await validate(u.token, { code: coupon.codeNormalized, planType: "elite_monthly" })).status).toBe(200);
+    const second = await order(u.token, { planType: "elite_monthly", couponCode: coupon.codeNormalized });
     expect(second.status).toBe(200);
     const sessions = await CheckoutSession.find({ user: u.user._id }).sort({ createdAt: 1 }).lean();
     expect(sessions.map((s) => [s.status, s.couponReservation])).toEqual([["superseded", "released"], ["open", "reserved"]]);
@@ -326,7 +326,7 @@ describe("CPN-001 per-user limit", () => {
     const u = await makeUser();
     const legacyPayment = await Payment.create({ user: u.user._id, amount: 279, currency: "INR", status: "completed", paymentMethod: "razorpay", transactionId: `legacy_${RUN}_${couponSeq}`, planType: "monthly", expiryDate: new Date() });
     await CouponRedemption.create({ user: u.user._id, coupon: coupon._id, campaign: campaign._id, payment: legacyPayment._id, planType: "monthly", listAmount: 349, discountAmount: 70, chargedAmount: 279, codeUsed: coupon.codeNormalized, status: "applied" });
-    expect((await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
+    expect((await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
   });
 });
 
@@ -337,14 +337,14 @@ describe("CPN-001 reservation lifecycle", () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const a = await makeUser();
     const b = await makeUser();
-    const held = await order(a.token, { planType: "monthly", couponCode: coupon.codeNormalized });
+    const held = await order(a.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized });
     expect(held.status).toBe(200);
-    expect((await order(b.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
+    expect((await order(b.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
 
     // A never pays; the checkout window closes.
     await CheckoutSession.updateOne({ razorpayOrderId: held.body.id }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
 
-    const result = await orderAndPay(b.token, "monthly", coupon.codeNormalized);
+    const result = await orderAndPay(b.token, "pro_monthly", coupon.codeNormalized);
     expect(result.orderStatus).toBe(200);
     expect(result.verifyStatus).toBe(200);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 1, reservedCount: 0, applied: 1, reservedSessions: 0 });
@@ -356,31 +356,31 @@ describe("CPN-001 reservation lifecycle", () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const a = await makeUser();
     const b = await makeUser();
-    const held = await order(a.token, { planType: "monthly", couponCode: coupon.codeNormalized });
-    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "monthly" })).status).toBe(400);
+    const held = await order(a.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized });
+    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status).toBe(400);
     await CheckoutSession.updateOne({ razorpayOrderId: held.body.id }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
-    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "monthly" })).status).toBe(200);
+    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status).toBe(200);
   });
 
   test("failed payment (never captured) keeps the hold; no redemption is recorded", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const u = await makeUser();
-    const res = await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized });
+    const res = await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized });
     const paymentId = pay(res.body.id, { status: "failed", captured: false });
-    expect((await verify(u.token, res.body.id, paymentId, "monthly")).status).toBe(400);
+    expect((await verify(u.token, res.body.id, paymentId, "pro_monthly")).status).toBe(400);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 0, reservedCount: 1, applied: 0, reservedSessions: 1 });
     // Retry with a real capture on the same order succeeds exactly once.
     const retryId = pay(res.body.id);
-    expect((await verify(u.token, res.body.id, retryId, "monthly")).status).toBe(200);
+    expect((await verify(u.token, res.body.id, retryId, "pro_monthly")).status).toBe(200);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 1, reservedCount: 0, applied: 1 });
   });
 
   test("Test 5 — verification retry is idempotent: one redemption, counters unchanged", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 3 });
     const u = await makeUser();
-    const first = await orderAndPay(u.token, "monthly", coupon.codeNormalized);
+    const first = await orderAndPay(u.token, "pro_monthly", coupon.codeNormalized);
     expect(first.verifyStatus).toBe(200);
-    const replay = await verify(u.token, first.orderId, first.paymentId, "monthly");
+    const replay = await verify(u.token, first.orderId, first.paymentId, "pro_monthly");
     expect(replay.status).toBe(200);
     expect(replay.body.idempotent).toBe(true);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 1, reservedCount: 0, applied: 1 });
@@ -389,14 +389,14 @@ describe("CPN-001 reservation lifecycle", () => {
   test("Test 6 — webhook replay and manual verify + webhook produce one redemption", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 3 });
     const u = await makeUser();
-    const res = await order(u.token, { planType: "3_months", couponCode: coupon.codeNormalized });
+    const res = await order(u.token, { planType: "elite_monthly", couponCode: coupon.codeNormalized });
     const paymentId = pay(res.body.id);
     const event = { event: "payment.captured", payload: { payment: { entity: { id: paymentId, order_id: res.body.id, amount: mockRzp.orders.get(res.body.id).amount, status: "captured" } } } };
     const first = await processSupportedEvent(event);
     expect(first.idempotent).toBe(false);
     const second = await processSupportedEvent(event);
     expect(second.idempotent).toBe(true);
-    const manual = await verify(u.token, res.body.id, paymentId, "3_months");
+    const manual = await verify(u.token, res.body.id, paymentId, "elite_monthly");
     expect(manual.body.idempotent).toBe(true);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 1, reservedCount: 0, applied: 1 });
   });
@@ -404,12 +404,12 @@ describe("CPN-001 reservation lifecycle", () => {
   test("superseded checkout releases its hold; paying it anyway is honoured and counted", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 5, maxPerUser: 5 });
     const u = await makeUser();
-    const first = await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized });
-    const second = await order(u.token, { planType: "monthly" });
+    const first = await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized });
+    const second = await order(u.token, { planType: "pro_monthly" });
     expect(second.status).toBe(200);
     expect(await couponState(coupon)).toMatchObject({ reservedCount: 0, reservedSessions: 0 });
     const paymentId = pay(first.body.id);
-    expect((await verify(u.token, first.body.id, paymentId, "monthly")).status).toBe(200);
+    expect((await verify(u.token, first.body.id, paymentId, "pro_monthly")).status).toBe(200);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 1, reservedCount: 0, applied: 1 });
     const session = await CheckoutSession.findOne({ razorpayOrderId: first.body.id }).lean();
     expect(session.couponReservation).toBe("redeemed");
@@ -425,24 +425,24 @@ describe("CPN-001 reservation lifecycle", () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const a = await makeUser();
     const b = await makeUser();
-    const stale = await order(a.token, { planType: "monthly", couponCode: coupon.codeNormalized });
-    expect((await order(a.token, { planType: "3_months" })).status).toBe(200); // supersedes, releases the hold
-    expect((await orderAndPay(b.token, "monthly", coupon.codeNormalized)).verifyStatus).toBe(200); // B takes the slot
+    const stale = await order(a.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized });
+    expect((await order(a.token, { planType: "elite_monthly" })).status).toBe(200); // supersedes, releases the hold
+    expect((await orderAndPay(b.token, "pro_monthly", coupon.codeNormalized)).verifyStatus).toBe(200); // B takes the slot
     logger.error.mockClear();
     const paymentId = pay(stale.body.id);
-    expect((await verify(a.token, stale.body.id, paymentId, "monthly")).status).toBe(200);
+    expect((await verify(a.token, stale.body.id, paymentId, "pro_monthly")).status).toBe(200);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 2, reservedCount: 0, applied: 2 });
     expect(logger.error).toHaveBeenCalledWith("COUPON_LIMIT_EXCEEDED_AT_FULFILLMENT", expect.objectContaining({ couponId: String(coupon._id) }));
     // The coupon reads as exhausted for everyone else from here on.
-    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "monthly" })).status).toBe(400);
+    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status).toBe(400);
   });
 
   test("full refund reverses the redemption, frees the counter, and replays once", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 1, maxPerUser: 1 });
     const u = await makeUser();
-    const paid = await orderAndPay(u.token, "monthly", coupon.codeNormalized);
+    const paid = await orderAndPay(u.token, "pro_monthly", coupon.codeNormalized);
     expect(paid.verifyStatus).toBe(200);
-    expect((await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
+    expect((await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(400);
 
     const partial = await applyVerifiedRazorpayRefund({ razorpayPaymentId: paid.paymentId, refundKey: `rf_p_${paid.paymentId}`, totalRefundedAmount: 50, fullyRefunded: false });
     expect(partial.success).toBe(true);
@@ -459,7 +459,7 @@ describe("CPN-001 reservation lifecycle", () => {
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 0, reversed: 1 });
 
     // Existing rule: the code is reusable after a full refund.
-    expect((await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(200);
+    expect((await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(200);
   });
 
   test("fails closed: a database error while reserving refuses the discounted order and creates nothing", async () => {
@@ -469,7 +469,7 @@ describe("CPN-001 reservation lifecycle", () => {
       throw new Error("simulated primary step-down");
     });
     try {
-      const res = await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized });
+      const res = await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized });
       expect(res.status).toBe(503);
       expect(res.body.errorCode).toBe("COUPON_RESERVATION_UNAVAILABLE");
     } finally {
@@ -479,7 +479,7 @@ describe("CPN-001 reservation lifecycle", () => {
     expect(await CheckoutSession.countDocuments({ user: u.user._id })).toBe(0);
     expect(await couponState(coupon)).toMatchObject({ redemptionCount: 0, reservedCount: 0 });
     // The coupon is still purchasable once the database is healthy again.
-    expect((await orderAndPay(u.token, "monthly", coupon.codeNormalized)).verifyStatus).toBe(200);
+    expect((await orderAndPay(u.token, "pro_monthly", coupon.codeNormalized)).verifyStatus).toBe(200);
   });
 
   test("no orphaned holds or counter drift after the lifecycle scenarios", async () => {
@@ -501,11 +501,11 @@ describe("order route validation and admin update guards", () => {
   test("/payments/order rejects malformed bodies before touching the coupon", async () => {
     const coupon = await makeCoupon({ maxRedemptions: 1 });
     const u = await makeUser();
-    expect((await order(u.token, { planType: "monthly", couponCode: [coupon.codeNormalized] })).status).toBe(400);
-    expect((await order(u.token, { planType: ["monthly"], couponCode: coupon.codeNormalized })).status).toBe(400);
-    expect((await order(u.token, { planType: "monthly", couponCode: "A".repeat(33) })).status).toBe(400);
+    expect((await order(u.token, { planType: "pro_monthly", couponCode: [coupon.codeNormalized] })).status).toBe(400);
+    expect((await order(u.token, { planType: ["pro_monthly"], couponCode: coupon.codeNormalized })).status).toBe(400);
+    expect((await order(u.token, { planType: "pro_monthly", couponCode: "A".repeat(33) })).status).toBe(400);
     expect(await couponState(coupon)).toMatchObject({ reservedCount: 0 });
-    expect((await order(u.token, { planType: "monthly", couponCode: coupon.codeNormalized })).status).toBe(200);
+    expect((await order(u.token, { planType: "pro_monthly", couponCode: coupon.codeNormalized })).status).toBe(200);
   });
 
   test("admin update cannot move expiry before the stored start, and duplicate rename says so plainly", async () => {
@@ -532,7 +532,7 @@ describe("CPN-002 rate limiting", () => {
     const u = await makeUser();
     const statuses = [];
     for (let i = 0; i < 9; i += 1) {
-      statuses.push((await validate(u.token, { code: i % 2 ? coupon.codeNormalized : "NOPE-CODE", planType: "monthly" })).status);
+      statuses.push((await validate(u.token, { code: i % 2 ? coupon.codeNormalized : "NOPE-CODE", planType: "pro_monthly" })).status);
     }
     expect(statuses.every((s) => s === 200 || s === 400)).toBe(true);
     expect(statuses).not.toContain(429);
@@ -540,7 +540,7 @@ describe("CPN-002 rate limiting", () => {
     const paymentKey = [...mockRedisStore.keys()].find((k) => k.startsWith("rate-limit:payment:"));
     expect(paymentKey).toBeUndefined();
 
-    const result = await orderAndPay(u.token, "monthly", coupon.codeNormalized);
+    const result = await orderAndPay(u.token, "pro_monthly", coupon.codeNormalized);
     expect(result.orderStatus).toBe(200);
     expect(result.verifyStatus).toBe(200);
     const spent = mockRedisStore.get(`rate-limit:payment:user:${u.user._id}`);
@@ -553,20 +553,20 @@ describe("CPN-002 rate limiting", () => {
     const limit = Number(process.env.COUPON_VALIDATE_RATE_LIMIT_MAX_REQUESTS) || 20;
     const statuses = [];
     for (let i = 0; i < limit + 2; i += 1) {
-      statuses.push((await validate(u.token, { code: coupon.codeNormalized, planType: "monthly" })).status);
+      statuses.push((await validate(u.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status);
     }
     expect(statuses.slice(0, limit).every((s) => s === 200)).toBe(true);
     expect(statuses.slice(limit)).toEqual([429, 429]);
     // Being locked out of validation does not lock the buyer out of paying.
-    expect((await order(u.token, { planType: "monthly" })).status).toBe(200);
+    expect((await order(u.token, { planType: "pro_monthly" })).status).toBe(200);
   });
 
   test("limits are per user: one user's validation storm does not affect another", async () => {
     const coupon = await makeCoupon({});
     const a = await makeUser();
     const b = await makeUser();
-    for (let i = 0; i < 22; i += 1) await validate(a.token, { code: coupon.codeNormalized, planType: "monthly" });
-    expect((await validate(a.token, { code: coupon.codeNormalized, planType: "monthly" })).status).toBe(429);
-    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "monthly" })).status).toBe(200);
+    for (let i = 0; i < 22; i += 1) await validate(a.token, { code: coupon.codeNormalized, planType: "pro_monthly" });
+    expect((await validate(a.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status).toBe(429);
+    expect((await validate(b.token, { code: coupon.codeNormalized, planType: "pro_monthly" })).status).toBe(200);
   });
 });

@@ -18,14 +18,20 @@ body {
   touch-action: manipulation;
 }
 
+/* Touch behaviour for every tappable thing (no layout change). */
 button,
 [role="button"],
 input[type="button"],
 input[type="submit"] {
-  min-height: 48px;
-  min-width: 48px;
   touch-action: manipulation;
   -webkit-touch-callout: none;
+}
+
+/* Size only the kit button. A global button rule forced every icon
+   button, tab and chip to 48x48 and needed ~11 overrides to undo. */
+.ec-btn {
+  min-height: 48px;
+  min-width: 48px;
 }
 
 button,
@@ -34,8 +40,7 @@ a,
   -webkit-tap-highlight-color: transparent;
 }
 
-button:active,
-[role="button"]:active {
+.ec-btn:active {
   transform: translateY(1px);
 }
 
@@ -193,19 +198,19 @@ img.lazy.loaded {
     max-width: 100%;
   }
 
-  button[type="submit"],
-  [role="button"],
-  input[type="button"],
-  input[type="submit"] {
+  .ec-btn[type="submit"] {
     min-height: 52px;
-    font-size: 14px;
   }
 
+  /* 16px on every field stops iOS zooming in on focus. */
   input,
   textarea,
   select {
-    min-height: 48px;
     font-size: 16px;
+  }
+
+  .ec-input {
+    min-height: 48px;
     padding: 12px 16px;
   }
 

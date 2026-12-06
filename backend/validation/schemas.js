@@ -77,6 +77,9 @@ const tradeBody = z.object({
   tradeQuality: z.enum(["Great", "Average", "Poor", ""]).optional(),
   setupRules: z.array(setupRuleSchema).max(20).optional(),
   setupScore: finiteNumber.min(0).max(100).nullable().optional(),
+  logMode: z.enum(["full", "quick"]).optional(),
+  followedPlan: z.enum(["yes", "no", ""]).optional(),
+  rMultiple: finiteNumber.min(-1000).max(1000).nullable().optional(),
   ocrJobId: optionalText(100),
 }).passthrough();
 

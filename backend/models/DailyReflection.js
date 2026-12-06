@@ -109,6 +109,14 @@ const dailyReflectionSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Phase 3 tiers. Elite's cross-day pattern line (same AI call), the level
+    // and prompt version the insight was generated at, and a hash of the
+    // answers it was generated from (an unchanged re-submit makes no call).
+    // Stored as generated; never stripped after a downgrade.
+    aiPatternInsight: { type: String, default: "", maxlength: 500 },
+    aiInsightTierLevel: { type: String, default: null },
+    aiInsightPromptVersion: { type: String, default: null },
+    aiInputHash: { type: String, default: null },
 
     // Which surface produced this row: 'manual' (user opened the sheet),
     // 'notification' (tapped the evening push), or 'cron-skip' (silently

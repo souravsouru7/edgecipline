@@ -62,6 +62,14 @@ const supportTicketSchema = new mongoose.Schema(
       enum: TICKET_PRIORITIES,
       default: "normal",
     },
+    // Phase 3: why the ticket got its initial priority, and the customer's
+    // tier when it was opened (agents also see the live tier).
+    priorityReason: {
+      type: String,
+      enum: ["priority_support", "billing_category", "user_selected", "default", null],
+      default: null,
+    },
+    customerTier: { type: String, default: null },
 
     status: {
       type: String,

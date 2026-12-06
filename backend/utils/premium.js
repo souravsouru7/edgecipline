@@ -181,13 +181,34 @@ const PLAY_PLAN_LABELS = Object.freeze({
   monthly: "Monthly Pro",
   "3_months": "3-month Pro",
   "6_months": "6-month Pro",
+  // Phase 3 tier plans (Razorpay planType, Play base plan and App Store
+  // product all resolve to these).
+  starter_monthly: "Starter Monthly",
+  pro_monthly: "Pro Monthly",
+  elite_monthly: "Elite Monthly",
 });
+const TIER_PLAN_LABELS = Object.freeze({ starter: "Starter Monthly", pro: "Pro Monthly", elite: "Elite Monthly" });
+// Only the generic monthly/custom labels are replaced, and only for a
+// non-Pro tier: legacy Pro accounts and annual plans keep their wording.
+const GENERIC_PRO_LABELS = new Set([PLAN_LABELS.monthly, PLAN_LABELS.custom]);
 
 // App Store products carry the same planType vocabulary as Play base plans.
 // Razorpay has the same problem: 1-, 3- and 6-month web plans are all stored as
 // subscriptionPlan "monthly", so the caller passes the latest Razorpay/manual
 // Payment's planType as `razorpaySummary` and that names the real length.
-function getPlanLabel(user, playSummary = null, appStoreSummary = null, razorpaySummary = null) {
+// `tier` (optional, Phase 3): the caller's resolved tier. When an active plan
+// only resolves to a generic legacy label (admin grant, no payment row), the
+// label names the tier instead. Kept as a parameter so this module does not
+// depend on the entitlement service.
+function getPlanLabel(user, playSummary = null, appStoreSummary = null, razorpaySummary = null, tier = null) {
+  const label = resolvePlanLabel(user, playSummary, appStoreSummary, razorpaySummary);
+  if (tier && tier !== "pro" && TIER_PLAN_LABELS[tier] && GENERIC_PRO_LABELS.has(label) && getBillingProvider(user) !== null) {
+    return TIER_PLAN_LABELS[tier];
+  }
+  return label;
+}
+
+function resolvePlanLabel(user, playSummary, appStoreSummary, razorpaySummary) {
   if (!user) return PLAN_LABELS.free;
   const razorpayLabel = () =>
     user.subscriptionPlan === "monthly" && PLAY_PLAN_LABELS[razorpaySummary?.planType]
@@ -266,8 +287,21 @@ function getPlanSource(user) {
   return "free";
 }
 
+function isoOrNull(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 function describePlan(user) {
   return {
+    // Per-provider expiry dates as stored (null when absent or invalid), so a
+    // store subscriber's renewal date is visible next to the web one.
+    expiries: {
+      web: isoOrNull(user?.subscriptionExpiry),
+      googlePlay: isoOrNull(user?.playEntitlementExpiry),
+      appStore: isoOrNull(user?.appStoreEntitlementExpiry),
+    },
     plan:    user?.subscriptionPlan   || "free",
     status:  user?.subscriptionStatus || "inactive",
     premium: isPremium(user),

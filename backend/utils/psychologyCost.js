@@ -202,6 +202,44 @@ function computeBehavioralDNA(emotionalCosts, mistakeCosts, ruleViolations) {
  *   profit, emotionalTags[], mistakeTag, setupRules[{label,followed}]
  * @returns {object}
  */
+// Elite "deep dive" (Phase 3): for the costliest emotions, mistakes and
+// broken rules, the losing trades behind each one. Capped (5 categories x 10
+// trades) so the payload stays small; lower tiers have it stripped at the
+// response (utils/tierShaping).
+const DRILLDOWN_CATEGORIES = 5;
+const DRILLDOWN_TRADES = 10;
+
+function drillTrade(t) {
+  return {
+    tradeId: t._id ? String(t._id) : null,
+    date: t.tradeDate || t.effectiveTradeDate || t.createdAt || null,
+    symbol: t.pair || t.symbol || t.underlying || null,
+    profit: fix2(t.profit || 0),
+  };
+}
+
+function buildDrilldown(trades, emotionalCosts, mistakeCosts, ruleViolations) {
+  const pick = (list, matcher) => list
+    .filter((c) => (c.netPnL ?? 0) < 0)
+    .sort((a, b) => (a.netPnL ?? 0) - (b.netPnL ?? 0))
+    .slice(0, DRILLDOWN_CATEGORIES)
+    .map((c) => ({
+      name: c.tag || c.name || c.rule || c.label,
+      netPnL: c.netPnL,
+      trades: trades
+        .filter((t) => matcher(t, c))
+        .sort((a, b) => (a.profit || 0) - (b.profit || 0))
+        .slice(0, DRILLDOWN_TRADES)
+        .map(drillTrade),
+    }));
+  const norm = (v) => String(v || "").trim().toLowerCase();
+  return {
+    emotions: pick(emotionalCosts, (t, c) => Array.isArray(t.emotionalTags) && t.emotionalTags.some((tag) => norm(tag) === norm(c.tag || c.name))),
+    mistakes: pick(mistakeCosts, (t, c) => norm(t.mistakeTag) === norm(c.tag || c.name)),
+    rules: pick(ruleViolations, (t, c) => Array.isArray(t.setupRules) && t.setupRules.some((r) => r.followed === false && norm(r.label) === norm(c.rule || c.label || c.name))),
+  };
+}
+
 function computePsychologyCost(trades) {
   if (!Array.isArray(trades) || trades.length === 0) {
     return {
@@ -219,6 +257,7 @@ function computePsychologyCost(trades) {
       healthyNetPnL:           0,
       trackedTrades:           0,
       totalTrades:             0,
+      withoutMistakes:         computePnlWithoutMistakes([]),
     };
   }
 
@@ -270,7 +309,87 @@ function computePsychologyCost(trades) {
     healthyTradeCount:     scoreResult.healthyTradeCount,
     trackedTrades,
     totalTrades: trades.length,
+    drilldown: buildDrilldown(trades, emotionalCosts, mistakeCosts, ruleViolations),
+    withoutMistakes: computePnlWithoutMistakes(trades),
   };
 }
 
-module.exports = { computePsychologyCost, NEGATIVE_TAGS, POSITIVE_TAGS };
+// ── P&L without mistakes (Pro hero feature, Strategy PDF Section 3) ─────────
+// "Without revenge trades you'd be +18,400, not −2,100." Pure arithmetic, no
+// AI: actual P&L minus the P&L of the trades a cause touched. A trade counts
+// as a mistake trade when it carries a negative emotion tag, a mistake tag or
+// a broken setup rule — the same definitions every module above uses. Each
+// trade is removed once even when it has several causes, and winning mistake
+// trades are removed too (the honest "if you had skipped these trades").
+
+const MIN_TRADES_FOR_WITHOUT_MISTAKES = 5;
+
+function mistakeCausesOf(trade) {
+  const causes = new Map(); // key -> label
+  for (const tag of Array.isArray(trade.emotionalTags) ? trade.emotionalTags : []) {
+    if (tag && NEG_SET.has(tag)) causes.set(`emotion:${tag}`, { type: "emotion", name: tag });
+  }
+  const mistake = trade.mistakeTag ? String(trade.mistakeTag).trim() : "";
+  if (mistake) causes.set(`mistake:${mistake.toLowerCase()}`, { type: "mistake", name: mistake });
+  for (const rule of Array.isArray(trade.setupRules) ? trade.setupRules : []) {
+    if (!rule || rule.followed !== false || !rule.label) continue;
+    const label = String(rule.label).trim();
+    if (label) causes.set(`rule:${label}`, { type: "rule", name: label });
+  }
+  return causes;
+}
+
+function computePnlWithoutMistakes(trades) {
+  const list = Array.isArray(trades) ? trades : [];
+  const actual = list.reduce((s, t) => s + (t.profit || 0), 0);
+  const byCause = new Map(); // key -> { type, name, pnl, trades }
+  let mistakePnL = 0;
+  let mistakeTrades = 0;
+
+  for (const t of list) {
+    const causes = mistakeCausesOf(t);
+    if (causes.size === 0) continue;
+    const pnl = t.profit || 0;
+    mistakePnL += pnl;
+    mistakeTrades += 1;
+    for (const [key, cause] of causes) {
+      const entry = byCause.get(key) || { ...cause, pnl: 0, trades: 0 };
+      entry.pnl += pnl;
+      entry.trades += 1;
+      byCause.set(key, entry);
+    }
+  }
+
+  const causes = [...byCause.values()]
+    .map((c) => ({
+      type: c.type,
+      name: c.name,
+      trades: c.trades,
+      withoutPnL: fix2(actual - c.pnl),
+      difference: fix2(-c.pnl), // how much better P&L would be without it
+    }))
+    .filter((c) => c.difference > 0)
+    .sort((a, b) => b.difference - a.difference);
+
+  const insufficient = list.length < MIN_TRADES_FOR_WITHOUT_MISTAKES || causes.length === 0;
+  return {
+    insufficient,
+    totalTrades: list.length,
+    mistakeTrades,
+    actualPnL: fix2(actual),
+    withoutAllMistakesPnL: fix2(actual - mistakePnL),
+    allMistakesDifference: fix2(-mistakePnL),
+    causes: causes.slice(0, 5),
+    headline: insufficient
+      ? null
+      : { type: causes[0].type, cause: causes[0].name, actualPnL: fix2(actual), withoutPnL: causes[0].withoutPnL },
+  };
+}
+
+module.exports = {
+  computePsychologyCost,
+  computePnlWithoutMistakes,
+  MIN_TRADES_FOR_WITHOUT_MISTAKES,
+  NEGATIVE_TAGS,
+  POSITIVE_TAGS,
+};

@@ -23,13 +23,13 @@ import { PLAY_MANAGE_URL } from "@/features/premium/utils/subscriptionCard.mjs";
 // point. The server enforces the same check independently.
 
 const C = {
-  card: "#FFFFFF",
-  navy: "#0F1923",
-  red: "#D63B3B",
-  redDark: "#B91C1C",
-  muted: "#94A3B8",
-  secondary: "#4A5568",
-  border: "#E2E8F0",
+  card: "var(--ec-surface)",
+  navy: "var(--ec-text)",
+  red: "var(--ec-loss)",
+  redDark: "var(--ec-loss)",
+  muted: "var(--ec-text-3)",
+  secondary: "var(--ec-text-2)",
+  border: "var(--ec-border)",
 };
 
 const WHAT_GETS_DELETED = [
@@ -129,12 +129,12 @@ export default function DeleteAccountSection({ email, subscription = null, authP
       <style>{`
         .das-section { margin-top: 28px; }
         .das-title { margin: 0 0 8px 4px; font-size: 13px; font-weight: 700; color: ${C.red}; display: flex; align-items: center; gap: 6px; }
-        .das-card { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--ec-surface, ${C.card}); border: 1px solid var(--ec-loss-soft, #FECACA); border-radius: 16px; }
+        .das-card { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--ec-surface); border: 1px solid var(--ec-loss-soft); border-radius: 16px; }
         .das-text { flex: 1; min-width: 0; }
-        .das-label { font-size: 15px; font-weight: 600; color: var(--ec-text, #0F1923); }
-        .das-desc { margin-top: 2px; font-size: 13px; color: var(--ec-text-2, #64748B); line-height: 1.5; }
-        .das-btn { flex-shrink: 0; height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--ec-loss, ${C.red}); background: transparent; color: var(--ec-loss, ${C.red}); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-        .das-btn:hover { background: var(--ec-loss-soft, #FEF2F2); }
+        .das-label { font-size: 15px; font-weight: 600; color: var(--ec-text); }
+        .das-desc { margin-top: 2px; font-size: 13px; color: var(--ec-text-2); line-height: 1.5; }
+        .das-btn { flex-shrink: 0; height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--ec-loss); background: transparent; color: var(--ec-loss); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .das-btn:hover { background: var(--ec-loss-soft); }
         @media (max-width: 600px) {
           .das-card { flex-direction: column; align-items: stretch; padding: 16px; }
           .das-btn { width: 100%; }
@@ -169,7 +169,7 @@ export default function DeleteAccountSection({ email, subscription = null, authP
             position: "fixed",
             inset: 0,
             zIndex: 10000,
-            background: "rgba(15,25,35,0.55)",
+            background: "var(--ec-overlay)",
             backdropFilter: "blur(4px)",
             display: "flex",
             alignItems: "center",
@@ -241,8 +241,8 @@ export default function DeleteAccountSection({ email, subscription = null, authP
 
               <div
                 style={{
-                  background: "#FEF2F2",
-                  border: "1px solid #FCA5A5",
+                  background: "var(--ec-loss-soft)",
+                  border: "1px solid var(--ec-loss-soft)",
                   borderRadius: 9,
                   padding: "10px 12px",
                   fontSize: 12,
@@ -256,7 +256,7 @@ export default function DeleteAccountSection({ email, subscription = null, authP
               </div>
 
               {revokesApple && (
-                <p style={{ fontSize: 12, color: "#475569", lineHeight: 1.55, margin: "0 0 16px" }}>
+                <p style={{ fontSize: 12, color: "var(--ec-text-2)", lineHeight: 1.55, margin: "0 0 16px" }}>
                   You&apos;ll be asked to confirm with Apple once, so we can also disconnect
                   Sign in with Apple from Edgecipline.
                 </p>
@@ -266,12 +266,12 @@ export default function DeleteAccountSection({ email, subscription = null, authP
                 <div
                   role="alert"
                   style={{
-                    background: "#FFFBEB",
-                    border: "1px solid #FCD34D",
+                    background: "var(--ec-warning-soft)",
+                    border: "1px solid var(--ec-warning-soft)",
                     borderRadius: 9,
                     padding: "10px 12px",
                     fontSize: 12,
-                    color: "#92400E",
+                    color: "var(--ec-warning)",
                     lineHeight: 1.55,
                     marginBottom: 16,
                   }}
@@ -283,7 +283,7 @@ export default function DeleteAccountSection({ email, subscription = null, authP
                     href={PLAY_MANAGE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: "#92400E", fontWeight: 700, textDecoration: "underline" }}
+                    style={{ color: "var(--ec-warning)", fontWeight: 700, textDecoration: "underline" }}
                   >
                     Play Store › Subscriptions
                   </a>
@@ -295,12 +295,12 @@ export default function DeleteAccountSection({ email, subscription = null, authP
                 <div
                   role="alert"
                   style={{
-                    background: "#FFFBEB",
-                    border: "1px solid #FCD34D",
+                    background: "var(--ec-warning-soft)",
+                    border: "1px solid var(--ec-warning-soft)",
                     borderRadius: 9,
                     padding: "10px 12px",
                     fontSize: 12,
-                    color: "#92400E",
+                    color: "var(--ec-warning)",
                     lineHeight: 1.55,
                     marginBottom: 16,
                   }}
@@ -312,7 +312,7 @@ export default function DeleteAccountSection({ email, subscription = null, authP
                     href="https://apps.apple.com/account/subscriptions"
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: "#92400E", fontWeight: 700, textDecoration: "underline" }}
+                    style={{ color: "var(--ec-warning)", fontWeight: 700, textDecoration: "underline" }}
                   >
                     Settings › Apple ID › Subscriptions
                   </a>
@@ -347,7 +347,7 @@ export default function DeleteAccountSection({ email, subscription = null, authP
                   padding: "11px 12px",
                   borderRadius: 9,
                   border: `1.5px solid ${matches ? C.red : C.border}`,
-                  background: "#FFFFFF",
+                  background: "var(--ec-surface)",
                   color: C.navy,
                   fontSize: 13,
                   fontFamily: "'JetBrains Mono',monospace",
@@ -372,7 +372,7 @@ export default function DeleteAccountSection({ email, subscription = null, authP
                     padding: "11px",
                     borderRadius: 9,
                     border: `1px solid ${C.border}`,
-                    background: "#F8FAFC",
+                    background: "var(--ec-surface-2)",
                     color: C.navy,
                     fontSize: 13,
                     fontWeight: 700,
@@ -389,8 +389,8 @@ export default function DeleteAccountSection({ email, subscription = null, authP
                     padding: "11px",
                     borderRadius: 9,
                     border: "none",
-                    background: matches && !busy ? C.red : "#FCA5A5",
-                    color: "#fff",
+                    background: matches && !busy ? C.red : "var(--ec-loss-soft)",
+                    color: "var(--ec-on-accent)",
                     fontSize: 13,
                     fontWeight: 700,
                     cursor: matches && !busy ? "pointer" : "not-allowed",

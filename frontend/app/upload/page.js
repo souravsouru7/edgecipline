@@ -53,7 +53,7 @@ export default function UploadPage() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#F4F2EE", fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: "#F4F2EE", fontFamily: "var(--ec-font-sans)" }}>
       <PageHeader />
 
       <div style={{ maxWidth: 600, margin: "40px auto", padding: "0 20px" }}>

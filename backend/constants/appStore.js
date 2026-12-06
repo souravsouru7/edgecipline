@@ -21,31 +21,66 @@ const SUBSCRIPTION_GROUP = "Edgecipline Pro";
 // web user are buying the same thing. `days` is for analytics only — Apple's
 // expiresDate is authoritative. `userPlan` is the label written to
 // User.subscriptionPlan and must be a value in that enum.
+// Phase 3 tiers, all in the one subscription group so StoreKit handles
+// upgrades (immediately, prorated refund) and downgrades (at renewal) by
+// group level: Elite 1, Pro 2, Starter 3 (docs/subscription-tiers-setup.md).
+// IDs are PROPOSED until created in App Store Connect;
+// com.edgecipline.pro.monthly already exists and is re-priced to Pro.
+// The 3- and 6-month products are retired: recognised (renewals, refunds and
+// notifications for an existing chain resolve to PRO) but not sellable.
 const PRODUCTS = Object.freeze({
-  "com.edgecipline.pro.monthly": {
-    productId: "com.edgecipline.pro.monthly",
-    planType: "monthly",
+  "com.edgecipline.starter.monthly": {
+    productId: "com.edgecipline.starter.monthly",
+    planType: "starter_monthly",
+    tier: "starter",
     userPlan: "monthly",
     days: 30,
-    label: "1 month",
+    label: "Starter",
+    groupLevel: 3,
+    sellable: true,
+  },
+  "com.edgecipline.pro.monthly": {
+    productId: "com.edgecipline.pro.monthly",
+    planType: "pro_monthly",
+    tier: "pro",
+    userPlan: "monthly",
+    days: 30,
+    label: "Pro",
+    groupLevel: 2,
+    sellable: true,
+  },
+  "com.edgecipline.elite.monthly": {
+    productId: "com.edgecipline.elite.monthly",
+    planType: "elite_monthly",
+    tier: "elite",
+    userPlan: "monthly",
+    days: 30,
+    label: "Elite",
+    groupLevel: 1,
+    sellable: true,
   },
   "com.edgecipline.pro.3month": {
     productId: "com.edgecipline.pro.3month",
     planType: "3_months",
+    tier: "pro",
     userPlan: "monthly",
     days: 90,
-    label: "3 months",
+    label: "Pro · 3 months (legacy)",
+    sellable: false,
   },
   "com.edgecipline.pro.6month": {
     productId: "com.edgecipline.pro.6month",
     planType: "6_months",
+    tier: "pro",
     userPlan: "monthly",
     days: 180,
-    label: "6 months",
+    label: "Pro · 6 months (legacy)",
+    sellable: false,
   },
 });
 
 const PRODUCT_IDS = Object.freeze(Object.keys(PRODUCTS));
+const SELLABLE_PRODUCT_IDS = Object.freeze(PRODUCT_IDS.filter((id) => PRODUCTS[id].sellable));
 
 function getProduct(productId) {
   return PRODUCTS[String(productId || "").trim()] || null;
@@ -100,6 +135,7 @@ module.exports = {
   SUBSCRIPTION_GROUP,
   PRODUCTS,
   PRODUCT_IDS,
+  SELLABLE_PRODUCT_IDS,
   getProduct,
   isAllowedProductId,
   mapAppleStatus,

@@ -5,9 +5,11 @@ import {
   completeOnboarding,
   generateFirstInsight,
   getOnboardingState,
+  markOnboardingLeakScanSeen,
   seedOnboardingSetup,
   selectOnboardingMarket,
   selectOnboardingStyle,
+  setOnboardingProfile,
   skipFirstTrade,
 } from "@/features/onboarding/api/onboardingApi";
 
@@ -91,6 +93,28 @@ export function useCompleteOnboarding() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: completeOnboarding,
+    onSuccess: (data) => {
+      qc.setQueryData(STATE_KEY, data);
+      invalidateAll(qc);
+    },
+  });
+}
+
+export function useSetProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: setOnboardingProfile,
+    onSuccess: (data) => {
+      qc.setQueryData(STATE_KEY, data);
+      invalidateAll(qc);
+    },
+  });
+}
+
+export function useMarkLeakScanSeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: markOnboardingLeakScanSeen,
     onSuccess: (data) => {
       qc.setQueryData(STATE_KEY, data);
       invalidateAll(qc);

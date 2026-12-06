@@ -24,6 +24,12 @@ jest.mock("@apple/app-store-server-library", () => {
   };
 });
 jest.mock("../../models/AppStoreSubscription");
+// Notification dedupe (Task 10) is covered against a real MongoDB in
+// __tests__/integration/appStoreNotificationOrdering.test.js.
+jest.mock("../../models/WebhookEvent", () => ({
+  findOneAndUpdate: jest.fn().mockResolvedValue({}),
+  updateOne: jest.fn().mockResolvedValue({}),
+}));
 jest.mock("../../models/Users");
 jest.mock("../../services/authCacheService", () => ({
   invalidateAuthCache: jest.fn().mockResolvedValue(undefined),
@@ -126,7 +132,7 @@ describe("verify", () => {
     expect(user.subscriptionExpiry).toBeUndefined();
     expect(isPremium(user)).toBe(true);
     expect(rows.get("2000000111111111")).toMatchObject({
-      user: USER_A, state: "active", planType: "monthly", environment: "Sandbox",
+      user: USER_A, state: "active", planType: "pro_monthly", environment: "Sandbox",
     });
   });
 

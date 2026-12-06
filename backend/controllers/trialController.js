@@ -7,6 +7,9 @@ const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const NotificationHistory = require("../models/NotificationHistory");
 const { listOrderablePlans } = require("../services/paymentService");
+const { entitlementPayload, getPaidTier } = require("../services/entitlementService");
+const { FOUNDING_MEMBER } = require("../config/entitlements");
+const { buildComparison, buildFreeCard, buildTierPlanCards, defaultCardFor } = require("../utils/tierCatalog");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const WeeklyReport = require("../models/WeeklyReport");
@@ -23,12 +26,24 @@ const {
 const { invalidateAuthCache } = require("../services/authCacheService");
 const analytics = require("../services/analyticsEventService");
 const { logger } = require("../utils/logger");
+const { appConfig } = require("../config");
 const { toObjectId } = require("../utils/objectId");
 
 // In-memory dedupe so we only emit `trial_expired` once per user per process
 // lifecycle, even if /status is polled every 60s. Re-emits after restart are
 // fine — downstream analytics can dedupe by (userId, event) at query time.
 const EXPIRED_EVENT_SENT = new Set();
+
+// Founding Member spots left for the Plans page; null if the count can't be
+// read (the page then simply hides the offer).
+async function foundingSeatsLeftSafe() {
+  try {
+    return await require("../services/foundingMemberService").seatsLeft();
+  } catch (error) {
+    logger.warn("FOUNDING_SEATS_READ_FAILED", { error: error?.message });
+    return null;
+  }
+}
 // Cap memory in case of long-lived processes + millions of expired users.
 const EXPIRED_EVENT_CAP = 50000;
 
@@ -41,7 +56,7 @@ exports.getStatus = asyncHandler(async (req, res) => {
   // Same catalogue the paywall renders from, so the shell can never quote a
   // price the order endpoint would refuse.
   const statusPlans = listOrderablePlans();
-  const statusPlan = statusPlans.find((plan) => plan.planType === "3_months") || statusPlans[0] || null;
+  const statusPlan = statusPlans.find((plan) => plan.planType === "pro_monthly") || statusPlans[0] || null;
   const freeTradeLimit = tradeQuotaService.FREE_TRADE_LIMIT;
 
   // Lazy `trial_expired` emission — fires the first time we observe a user
@@ -63,9 +78,16 @@ exports.getStatus = asyncHandler(async (req, res) => {
     }
   }
 
+  const tierInfo = entitlementPayload(user);
+
   res.json({
     isPremium: isPremium(user),
     planSource: getPlanSource(user),
+    tier: tierInfo.tier,
+    tierLabel: tierInfo.tierLabel,
+    entitlements: tierInfo.entitlements,
+    proTaste: tierInfo.proTaste,
+    foundingMember: tierInfo.foundingMember,
     trial,
     subscription: {
       status: user.subscriptionStatus,
@@ -93,6 +115,11 @@ exports.getStatus = asyncHandler(async (req, res) => {
       priceMonthlyInr: statusPlan?.perMonth ?? null,
       planPriceInr: statusPlan?.amount ?? null,
       planMonths: statusPlan ? Math.round(statusPlan.days / 30) : null,
+      // The three tier plans (Phase 3), lightweight — perks live on the
+      // paywall context.
+      // Cards mark the PAID tier: during the 7-day Pro taste the user is
+      // still on Starter, and Pro is still an upgrade.
+      plans: buildTierPlanCards({ plans: statusPlans, currentTier: getPaidTier(user), withPerks: false }),
     },
   });
 });
@@ -227,14 +254,31 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
     subheadline = `Log up to ${freeTradeLimit} trades in each market for free, then upgrade to keep going.`;
   }
 
-  const plans = listOrderablePlans();
-  // Pre-select the middle tier: it is the one the copy has always quoted and
-  // it reads as the balanced option between the monthly and 6-month plans.
-  const defaultPlan = plans.find((plan) => plan.planType === "3_months") || plans[0];
+  // Tier cards (Phase 3): every field the old plan list had, plus tier,
+  // perks and where each card sits relative to the user's current tier. The
+  // pre-selected plan is the next tier up.
+  const tierInfo = entitlementPayload(req.user);
+  const paidTier = getPaidTier(req.user);
+  const plans = buildTierPlanCards({ plans: listOrderablePlans(), currentTier: paidTier });
+  const defaultPlan = defaultCardFor(plans, paidTier)
+    || plans.find((plan) => plan.planType === "pro_monthly")
+    || plans[0];
 
   res.json({
     headline,
     subheadline,
+    tier: tierInfo.tier,
+    tierLabel: tierInfo.tierLabel,
+    entitlements: tierInfo.entitlements,
+    proTaste: tierInfo.proTaste,
+    foundingMember: tierInfo.foundingMember,
+    currentTier: tierInfo.tier,
+    currentTierLabel: tierInfo.tierLabel,
+    // Additive: the tier actually paid for (differs only during the taste).
+    paidTier,
+    // Founding Member spots still open (build-plan job 14).
+    foundingSeatsLeft: await foundingSeatsLeftSafe(),
+    foundingOffer: { seats: FOUNDING_MEMBER.seats, priceLockMonths: FOUNDING_MEMBER.priceLockMonths },
     metrics: {
       disciplineScore,
       tradesLogged,
@@ -245,11 +289,16 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
     // Served from PLAN_CONFIG so the paywall can never advertise a price the
     // order endpoint would refuse to charge.
     plans,
+    // Plans page: the Free card (what a user has without paying) and the
+    // "Compare all features" table, both read from the entitlement matrix.
+    freeCard: buildFreeCard(paidTier),
+    comparison: buildComparison(),
     cta: {
       label: "Continue improving",
       priceLabel: `₹${defaultPlan.perMonth}/month`,
       orderableLabel: `₹${defaultPlan.amount} for ${defaultPlan.label}`,
       planType: defaultPlan.planType,
+      tier: defaultPlan.tier || null,
     },
     trialEnded: Boolean(trial?.used && !trial?.active),
     // Free-tier personalisation. `recentTrades` are the user's own live
@@ -317,6 +366,17 @@ exports.adminExtendTrial = asyncHandler(async (req, res) => {
     throw new ApiError(400, "days must be between 1 and 90", "VALIDATION_ERROR");
   }
 
+  // With trials retired (TRIAL_ENABLED=false) isTrialActive() is always false,
+  // so anything written here was silently ignored while the admin saw
+  // "success". Say so, and point at the tool that does grant time.
+  if (!appConfig.trial?.enabled) {
+    throw new ApiError(
+      409,
+      "Trials are disabled. Use Extend plan to grant this user time.",
+      "TRIALS_DISABLED"
+    );
+  }
+
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found", "NOT_FOUND");
 
@@ -324,9 +384,14 @@ exports.adminExtendTrial = asyncHandler(async (req, res) => {
   const additionMs = days * 24 * 60 * 60 * 1000;
 
   if (!user.trial?.startedAt) {
-    // First-time grant for a legacy account that never had a trial.
+    // First-time grant for a legacy account that never had a trial: honour
+    // the requested length rather than the default trial length.
     const fresh = buildTrialStart({ source: "manual_grant", now });
-    user.trial = { ...fresh.trial, extendedBy: 0 };
+    user.trial = {
+      ...fresh.trial,
+      endsAt: new Date(now.getTime() + additionMs),
+      extendedBy: 0,
+    };
   } else {
     const currentEnd = user.trial.endsAt
       ? new Date(user.trial.endsAt).getTime()

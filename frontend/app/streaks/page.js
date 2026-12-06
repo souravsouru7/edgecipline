@@ -5,7 +5,8 @@ import { success as hapticSuccess } from "@/utils/haptics";
 import Link from "next/link";
 import { Flame, Sparkles, CheckCircle2, Plus, Moon } from "lucide-react";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, Card, CardHeader, EmptyState, ErrorState, Input, Placeholder } from "@/features/shared/components/ui";
+import YouTabs from "@/features/you/components/YouTabs";
+import { Button, Card, CardHeader, EmptyState, ErrorState, FeatureGuide, FeatureHint, Input, Placeholder } from "@/features/shared/components/ui";
 import { useStreaks, useMarkNoTradeToday } from "@/features/streaks/hooks/useStreaks";
 import StreakCalendar from "@/features/streaks/components/StreakCalendar";
 import StreakMilestones from "@/features/streaks/components/StreakMilestones";
@@ -49,6 +50,7 @@ export default function StreaksPage() {
     const milestones = data.milestones || [];
     const todayCell = calendar.find((c) => c.day === data.todayKey);
     const alreadyLoggedToday = !!todayCell && todayCell.qualifiesJournal;
+    const satOutToday = !!todayCell && todayCell.noTradeToday && !(todayCell.tradeCount > 0);
     const live = journal.current > 0;
 
     const saveSatOut = () =>
@@ -104,7 +106,8 @@ export default function StreaksPage() {
 
           {alreadyLoggedToday && (
             <div className="ec-streak__done" role="status">
-              <CheckCircle2 size={16} aria-hidden="true" /> Today is locked in. See you tomorrow.
+              <CheckCircle2 size={16} aria-hidden="true" />
+              {satOutToday ? "Sat out on purpose. That's discipline." : "Today is locked in. See you tomorrow."}
             </div>
           )}
         </Card>
@@ -144,10 +147,12 @@ export default function StreaksPage() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher title="Streaks" />
       <main className="ec-page ec-disc">
+        <YouTabs />
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
-            <h1 className="ec-log__title">Streaks</h1>
-            <p className="ec-log__sub">Show up every trading day. A trade or a “Sat out” both count.</p>
+            <h1 className="ec-log__title">Streaks<FeatureGuide id="streaks" /></h1>
+            <FeatureHint id="streaks" />
+            <p className="ec-log__sub">Show up every day. A logged trade, a reflection or a planned day off all count.</p>
           </div>
         </div>
         {body}
@@ -162,7 +167,7 @@ function headlineFor(j) {
   if (j.current >= 7) return "A full week protected.";
   if (j.current >= 3) return "Momentum is building.";
   if (j.current >= 1) return "You're on day one.";
-  return "Start a new streak today.";
+  return "Start a streak";
 }
 
 function subFor(j, alreadyLogged) {
@@ -173,7 +178,7 @@ function subFor(j, alreadyLogged) {
       : "Log today to keep it alive.";
   }
   if (j.current === 0 && j.longest > 0) return `Your best run was ${j.longest} days. Today is day one of the next one.`;
-  return "One trade or one “Sat out” is all today needs.";
+  return "One trade, one reflection or one “Sat out” is all today needs.";
 }
 
 function Metric({ label, value, sub, hint }) {

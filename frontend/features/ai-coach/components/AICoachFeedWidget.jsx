@@ -1,18 +1,19 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { BarChart3, BookOpen, Bot, Brain, Dna, Lightbulb, Pin, Search, Target, TrendingUp } from "lucide-react";
 import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
 
 // ── Category config ──────────────────────────────────────────────────────────
 
 const CATEGORY_CONFIG = {
-  Psychology:     { color: "#7C3AED", bg: "var(--lg-soft, #F5F3FF)", label: "Psychology",     icon: "🧠" },
-  Confidence:     { color: "#2563EB", bg: "var(--lg-soft, #EFF6FF)", label: "Confidence",     icon: "💡" },
-  Discipline:     { color: "var(--lg-red, #DC2626)", bg: "var(--lg-red-soft, #FEF2F2)", label: "Discipline",     icon: "🎯" },
-  Pattern:        { color: "#D97706", bg: "var(--lg-gold-soft, #FFFBEB)", label: "Pattern",        icon: "📊" },
-  TradingDNA:     { color: "var(--lg-green, #059669)", bg: "var(--lg-green-soft, #ECFDF5)", label: "Trading DNA",    icon: "🧬" },
-  SelfAwareness:  { color: "#6366F1", bg: "var(--lg-soft, #EEF2FF)", label: "Self Awareness", icon: "🔍" },
-  Improvement:    { color: "var(--lg-green, #0D9E6E)", bg: "var(--lg-green-soft, #F0FDF4)", label: "Improvement",    icon: "📈" },
+  Psychology:     { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Psychology",     icon: Brain },
+  Confidence:     { color: "var(--ec-text)", bg: "var(--ec-surface-2)", label: "Confidence",     icon: Lightbulb },
+  Discipline:     { color: "var(--lg-red, #DC2626)", bg: "var(--lg-red-soft, #FEF2F2)", label: "Discipline",     icon: Target },
+  Pattern:        { color: "var(--ec-warning)", bg: "var(--lg-gold-soft, #FFFBEB)", label: "Pattern",        icon: BarChart3 },
+  TradingDNA:     { color: "var(--lg-green, #059669)", bg: "var(--lg-green-soft, #ECFDF5)", label: "Trading DNA",    icon: Dna },
+  SelfAwareness:  { color: "var(--ec-accent-text)", bg: "var(--lg-soft, var(--ec-accent-soft))", label: "Self Awareness", icon: Search },
+  Improvement:    { color: "var(--lg-green, #0D9E6E)", bg: "var(--lg-green-soft, #F0FDF4)", label: "Improvement",    icon: TrendingUp },
 };
 
 const DISMISSED_KEY = "aiCoachFeed:dismissed";
@@ -71,7 +72,7 @@ function dismissInsight(id) {
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function CategoryBadge({ category }) {
-  const cfg = CATEGORY_CONFIG[category] || { color: "var(--lg-sub, #64748B)", bg: "var(--lg-soft, #F8FAFC)", label: category, icon: "📌" };
+  const cfg = CATEGORY_CONFIG[category] || { color: "var(--lg-sub, #64748B)", bg: "var(--lg-soft, #F8FAFC)", label: category, icon: Pin };
   return (
     <span style={{
       display: "inline-flex",
@@ -85,10 +86,10 @@ function CategoryBadge({ category }) {
       borderRadius: 999,
       border: `1px solid color-mix(in srgb, ${cfg.color} 20%, transparent)`,
       letterSpacing: "0.05em",
-      textTransform: "uppercase",
+
       flexShrink: 0,
     }}>
-      <span style={{ fontSize: 11 }}>{cfg.icon}</span>
+      <cfg.icon size={12} aria-hidden="true" />
       {cfg.label}
     </span>
   );
@@ -115,19 +116,17 @@ function InsightCard({ insight, currency, market, onDismiss }) {
   const cfg = CATEGORY_CONFIG[insight.category] || { color: "var(--lg-sub, #64748B)", bg: "var(--lg-soft, #F8FAFC)" };
   const isNegative = insight.type === "negative";
   const accentColor = isNegative ? "var(--lg-red, #DC2626)" : cfg.color;
-  const observation = insight.observation || insight.insight || insight.title;
-  const evidence = insight.evidence || "Based on the trade sample and category shown in this card.";
-  const whyItMatters = insight.whyItMatters || insight.why || (
-    isNegative
-      ? "This behavior can quietly compound losses because it repeats before the trader notices the pattern."
-      : "This is a repeatable strength worth protecting because it is already visible in your trade data."
-  );
-  const action = insight.action || insight.recommendation || "Review the next matching trade before entry and compare it with this evidence.";
-  const expectedOutcome = insight.expectedOutcome || insight.outcome || (
-    isNegative
-      ? "Reducing this behavior should lower avoidable losses and improve consistency."
-      : "Repeating this condition should make profitable behavior easier to identify and protect."
-  );
+  // Only what the AI actually returned. Empty fields are hidden, never
+  // filled with stand-in text.
+  const clean = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const mainText = clean(insight.insight);
+  const details = [
+    { key: "observation", label: "Observation", text: clean(insight.observation) },
+    { key: "evidence", label: "Evidence", text: clean(insight.evidence) },
+    { key: "why", label: "Why it matters", text: clean(insight.whyItMatters) || clean(insight.why) },
+    { key: "action", label: "Action", text: clean(insight.action) || clean(insight.recommendation), isAction: true },
+    { key: "outcome", label: "Expected outcome", text: clean(insight.expectedOutcome) || clean(insight.outcome) },
+  ].filter((d) => d.text && d.text !== mainText);
 
   return (
     <div style={{
@@ -175,9 +174,11 @@ function InsightCard({ insight, currency, market, onDismiss }) {
       </div>
 
       {/* Insight text */}
-      <p style={{ fontSize: 13, color: "var(--lg-sub, #334155)", lineHeight: 1.6, margin: "0 0 8px 0" }}>
-        {insight.insight}
-      </p>
+      {mainText && (
+        <p style={{ fontSize: 13, color: "var(--lg-sub, #334155)", lineHeight: 1.6, margin: "0 0 8px 0" }}>
+          {mainText}
+        </p>
+      )}
 
       {/* Ask Coach — opens chat anchored to this specific insight */}
       <div style={{ marginBottom: 8 }}>
@@ -189,93 +190,45 @@ function InsightCard({ insight, currency, market, onDismiss }) {
         />
       </div>
 
-      {/* Expandable section */}
-      <button
-        type="button"
-        onClick={() => setExpanded(v => !v)}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          padding: 0,
-          fontSize: 11,
-          color: "var(--lg-muted, #94A3B8)",
-          fontWeight: 700,
-          letterSpacing: "0.04em",
-        }}
-      >
-        {expanded ? "▲ HIDE DETAILS" : "▼ SHOW DETAILS"}
-      </button>
+      {/* Expandable section: only when the AI returned details */}
+      {details.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded(v => !v)}
+          aria-expanded={expanded}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+            padding: 0,
+            fontSize: 12,
+            color: "var(--ec-text-3)",
+            fontWeight: 700,
+          }}
+        >
+          {expanded ? "Hide details" : "Show details"}
+        </button>
+      )}
 
-      {expanded && (
+      {expanded && details.length > 0 && (
         <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-          {/* Observation */}
-          <div style={{
-            background: "var(--lg-soft, #F8FAFC)",
-            border: "1px solid var(--lg-line, #E2E8F0)",
-            borderRadius: 8,
-            padding: "8px 12px",
-          }}>
-            <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: "var(--lg-sub, #64748B)", letterSpacing: "0.06em", marginBottom: 3 }}>
-              OBSERVATION
+          {details.map((d) => (
+            <div
+              key={d.key}
+              style={{
+                background: d.isAction ? (isNegative ? "var(--ec-loss-soft)" : "var(--ec-accent-soft)") : "var(--ec-surface-2)",
+                border: "1px solid var(--ec-border)",
+                borderRadius: 8,
+                padding: "8px 12px",
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ec-text-2)", marginBottom: 4 }}>{d.label}</div>
+              <div style={{ fontSize: 12, color: "var(--ec-text)", lineHeight: 1.5 }}>{d.text}</div>
             </div>
-            <div style={{ fontSize: 12, color: "var(--lg-sub, #334155)", lineHeight: 1.5 }}>{observation}</div>
-          </div>
-
-          {/* Evidence */}
-          <div style={{
-            background: "var(--lg-soft, #F8FAFC)",
-            border: "1px solid var(--lg-line, #E2E8F0)",
-            borderRadius: 8,
-            padding: "8px 12px",
-          }}>
-            <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: "var(--lg-sub, #64748B)", letterSpacing: "0.06em", marginBottom: 3 }}>
-              EVIDENCE
-            </div>
-            <div style={{ fontSize: 12, color: "var(--lg-sub, #334155)", lineHeight: 1.5 }}>{evidence}</div>
-          </div>
-
-          {/* Why it matters */}
-          <div style={{
-            background: "var(--lg-soft, #F8FAFC)",
-            border: "1px solid var(--lg-line, #E2E8F0)",
-            borderRadius: 8,
-            padding: "8px 12px",
-          }}>
-            <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: "var(--lg-sub, #64748B)", letterSpacing: "0.06em", marginBottom: 3 }}>
-              WHY IT MATTERS
-            </div>
-            <div style={{ fontSize: 12, color: "var(--lg-sub, #334155)", lineHeight: 1.5 }}>{whyItMatters}</div>
-          </div>
-
-          {/* Recommendation */}
-          <div style={{
-            background: isNegative ? "var(--lg-red-soft, #FEF2F2)" : "var(--lg-green-soft, #F0FDF4)",
-            border: `1px solid ${isNegative ? "#FCA5A533" : "#86EFAC33"}`,
-            borderRadius: 8,
-            padding: "8px 12px",
-          }}>
-            <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: isNegative ? "var(--lg-red, #DC2626)" : "var(--lg-green, #059669)", letterSpacing: "0.06em", marginBottom: 3 }}>
-              ACTION
-            </div>
-            <div style={{ fontSize: 12, color: "var(--lg-sub, #334155)", lineHeight: 1.5 }}>{action}</div>
-          </div>
-
-          {/* Expected outcome */}
-          <div style={{
-            background: "var(--lg-soft, #F8FAFC)",
-            border: "1px solid var(--lg-line, #E2E8F0)",
-            borderRadius: 8,
-            padding: "8px 12px",
-          }}>
-            <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: "var(--lg-sub, #64748B)", letterSpacing: "0.06em", marginBottom: 3 }}>
-              EXPECTED OUTCOME
-            </div>
-            <div style={{ fontSize: 12, color: "var(--lg-sub, #334155)", lineHeight: 1.5 }}>{expectedOutcome}</div>
-          </div>
+          ))}
         </div>
       )}
     </div>
@@ -290,7 +243,7 @@ function EmptyState({ message, reason }) {
       padding: "32px 20px",
       color: "var(--lg-muted, #94A3B8)",
     }}>
-      <div style={{ fontSize: 32, marginBottom: 8 }}>{isNoTrades ? "📓" : "📊"}</div>
+      <div style={{ marginBottom: 8 }} aria-hidden="true">{isNoTrades ? <BookOpen size={28} /> : <BarChart3 size={28} />}</div>
       <div style={{ fontSize: 13, fontWeight: 600, color: "var(--lg-sub, #64748B)", marginBottom: 4 }}>
         {isNoTrades ? "No Trading Data Yet" : "Building Your Coach Profile"}
       </div>
@@ -376,7 +329,7 @@ export default function AICoachFeedWidget({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <span style={{ fontSize: 18 }}>🤖</span>
+            <Bot size={18} aria-hidden="true" />
             <div style={{ fontSize: 16, fontWeight: 800, color: "var(--lg-ink, #0F172A)" }}>AI Coach Feed</div>
             <div style={{
               background: "var(--lg-soft, #EFF6FF)",
@@ -387,7 +340,7 @@ export default function AICoachFeedWidget({
               borderRadius: 999,
               letterSpacing: "0.05em",
             }}>
-              PERSONALIZED
+              For you
             </div>
           </div>
           <div style={{ fontSize: 11, color: "var(--lg-muted, #94A3B8)" }}>

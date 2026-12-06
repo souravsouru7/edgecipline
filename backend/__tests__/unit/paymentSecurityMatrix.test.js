@@ -65,7 +65,11 @@ const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
 // Derived, not hardcoded: a price change in PLAN_CONFIG should not silently
 // invalidate the amount-integrity assertions below.
 const { PLAN_CONFIG } = require('../../services/paymentService');
+// Verify/webhook tests use the legacy 3-month plan on purpose: no longer sold,
+// but a paid order from before the tier switch must still validate.
 const PLAN_AMOUNT_PAISE = PLAN_CONFIG['3_months'].amount * 100;
+// New orders: the PRO tier (the default when no plan is sent).
+const ORDER_AMOUNT_PAISE = PLAN_CONFIG['pro_monthly'].amount * 100;
 
 function validSignature(orderId = ORDER_ID, paymentId = PAYMENT_ID, secret = KEY_SECRET) {
   return crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
@@ -179,13 +183,13 @@ describe('Phase 6 — client cannot control the amount', () => {
   ])('createOrder ignores %s and charges the server price', async (_name, amount) => {
     const res = mockRes();
     await createOrder(
-      { body: { planType: '3_months', amount }, user: { _id: USER_ID } },
+      { body: { planType: 'pro_monthly', amount }, user: { _id: USER_ID } },
       res,
       jest.fn()
     );
 
     expect(mockOrderCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: PLAN_AMOUNT_PAISE, currency: 'INR' })
+      expect.objectContaining({ amount: ORDER_AMOUNT_PAISE, currency: 'INR' })
     );
   });
 
@@ -196,19 +200,21 @@ describe('Phase 6 — client cannot control the amount', () => {
   ])('createOrder ignores %s and charges in INR', async (_name, currency) => {
     const res = mockRes();
     await createOrder(
-      { body: { planType: '3_months', currency }, user: { _id: USER_ID } },
+      { body: { planType: 'pro_monthly', currency }, user: { _id: USER_ID } },
       res,
       jest.fn()
     );
 
     expect(mockOrderCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: PLAN_AMOUNT_PAISE, currency: 'INR' })
+      expect.objectContaining({ amount: ORDER_AMOUNT_PAISE, currency: 'INR' })
     );
   });
 
   test.each([
     ['unknown plan', 'lifetime_free'],
     ['non-orderable yearly plan', 'yearly'],
+    ['retired 3-month plan', '3_months'],
+    ['retired 1-month legacy plan', 'monthly'],
     ['custom plan (admin-only)', 'custom'],
     ['empty string', ''],
     ['numeric plan', 123],
@@ -219,7 +225,7 @@ describe('Phase 6 — client cannot control the amount', () => {
     // An empty planType falls back to the default orderable plan by design.
     if (planType === '') {
       expect(mockOrderCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ amount: PLAN_AMOUNT_PAISE })
+        expect.objectContaining({ amount: ORDER_AMOUNT_PAISE })
       );
       return;
     }

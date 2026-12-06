@@ -9,6 +9,10 @@
 jest.mock("../../services/googlePlayApiService");
 jest.mock("../../models/PlaySubscription");
 jest.mock("../../models/Users");
+// The 7-day Pro taste grant is tested in proTasteGrant.test.js; here it
+// would add an extra User write to the calls this suite counts.
+jest.mock('../../services/proTasteService', () => ({ maybeGrantProTaste: jest.fn().mockResolvedValue({ granted: false }) }));
+jest.mock('../../services/foundingMemberService', () => ({ maybeGrantFoundingMember: jest.fn().mockResolvedValue({ granted: false }) }));
 jest.mock("../../services/authCacheService", () => ({
   invalidateAuthCache: jest.fn().mockResolvedValue(undefined),
 }));
@@ -523,6 +527,7 @@ describe("idempotency and out-of-order delivery (Phases 7 and 8)", () => {
     // from the stale fetch.
     expect(result.entitled).toBe(false);
     for (const [, update] of User.updateOne.mock.calls) {
+      if (Array.isArray(update)) continue; // tier-window write (entitlements only)
       const written = update.$set.playEntitlementExpiry;
       expect(written === null || written.getTime() < Date.now()).toBe(true);
     }

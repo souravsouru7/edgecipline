@@ -1,7 +1,7 @@
 "use strict";
 
 const mongoose = require("mongoose");
-const { REDEMPTION_STATUSES, ORDERABLE_PLAN_TYPES } = require("../constants/promotions");
+const { REDEMPTION_STATUSES, KNOWN_PLAN_TYPES } = require("../constants/promotions");
 
 const couponRedemptionSchema = new mongoose.Schema(
   {
@@ -26,7 +26,7 @@ const couponRedemptionSchema = new mongoose.Schema(
       unique: true,
     },
     checkoutSession: { type: mongoose.Schema.Types.ObjectId, ref: "CheckoutSession", default: null },
-    planType: { type: String, enum: ORDERABLE_PLAN_TYPES, required: true },
+    planType: { type: String, enum: KNOWN_PLAN_TYPES, required: true },
     listAmount: { type: Number, required: true, min: 0 },
     discountAmount: { type: Number, required: true, min: 0 },
     chargedAmount: { type: Number, required: true, min: 0 },

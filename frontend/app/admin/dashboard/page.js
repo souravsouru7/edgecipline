@@ -76,7 +76,7 @@ const FEATURE_CARDS = [
     title: "Promotions",
     desc: "Campaigns, coupons, influencers, and promo revenue.",
     icon: "🏷️",
-    color: "#7C3AED",
+    color: "var(--ec-accent-text)",
     href: "/admin/promotions",
   },
 ];
@@ -135,7 +135,7 @@ export default function AdminDashboardPage() {
   return (
     <div style={{
       minHeight: "100vh", background: "#F0EEE9",
-      fontFamily: "'Plus Jakarta Sans',sans-serif",
+      fontFamily: "var(--ec-font-sans)",
       color: "#0F1923",
     }}>
 

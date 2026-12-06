@@ -6,6 +6,8 @@ const mongoose = require("mongoose");
 const { invalidateAuthCache } = require("../../services/authCacheService");
 const { getPlanConfig, resolveSubscriptionPlanLabel } = require("../../services/paymentService");
 const { logger } = require("../../utils/logger");
+const { nextRazorpayStateForUser, syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
+const { LEGACY_PAID_TIER, normalizeTier } = require("../../constants/plans");
 
 const MANUAL_STATUS_TRANSITIONS = {
   pending: new Set(["completed", "failed"]),
@@ -68,6 +70,10 @@ exports.updatePaymentStatus = asyncHandler(async (req, res) => {
     }
 
     payment.status = status;
+    if (status === "completed" && previousStatus !== "completed") {
+      // The ledger counts a manual payment's days from when it was confirmed.
+      payment.grantedAt = new Date();
+    }
 
     // Handle side effects on User profile if status changed to completed or refunded
     if (status === "completed" && previousStatus !== "completed") {
@@ -85,6 +91,16 @@ exports.updatePaymentStatus = asyncHandler(async (req, res) => {
                   ],
                 },
                 subscriptionStatus: "active",
+                // A never-paid account is labelled "free", which
+                // hasActiveSubscription() treats as unsubscribed — without a
+                // label the confirmed payment granted nothing.
+                subscriptionPlan: {
+                  $cond: [
+                    { $eq: [{ $ifNull: ["$subscriptionPlan", "free"] }, "free"] },
+                    getPlanConfig(payment.planType)?.userPlan || "custom",
+                    "$subscriptionPlan",
+                  ],
+                },
                 totalPaid: { $add: [{ $ifNull: ["$totalPaid", 0] }, payment.amount] },
               },
             },
@@ -119,6 +135,9 @@ exports.updatePaymentStatus = asyncHandler(async (req, res) => {
     }
 
     await payment.save({ session });
+    if (status === "completed" || status === "refunded") {
+      await syncRazorpayEntitlement(payment.user, { session, source: `admin_payment_${status}` });
+    }
     await session.commitTransaction();
   } catch (error) {
     await session.abortTransaction();
@@ -154,7 +173,7 @@ function hasAtMostTwoDecimals(value) {
 }
 
 exports.addManualPayment = asyncHandler(async (req, res) => {
-  const { userId, amount, transactionId, planType = "3_months", customDays, notes } = req.body;
+  const { userId, amount, transactionId, planType = "pro_monthly", customDays, notes, tier } = req.body;
 
   if (!mongoose.isValidObjectId(userId)) {
     throw new ApiError(400, "A valid user is required", "VALIDATION_ERROR");
@@ -184,7 +203,11 @@ exports.addManualPayment = asyncHandler(async (req, res) => {
     throw new ApiError(400, `Amount cannot exceed ₹${MANUAL_MAX_AMOUNT.toLocaleString("en-IN")}`, "VALIDATION_ERROR");
   }
 
-  const normalizedPlanType = String(planType || "3_months").trim();
+  const normalizedPlanType = String(planType || "pro_monthly").trim();
+  const requestedTier = normalizeTier(tier);
+  if (tier !== undefined && tier !== null && tier !== "" && (!requestedTier || requestedTier === "free")) {
+    throw new ApiError(400, "tier must be starter, pro or elite", "VALIDATION_ERROR");
+  }
   if (normalizedPlanType === "custom") {
     const days = Number(customDays);
     if (!Number.isInteger(days) || days <= 0) {
@@ -195,7 +218,9 @@ exports.addManualPayment = asyncHandler(async (req, res) => {
     }
   }
 
-  const plan = getPlanConfig(normalizedPlanType, { customDays, amount: numericAmount });
+  // Custom plans take the tier the admin picked (default PRO); fixed plans
+  // carry their own tier.
+  const plan = getPlanConfig(normalizedPlanType, { customDays, amount: numericAmount, tier: requestedTier || undefined });
   if (!plan || !Number.isFinite(plan.days) || plan.days <= 0) {
     throw new ApiError(400, "Unknown plan type", "VALIDATION_ERROR");
   }
@@ -224,11 +249,8 @@ exports.addManualPayment = asyncHandler(async (req, res) => {
     }
 
     const now = new Date();
-    const baseExpiry = user.subscriptionExpiry && new Date(user.subscriptionExpiry) > now
-      ? new Date(user.subscriptionExpiry)
-      : now;
-    const expiryDate = new Date(baseExpiry);
-    expiryDate.setDate(expiryDate.getDate() + plan.days);
+    // Same tier rule as a purchase (entitlementLedgerService.applyGrant).
+    const expiryDate = nextRazorpayStateForUser(user, { at: now, days: plan.days, tier: plan.tier }).expiry;
 
     [payment] = await Payment.create([{
       user: userId,
@@ -238,7 +260,9 @@ exports.addManualPayment = asyncHandler(async (req, res) => {
       paymentMethod: "manual",
       status: "completed",
       notes: finalNotes,
+      tier: plan.tier || LEGACY_PAID_TIER,
       expiryDate,
+      grantedAt: now,
       subscriptionDays: plan.days,
     }], { session });
 
@@ -248,6 +272,7 @@ exports.addManualPayment = asyncHandler(async (req, res) => {
       subscriptionPlan: resolveSubscriptionPlanLabel(user.subscriptionPlan, plan.userPlan),
       $inc: { totalPaid: numericAmount },
     }, { session });
+    await syncRazorpayEntitlement(userId, { session, source: "admin_manual_payment" });
     await session.commitTransaction();
   } catch (error) {
     await session.abortTransaction();

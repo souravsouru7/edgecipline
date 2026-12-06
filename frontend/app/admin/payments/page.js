@@ -17,19 +17,35 @@ import AdminHeader from "@/components/AdminHeader";
 // Keep in step with PLAN_CONFIG in backend/services/paymentService.js. The
 // amount is pre-filled from here but any amount is accepted — an off-price
 // entry is flagged as discounted on the record. Custom needs a day count.
+// Only the monthly tier plans are sold (T15); the old 1/3/6-month Pro plans
+// stay in PLAN_LABELS so existing history rows still read correctly.
 const MANUAL_PLANS = {
-  monthly: { label: "1 Month", amount: 349 },
-  "3_months": { label: "3 Months", amount: 899 },
-  "6_months": { label: "6 Months", amount: 1499 },
+  starter_monthly: { label: "Starter · 1 Month", amount: 349 },
+  pro_monthly: { label: "Pro · 1 Month", amount: 699 },
+  elite_monthly: { label: "Elite · 1 Month", amount: 999 },
   custom: { label: "Custom Extension", amount: null },
 };
 
+const PLAN_LABELS = {
+  ...Object.fromEntries(Object.entries(MANUAL_PLANS).map(([key, plan]) => [key, plan.label])),
+  monthly: "Pro · 1 Month (old)",
+  "3_months": "Pro · 3 Months (old)",
+  "6_months": "Pro · 6 Months (old)",
+};
+
+const CUSTOM_TIERS = [
+  { value: "starter", label: "Starter" },
+  { value: "pro", label: "Pro" },
+  { value: "elite", label: "Elite" },
+];
+
 const EMPTY_MANUAL_FORM = {
   userId: "",
-  amount: MANUAL_PLANS["3_months"].amount,
+  amount: MANUAL_PLANS.pro_monthly.amount,
   transactionId: "",
-  planType: "3_months",
+  planType: "pro_monthly",
   customDays: "",
+  customTier: "pro",
   notes: "",
 };
 
@@ -124,6 +140,7 @@ export default function PaymentsPage() {
     };
     if (manualForm.planType === "custom") {
       payload.customDays = Number(manualForm.customDays);
+      payload.tier = manualForm.customTier;
     }
 
     try {
@@ -150,7 +167,7 @@ export default function PaymentsPage() {
   return (
     <div style={{
       minHeight: "100vh", background: "#F0EEE9",
-      fontFamily: "'Plus Jakarta Sans',sans-serif",
+      fontFamily: "var(--ec-font-sans)",
       color: "#0F1923",
     }}>
 
@@ -229,7 +246,7 @@ export default function PaymentsPage() {
                         <div style={{ fontSize: 10, color: "#94A3B8" }}>{new Date(payment.createdAt).toLocaleDateString()}</div>
                       </td>
                       <td style={{ padding: "16px 24px" }}>
-                        <div style={{ fontWeight: 600, color: "#4A5568" }}>{MANUAL_PLANS[payment.planType]?.label || payment.planType || "—"}</div>
+                        <div style={{ fontWeight: 600, color: "#4A5568" }}>{PLAN_LABELS[payment.planType] || payment.planType || "—"}</div>
                         <div style={{ fontSize: 10, color: "#0D9E6E" }}>
                           {payment.expiryDate ? `Exp: ${new Date(payment.expiryDate).toLocaleDateString()}` : "Not Activated"}
                         </div>
@@ -356,6 +373,14 @@ export default function PaymentsPage() {
                       value={manualForm.customDays}
                       onChange={e => setManualForm({...manualForm, customDays: e.target.value})}
                     />
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#64748B", margin: "12px 0 6px" }}>TIER</label>
+                    <select
+                      style={{ width: "100%", padding: "12px", borderRadius: 10, border: "1px solid #E2E8F0", outline: "none", fontSize: 14 }}
+                      value={manualForm.customTier}
+                      onChange={e => setManualForm({...manualForm, customTier: e.target.value})}
+                    >
+                      {CUSTOM_TIERS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
                   </div>
                 )}
 

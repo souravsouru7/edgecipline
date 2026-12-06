@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { getTrade } from "@/services/tradeApi";
 import PageHeader from "@/features/shared/components/PageHeader";
 import TradeEvidenceGallery from "@/features/trade/components/TradeEvidenceGallery";
+import LossDebriefCard from "@/features/trade/components/LossDebriefCard";
 import { StatCard } from "@/features/shared/components/ui";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
@@ -110,6 +111,8 @@ function TradeDetailContent() {
           </div>
 
           <div className="ec-detail__col">
+            <LossDebriefCard tradeId={id} marketType="Forex" profit={profit} />
+
             <DetailSection title="Review">
               {hasReview ? (
                 <>
@@ -145,7 +148,7 @@ function TradeDetailContent() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher={false} title="Trade" />
       <main className="ec-page ec-detail">
-        <DetailTopBar backHref="/trades" editHref={trade && id ? `/trades/edit?id=${id}` : null} />
+        <DetailTopBar backHref="/trades" editHref={trade && id ? `/trades/edit?id=${id}` : null} quick={trade?.logMode === "quick"} />
         {body}
       </main>
     </div>

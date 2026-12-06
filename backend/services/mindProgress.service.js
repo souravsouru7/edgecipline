@@ -20,6 +20,7 @@ const MindScoreDaily = require("../models/MindScoreDaily");
 const MindProfile = require("../models/MindProfile");
 const MindMilestone = require("../models/MindMilestone");
 const MindTarget = require("../models/MindTarget");
+const missionTiers = require("../utils/missionTiers");
 const MindInsight = require("../models/MindInsight");
 const streakService = require("./streak.service");
 const engine = require("../utils/mindProgress");
@@ -473,6 +474,7 @@ function targetView(target) {
     startDay: target.startDay,
     endDay: target.endDay,
     goal: target.goal,
+    tierLevel: target.tierLevel || null,
     cleanDays: target.cleanDays || 0,
     activeDays: target.activeDays || 0,
     dayResults: target.dayResults || {},
@@ -634,19 +636,46 @@ async function markSeen(userId, ids) {
 
 // ─── Targets ─────────────────────────────────────────────────────────────────
 
-async function getSuggestions(userId, { now = new Date() } = {}) {
+// Weekly targets by tier (Phase 3, T10; the "missions" entitlement):
+// basic = standard presets, advanced = + data-driven presets, custom (Elite)
+// = + a goal personalised from the trader's own last 14 days. Locked presets
+// stay listed with requiredTier so the app can offer the upgrade.
+async function resolveTargetLevel(userId, user = null) {
+  const { featureLevel } = require("./entitlementService");
+  const doc = user || await require("../models/Users")
+    .findById(userId)
+    .select("role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements")
+    .lean();
+  return { level: missionTiers.normalizeMissionLevel(featureLevel(doc, "missions")), doc };
+}
+
+async function getSuggestions(userId, { now = new Date(), user = null } = {}) {
   const uid = String(userId);
+  const { level } = await resolveTargetLevel(uid, user);
   const timezone = await streakService.getUserTimezone(uid);
   const today = dayKeyInTz(now, timezone);
-  const { trades, reflections } = await loadJournal(uid, addDays(today, -13), today, timezone);
+  const fromDay = addDays(today, -13);
+  const { trades, reflections } = await loadJournal(uid, fromDay, today, timezone);
   return {
     today,
     timezone,
-    suggestions: engine.suggestTargets(trades, reflections).map((s) => ({
-      ...s,
-      label: copy.renderTargetLabel(s.preset, s.params),
-      why: copy.renderTargetWhy(s),
-    })),
+    level,
+    suggestions: engine.suggestTargets(trades, reflections).map((s) => {
+      const required = missionTiers.targetPresetLevel(s.preset);
+      let goal = engine.TARGET_GOAL;
+      if (level === "custom") {
+        const past = engine.evaluateTarget({ preset: s.preset, params: s.params, startDay: fromDay, endDay: today, goal: 99 }, trades, reflections, today);
+        goal = missionTiers.personalisedGoal(past.cleanDays);
+      }
+      return {
+        ...s,
+        label: copy.renderTargetLabel(s.preset, s.params),
+        why: copy.renderTargetWhy(s),
+        goal,
+        requiredTier: missionTiers.requiredTierForLevel(required),
+        locked: !missionTiers.canUseLevel(level, required),
+      };
+    }),
   };
 }
 
@@ -660,16 +689,21 @@ function sameParams(preset, a = {}, b = {}) {
 }
 
 /** Starts a 7-day target. Only presets the trader's data suggested are accepted. */
-async function setTarget(userId, { preset, params } = {}) {
+async function setTarget(userId, { preset, params } = {}, { user = null } = {}) {
   if (isDisabled()) throw new ApiError(404, "Mind Score is not available", "MIND_PROGRESS_DISABLED");
   if (!MindTarget.PRESETS.includes(preset)) throw new ApiError(400, "Unknown target", "VALIDATION_ERROR");
   if (params != null && (typeof params !== "object" || Array.isArray(params))) {
     throw new ApiError(400, "params must be an object", "VALIDATION_ERROR");
   }
   const uid = String(userId);
-  const { suggestions, today } = await getSuggestions(uid);
+  const { doc } = await resolveTargetLevel(uid, user);
+  const { suggestions, today, level } = await getSuggestions(uid, { user: doc });
   const match = suggestions.find((s) => s.preset === preset && sameParams(preset, s.params, params || {}));
   if (!match) throw new ApiError(400, "That target isn't available for your data right now", "MIND_TARGET_NOT_SUGGESTED");
+  if (match.locked) {
+    const { tierRequiredError } = require("./entitlementService");
+    throw tierRequiredError({ user: doc, feature: "missions", level: missionTiers.targetPresetLevel(preset) });
+  }
 
   await MindTarget.updateMany({ user: uid, status: "active" }, { $set: { status: "cancelled" } });
   let target;
@@ -680,7 +714,8 @@ async function setTarget(userId, { preset, params } = {}) {
       params: match.params,
       startDay: today,
       endDay: addDays(today, engine.TARGET_DAYS - 1),
-      goal: engine.TARGET_GOAL,
+      goal: match.goal || engine.TARGET_GOAL,
+      tierLevel: level,
     });
   } catch (error) {
     if (error?.code === 11000) throw new ApiError(409, "A target was just set — refresh and try again", "MIND_TARGET_CONFLICT");
@@ -708,12 +743,17 @@ function trimInsight(text) {
   return `${(space > 0 ? cut.slice(0, space) : cut).trim()}…`;
 }
 
+// Slang, emoji or exclamation marks: not the coach's voice.
+function isLoud(text) {
+  return /\bbro\b|!|\p{Extended_Pictographic}/u.test(String(text || ""));
+}
+
 function buildInsightPrompt(facts) {
-  return `You are a friendly trading-psychology buddy inside a journaling app.
+  return `You are a calm trading coach inside a journaling app.
 Write ONE short line (max ${MAX_INSIGHT_CHARS} characters) for this trader's Mind Score card.
 
 Rules:
-- Casual, warm, buddy tone ("bro" is fine, one or two emojis max).
+- Calm, warm, plain words. No slang (never "bro"), no emojis, no exclamation marks.
 - Mention exactly ONE concrete fact from the JSON, using its real number or name.
 - Never invent numbers, trades, instruments or feelings not in the JSON.
 - It's about behaviour and mindset only: no buy/sell calls, prices, targets or predictions.
@@ -770,7 +810,23 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
   let model = "fallback-copy";
   let fallback = true;
   const { isOverDailyBudget } = require("../utils/aiUsage");
-  if (appConfig.mindProgress?.aiEnabled && appConfig.ai.geminiApiKey && (premium || !(await isOverDailyBudget()))) {
+  // Nothing journaled since the day of the last AI-written insight means the
+  // facts are unchanged: re-asking Gemini would pay for the same answer. Use
+  // the deterministic copy instead. The model, prompt and output for users
+  // with new data are unchanged.
+  const lastAiInsight = await MindInsight.findOne({ user: uid, fallback: false })
+    .sort({ day: -1 })
+    .select("day")
+    .lean();
+  const hasNewJournalData = !lastAiInsight
+    || !profile.lastJournaledDay
+    || profile.lastJournaledDay >= lastAiInsight.day;
+  if (
+    hasNewJournalData
+    && appConfig.mindProgress?.aiEnabled
+    && appConfig.ai.geminiApiKey
+    && (premium || !(await isOverDailyBudget()))
+  ) {
     try {
       const { GoogleGenerativeAI } = require("@google/generative-ai");
       const { guardedCall } = require("../utils/geminiCircuit");
@@ -792,12 +848,14 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
       const cand = result?.response?.candidates?.[0];
       const raw = cand?.content?.parts ? cand.content.parts.map((p) => p.text || "").join("") : result?.response?.text?.() || "";
       const cleaned = trimInsight(raw);
-      if (cleaned && !containsProhibitedFinancialAdvice(cleaned)) {
+      // Calm voice only (CLAUDE.md): slang, emoji or "!" falls back to the
+      // written headline rather than showing a loud line.
+      if (cleaned && !containsProhibitedFinancialAdvice(cleaned) && !isLoud(cleaned)) {
         text = cleaned;
         model = mindModel;
         fallback = false;
       } else if (cleaned) {
-        logger.warn("MIND_INSIGHT_ADVICE_FILTERED", { userId: uid });
+        logger.warn("MIND_INSIGHT_FILTERED", { userId: uid, loud: isLoud(cleaned) });
       }
     } catch (error) {
       logger.warn("MIND_INSIGHT_GEMINI_FAILED", { userId: uid, error: error?.message });
@@ -815,6 +873,7 @@ async function ensureInsight(userId, { now = new Date(), premium = false } = {})
 
 module.exports = {
   buildInsightPrompt,
+  isLoud,
   buildView,
   cancelTarget,
   ensureInsight,

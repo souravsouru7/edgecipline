@@ -9,6 +9,8 @@ exports.handleRazorpayWebhook = asyncHandler(async (req, res) => {
   await processRazorpayWebhook({
     rawBody: req.body,
     signature: req.get("x-razorpay-signature"),
+    // Razorpay's unique event id lives only in this header, never in the body.
+    eventIdHeader: req.get("x-razorpay-event-id"),
   });
 
   res.status(200).json({ received: true });

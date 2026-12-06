@@ -68,7 +68,7 @@ export default function SessionCard({ label, data, color, delay = 0 }) {
           </div>
         </div>
         <div>
-          <div style={{ fontSize: "var(--fs-2xs)", color: colors.muted }}>TRADES</div>
+          <div style={{ fontSize: "var(--fs-2xs)", color: colors.muted }}>Trades</div>
           <div style={{ color: colors.primary, fontWeight: 700 }}>
             {data.trades}
           </div>

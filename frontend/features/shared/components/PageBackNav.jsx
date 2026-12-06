@@ -51,11 +51,11 @@ export default function PageBackNav({
         <ChevronLeft size={18} color="#64748B" />
       </button>
       <div style={{ minWidth: 0 }}>
-        <h1 style={{ fontSize: 19, fontWeight: 800, margin: 0, letterSpacing: "-0.02em", color: "#0F1923" }}>
+        <h1 style={{ fontSize: 19, fontWeight: 800, margin: 0, letterSpacing: "-0.02em", color: "var(--ec-text)" }}>
           {title}
         </h1>
         {subtitle && (
-          <p style={{ fontSize: 11, color: "#94A3B8", margin: "3px 0 0", lineHeight: 1.45 }}>
+          <p style={{ fontSize: 12, color: "var(--ec-text-2)", margin: "3px 0 0", lineHeight: 1.45 }}>
             {subtitle}
           </p>
         )}

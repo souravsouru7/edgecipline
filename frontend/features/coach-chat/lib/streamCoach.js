@@ -1,11 +1,13 @@
 import { API_URL } from "@/config/api";
 import { getValidToken, hydrateAuthToken } from "@/utils/auth";
 import { silentRefresh } from "@/services/apiClient";
+import { readCoachEventStream } from "@/features/coach-chat/lib/coachStreamReader";
 
 // SSE wire format we negotiated with the backend:
 //   event: meta     -> { conversationId, userMessageId, quota }
 //   event: context  -> { cached, sourceHash, tradeCount, ... }
 //   event: delta    -> { text }
+//   event: status   -> { state: "reconnecting", attempt }
 //   event: done     -> { ok: true }
 //   event: error    -> { code, message }
 //
@@ -27,36 +29,6 @@ async function resolveToken() {
   return token;
 }
 
-function parseSseChunk(buffer, onEvent) {
-  // SSE splits messages on a blank line. Anything before the first blank line
-  // belongs to the next event; we keep the trailing partial in the buffer.
-  let idx;
-  while ((idx = buffer.indexOf("\n\n")) >= 0) {
-    const rawEvent = buffer.slice(0, idx);
-    buffer = buffer.slice(idx + 2);
-    const lines = rawEvent.split("\n");
-    let eventName = "message";
-    const dataLines = [];
-    for (const line of lines) {
-      if (!line || line.startsWith(":")) continue; // heartbeat or comment
-      if (line.startsWith("event:")) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith("data:")) {
-        dataLines.push(line.slice(5).trimStart());
-      }
-    }
-    const data = dataLines.join("\n");
-    if (data) {
-      let parsed = null;
-      try { parsed = JSON.parse(data); } catch { parsed = { raw: data }; }
-      onEvent(eventName, parsed);
-    } else {
-      onEvent(eventName, null);
-    }
-  }
-  return buffer;
-}
-
 export async function streamCoachMessage({
   conversationId,
   content,
@@ -65,6 +37,7 @@ export async function streamCoachMessage({
   onMeta,
   onContext,
   onDelta,
+  onStatus,
   onDone,
   onError,
 }) {
@@ -89,6 +62,9 @@ export async function streamCoachMessage({
     const err = new Error(body?.error?.message || "Coach quota exhausted");
     err.code = body?.error?.code || "COACH_QUOTA_EXHAUSTED";
     err.details = body?.error?.details || null;
+    // The next tier with a bigger allowance (server, additive), for the
+    // upgrade banner.
+    err.upgrade = body?.error?.upgrade || null;
     err.quotaExhausted = true;
     onError?.(err);
     throw err;
@@ -108,33 +84,14 @@ export async function streamCoachMessage({
     throw err;
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      buffer = parseSseChunk(buffer, (eventName, data) => {
-        if (eventName === "meta")    onMeta?.(data);
-        else if (eventName === "context") onContext?.(data);
-        else if (eventName === "delta")   onDelta?.(data?.text || "");
-        else if (eventName === "done")    onDone?.(data);
-        else if (eventName === "error") {
-          const err = new Error(data?.message || "Coach error");
-          err.code = data?.code || "COACH_STREAM_ERROR";
-          // The server decides what's worth retrying — a blocked question or
-          // an exhausted quota isn't, however the stream ended.
-          err.retryable = Boolean(data?.retryable);
-          err.userMessageId = data?.userMessageId || null;
-          err.quota = data?.quota || null;
-          onError?.(err);
-        }
-      });
-    }
-  } finally {
-    try { reader.releaseLock(); } catch { /* noop */ }
-  }
+  await readCoachEventStream({
+    reader: response.body.getReader(),
+    signal,
+    onMeta,
+    onContext,
+    onDelta,
+    onStatus,
+    onDone,
+    onError,
+  });
 }

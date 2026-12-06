@@ -27,7 +27,8 @@ exports.generateNowOnce = asyncHandler(async (req, res) => {
 
   const report = await weeklyReportService.generateNowOnce(
     req.user._id,
-    (req.query.marketType || "Forex").toString()
+    (req.query.marketType || "Forex").toString(),
+    { user: req.user }
   );
   res.json(report);
 });

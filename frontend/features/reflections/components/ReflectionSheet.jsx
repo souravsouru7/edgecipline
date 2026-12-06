@@ -1,6 +1,8 @@
 
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useMemo, useState } from "react";
 import { X, Check, MinusCircle, Smile, Loader2 } from "lucide-react";
 import {
@@ -9,6 +11,8 @@ import {
   useTodayReflection,
 } from "@/features/reflections/hooks/useReflection";
 import BottomSheet from "@/features/shared/components/BottomSheet";
+import { useToast } from "@/features/shared/components/ui";
+import { success as hapticSuccess } from "@/utils/haptics";
 
 // One mounted form for any of three entry points:
 //   - Dashboard card "Start reflection"
@@ -137,6 +141,7 @@ function Slider({ label, value, onChange, levels, accent }) {
 export default function ReflectionSheet({ open, onClose }) {
   const today = useTodayReflection();
   const submit = useSubmitReflection();
+  const { addToast } = useToast();
   const skip = useSkipReflection();
 
   const existing = today.data?.reflection || null;
@@ -169,7 +174,7 @@ export default function ReflectionSheet({ open, onClose }) {
     // if the user already saved 'no_trades'.
     if (hadTrades === false) {
       return FOLLOWED_OPTIONS.concat([
-        { value: "no_trades", label: "Sat out", emoji: "🧘", color: "#0EA5E9" },
+        { value: "no_trades", label: "Sat out", emoji: "🧘", color: "var(--ec-text-2)" },
       ]).filter((opt) => opt.value !== "no");
     }
     return FOLLOWED_OPTIONS;
@@ -195,7 +200,12 @@ export default function ReflectionSheet({ open, onClose }) {
       source: "manual",
     };
     try {
-      await submit.mutateAsync(payload);
+      const saved = await submit.mutateAsync(payload);
+      // A planned day off is discipline: a check, a haptic, one line.
+      if (saved?.satOut) {
+        void hapticSuccess();
+        addToast("Sat out on purpose. That's discipline.", "success", 4000);
+      }
       onClose?.();
     } catch (error) {
       console.warn("[Reflection] submit failed", error?.message);
@@ -228,7 +238,7 @@ export default function ReflectionSheet({ open, onClose }) {
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--lg-muted, #94A3B8)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--lg-muted, #94A3B8)",}}>
               End of day
             </div>
             <h2 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 800, color: "var(--lg-ink, #0F1923)" }}>
@@ -289,7 +299,7 @@ export default function ReflectionSheet({ open, onClose }) {
                 value={mood}
                 onChange={setMood}
                 levels={MOOD_LEVELS}
-                accent="#8B5CF6"
+                accent="var(--ec-accent)"
               />
             </section>
 
@@ -410,7 +420,10 @@ export default function ReflectionSheet({ open, onClose }) {
 
             <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 6, color: "var(--lg-muted, #94A3B8)", fontSize: 11 }}>
               <Smile size={13} />
-              <span>Reflection takes less than 30 seconds. You can edit later from /reflection.</span>
+              <span>Takes under 30 seconds.</span>
+              <Link href="/reflection#reflection-history" onClick={onClose} className="ec-reflect-history-link ec-focusable">
+                See your history
+              </Link>
             </div>
           </>
         )}
@@ -422,6 +435,10 @@ export default function ReflectionSheet({ open, onClose }) {
           }
           .spin {
             animation: spinkey 0.9s linear infinite;
+          }
+          :global(.ec-reflect-history-link) {
+            color: var(--ec-accent-text);
+            font-weight: 600;
           }
         `}</style>
       </div>

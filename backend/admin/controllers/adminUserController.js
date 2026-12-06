@@ -1,11 +1,20 @@
+const mongoose = require("mongoose");
 const User = require("../../models/Users");
+const EntitlementAdjustment = require("../../models/EntitlementAdjustment");
+const { nextRazorpayStateForUser, syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
+const { LEGACY_PAID_TIER, normalizeTier } = require("../../constants/plans");
 const Trade = require("../../models/Trade");
 const IndianTrade = require("../../models/IndianTrade");
-const MissionAssignment = require("../../models/MissionAssignment");
 const ApiError = require("../../utils/ApiError");
 const asyncHandler = require("../../utils/asyncHandler");
 const { logger } = require("../../utils/logger");
 const { invalidateAuthCache } = require("../../services/authCacheService");
+const {
+  adminTierFields,
+  getTierSummary,
+  parseTierQuery,
+  userIdFilterForTier,
+} = require("../../services/adminTierService");
 
 /**
  * @desc    Get all users with their statistics
@@ -17,7 +26,14 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
   const skip = (page - 1) * limit;
 
-  const filter = { role: "user" };
+  // Optional ?tier=free|starter|pro|elite (T15). Tier is computed, not
+  // stored, so it is resolved to a user-id filter before paginating.
+  const tierQuery = parseTierQuery(req.query.tier);
+  if (tierQuery === undefined) {
+    throw new ApiError(400, "tier must be free, starter, pro or elite", "VALIDATION_ERROR");
+  }
+  const now = new Date();
+  const filter = { role: "user", ...(tierQuery ? await userIdFilterForTier(tierQuery, now) : {}) };
   const [users, total] = await Promise.all([
     User.find(filter).select("-password").sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     User.countDocuments(filter),
@@ -37,9 +53,10 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
     tradeCount: (forexMap[String(user._id)] || 0) + (indianMap[String(user._id)] || 0),
     forexTradeCount: forexMap[String(user._id)] || 0,
     indianTradeCount: indianMap[String(user._id)] || 0,
+    ...adminTierFields(user, now.getTime()),
   }));
 
-  res.json({ users: enrichedUsers, total, page, limit });
+  res.json({ users: enrichedUsers, total, page, limit, tier: tierQuery });
 });
 
 /**
@@ -57,13 +74,13 @@ exports.deleteUser = asyncHandler(async (req, res) => {
     throw new ApiError(403, "Cannot delete an admin user", "FORBIDDEN");
   }
 
-    // Delete all user data — add new collections here when they accumulate user data
-    await Promise.all([
-      Trade.deleteMany({ user: user._id }),
-      IndianTrade.deleteMany({ user: user._id }),
-      MissionAssignment.deleteMany({ user: user._id }),
-      User.findByIdAndDelete(user._id),
-    ]);
+  // The same deletion as self-service: every user-owned collection is purged,
+  // Play/App Store subscription rows are DETACHED (deleting them would let the
+  // purchase token be re-bound to another account), and images go through the
+  // ownership check. The old hand-rolled list here deleted only trades and
+  // missions and left store rows bound to a dead user id.
+  const { deleteAccount } = require("../../services/accountDeletionService");
+  const deletion = await deleteAccount(user._id);
 
   // Drop the auth cache — any in-flight JWT for this user must now fail.
   await invalidateAuthCache(user._id);
@@ -74,6 +91,9 @@ exports.deleteUser = asyncHandler(async (req, res) => {
     adminEmail: req.user?.email,
     deletedUserId: user._id,
     deletedUserEmail: user.email,
+    documentsDeleted: deletion?.documentsDeleted,
+    playSubscriptionsDetached: deletion?.playSubscriptionsDetached,
+    appStoreSubscriptionsDetached: deletion?.appStoreSubscriptionsDetached,
   });
 
   res.json({ message: "User and all associated data deleted successfully" });
@@ -90,12 +110,36 @@ exports.toggleUserStatus = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User not found", "NOT_FOUND");
   }
 
-    // Toggle logic: active <-> inactive
-    // If it's expired, we might want to keep it expired or move to inactive
-    user.subscriptionStatus = user.subscriptionStatus === "active" ? "inactive" : "active";
-    
-    await user.save();
-  res.json({ 
+  const before = user.subscriptionStatus;
+  const next = before === "active" ? "inactive" : "active";
+
+  // Activating without a future expiry granted UNLIMITED Pro: hasActiveSubscription()
+  // treats a null expiry as never-ending. Time must be granted through
+  // "Extend plan" (which records it in the entitlement ledger) instead.
+  if (next === "active") {
+    const expiry = user.subscriptionExpiry ? new Date(user.subscriptionExpiry) : null;
+    if (!expiry || expiry.getTime() <= Date.now()) {
+      throw new ApiError(
+        400,
+        "This user has no remaining paid time. Use Extend plan to grant days.",
+        "SUBSCRIPTION_EXPIRY_REQUIRED"
+      );
+    }
+  }
+
+  user.subscriptionStatus = next;
+  await user.save();
+  await invalidateAuthCache(user._id).catch(() => {});
+
+  logger.warn("[Admin] subscription status toggled", {
+    adminId: String(req.user?._id),
+    userId: String(user._id),
+    before,
+    after: next,
+    expiry: user.subscriptionExpiry || null,
+  });
+
+  res.json({
     message: `User status updated to ${user.subscriptionStatus}`,
     user: {
       _id: user._id,
@@ -115,39 +159,113 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
   if (!parsed || parsed <= 0) {
     throw new ApiError(400, "days must be a positive integer", "VALIDATION_ERROR");
   }
+  // Which tier the granted days are at (Phase 3). Default PRO keeps the
+  // pre-tier meaning of "extend plan" for any caller that does not send it.
+  const tier = req.body?.tier === undefined || req.body?.tier === null || req.body?.tier === ""
+    ? LEGACY_PAID_TIER
+    : normalizeTier(req.body.tier);
+  if (!tier || tier === "free") {
+    throw new ApiError(400, "tier must be starter, pro or elite", "VALIDATION_ERROR");
+  }
   const extensionDays = Math.min(parsed, 365); // cap at 1 year per single extension
-  const extensionMs = extensionDays * 24 * 60 * 60 * 1000;
+  const reason = String(req.body?.reason || "").trim().slice(0, 200);
+  const now = new Date();
 
-  // A plain read -> mutate -> save() here raced with any concurrent write to
-  // the same user (a payment webhook, another admin action): whichever
-  // commits last would silently overwrite the other's expiry, discarding
-  // paid time with no error or audit trail. This pipeline update computes
-  // the extension from whatever value is committed AT WRITE TIME, atomically,
-  // the same pattern already used for payment activation.
-  const user = await User.findByIdAndUpdate(
-    req.params.id,
-    [
-      {
-        $set: {
-          subscriptionExpiry: {
-            $add: [{ $max: [{ $ifNull: ["$subscriptionExpiry", "$$NOW"] }, "$$NOW"] }, extensionMs],
+  // The extension is recorded as a ledger entry (EntitlementAdjustment) so the
+  // ledger-derived expiry keeps it; the pipeline update below keeps the legacy
+  // stored value in step until the ledger is enforced. Both happen in one
+  // transaction so a ledger entry never exists without its effect, or vice
+  // versa.
+  //
+  // The pipeline computes the extension from whatever value is committed AT
+  // WRITE TIME (a read -> mutate -> save() raced with payment webhooks), and
+  // labels a never-paid account "custom": hasActiveSubscription() treats
+  // plan "free" as not subscribed, so without the label the extension was a
+  // silent no-op for exactly the users admins grant time to.
+  const session = await mongoose.startSession();
+  let before;
+  try {
+    session.startTransaction();
+    before = await User.findById(req.params.id)
+      .select("subscriptionExpiry subscriptionStatus subscriptionPlan entitlements trial")
+      .session(session)
+      .lean();
+    if (!before) {
+      throw new ApiError(404, "User not found", "NOT_FOUND");
+    }
+
+    await EntitlementAdjustment.create([{
+      user: req.params.id,
+      days: extensionDays,
+      effectiveAt: now,
+      source: "admin_extend",
+      tier,
+      adminId: req.user?._id || null,
+      reason,
+    }], { session });
+
+    // Same tier rule as a purchase (entitlementLedgerService.applyGrant):
+    // same tier stacks, a higher tier starts now with remaining time
+    // converted, a lower tier is queued after the running plan. Computed
+    // inside the transaction, so a concurrent payment write aborts this one
+    // (WriteConflict) instead of being overwritten.
+    const nextExpiry = nextRazorpayStateForUser(before, { at: now, days: extensionDays, tier }).expiry;
+
+    await User.findByIdAndUpdate(
+      req.params.id,
+      [
+        {
+          $set: {
+            subscriptionExpiry: { $literal: nextExpiry },
+            subscriptionStatus: "active", // Reactivate if it was expired/inactive
+            subscriptionPlan: {
+              $cond: [
+                { $eq: [{ $ifNull: ["$subscriptionPlan", "free"] }, "free"] },
+                "custom",
+                "$subscriptionPlan",
+              ],
+            },
           },
-          subscriptionStatus: "active", // Reactivate if it was expired/inactive
         },
-      },
-    ],
-    { new: true, select: "subscriptionExpiry subscriptionStatus", updatePipeline: true }
-  );
-  if (!user) {
-    throw new ApiError(404, "User not found", "NOT_FOUND");
+      ],
+      { session, updatePipeline: true }
+    );
+    await syncRazorpayEntitlement(req.params.id, { session, source: "admin_extend", now });
+    await session.commitTransaction();
+  } catch (error) {
+    await session.abortTransaction().catch(() => {});
+    throw error;
+  } finally {
+    await session.endSession();
   }
 
   await invalidateAuthCache(req.params.id).catch(() => {});
+  const user = await User.findById(req.params.id)
+    .select("subscriptionExpiry subscriptionStatus subscriptionPlan")
+    .lean();
+
+  logger.warn("[Admin] subscription extended", {
+    adminId: String(req.user?._id),
+    userId: String(req.params.id),
+    days: extensionDays,
+    tier,
+    reason,
+    before: {
+      expiry: before.subscriptionExpiry || null,
+      status: before.subscriptionStatus || null,
+      plan: before.subscriptionPlan || null,
+    },
+    after: {
+      expiry: user?.subscriptionExpiry || null,
+      status: user?.subscriptionStatus || null,
+      plan: user?.subscriptionPlan || null,
+    },
+  });
 
   res.json({
     message: `Plan extended by ${extensionDays} days`,
-    expiry: user.subscriptionExpiry,
-    status: user.subscriptionStatus
+    expiry: user?.subscriptionExpiry,
+    status: user?.subscriptionStatus
   });
 });
 
@@ -177,7 +295,18 @@ exports.getExpiredUsers = asyncHandler(async (req, res) => {
     .limit(limit)
     .lean();
 
-  res.json(expiredUsers);
+  // Additive tier fields (T15): a lapsed web plan can still sit beside a live
+  // Play or App Store subscription, which these rows now make visible.
+  res.json(expiredUsers.map((user) => ({ ...user, ...adminTierFields(user, now.getTime()) })));
+});
+
+/**
+ * @desc    Users per tier and paying source (T15)
+ * @route   GET /api/admin/users/tier-summary
+ * @access  Private/Admin
+ */
+exports.getUserTierSummary = asyncHandler(async (req, res) => {
+  res.json(await getTierSummary(new Date()));
 });
 
 /**

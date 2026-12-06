@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const cloudinary = require("../config/cloudinary");
 const ApiError = require("../utils/ApiError");
-const { OCRJob } = require("../models/OCRJob");
+const { OCRJob, EXTRACTION_VERSION } = require("../models/OCRJob");
 const { enqueueOcrJob, getOcrJobSnapshot, ocrQueue } = require("../queues/ocrQueue");
 const { processTradeUpload, getFriendlyProcessingError } = require("./tradeProcessingService");
 const { logger } = require("../utils/logger");
@@ -170,7 +170,12 @@ async function requeueLegacyDraftFailure(job, queueState) {
   return serializeJob(job, await getOcrJobSnapshot(queueJob.id));
 }
 
-async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, broker, requestedTradeDate }) {
+// Lazy: uploadQuotaService requires the OCRJob model too.
+function refundUploadQuota(jobId) {
+  return require("./uploadQuotaService").refundUploadForJob(jobId);
+}
+
+async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, broker, requestedTradeDate, quotaReservation = null }) {
   const job = await OCRJob.create({
     user: user._id,
     marketType,
@@ -187,6 +192,7 @@ async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, bro
     requestedTradeDate: requestedTradeDate || null,
     status: "PENDING",
     expiresAt: getExpiryDate(),
+    quotaReservation: quotaReservation || null,
   });
 
   logger.info("OCR job created", {
@@ -211,9 +217,11 @@ async function createOcrJob({ user, uploadedImage, marketType, tradeSubType, bro
     // codes). It is useful in the logs and meaningless -- and leaky -- in an
     // API response, so the job carries a retryable message instead.
     job.status = "FAILED";
+    job.failureKind = "system";
     job.error = QUEUE_UNAVAILABLE_MESSAGE;
     job.processedAt = new Date();
     await job.save();
+    await refundUploadQuota(job._id);
 
     logger.error("Failed to enqueue OCR job", {
       jobId: job._id.toString(),
@@ -368,6 +376,7 @@ async function recoverMissingQueueJob(job, userId) {
       {
         $set: {
           status: "FAILED",
+          failureKind: "system",
           error: "OCR queue recovery was exhausted. Please upload the screenshot again.",
           processedAt: new Date(),
           expiresAt: getExpiryDate(),
@@ -375,6 +384,7 @@ async function recoverMissingQueueJob(job, userId) {
       },
       { new: true }
     );
+    if (failed) await refundUploadQuota(job._id);
     const latest = failed || await OCRJob.findOne({ _id: job._id, user: userId });
     return serializeJob(latest);
   }
@@ -460,6 +470,7 @@ async function getOcrJobStatus(userId, jobId) {
       {
         $set: {
           status: "FAILED",
+          failureKind: "system",
           error: job.error || queueState.failedReason || "OCR processing failed",
           processedAt: job.processedAt || new Date(),
           attemptsMade: Math.max(job.attemptsMade || 0, queueState.attemptsMade || 0),
@@ -472,6 +483,7 @@ async function getOcrJobStatus(userId, jobId) {
       job = await getOcrJobForUser(userId, jobId);
       return serializeJob(job);
     }
+    await refundUploadQuota(reconciled._id);
     job = reconciled;
     logger.error("OCR job status reconciled from failed queue state", {
       jobId,
@@ -532,6 +544,8 @@ async function cancelOcrJob(userId, jobId) {
     job.extractedData = null;
     job.extractionConfidence = 0;
     await job.save();
+    // Cancelled before the extraction completed: not charged.
+    await refundUploadQuota(job._id);
 
     await deleteUploadedImageForJob(job);
   }
@@ -644,6 +658,7 @@ async function processOcrJob(jobId, { attempt = 1, queueJobId = "" } = {}) {
           status: "COMPLETED",
           extractedData: result.data,
           extractionConfidence: result.data?.extractionConfidence || 0,
+          extractionVersion: EXTRACTION_VERSION,
           broker: result.data?.brokerType || preCheck.broker || "",
           processedAt: new Date(),
           expiresAt: getExpiryDate(),
@@ -692,6 +707,9 @@ async function processOcrJob(jobId, { attempt = 1, queueJobId = "" } = {}) {
       {
         $set: {
           status: terminalFailure ? "FAILED" : "PROCESSING",
+          // Non-retryable = the input was rejected (not a trade, unreadable);
+          // anything else that exhausted retries is our failure.
+          failureKind: terminalFailure ? (isNonRetryableOcrError(error) ? "user" : "system") : null,
           error: terminalFailure ? getFriendlyProcessingError(error) : null,
           processedAt: terminalFailure ? new Date() : null,
           ...(terminalFailure ? { expiresAt: getExpiryDate() } : {}),
@@ -700,6 +718,10 @@ async function processOcrJob(jobId, { attempt = 1, queueJobId = "" } = {}) {
       },
       { new: true }
     );
+    // Our failure (not a rejected input): the upload slot is given back.
+    if (updated && updated.status === "FAILED" && updated.failureKind === "system") {
+      await refundUploadQuota(updated._id);
+    }
     const latest = updated || await OCRJob.findById(jobId);
     logger.error("OCR processing failed", {
       jobId,
@@ -738,6 +760,7 @@ async function failStalledOcrJob(job, { message, reason, queueState }) {
     {
       $set: {
         status: "FAILED",
+        failureKind: "system",
         error: message,
         processedAt: new Date(),
         expiresAt: getExpiryDate(),
@@ -748,6 +771,7 @@ async function failStalledOcrJob(job, { message, reason, queueState }) {
   // Lost a race with a worker that finished, or with the user cancelling.
   // Either way the job is no longer ours to fail.
   if (!failed) return null;
+  await refundUploadQuota(failed._id);
 
   logger.error("OCR job reaped as stalled", {
     jobId,

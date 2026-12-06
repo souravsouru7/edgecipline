@@ -7,6 +7,7 @@ const coachContextService = require("../services/coachContextService");
 const coachPromptService = require("../services/coachPromptService");
 const coachQuotaService = require("../services/coachQuotaService");
 const { logger } = require("../utils/logger");
+const { appConfig } = require("../config");
 
 function sseInit(res) {
   res.setHeader("Content-Type", "text/event-stream");
@@ -133,6 +134,11 @@ exports.deleteConversation = asyncHandler(async (req, res) => {
 // response when `?stream=false` (used by clients that don't speak SSE — e.g.
 // tests and lightweight admin tooling).
 exports.sendMessage = asyncHandler(async (req, res) => {
+  // The global request timeout (15s) destroys the socket once headers are
+  // sent, which cut streamed answers off mid-sentence while generation went
+  // on (and was billed) server-side. A coach answer gets its own deadline.
+  req.timeoutConfig?.extendTimeout?.(appConfig.ai?.coachStreamTimeoutMs || 150_000);
+
   const { content, stream = true, anchor, retryOfUserMessageId } =
     req.validated?.body || req.body || {};
   const conversation = await coachChatService.ensureConversation({
@@ -159,13 +165,15 @@ exports.sendMessage = asyncHandler(async (req, res) => {
     const result = await coachChatService.enforceAndCountQuota(req.user);
     quotaSnapshot = result.quota;
   } catch (error) {
-    if (error?.errorCode === "COACH_QUOTA_EXHAUSTED" || error?.errorCode === "COACH_DAILY_LIMIT") {
+    if (["COACH_QUOTA_EXHAUSTED", "COACH_DAILY_LIMIT", "COACH_MONTHLY_LIMIT"].includes(error?.errorCode)) {
       res.status(402).json({
         success: false,
         error: {
           code: error.errorCode,
           message: error.message,
           details: error.details,
+          // The next tier with a bigger allowance (additive; null for Elite).
+          upgrade: require("../services/upgradePromptService").coachUpgradeFor(req.user),
         },
       });
       return;
@@ -233,10 +241,18 @@ exports.sendMessage = asyncHandler(async (req, res) => {
   });
 
   const heartbeat = setInterval(() => res.write(":\n\n"), 15_000);
+  // Disconnect detection listens on the RESPONSE: on current Node the request
+  // stream's "close" can fire as soon as its body has been consumed (before
+  // this handler runs), so it never signalled a real disconnect. Aborting the
+  // controller stops the upstream Gemini stream.
+  const abortController = new AbortController();
   let closed = false;
-  req.on("close", () => {
-    closed = true;
+  res.on("close", () => {
     clearInterval(heartbeat);
+    if (!res.writableEnded) {
+      closed = true;
+      abortController.abort();
+    }
   });
 
   try {
@@ -245,7 +261,10 @@ exports.sendMessage = asyncHandler(async (req, res) => {
       user: req.user,
       history: historyForModel,
       userMessage,
+      signal: abortController.signal,
       onMeta: (meta) => { if (!closed) sseSend(res, "context", meta); },
+      // Older clients ignore unknown events, so this is safe for shipped apps.
+      onStatus: (status) => { if (!closed) sseSend(res, "status", status); },
       onChunk: (chunk) => { if (!closed) sseSend(res, "delta", { text: chunk }); },
     });
     if (!closed) sseSend(res, "done", { ok: true });

@@ -7,8 +7,12 @@ const FEATURES = [
   // Rolling Coach history summary (COACH_HISTORY_MODE=summary).
   "coach_summary",
   "trade_vision",
+  // Second, careful read of an Indian screenshot that failed the checks.
+  "trade_vision_escalation",
   "trade_text",
   "weekly_report",
+  // Elite monthly review narrative (one per user, market and month).
+  "monthly_review",
   "trading_dna",
   "reflection",
   // One buddy-tone coaching line per user per day (mindProgress.service).
@@ -17,6 +21,14 @@ const FEATURES = [
   "ocr_vision",
   // OpenAI text fallback for Forex OCR text (only when OPENAI_API_KEY is set).
   "trade_text_openai",
+  // Free AI Leak Scan (one vision call per screenshot, nothing saved).
+  "leak_scan",
+  // AI Loss Debrief: 2 lines after a losing trade (Pro and up).
+  "loss_debrief",
+  // AI Pre-market Plan: one short plan per user, market and day (Pro and up).
+  "premarket_plan",
+  // AI Monthly Coach Letter: one letter per user, market and month (Elite).
+  "coach_letter",
 ];
 
 // metered:   provider usage metadata x price table

@@ -56,7 +56,7 @@ export default function BrandOpener({ exiting = false, label = "Restoring your s
           inset: 0;
           z-index: 2147483000;
           background: ${BG};
-          font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+          font-family: var(--ec-font-sans);
           -webkit-tap-highlight-color: transparent;
           transform: translateZ(0);
         }

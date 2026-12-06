@@ -27,7 +27,7 @@ export default function EnvironmentGuard({ children }) {
           padding: "24px",
           background: "#f7f8fa",
           color: "#17202a",
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          fontFamily: "var(--ec-font-sans)",
         }}
       >
         <section style={{ width: "100%", maxWidth: "680px" }}>

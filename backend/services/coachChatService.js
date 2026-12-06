@@ -20,10 +20,19 @@ const MAX_USER_QUESTION_CHARS = 1200;
 // connection would keep the SSE pipe heartbeating forever without ever
 // answering, and the browser would sit on a spinner until the user gave up.
 const REQUEST_TIMEOUT_MS = 60_000;
+// Google answered with an error (rate limit, overload): one more try is enough.
 const MAX_STREAM_ATTEMPTS = 2;
-const RETRY_BACKOFF_MS = 750;
+// The connection itself dropped ("fetch failed"). These blips usually clear
+// in seconds, so it is worth a few more tries before bothering the trader.
+const MAX_NETWORK_ATTEMPTS = 4;
+// Wait before attempt 2, 3, 4.
+const RETRY_BACKOFF_MS = [1_000, 3_000, 5_000];
+// Stop retrying once this much time has passed, so the whole wait stays under
+// a minute (each failed connect can itself take ~10s).
+const RETRY_DEADLINE_MS = 45_000;
 // Google's own transient failures: rate limit, overload, gateway blips.
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+const NETWORK_ERROR_PATTERN = /fetch failed|ECONNRESET|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR|socket hang up|network error/i;
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -51,12 +60,20 @@ function getGeminiModel() {
 // Undici surfaces connection-level failures as a bare "fetch failed", which is
 // what killed live coach replies even though the API itself was healthy.
 // Google's 429/5xx are just as transient and just as worth one more attempt.
+function isNetworkError(error) {
+  const message = `${error?.message || ""} ${error?.cause?.code || ""} ${error?.cause?.message || ""}`;
+  return NETWORK_ERROR_PATTERN.test(message);
+}
+
 function isRetryableError(error) {
   if (RETRYABLE_STATUS.has(error?.status)) return true;
   const message = String(error?.message || "");
   if (/\[(429|500|502|503|504)\s/.test(message)) return true;
-  return /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network error/i.test(message);
+  return isNetworkError(error);
 }
+
+const NETWORK_MESSAGE = "Couldn't reach the coach just now. Your question wasn't counted — try again.";
+const BUSY_MESSAGE = "Coach is busy right now. Your question wasn't counted — try again in a minute.";
 
 // The SDK puts the HTTP status on the error for most failures and only in the
 // "[403 Forbidden] ..." message prefix for others, so check both.
@@ -74,7 +91,14 @@ const REFUNDABLE_CODES = new Set([
   "COACH_BUSY",
   "COACH_STREAM_ERROR",
   "COACH_EMPTY_RESPONSE",
+  // The connection dropped before the answer finished. Generation is aborted,
+  // so the trader never received a complete answer — not charged.
+  "COACH_CLIENT_DISCONNECTED",
 ]);
+
+function isAbortError(error, signal) {
+  return Boolean(signal?.aborted) || error?.name === "AbortError" || error?.code === "ABORT_ERR";
+}
 
 // Operator-actionable failures: a dead API key or a model name that no longer
 // exists is a config problem that will break every request until someone fixes
@@ -89,8 +113,11 @@ const UNAVAILABLE_MESSAGE = "Coach is unavailable right now. We're on it.";
 // Turn an upstream failure into something the trader can act on. Everything
 // used to surface as a flat "Coach response failed", which told them nothing
 // about whether to retry, rephrase, or wait.
-function describeFailure(error) {
+function describeFailure(error, { signal } = {}) {
   if (error instanceof ApiError) return error;
+  if (isAbortError(error, signal)) {
+    return new ApiError(499, "The connection closed before the coach finished answering.", "COACH_CLIENT_DISCONNECTED");
+  }
   const message = String(error?.message || "");
   const status = statusOf(error);
 
@@ -98,8 +125,11 @@ function describeFailure(error) {
     return new ApiError(502, "Coach couldn't answer that one. Try rephrasing the question.", "COACH_BLOCKED");
   }
   // Checked before the hard-status branches: 429 and 5xx are transient.
+  if (isNetworkError(error)) {
+    return new ApiError(503, NETWORK_MESSAGE, "COACH_BUSY");
+  }
   if (isRetryableError(error)) {
-    return new ApiError(503, "Coach is busy right now. Try again in a moment.", "COACH_BUSY");
+    return new ApiError(503, BUSY_MESSAGE, "COACH_BUSY");
   }
   // 401/403: revoked or restricted key, or a project denied access to the API.
   if (status === 401 || status === 403 ||
@@ -131,7 +161,10 @@ async function refundTurn({ user, userMessageId }) {
   try {
     await CoachMessage.updateOne({ _id: userMessageId, user: user._id }, { $set: { billable: false } });
     await coachQuotaService.refundUsage(user);
-    if (isPremium(user)) await coachQuotaService.refundDailyUsage(user);
+    if (isPremium(user)) {
+      await coachQuotaService.refundDailyUsage(user);
+      await coachQuotaService.refundMonthlyUsage(user);
+    }
     return true;
   } catch (error) {
     // A failed refund must never mask the original failure the caller is
@@ -155,7 +188,29 @@ async function supersedeTurn({ user, conversationId, userMessageId }) {
     user: user._id,
     conversation: conversationId,
   }).lean();
-  if (!original) return false;
+  if (!original || original.role !== "user") return false;
+
+  // A retry may only retire a turn that FAILED. Without this check any
+  // answered question could be named as "retried", flipping it non-billable
+  // — a free-quota bypass whenever the quota is recounted from Mongo.
+  const reply = await CoachMessage.findOne({
+    conversation: conversationId,
+    user: user._id,
+    role: "assistant",
+    superseded: { $ne: true },
+    createdAt: { $gte: original.createdAt },
+  })
+    .sort({ createdAt: 1, _id: 1 })
+    .select("status")
+    .lean();
+  if (reply?.status === "complete") {
+    logger.warn("COACH_RETRY_OF_ANSWERED_TURN_IGNORED", {
+      userId: String(user._id),
+      conversationId: String(conversationId),
+      userMessageId: String(userMessageId),
+    });
+    return false;
+  }
 
   await CoachMessage.updateMany(
     {
@@ -171,15 +226,25 @@ async function supersedeTurn({ user, conversationId, userMessageId }) {
   return true;
 }
 
-// One retry, and only when the failure happened before any token reached the
-// client — replaying a partially streamed reply would duplicate visible text.
-async function streamWithRetry({ model, request, onChunk, onRetry, onComplete }) {
+// Retries only when the failure happened before any token reached the client —
+// replaying a partially streamed reply would duplicate visible text. A dropped
+// connection gets more tries than an error Google answered with, and all of it
+// stops at RETRY_DEADLINE_MS so the trader never waits more than a minute.
+async function streamWithRetry({ model, request, onChunk, onRetry, onComplete, signal, now = Date.now, wait = delay }) {
+  const startedAt = now();
   let lastError;
-  for (let attempt = 1; attempt <= MAX_STREAM_ATTEMPTS; attempt += 1) {
+  for (let attempt = 1; attempt <= MAX_NETWORK_ATTEMPTS; attempt += 1) {
     let text = "";
     try {
-      const result = await model.generateContentStream(request);
+      // The signal aborts the upstream request when the client disconnects, so
+      // an answer nobody is reading stops generating (and billing).
+      const result = signal
+        ? await model.generateContentStream(request, { signal })
+        : await model.generateContentStream(request);
       for await (const chunk of result.stream) {
+        if (signal?.aborted) {
+          throw Object.assign(new Error("Coach stream aborted: client disconnected"), { name: "AbortError" });
+        }
         const piece = typeof chunk.text === "function" ? chunk.text() : "";
         if (!piece) continue;
         text += piece;
@@ -193,12 +258,18 @@ async function streamWithRetry({ model, request, onChunk, onRetry, onComplete })
       return text;
     } catch (error) {
       lastError = error;
-      if (text || attempt === MAX_STREAM_ATTEMPTS || !isRetryableError(error)) {
+      const maxAttempts = isNetworkError(error) ? MAX_NETWORK_ATTEMPTS : MAX_STREAM_ATTEMPTS;
+      const backoff = RETRY_BACKOFF_MS[attempt - 1] ?? RETRY_BACKOFF_MS[RETRY_BACKOFF_MS.length - 1];
+      const outOfTime = now() - startedAt + backoff > RETRY_DEADLINE_MS;
+      if (text || attempt >= maxAttempts || outOfTime || isAbortError(error, signal) || !isRetryableError(error)) {
         error.partialText = text;
         throw error;
       }
-      if (onRetry) onRetry(error);
-      await delay(RETRY_BACKOFF_MS * attempt);
+      if (onRetry) onRetry(error, { attempt: attempt + 1 });
+      await wait(backoff);
+      if (signal?.aborted) {
+        throw Object.assign(new Error("Coach stream aborted: client disconnected"), { name: "AbortError", partialText: "" });
+      }
     }
   }
   throw lastError;
@@ -294,6 +365,16 @@ async function bumpConversation(conversation, lastMessagePreview) {
 const DAILY_LIMIT_MESSAGE =
   "You've reached today's coaching limit. Coach will be ready again tomorrow.";
 
+function monthlyLimitError(quota) {
+  // Same 402 shape as the daily limit, so every shipped client renders it.
+  return new ApiError(
+    402,
+    `You've reached this month's coaching limit on your ${quota?.tierLabel || "current"} plan. It resets on the 1st, or upgrade for more.`,
+    "COACH_MONTHLY_LIMIT",
+    { quota }
+  );
+}
+
 function dailyLimitError(quota) {
   // 402 with its own code: shipped apps (iOS 1.0 / Android 1.1.2) print the
   // message as-is and show no upgrade banner to a premium user.
@@ -303,22 +384,35 @@ function dailyLimitError(quota) {
 // Quota check + atomic increment. Free: weekly cap. Premium: fair-use daily
 // cap. Everyone also increments the weekly counter so the dashboard can show
 // "questions this week".
+// Paid tiers (Phase 3): the tier's daily cap AND its monthly fair-use
+// ceiling. Each counter is an atomic INCR, and a request that crosses a cap
+// gives back every slot it took, so concurrent sends can never squeeze past
+// either limit.
 async function enforceAndCountQuota(user) {
   const quota = await coachQuotaService.getQuota(user);
   if (!quota.premium && quota.remaining <= 0) {
     throw new ApiError(
       402,
-      `You've used your ${coachQuotaService.FREE_WEEKLY_LIMIT} free coach questions for this week. Upgrade for unlimited coaching.`,
+      `You've used your ${coachQuotaService.FREE_WEEKLY_LIMIT} free coach questions for this week. Upgrade for daily coaching.`,
       "COACH_QUOTA_EXHAUSTED",
       { quota }
     );
   }
   if (quota.premium) {
     if (quota.daily && quota.daily.remaining <= 0) throw dailyLimitError(quota);
+    if (quota.monthly && quota.monthly.remaining <= 0) throw monthlyLimitError(quota);
     const dailyCount = await coachQuotaService.incrementDailyUsage(user);
-    if (dailyCount > coachQuotaService.PREMIUM_DAILY_LIMIT) {
+    if (quota.daily && dailyCount > quota.daily.limit) {
       await coachQuotaService.refundDailyUsage(user);
       throw dailyLimitError({ ...quota, daily: { ...quota.daily, used: dailyCount - 1, remaining: 0 } });
+    }
+    if (quota.monthly) {
+      const monthlyCount = await coachQuotaService.incrementMonthlyUsage(user);
+      if (monthlyCount > quota.monthly.limit) {
+        await coachQuotaService.refundMonthlyUsage(user);
+        await coachQuotaService.refundDailyUsage(user);
+        throw monthlyLimitError({ ...quota, monthly: { ...quota.monthly, used: monthlyCount - 1, remaining: 0 } });
+      }
     }
   }
   const newCount = await coachQuotaService.incrementUsage(user);
@@ -338,7 +432,7 @@ async function enforceAndCountQuota(user) {
 // Streaming entry point. The controller wraps this with an SSE response; on
 // each chunk we both forward the token AND accumulate into `fullText` so the
 // final assistant message persists exactly what the user saw.
-async function streamCompletion({ conversation, user, history, userMessage, onChunk, onMeta }) {
+async function streamCompletion({ conversation, user, history, userMessage, onChunk, onMeta, onStatus, signal }) {
   const started = Date.now();
   // "any" is the default for a thread opened before we knew which book it was
   // about. Resolving it (rather than defaulting to Forex) is what keeps an
@@ -395,16 +489,17 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     // timeout when Gemini is known to be down. COACH_BUSY is refundable, so
     // the question isn't charged.
     if (await geminiCircuit.isOpen()) {
-      throw new ApiError(503, "Coach is busy right now. Try again in a minute.", "COACH_BUSY");
+      throw new ApiError(503, BUSY_MESSAGE, "COACH_BUSY");
     }
     // Over the daily token budget, free-tier questions pause so the remaining
     // headroom goes to paying traders.
     if (!isPremium(user) && await isOverDailyBudget()) {
-      throw new ApiError(503, "Coach is taking a short break. Try again later.", "COACH_BUSY");
+      throw new ApiError(503, "Coach is taking a short break. Your question wasn't counted — try again later.", "COACH_BUSY");
     }
 
     geminiCalled = true;
     fullText = await streamWithRetry({
+      signal,
       model,
       request: {
         systemInstruction: input.systemInstruction,
@@ -425,7 +520,9 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
         });
       },
       onChunk,
-      onRetry: (error) => {
+      onRetry: (error, info) => {
+        // Let the trader see we're still working on it, not frozen.
+        if (onStatus) onStatus({ state: "reconnecting", attempt: info?.attempt || attemptNo + 1 });
         // The failed attempt is a request too: meter it before retrying.
         recordAiUsage({
           userId: user._id,
@@ -476,11 +573,26 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     // must not discard what the client already saw.
     if (typeof error?.partialText === "string") fullText = error.partialText;
 
-    const described = describeFailure(error);
+    const described = describeFailure(error, { signal });
+    const aborted = described.errorCode === "COACH_CLIENT_DISCONNECTED";
 
     // Only real upstream failures feed the circuit and the metering; a
     // fast-fail from the open circuit or the budget guard is not a new signal.
-    if (geminiCalled && !(error instanceof ApiError)) {
+    // A client disconnect is metered (the request was made) but is not an
+    // upstream failure, so it never trips the shared circuit.
+    if (geminiCalled && aborted) {
+      recordAiUsage({
+        userId: user._id,
+        feature: "coach",
+        model: coachModel,
+        ok: false,
+        aborted: true,
+        attempt: attemptNo,
+        operationId: String(userMessage._id || ""),
+        errorCode: described.errorCode,
+        latencyMs: Date.now() - started,
+      });
+    } else if (geminiCalled && !(error instanceof ApiError)) {
       geminiCircuit.recordFailure(error).catch(() => {});
       recordAiUsage({
         userId: user._id,
@@ -544,7 +656,9 @@ module.exports = {
   // Exported for testing
   buildGenerationConfig,
   describeFailure,
+  isNetworkError,
   isRetryableError,
+  RETRY_DEADLINE_MS,
   statusOf,
   streamWithRetry,
   supportsThinkingConfig,

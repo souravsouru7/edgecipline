@@ -1,0 +1,8 @@
+/* Sidebar group label ("Tools"). Hidden with the other labels in the compact rail. Tokens only. */
+.app-sidebar__group {
+  margin: var(--ec-s-3) 0 var(--ec-s-1);
+  padding: 0 12px;
+  font-size: var(--ec-fs-1);
+  font-weight: 600;
+  color: var(--ec-text-3);
+}

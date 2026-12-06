@@ -22,7 +22,13 @@ function LoginPageContent() {
   }, [mounted]);
 
   return (
-    <AuthShell hero title="Trade your plan, not your mood." subtitle="Welcome back. Sign in to your trading journal.">
+    <AuthShell
+      hero
+      title="Trade your plan, not your mood."
+      subtitle="Welcome back. Sign in to your trading journal."
+      deskTitle="Welcome back"
+      deskSubtitle="Sign in to your trading journal."
+    >
       <LoginForm {...loginState} />
     </AuthShell>
   );

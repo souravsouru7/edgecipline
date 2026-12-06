@@ -33,6 +33,17 @@ describe("account deletion storage cleanup", () => {
       "DailyDisciplineEntry",
       "DailyReflection",
       "DeviceToken",
+      "EntitlementAdjustment",
+      "UserAsset",
+      "FreeTradeSlot",
+      "UsageCounter",
+      "MonthlyReview",
+      "LeakScan",
+      "PremarketPlan",
+      "DisciplineProgramme",
+      "CoachLetter",
+      "MentorShare",
+      "MissionTemplate",
       "ExtractionLog",
       "Feedback",
       "IdempotencyRecord",
@@ -126,6 +137,14 @@ describe("account deletion storage cleanup", () => {
     jest.doMock("../../models/SupportMessage", () => SupportMessage);
     jest.doMock("../../models/OCRJob", () => ({ OCRJob }));
     jest.doMock("../../utils/cloudinaryHelpers", () => ({ destroyImages }));
+    // Trade image ids are client-supplied: only the ones that pass the
+    // ownership check are destroyed. "indian/b" is refused here (e.g. owned by
+    // another account), so it must survive the deletion.
+    const filterDestroyable = jest.fn().mockResolvedValue({
+      allowed: ["trade/a", "shared/dup"],
+      refused: [{ publicId: "indian/b", reason: "owned_by_another_user" }],
+    });
+    jest.doMock("../../utils/assetOwnership", () => ({ filterDestroyable }));
     jest.doMock("../../config/firebaseAdmin", () => ({
       getFirebaseAdmin: jest.fn(() => ({
         auth: () => ({
@@ -170,12 +189,17 @@ describe("account deletion storage cleanup", () => {
       ticketUser: userId,
       "attachments.0": { $exists: true },
     });
+    expect(filterDestroyable).toHaveBeenCalledWith(userId, ["trade/a", "shared/dup", "indian/b"]);
+    // Support attachments are server-recorded and always swept.
     expect(destroyImages).toHaveBeenCalledWith([
       "trade/a",
       "shared/dup",
-      "indian/b",
       "support/c",
     ]);
+    // The ownership check runs after the purge, so the user's own records no
+    // longer count as references.
+    const purgeOrder = models.get("UserAsset").deleteMany.mock.invocationCallOrder[0];
+    expect(filterDestroyable.mock.invocationCallOrder[0]).toBeGreaterThan(purgeOrder);
     expect(Users.deleteOne).toHaveBeenCalledWith({ _id: userId });
     expect(result.images).toEqual({ destroyed: 4, failed: 0 });
   });

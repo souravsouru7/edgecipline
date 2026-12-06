@@ -83,7 +83,7 @@ describe("mind progress copy", () => {
     // Days, not trades: once today is counted the line points at tomorrow.
     expect(copy.renderLocked({ journaledDays: 1, needed: 3, journaledToday: true }, "u")).toMatch(/tomorrow/);
     expect(copy.renderLocked({ journaledDays: 2, needed: 3, journaledToday: true }, "u")).toMatch(/One more day \(tomorrow\)/);
-    expect(copy.renderLocked({ journaledDays: 1, needed: 3, journaledToday: false }, "u")).toBe("Journal today to make it day 2 of 3 🧠");
+    expect(copy.renderLocked({ journaledDays: 1, needed: 3, journaledToday: false }, "u")).toBe("Journal today to make it day 2 of 3");
     expect(copy.renderAlreadyCounted({ journaledDays: 1, needed: 3 })).toMatch(/Already counted today/);
   });
 

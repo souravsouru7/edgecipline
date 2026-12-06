@@ -77,11 +77,17 @@ const missionTemplateSchema = new mongoose.Schema(
     expiryDays: { type: Number, default: null }, // null = no expiry
 
     // Plan gating: null = available to everyone, 'premium' = requires active sub or trial
+    // Tier needed to accept (Phase 3): starter | pro | elite. "premium" is
+    // the legacy single-tier value (= pro). null = classified at runtime
+    // (utils/missionTiers).
     requiredPlan: {
       type: String,
-      enum: [null, "free", "premium"],
+      enum: [null, "free", "premium", "starter", "pro", "elite"],
       default: null,
     },
+    // Elite custom missions: the private template's owner. Custom templates
+    // are isActive:false, so they never appear in browse or recommendations.
+    ownerUser: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
 
     // Admin control
     isActive: { type: Boolean, default: true, index: true },

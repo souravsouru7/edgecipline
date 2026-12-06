@@ -7,7 +7,7 @@ import { Sparkles, Plus, Trash2, MessageSquare } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { useToast } from "@/features/shared/components/ui/Toast";
-import { Button, ResponsiveModal } from "@/features/shared/components/ui";
+import { Button, FeatureGuide, FeatureHint, ResponsiveModal } from "@/features/shared/components/ui";
 import { reportUserError } from "@/utils/userMessage";
 import { registerDismissable } from "@/utils/backNavigation";
 import CoachChat from "@/features/coach-chat/components/CoachChat";
@@ -223,7 +223,8 @@ function Page() {
           <div className="coach-list-head">
             <div className="coach-list-heading">
               <div className="coach-eyebrow">Coach</div>
-              <h1>Conversations</h1>
+              <h1>Conversations<FeatureGuide id="coach" /></h1>
+              <FeatureHint id="coach" />
             </div>
             <CoachQuotaPill quota={quotaQuery.data?.quota} />
           </div>
@@ -245,7 +246,7 @@ function Page() {
 
           {!conversationsQuery.isLoading && conversations.length === 0 && (
             <div className="coach-empty-list">
-              <Sparkles size={22} color="#7C3AED" />
+              <Sparkles size={22} color="var(--ec-accent)" />
               <strong>Your coach is ready</strong>
               <span>It already knows your last 20 trades, reflections and weekly report. Start with any question.</span>
             </div>
@@ -368,8 +369,6 @@ function Page() {
           font-size: 11px;
           color: var(--lg-muted, #94A3B8);
           font-weight: 700;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
         }
         .coach-list-heading h1 { margin: 2px 0 0; font-size: 16px; font-weight: 800; color: var(--lg-ink, #0F1923); }
 
@@ -432,8 +431,8 @@ function Page() {
           background: var(--lg-card, #FFFFFF);
         }
         .coach-item.is-active {
-          border-color: rgba(139, 92, 246, 0.5);
-          background: rgba(139, 92, 246, 0.06);
+          border-color: var(--ec-accent-soft);
+          background: var(--ec-accent-soft);
         }
 
         /* Conversation row: fills the card, leaves the delete button its own
@@ -466,7 +465,7 @@ function Page() {
           background: var(--lg-soft, #F1F5F9);
           color: var(--lg-muted, #94A3B8);
         }
-        .coach-item.is-active .coach-row-icon { background: rgba(139, 92, 246, 0.14); color: #7C3AED; }
+        .coach-item.is-active .coach-row-icon { background: var(--ec-accent-soft); color: var(--ec-accent-text); }
         .coach-row-text { min-width: 0; flex: 1; display: block; }
         .coach-row-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
         .coach-title {
@@ -539,8 +538,8 @@ function Page() {
           width: 56px;
           height: 56px;
           border-radius: 18px;
-          background: rgba(139, 92, 246, 0.12);
-          color: #7C3AED;
+          background: var(--ec-accent-soft);
+          color: var(--ec-accent-text);
         }
         .coach-welcome h2 { margin: 14px 0 6px; font-size: 18px; font-weight: 800; color: var(--lg-ink, #0F1923); }
         .coach-welcome p { margin: 0; font-size: 13.5px; line-height: 1.6; max-width: 440px; }
@@ -550,7 +549,7 @@ function Page() {
           align-items: center;
           min-height: 44px;
           font-size: 12.5px;
-          color: #7C3AED;
+          color: var(--ec-accent-text);
           font-weight: 700;
           text-decoration: none;
         }

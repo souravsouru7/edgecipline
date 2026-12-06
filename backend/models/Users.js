@@ -140,6 +140,60 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Subscription tier windows (Phase 3, services/entitlementService.js).
+    // Each payment source writes only its own windows; the per-source expiry
+    // fields above stay the authority for WHETHER a source is active, these
+    // say WHICH tier. Empty on pre-tier accounts: an active legacy source
+    // with no window resolves to PRO (the only paid level that existed).
+    entitlements: {
+      type: [
+        new mongoose.Schema(
+          {
+            source: { type: String, enum: ["razorpay", "google_play", "app_store"], required: true },
+            tier: { type: String, enum: ["starter", "pro", "elite"], required: true },
+            startsAt: { type: Date, default: null },
+            expiresAt: { type: Date, required: true },
+            ref: { type: String, default: null },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+    // 7-day Pro taste (Strategy PDF Section 5 #2): granted once per account
+    // on the first Starter purchase from any store; lifts an ACTIVE Starter
+    // to Pro until endsAt (entitlementService.resolveTier). Absent = never had.
+    proTaste: {
+      type: new mongoose.Schema(
+        {
+          startsAt: { type: Date, required: true },
+          endsAt: { type: Date, required: true },
+          source: { type: String, enum: ["razorpay", "google_play", "app_store"], required: true },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
+    // Founding Member (build-plan job 14): seat N of the first 200 buyers,
+    // with the prices they bought at locked until `lockedUntil`.
+    // Absent = not a founding member.
+    foundingMember: {
+      type: new mongoose.Schema(
+        {
+          seat: { type: Number, required: true, min: 1 },
+          since: { type: Date, required: true },
+          lockedUntil: { type: Date, required: true },
+          lockedPrices: {
+            starter: { type: Number },
+            pro: { type: Number },
+            elite: { type: Number },
+          },
+          source: { type: String, enum: ["razorpay", "google_play", "app_store"], required: true },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     // 7-day premium trial. Layered on top of subscriptionStatus — isPremium()
     // returns true whenever trial.endsAt is in the future, regardless of plan.
     // trial.used prevents a second trial after expiry; admins can extend via
@@ -227,6 +281,18 @@ const userSchema = new mongoose.Schema(
       enum: ["scalper", "intraday", "swing", "position", "investor", null],
       default: null,
     },
+    // Asked during onboarding: how long they've traded and what hurts them
+    // most. Shapes the first-leak screen and what the coach watches for.
+    experienceLevel: {
+      type: String,
+      enum: ["new", "under_1y", "1_3y", "over_3y", null],
+      default: null,
+    },
+    biggestPain: {
+      type: String,
+      enum: ["overtrading", "revenge", "no_stop", "exit_early", null],
+      default: null,
+    },
     onboarding: {
       welcomeSeen:        { type: Boolean, default: false },
       // New step granularity for the 7-step linear flow (Welcome → Market →
@@ -242,6 +308,10 @@ const userSchema = new mongoose.Schema(
       // intentional choice) but does NOT imply tradeAdded — analytics can
       // distinguish "trader who logged" from "explorer/paper trader".
       tradeSkipped:       { type: Boolean, default: false },
+      // Experience + biggest pain answered.
+      profileSet:         { type: Boolean, default: false },
+      // Free Leak Scan run or skipped during onboarding.
+      leakScanSeen:       { type: Boolean, default: false },
       firstInsightSeen:   { type: Boolean, default: false },
       journalSeen:        { type: Boolean, default: false },
       analyticsSeen:      { type: Boolean, default: false },

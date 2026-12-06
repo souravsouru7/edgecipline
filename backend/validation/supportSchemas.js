@@ -203,6 +203,8 @@ const staffTicketSchemas = {
       q: optionalText(200),
       messageQuery: optionalText(200),
       sort: z.enum(["activity", "created", "priority", "oldest"]).optional(),
+      // Direction for sort=priority: desc (default) = most urgent first.
+      order: z.enum(["asc", "desc"]).optional(),
       from: optionalDate,
       to: optionalDate,
     }),

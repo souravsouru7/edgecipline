@@ -34,6 +34,9 @@ const FOREX_EDITABLE_FIELDS = Object.freeze([
   "tradeQuality",
   "setupRules",
   "setupScore",
+  "logMode",
+  "followedPlan",
+  "rMultiple",
 ]);
 
 const INDIAN_EDITABLE_FIELDS = Object.freeze([
@@ -72,6 +75,9 @@ const INDIAN_EDITABLE_FIELDS = Object.freeze([
   "lesson",
   "setupRules",
   "setupScore",
+  "logMode",
+  "followedPlan",
+  "rMultiple",
   "mood",
   "confidence",
   "emotionalTags",

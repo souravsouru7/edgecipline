@@ -14,6 +14,8 @@ const TRADE_DEPENDENT_QUERY_KEYS = [
   ["reports"],
   // Mind Score card/page: every journal write can move it.
   ["mindProgress"],
+  // Missions and the 30-Day Discipline Programme count saved trades.
+  ["missions"],
 ];
 
 const TRADE_QUERY_FRESHNESS_OPTIONS = Object.freeze({
@@ -28,6 +30,15 @@ function invalidateQueryKeys(queryClient, queryKeys) {
   return queryKeys.map((queryKey) =>
     queryClient.invalidateQueries({ queryKey, exact: false })
   );
+}
+
+// A plan change can unlock (or lock) almost any screen — the Pre-market plan,
+// reports, the dashboard — and several of those cache for 30 minutes or sit in
+// the persisted cache. After a purchase or restore, mark everything stale:
+// visible screens refetch now, the rest when next shown.
+export function invalidatePlanDependentQueries(queryClient) {
+  if (!queryClient) return undefined;
+  return queryClient.invalidateQueries();
 }
 
 export function invalidateTradeDependentQueries(queryClient) {

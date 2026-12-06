@@ -313,3 +313,58 @@ describe("streak.service — markNoTradeToday", () => {
     );
   });
 });
+
+describe("streak.service — discipline days (reflection, sat out)", () => {
+  const TODAY = "2026-06-28";
+
+  test("a written reflection keeps the journal streak on a day with no trades", () => {
+    const entries = [
+      { day: "2026-06-26", tradeCount: 1, meta: {} },
+      { day: "2026-06-27", tradeCount: 0, reflected: true, meta: {} },
+      { day: "2026-06-28", tradeCount: 1, meta: {} },
+    ];
+    expect(computeStreaksFromEntries(entries, { todayKey: TODAY, ruleThreshold: 70 }).journal.current).toBe(3);
+  });
+
+  test("a sat-out day never breaks the rule streak", () => {
+    const entries = [
+      { day: "2026-06-26", tradeCount: 1, meta: { setupScores: [90], firstTradeAt: "2026-06-26T05:00:00Z" } },
+      { day: "2026-06-27", tradeCount: 0, noTradeToday: true, meta: {} },
+      { day: "2026-06-28", tradeCount: 1, meta: { setupScores: [85], firstTradeAt: "2026-06-28T05:00:00Z" } },
+    ];
+    const out = computeStreaksFromEntries(entries, { todayKey: TODAY, ruleThreshold: 70 });
+    expect(out.rule.current).toBe(2);
+    expect(out.journal.current).toBe(3);
+  });
+
+  describe("recordReflectionEvent", () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      DailyDisciplineEntry.findOneAndUpdate.mockResolvedValue({});
+    });
+
+    test("marks the day as journaled", async () => {
+      const out = await streakService.recordReflectionEvent("user-1", { day: TODAY });
+      expect(out).toEqual({ day: TODAY, satOut: false });
+      expect(DailyDisciplineEntry.findOneAndUpdate).toHaveBeenCalledWith(
+        { user: "user-1", day: TODAY, market: "any" },
+        expect.objectContaining({ $set: { reflected: true } }),
+        expect.any(Object)
+      );
+    });
+
+    test("a 'Sat out' answer on a day with no trades marks it sat out", async () => {
+      DailyDisciplineEntry.findOne.mockReturnValue({ lean: async () => null });
+      const out = await streakService.recordReflectionEvent("user-1", { day: TODAY, satOut: true });
+      expect(out.satOut).toBe(true);
+      expect(DailyDisciplineEntry.findOneAndUpdate.mock.calls[0][1].$set).toEqual({ reflected: true, noTradeToday: true });
+    });
+
+    test("a day with real trades is never marked sat out", async () => {
+      DailyDisciplineEntry.findOne.mockReturnValue({ lean: async () => ({ tradeCount: 2 }) });
+      const out = await streakService.recordReflectionEvent("user-1", { day: TODAY, satOut: true });
+      expect(out.satOut).toBe(false);
+      expect(DailyDisciplineEntry.findOneAndUpdate.mock.calls[0][1].$set).toEqual({ reflected: true });
+    });
+  });
+});

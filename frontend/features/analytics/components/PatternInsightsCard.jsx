@@ -6,7 +6,7 @@ const C = {
   bull:    "var(--lg-green, #0D9E6E)",
   bear:    "var(--lg-red, #D63B3B)",
   gold:    "var(--lg-gold, #B8860B)",
-  purple:  "#8B5CF6",
+  purple:  "var(--ec-accent)",
   primary: "var(--lg-ink, #0F1923)",
   muted:   "var(--lg-muted, #94A3B8)",
   border:  "var(--lg-line, #E2E8F0)",
@@ -33,7 +33,7 @@ function confidencePill(level) {
     <span style={{
       fontSize: "var(--fs-2xs)", fontWeight: 700, padding: "2px 6px", borderRadius: 4,
       background: style.bg, color: style.color, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
-      textTransform: "uppercase", letterSpacing: "0.05em",
+
     }}>
       {level}
     </span>
@@ -72,7 +72,7 @@ function PatternRow({ label, winRate, netPnl, count, confidence, accent }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
           fontSize: 12, fontWeight: 600, color: C.primary,
-          fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+          fontFamily: "var(--ec-font-sans)",
           whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
         }}>
           {label}
@@ -99,7 +99,7 @@ function StreakBlock({ label, stats, accent }) {
       background: `color-mix(in srgb, ${accent} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${accent} 19%, transparent)`,
       borderRadius: 8, padding: "8px 12px", flex: "1 1 120px", minWidth: 100,
     }}>
-      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: accent, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: accent, marginBottom: 4 }}>{label}</div>
       <div style={{ fontSize: 16, fontWeight: 800, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", color: accent }}>
         {stats.winRate}%
       </div>
@@ -119,7 +119,7 @@ function SectionHeading({ icon, title, subtitle }) {
     <div style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
         <span style={{ fontSize: 14 }}>{icon}</span>
-        <span style={{ fontSize: 13, fontWeight: 700, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>{title}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: C.primary, fontFamily: "var(--ec-font-sans)" }}>{title}</span>
       </div>
       {subtitle && <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>{subtitle}</div>}
     </div>
@@ -150,7 +150,7 @@ function InsightBanner({ text, color = C.info }) {
       background: `color-mix(in srgb, ${color} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 19%, transparent)`,
       borderRadius: 8, padding: "8px 12px", marginTop: 10,
       fontSize: 11, color: C.primary, lineHeight: 1.5,
-      fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+      fontFamily: "var(--ec-font-sans)",
     }}>
       <span style={{ color, fontWeight: 700 }}>Insight: </span>{text}
     </div>
@@ -163,7 +163,7 @@ function NotEnoughData({ message }) {
   return (
     <div style={{
       textAlign: "center", padding: "32px 20px",
-      color: C.muted, fontSize: 13, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)",
+      color: C.muted, fontSize: 13, fontFamily: "var(--ec-font-sans)",
     }}>
       <div style={{ fontSize: 28, marginBottom: 8 }}>🔍</div>
       <div style={{ fontWeight: 600, color: C.primary, marginBottom: 4 }}>No Patterns Yet</div>
@@ -186,7 +186,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
   if (!patterns || patterns.insufficient) {
     return (
       <Card accentColor={C.purple} delay={delay}>
-        <SectionHeading icon="🧬" title="Pattern Detection" subtitle="BEHAVIORAL PATTERN ANALYSIS" />
+        <SectionHeading icon="🧬" title="Pattern Detection" subtitle="Behavioral pattern analysis" />
         <NotEnoughData message={patterns?.message} />
       </Card>
     );
@@ -203,7 +203,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
           {summary.topPositivePattern && (
             <Card accentColor={C.bull} delay={delay}>
               <SectionHeading icon="✅" title="Top Positive Pattern" subtitle={`${summary.topPositivePattern.confidence?.toUpperCase()} CONFIDENCE · ${summary.topPositivePattern.count} TRADES`} />
-              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", marginBottom: 6 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--ec-font-sans)", marginBottom: 6 }}>
                 {summary.topPositivePattern.description}
               </div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -211,13 +211,13 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
                   <div style={{ fontSize: 18, fontWeight: 800, color: C.bull, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                     +{summary.topPositivePattern.netPnl?.toFixed?.(2) ?? summary.topPositivePattern.netPnl}
                   </div>
-                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, textTransform: "uppercase" }}>Net P&L</div>
+                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted,}}>Net P&L</div>
                 </div>
                 <div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: C.bull, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                     {summary.topPositivePattern.winRate}%
                   </div>
-                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, textTransform: "uppercase" }}>Win Rate</div>
+                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted,}}>Win Rate</div>
                 </div>
               </div>
             </Card>
@@ -225,7 +225,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
           {summary.topNegativePattern && (
             <Card accentColor={C.bear} delay={delay + 0.05}>
               <SectionHeading icon="⚠️" title="Top Negative Pattern" subtitle={`${summary.topNegativePattern.confidence?.toUpperCase()} CONFIDENCE · ${summary.topNegativePattern.count} TRADES`} />
-              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", marginBottom: 6 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: C.primary, fontFamily: "var(--ec-font-sans)", marginBottom: 6 }}>
                 {summary.topNegativePattern.description}
               </div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -233,13 +233,13 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
                   <div style={{ fontSize: 18, fontWeight: 800, color: C.bear, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                     {summary.topNegativePattern.netPnl?.toFixed?.(2) ?? summary.topNegativePattern.netPnl}
                   </div>
-                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, textTransform: "uppercase" }}>Net P&L</div>
+                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted,}}>Net P&L</div>
                 </div>
                 <div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: C.bear, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                     {summary.topNegativePattern.winRate}%
                   </div>
-                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, textTransform: "uppercase" }}>Win Rate</div>
+                  <div style={{ fontSize: "var(--fs-2xs)", color: C.muted,}}>Win Rate</div>
                 </div>
               </div>
             </Card>
@@ -250,7 +250,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
       {/* ── Streak Patterns ── */}
       {(lossStreaks || winStreaks) && (
         <Card accentColor={C.bear} delay={delay + 0.1}>
-          <SectionHeading icon="🔴" title="Consecutive Loss Patterns" subtitle="HOW LOSS STREAKS AFFECT YOUR NEXT TRADE" />
+          <SectionHeading icon="🔴" title="Consecutive Loss Patterns" subtitle="How loss streaks affect your next trade" />
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <StreakBlock label="After 1 Loss"  stats={lossStreaks?.after1Loss}      accent={C.warning} />
             <StreakBlock label="After 2 Losses" stats={lossStreaks?.after2Losses}   accent={C.bear} />
@@ -262,7 +262,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
           {winStreaks && (
             <>
               <div style={{ height: 1, background: C.border, margin: "16px 0" }} />
-              <SectionHeading icon="🟢" title="Consecutive Win Patterns" subtitle="OVERCONFIDENCE DETECTION" />
+              <SectionHeading icon="🟢" title="Consecutive Win Patterns" subtitle="Overconfidence detection" />
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <StreakBlock label="After 1 Win"  stats={winStreaks?.after1Win}     accent={C.bull} />
                 <StreakBlock label="After 2 Wins" stats={winStreaks?.after2Wins}    accent={C.bull} />
@@ -280,11 +280,11 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
       {/* ── Combination Patterns (Most Important) ── */}
       {combinations && (combinations.topPositive?.length > 0 || combinations.topNegative?.length > 0) && (
         <Card accentColor={C.purple} delay={delay + 0.15}>
-          <SectionHeading icon="🔮" title="Combination Patterns" subtitle="MULTI-FACTOR BEHAVIORAL DISCOVERY" />
+          <SectionHeading icon="🔮" title="Combination Patterns" subtitle="Patterns across your trades" />
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
             {combinations.topPositive?.length > 0 && (
               <div style={{ flex: "1 1 200px", minWidth: 180 }}>
-                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bull, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
+                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bull, marginBottom: 8 }}>
                   Most Profitable
                 </div>
                 {combinations.topPositive.map((c, i) => (
@@ -302,7 +302,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
             )}
             {combinations.topNegative?.length > 0 && (
               <div style={{ flex: "1 1 200px", minWidth: 180 }}>
-                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bear, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
+                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bear, marginBottom: 8 }}>
                   Most Dangerous
                 </div>
                 {combinations.topNegative.map((c, i) => (
@@ -329,7 +329,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
         {/* Emotions */}
         {emotions?.byTag?.length > 0 && (
           <Card accentColor={C.bear} delay={delay + 0.2}>
-            <SectionHeading icon="😤" title="Emotional Tag Patterns" subtitle="IMPACT ON PERFORMANCE" />
+            <SectionHeading icon="😤" title="Emotional Tag Patterns" subtitle="Impact on performance" />
             {emotions.byTag.map((e, i) => (
               <PatternRow
                 key={i}
@@ -348,7 +348,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
         {/* Confidence Ranges */}
         {confidence?.byRange?.length > 0 && (
           <Card accentColor={C.gold} delay={delay + 0.22}>
-            <SectionHeading icon="🎯" title="Confidence Patterns" subtitle="HOW YOUR CONFIDENCE LEVEL SCORES" />
+            <SectionHeading icon="🎯" title="Confidence Patterns" subtitle="How your confidence level scores" />
             {confidence.byRange.map((r, i) => (
               <PatternRow
                 key={i}
@@ -367,7 +367,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
         {/* Mood */}
         {mood?.byMood?.length > 0 && (
           <Card accentColor={C.info} delay={delay + 0.24}>
-            <SectionHeading icon="🧠" title="Mood Patterns" subtitle="MOOD STATE VS PERFORMANCE" />
+            <SectionHeading icon="🧠" title="Mood Patterns" subtitle="Mood state vs performance" />
             {mood.byMood.map((m, i) => (
               <PatternRow
                 key={i}
@@ -390,7 +390,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
         {/* Session */}
         {sessions?.bySessions?.length > 0 && (
           <Card accentColor={C.bull} delay={delay + 0.28}>
-            <SectionHeading icon="⏰" title="Session Patterns" subtitle="BEST & WORST TRADING SESSIONS" />
+            <SectionHeading icon="⏰" title="Session Patterns" subtitle="Best & worst trading sessions" />
             {sessions.bySessions.map((s, i) => (
               <PatternRow
                 key={i}
@@ -409,7 +409,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
         {/* Day of Week */}
         {dayOfWeek?.byDay?.length > 0 && (
           <Card accentColor={C.purple} delay={delay + 0.3}>
-            <SectionHeading icon="📅" title="Day of Week Patterns" subtitle="BEST & WORST TRADING DAYS" />
+            <SectionHeading icon="📅" title="Day of Week Patterns" subtitle="Best & worst trading days" />
             {dayOfWeek.byDay.map((d, i) => (
               <PatternRow
                 key={i}
@@ -432,7 +432,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
         {/* Setup Score */}
         {setupScore?.byRange?.length > 0 && (
           <Card accentColor={C.gold} delay={delay + 0.34}>
-            <SectionHeading icon="📊" title="Setup Score Patterns" subtitle="WHICH SETUP QUALITY PAYS YOU" />
+            <SectionHeading icon="📊" title="Setup Score Patterns" subtitle="Which setup quality pays you" />
             {setupScore.byRange.map((r, i) => (
               <PatternRow
                 key={i}
@@ -451,14 +451,14 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
         {/* Rule Violations */}
         {ruleViolations?.byRule?.length > 0 && (
           <Card accentColor={C.bear} delay={delay + 0.36}>
-            <SectionHeading icon="🚨" title="Rule Violation Costs" subtitle="BROKEN RULES & THEIR PRICE" />
+            <SectionHeading icon="🚨" title="Rule Violation Costs" subtitle="Broken rules & their price" />
             {ruleViolations.byRule.map((r, i) => (
               <div key={i} style={{
                 display: "flex", justifyContent: "space-between", alignItems: "center",
                 padding: "10px 0", borderBottom: `1px solid ${C.border}`,
               }}>
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: C.primary, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: C.primary, fontFamily: "var(--ec-font-sans)" }}>
                     {r.rule}
                   </div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, marginTop: 2 }}>
@@ -482,7 +482,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
             {rankings.top5Positive?.length > 0 && (
               <div style={{ flex: "1 1 200px", minWidth: 180 }}>
-                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bull, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
+                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bull, marginBottom: 8 }}>
                   Top 5 Positive Patterns
                 </div>
                 {rankings.top5Positive.map((p, i) => (
@@ -500,7 +500,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
             )}
             {rankings.top5Negative?.length > 0 && (
               <div style={{ flex: "1 1 200px", minWidth: 180 }}>
-                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bear, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
+                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: C.bear, marginBottom: 8 }}>
                   Top 5 Negative Patterns
                 </div>
                 {rankings.top5Negative.map((p, i) => (

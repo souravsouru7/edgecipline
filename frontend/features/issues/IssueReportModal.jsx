@@ -34,7 +34,7 @@ const theme = {
   errorBg: "rgba(214,59,59,0.06)",
   errorBorder: "rgba(214,59,59,0.3)",
 };
-const fontFamily = "'Plus Jakarta Sans', system-ui, sans-serif";
+const fontFamily = "var(--ec-font-sans)";
 
 function isOffline() {
   return typeof navigator !== "undefined" && navigator.onLine === false;

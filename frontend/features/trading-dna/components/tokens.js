@@ -5,7 +5,7 @@ export const C = {
   bull: "#0D9E6E",
   bear: "#D63B3B",
   gold: "#B8860B",
-  purple: "#8B5CF6",
+  purple: "var(--ec-accent)",
   blue: "#3B82F6",
   primary: "#0F1923",
   muted: "#94A3B8",
@@ -18,7 +18,7 @@ export const C = {
 };
 
 export const FONT = {
-  body: "'Plus Jakarta Sans',sans-serif",
+  body: "var(--ec-font-sans)",
   mono: "'JetBrains Mono',monospace",
 };
 
@@ -34,7 +34,7 @@ export const sectionLabel = {
   fontWeight: 800,
   color: C.muted,
   letterSpacing: "0.1em",
-  textTransform: "uppercase",
+
   marginBottom: 12,
 };
 
@@ -56,9 +56,9 @@ export function pnlColor(value) {
 }
 
 // Accent per archetype, shared by the report hero and the public share page.
-// Unknown archetypes fall back to purple; the low-sample (null) case is muted.
+// Unknown archetypes fall back to the accent; the low-sample (null) case is muted.
 export const ARCHETYPE_ACCENTS = {
-  "Patient Sniper": "#A855F7",
+  "Patient Sniper": "#14B8A6",
   "Momentum Rider": "#F97316",
   "Disciplined Grinder": "#0D9E6E",
   "Volatility Surfer": "#06B6D4",
@@ -66,7 +66,7 @@ export const ARCHETYPE_ACCENTS = {
   "Range Hunter": "#10B981",
   "Breakout Hunter": "#F59E0B",
   "Risk Curator": "#3B82F6",
-  "Mean Reversion Specialist": "#8B5CF6",
+  "Mean Reversion Specialist": "var(--ec-accent)",
   "Trend Follower": "#0EA5E9",
   Scalper: "#EC4899",
   "Swing Builder": "#22C55E",

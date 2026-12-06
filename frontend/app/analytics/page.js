@@ -1,11 +1,13 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { markOnboardingStep } from "@/services/api";
 import Link from "next/link";
+import { AlertTriangle, BarChart3, CloudRain, Compass, Flame, RefreshCw, ShieldCheck, Smile, Sparkles, Target } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import PageHeader            from "@/features/shared/components/PageHeader";
+import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import StatCard              from "@/features/analytics/components/StatCard";
 import SectionCard           from "@/features/analytics/components/SectionCard";
 import ProgressBar           from "@/features/analytics/components/ProgressBar";
@@ -16,8 +18,12 @@ import { useAnalytics }      from "@/features/analytics/hooks/useAnalytics";
 import PatternInsightsCard   from "@/features/analytics/components/PatternInsightsCard";
 import AICoachFeedWidget     from "@/features/ai-coach/components/AICoachFeedWidget";
 import { Skeleton }          from "@/features/shared";
+import { Button, EmptyState, FeatureGuide, FeatureHint, NeedsMoreData, formatValue } from "@/features/shared/components/ui";
+import { sessionCardRows } from "@/features/analytics/utils/sessionCard.mjs";
+import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
+import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
 
-const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "#8B5CF6", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
+const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
 // Mirrors MIN_CALIBRATED_REVIEWS in backend/utils/tradeEvaluation.js — below
 // this a self-awareness score is one or two reviews and means nothing.
@@ -25,10 +31,10 @@ const MIN_CALIBRATED_REVIEWS = 3;
 
 const ANALYTICS_SECTIONS = [
   { section: "psychology", href: "/analytics/psychology", title: "Psychology Analytics", subtitle: "Mood, confidence, emotions, and retake review", accent: C.purple },
-  { section: "self-awareness", href: "/analytics/self-awareness", title: "Self Awareness Engine", subtitle: "Trade review calibration", accent: C.purple },
+  { section: "self-awareness", href: "/analytics/self-awareness", title: "Self-awareness", subtitle: "Trade review calibration", accent: C.purple },
   { section: "psychology-cost", href: "/analytics/psychology-cost", title: "Psychology Cost Calculator", subtitle: "Behavioral P&L cost", accent: C.bear },
-  { section: "trading-dna", href: "/analytics/trading-dna", title: "Trading DNA Engine", subtitle: "Your behavioral fingerprint", accent: C.purple },
-  { section: "patterns", href: "/analytics/patterns", title: "Pattern Detection Engine", subtitle: "Repeated strengths and risk patterns", accent: C.gold },
+  { section: "trading-dna", href: "/analytics/trading-dna", title: "Trading DNA", subtitle: "Your behavioral fingerprint", accent: C.purple },
+  { section: "patterns", href: "/analytics/patterns", title: "Patterns", subtitle: "Repeated strengths and risk patterns", accent: C.gold },
   { section: "ai-coach", href: "/analytics/ai-coach", title: "AI Coach Feed", subtitle: "Personalized coaching insights", accent: C.bull },
   { section: "mistakes", href: "/analytics/mistakes", title: "Repeated Mistakes", subtitle: "Costliest recurring issues", accent: C.bear },
   { section: "discipline", href: "/analytics/discipline", title: "Discipline Trend", subtitle: "Plan adherence and tilt alerts", accent: C.gold },
@@ -139,7 +145,7 @@ function classifyInsight(text) {
   return "info";
 }
 
-// Convert distribution.byPair / byStrategy (object) ? sorted array
+// Convert distribution.byPair / byStrategy (object) → sorted array
 function objToRows(obj, keyName = "name", limit = 6) {
   return Object.entries(obj || {})
     .filter(([k]) => k && k !== "Unspecified" && k !== "undefined")
@@ -179,10 +185,10 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
     const best = sorted[0];
     const worst = sorted[sorted.length - 1];
     if (best && parseFloat(best.avgProfit) > 0) {
-      insights.push({ type: "success", icon: "??", title: `Trade best when ${best.label}`, body: `${best.winRate}% win rate · avg +$${parseFloat(best.avgProfit).toFixed(2)} per trade. Prioritize setups in this mental state.` });
+      insights.push({ type: "success", icon: Smile, title: `Trade best when ${best.label}`, body: `${best.winRate}% win rate · avg +$${parseFloat(best.avgProfit).toFixed(2)} per trade. Prioritize setups in this mental state.` });
     }
     if (worst && parseFloat(worst.avgProfit) < 0 && worst.trades >= 2) {
-      insights.push({ type: "danger", icon: "??", title: `Avoid trading when ${worst.label}`, body: `${worst.winRate}% win rate · avg $${parseFloat(worst.avgProfit).toFixed(2)} per trade across ${worst.trades} trades. Step away or reduce size.` });
+      insights.push({ type: "danger", icon: CloudRain, title: `Avoid trading when ${worst.label}`, body: `${worst.winRate}% win rate · avg $${parseFloat(worst.avgProfit).toFixed(2)} per trade across ${worst.trades} trades. Step away or reduce size.` });
     }
   }
 
@@ -190,24 +196,24 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
   const highConf = confRows.find(c => c.level === "High" || c.level === "Overconfident");
   const lowConf  = confRows.find(c => c.level === "Low");
   if (highConf && parseFloat(highConf.avgProfit) < 0 && highConf.trades >= 2) {
-    insights.push({ type: "warning", icon: "??", title: "High confidence ? losing trades", body: `Your "High" confidence trades average $${parseFloat(highConf.avgProfit).toFixed(2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
+    insights.push({ type: "warning", icon: AlertTriangle, title: "High confidence trades are losing", body: `Your "High" confidence trades average $${parseFloat(highConf.avgProfit).toFixed(2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
   }
   if (lowConf && parseFloat(lowConf.avgProfit) > 0 && lowConf.trades >= 2) {
-    insights.push({ type: "success", icon: "??", title: "Low confidence trades are profitable", body: `Cautious entries average +$${parseFloat(lowConf.avgProfit).toFixed(2)}. Your hesitation signals good instincts — trust them.` });
+    insights.push({ type: "success", icon: ShieldCheck, title: "Low confidence trades are profitable", body: `Cautious entries average +$${parseFloat(lowConf.avgProfit).toFixed(2)}. Your hesitation signals good instincts — trust them.` });
   }
 
   // Dangerous emotional tags
   const dangerTags = ["FOMO", "Revenge", "Fear", "Greed", "Rushed", "Frustrated"];
   tagRows.forEach(t => {
     if (dangerTags.includes(t.tag) && parseFloat(t.avgProfit) < 0 && t.trades >= 1) {
-      insights.push({ type: "danger", icon: t.emoji || "?", title: `${t.tag} trades cost you money`, body: `${t.trades} trade${t.trades > 1 ? "s" : ""} · ${t.winRate}% WR · avg $${parseFloat(t.avgProfit).toFixed(2)}. Rule: when you feel ${t.tag.toLowerCase()}, close the platform.` });
+      insights.push({ type: "danger", icon: Flame, title: `${t.tag} trades cost you money`, body: `${t.trades} trade${t.trades > 1 ? "s" : ""} · ${t.winRate}% WR · avg $${parseFloat(t.avgProfit).toFixed(2)}. Rule: when you feel ${t.tag.toLowerCase()}, close the platform.` });
     }
   });
 
   // Positive emotional tags
   tagRows.forEach(t => {
     if (!dangerTags.includes(t.tag) && parseFloat(t.avgProfit) > 5 && parseFloat(t.winRate) >= 70 && t.trades >= 2) {
-      insights.push({ type: "success", icon: t.emoji || "?", title: `${t.tag} state is your edge`, body: `${t.trades} trades · ${t.winRate}% WR · avg +$${parseFloat(t.avgProfit).toFixed(2)}. Seek more trades in this mindset.` });
+      insights.push({ type: "success", icon: Sparkles, title: `${t.tag} state is your edge`, body: `${t.trades} trades · ${t.winRate}% WR · avg +$${parseFloat(t.avgProfit).toFixed(2)}. Seek more trades in this mindset.` });
     }
   });
 
@@ -218,18 +224,18 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
     const yesPnl = parseFloat(yes.avgProfit);
     const noPnl  = parseFloat(no.avgProfit);
     if (yesPnl > 0 && noPnl < 0) {
-      insights.push({ type: "success", icon: "??", title: "Your trade instincts are calibrated", body: `Trades you'd retake avg +$${yesPnl.toFixed(2)} vs trades you'd skip avg $${noPnl.toFixed(2)}. Your gut is telling you the right thing — listen to it before entry.` });
+      insights.push({ type: "success", icon: Compass, title: "Your trade instincts are calibrated", body: `Trades you'd retake avg +$${yesPnl.toFixed(2)} vs trades you'd skip avg $${noPnl.toFixed(2)}. Your gut is telling you the right thing — listen to it before entry.` });
     } else if (yesPnl < 0 && no.trades > 0) {
-      insights.push({ type: "warning", icon: "??", title: "Retake instinct may need recalibration", body: `Even trades you'd retake are losing (avg $${yesPnl.toFixed(2)}). Review your entry criteria — the setups themselves may be flawed.` });
+      insights.push({ type: "warning", icon: RefreshCw, title: "Retake instinct may need recalibration", body: `Even trades you'd retake are losing (avg $${yesPnl.toFixed(2)}). Review your entry criteria — the setups themselves may be flawed.` });
     }
   }
 
   // Discipline score interpretation
   if (typeof disciplineScore === "number" && disciplineScore > 0) {
     if (disciplineScore >= 80) {
-      insights.push({ type: "success", icon: "??", title: `Strong discipline score: ${disciplineScore}%`, body: "You're following your rules consistently. Keep protecting this score — it's your moat against emotional trading." });
+      insights.push({ type: "success", icon: ShieldCheck, title: `Strong discipline score: ${disciplineScore}%`, body: "You're following your rules consistently. Keep protecting this score — it's your moat against emotional trading." });
     } else if (disciplineScore < 50) {
-      insights.push({ type: "danger", icon: "??", title: `Discipline score at ${disciplineScore}%`, body: "Less than half your trades follow your plan. Focus on process over outcome: one disciplined loss beats one undisciplined win." });
+      insights.push({ type: "danger", icon: Target, title: `Discipline score at ${disciplineScore}%`, body: "Less than half your trades follow your plan. Focus on process over outcome: one disciplined loss beats one undisciplined win." });
     }
   }
 
@@ -237,7 +243,7 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
 }
 
 // -- Psychology insight card ----------------------------------------------------
-function PsychInsightCard({ icon, title, body, type }) {
+function PsychInsightCard({ icon: Icon, title, body, type }) {
   const colors = {
     success: { bg: "var(--lg-green-soft, #F0FDF4)", border: "#BBF7D0", title: "var(--lg-green, #166534)" },
     danger:  { bg: "var(--lg-red-soft, #FFF8F8)", border: "var(--lg-red-soft, #FED7D7)", title: "var(--lg-red, #9B1C1C)" },
@@ -247,7 +253,7 @@ function PsychInsightCard({ icon, title, body, type }) {
   const s = colors[type] || colors.info;
   return (
     <div style={{ borderRadius: 12, border: `1px solid ${s.border}`, background: s.bg, padding: "14px 16px", display: "flex", gap: 12, alignItems: "flex-start" }}>
-      <div style={{ fontSize: 18, flexShrink: 0, lineHeight: 1.2 }}>{icon}</div>
+      <div style={{ flexShrink: 0, lineHeight: 0, color: s.title }}>{Icon && <Icon size={18} aria-hidden="true" />}</div>
       <div>
         <div style={{ fontSize: 12, fontWeight: 800, color: s.title, marginBottom: 4 }}>{title}</div>
         <div style={{ fontSize: 11, color: "var(--lg-sub, #374151)", lineHeight: 1.65 }}>{body}</div>
@@ -291,7 +297,7 @@ function InterpretationGrid({ items, accent = C.purple }) {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10, marginTop: 14 }}>
       {visible.map((item) => (
         <div key={item.label} style={{ borderRadius: 10, border: `1px solid color-mix(in srgb, ${accent} 14%, transparent)`, background: `color-mix(in srgb, ${accent} 3%, transparent)`, padding: "12px 14px" }}>
-          <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: accent, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>{item.label}</div>
+          <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 900, color: accent, marginBottom: 6 }}>{item.label}</div>
           <div style={{ fontSize: 12, color: "var(--lg-sub, #334155)", lineHeight: 1.65 }}>{item.text}</div>
         </div>
       ))}
@@ -299,13 +305,9 @@ function InterpretationGrid({ items, accent = C.purple }) {
   );
 }
 
-function UnlockState({ title, text, accent = C.purple }) {
-  return (
-    <div style={{ borderRadius: 12, border: `1px dashed color-mix(in srgb, ${accent} 33%, transparent)`, background: `color-mix(in srgb, ${accent} 3%, transparent)`, padding: "16px 18px", marginTop: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: C.primary, marginBottom: 4 }}>{title}</div>
-      <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6 }}>{text}</div>
-    </div>
-  );
+// Not enough data yet (never a paywall): a count + bar when the minimum is known.
+function UnlockState({ title, text, have, need }) {
+  return <NeedsMoreData className="ec-needs--spaced" title={title} unlocks={text} have={have} need={need} />;
 }
 
 function buildTradingDNAInterpretation(dna) {
@@ -535,6 +537,8 @@ function buildPsychologyAnalyticsInterpretation({ moodRows, confRows, tagRows, w
 }
 
 function AnalyticsContent({ section = "overview" }) {
+  // PDF export (Elite): the analytics page as shown.
+  const pdfRef = useRef(null);
   const isOverview = section === "overview";
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -571,6 +575,7 @@ function AnalyticsContent({ section = "overview" }) {
   } = data || {};
 
   const has    = summary?.totalTrades > 0;
+  const sessionCard = sessionCardRows(timeAnalysis);
   // Net, not gross: `totalProfit` is the pre-cost figure. The card is "Net P&L".
   const pnl    = parseFloat(summary?.netPnL ?? summary?.netProfit ?? summary?.totalProfit ?? 0);
   const bullPnl = pnl >= 0;
@@ -648,14 +653,19 @@ function AnalyticsContent({ section = "overview" }) {
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
         <PageHeader themed showMarketSwitcher title="Analytics" />
 
-        <main className="ec-page ec-analytics">
+        <main className="ec-page ec-analytics" ref={pdfRef}>
+          <div data-pdf-ignore="" style={{ display: "flex", justifyContent: "flex-end" }}>
+            <DownloadPdfButton targetRef={pdfRef} kind="forex-analytics" title="Forex analytics" subtitle={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} />
+          </div>
 
           {/* -- Page title --------------------------------------- */}
           <div className="ec-log__head">
             <div style={{ minWidth: 0 }}>
               <h1 className="ec-log__title">
                 {isOverview ? "Analytics" : (ANALYTICS_SECTIONS.find((item) => item.section === section)?.title || "Analytics")}
+                <FeatureGuide id="analytics" />
               </h1>
+              <FeatureHint id="analytics" />
               <p className="ec-log__sub">
                 {isOverview ? "Performance intelligence" : (ANALYTICS_SECTIONS.find((item) => item.section === section)?.subtitle || "Performance intelligence")}
               </p>
@@ -668,15 +678,25 @@ function AnalyticsContent({ section = "overview" }) {
           {!isOverview && (
             <div style={{ marginBottom: 20, border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-card, #FFFFFF)", borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
               <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6 }}>
-                This premium intelligence module keeps its full analysis here. Use the Intelligence Hub for discovery across modules.
+                The full detail for this section. Insights shows everything in one place.
               </div>
               <Link href="/intelligence" style={{ fontSize: 11, fontWeight: 900, color: C.purple, textDecoration: "none", whiteSpace: "nowrap" }}>
-                Intelligence Hub -&gt;
+                Insights →
               </Link>
             </div>
           )}
 
-          {isOverview && (
+          {/* -- No trades yet: one empty state, not a wall of blank cards -- */}
+          {!has && !loading && (
+            <EmptyState
+              icon={<BarChart3 size={22} />}
+              title="No trades yet"
+              body="Log your first trade to see your numbers here."
+              action={<Button as={Link} href="/add-trade">Log your first trade</Button>}
+            />
+          )}
+
+          {isOverview && (has || loading) && (
             <>
 
           {/* -- Row 1: Core KPIs --------------------------------- */}
@@ -752,7 +772,7 @@ function AnalyticsContent({ section = "overview" }) {
               <div className="analytics-section-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 20 }}>
 
                 {/* Long vs Short */}
-                <SectionCard title="Trade Direction" subtitle="LONG VS SHORT" delay={0.2} accentColor={C.bull}>
+                <SectionCard title="Trade Direction" subtitle="Long vs short" delay={0.2} accentColor={C.bull}>
                   {(() => {
                     // Derive long/short from byType.BUY / byType.SELL if top-level fields are missing
                     const longT  = distribution?.longTrades  ?? distribution?.byType?.BUY?.total  ?? 0;
@@ -780,7 +800,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </SectionCard>
 
                 {/* Strategy Breakdown — FIX: was quality?.byStrategy (doesn't exist), now using distribution.byStrategy */}
-                <SectionCard title="Strategy Breakdown" subtitle="PERFORMANCE BY SETUP" delay={0.25} accentColor={C.gold}>
+                <SectionCard title="Strategy Breakdown" subtitle="Performance by setup" delay={0.25} accentColor={C.gold}>
                   {strategyRows.length > 0 ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                       {strategyRows.map((s, i) => (
@@ -791,7 +811,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </SectionCard>
 
                 {/* Currency Pair Performance — NEW: data was collected but never shown */}
-                <SectionCard title="Pair Performance" subtitle="BY CURRENCY PAIR" delay={0.3} accentColor={C.gold}>
+                <SectionCard title="Pair Performance" subtitle="By currency pair" delay={0.3} accentColor={C.gold}>
                   {pairRows.length > 0 ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                       {pairRows.map((s, i) => (
@@ -804,7 +824,7 @@ function AnalyticsContent({ section = "overview" }) {
 
               {/* -- R:R Analysis ------------------------------------ */}
               <div className="analytics-section-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 20 }}>
-                <SectionCard title="Risk / Reward" subtitle="RR DISTRIBUTION" delay={0.35} accentColor={C.bear}>
+                <SectionCard title="Risk / Reward" subtitle="RR distribution" delay={0.35} accentColor={C.bear}>
                   {riskReward ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                       {riskRewardRows(riskReward, performance).map(r => (
@@ -822,19 +842,26 @@ function AnalyticsContent({ section = "overview" }) {
 
                 {/* Session cards */}
                 {timeAnalysis && (
-                  <SectionCard title="Session Performance" subtitle="BEST & WORST SESSIONS" delay={0.4} accentColor={C.primary}>
-                    {timeAnalysis.bestSession ? (
+                  <SectionCard title="Session Performance" subtitle="Best & worst sessions" delay={0.4} accentColor={C.primary}>
+                    {sessionCard.rows.length > 0 ? (
                       <div>
-                        <ListItem label="Best Session"    value={`$${timeAnalysis.bestSession.profit || 0}`}  color={C.bull} sub={`${timeAnalysis.bestSession.name} · ${timeAnalysis.bestSession.winRate}% WR`} />
-                        <ListItem label="Worst Session"   value={timeAnalysis.worstSession ? `$${timeAnalysis.worstSession.profit}` : "—"} color={C.bear} sub={timeAnalysis.worstSession ? `${timeAnalysis.worstSession.name} · ${timeAnalysis.worstSession.winRate}% WR` : "Need more data"} />
-                        <ListItem label="Highest WR"      value={timeAnalysis.bestSessionWR ? `${timeAnalysis.bestSessionWR.winRate}%` : "—"} color={C.gold} sub={timeAnalysis.bestSessionWR?.name || "Need more data"} />
+                        {sessionCard.rows.map((r) => (
+                          <ListItem
+                            key={r.key}
+                            label={r.label}
+                            value={formatValue(r.value, { kind: r.kind, currency: "USD", signed: r.kind === "money" })}
+                            color={r.tone === "profit" ? C.bull : r.tone === "loss" ? C.bear : C.primary}
+                            sub={r.sub}
+                          />
+                        ))}
+                        {sessionCard.notes.map((n) => <p key={n} className="ec-session-note">{n}</p>)}
                       </div>
                     ) : <p style={{ color: C.muted, fontSize: 12 }}>Tag trades with sessions to see breakdown.</p>}
                   </SectionCard>
                 )}
 
                 {/* Timing Insights */}
-                <SectionCard title="Timing Insights" subtitle="OPTIMAL WINDOWS" delay={0.45} accentColor={C.gold}>
+                <SectionCard title="Timing Insights" subtitle="Optimal windows" delay={0.45} accentColor={C.gold}>
                   {timeAnalysis ? (
                     <div>
                       <ListItem label="Best Day"    value={timingMoney(timeAnalysis.bestDay, "best")} color={C.bull} sub={timingName(timeAnalysis.bestDay)} />
@@ -848,17 +875,17 @@ function AnalyticsContent({ section = "overview" }) {
 
               {/* -- Calendar ---------------------------------------- */}
               <div style={{ marginBottom: 24 }}>
-                <SectionCard title="Calendar Performance" subtitle="DAILY P&L HEATMAP" delay={0.5} accentColor={C.bull}>
+                <SectionCard title="Calendar Performance" subtitle="Daily P&L heatmap" delay={0.5} accentColor={C.bull}>
                   <CalendarPnL byDate={timeAnalysis?.byDate || {}} activeMonth={calendarMonth} onPrevMonth={prevMonth} onNextMonth={nextMonth} currency="$" />
                 </SectionCard>
               </div>
 
-              <SectionCard title="Analytics Scope" subtitle="RAW PERFORMANCE EXPLORATION" delay={0.52} accentColor={C.primary}>
+              <SectionCard title="Analytics Scope" subtitle="Your numbers" delay={0.52} accentColor={C.primary}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
                   <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.7, maxWidth: 760 }}>
                     Use Analytics for performance, sessions, pairs, strategies, risk, calendar, and psychology data exploration. Use Intelligence when you want Edgecipline to explain what the data means and what to improve next.
                   </div>
-                  <Link href="/intelligence" style={{ fontSize: 11, fontWeight: 900, color: C.purple, textDecoration: "none", border: "1px solid #8B5CF633", background: "#8B5CF608", borderRadius: 8, padding: "9px 12px", whiteSpace: "nowrap" }}>
+                  <Link href="/intelligence" style={{ fontSize: 11, fontWeight: 900, color: C.purple, textDecoration: "none", border: "1px solid var(--ec-accent-soft)", background: "var(--ec-accent-soft)", borderRadius: 8, padding: "9px 12px", whiteSpace: "nowrap" }}>
                     Open Intelligence -&gt;
                   </Link>
                 </div>
@@ -871,7 +898,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Psychology -------------------------------------- */}
               {section === "psychology" && (
               <div id="psychology-analytics" style={{ marginBottom: 24, scrollMarginTop: 90 }}>
-                <SectionCard title="Psychology Analytics" subtitle="MOOD, CONFIDENCE, EMOTIONS & RETAKE REVIEW" delay={0.55} accentColor={C.purple}>
+                <SectionCard title="Psychology Analytics" subtitle="Mood, confidence, emotions & retake review" delay={0.55} accentColor={C.purple}>
 
                     {/* Top scores */}
                     <div className="analytics-psych-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 16 }}>
@@ -908,7 +935,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Confidence breakdown */}
                       {confRows.length > 0 && (
                         <div>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>CONFIDENCE LEVEL</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>Confidence level</div>
                           {confRows.map(c => {
                             const confColor = { Low: C.bear, Medium: C.gold, High: C.bull, Overconfident: C.bear };
                             return <PsychRow key={c.level} label={c.level} winRate={c.winRate} trades={c.trades} avgProfit={c.avgProfit} color={confColor[c.level]} />;
@@ -919,7 +946,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Emotional tag impact */}
                       {tagRows.length > 0 && (
                         <div>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>EMOTIONAL TAG IMPACT</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>Emotional tag impact</div>
                           {tagRows.slice(0, 6).map(t => (
                             <PsychRow key={t.tag} label={`${t.emoji} ${t.tag}`} winRate={t.winRate} trades={t.trades} avgProfit={t.avgProfit}
                               color={["FOMO","Revenge","Fear","Frustrated","Greed"].includes(t.tag) ? C.bear : C.bull} />
@@ -930,7 +957,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Would Retake */}
                       {(psychology?.wouldRetakeAnalysis?.yes || psychology?.wouldRetakeAnalysis?.no) && (
                         <div>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>WOULD YOU RETAKE?</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12 }}>Would you retake?</div>
                           {psychology?.wouldRetakeAnalysis?.yes && (
                             <PsychRow label="Yes — retake" winRate={psychology.wouldRetakeAnalysis.yes.winRate}
                               trades={psychology.wouldRetakeAnalysis.yes.trades} avgProfit={psychology.wouldRetakeAnalysis.yes.avgProfit} color={C.bull} />
@@ -988,7 +1015,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Self Awareness Engine ------------------------- */}
               {section === "self-awareness" && (
               <div style={{ marginBottom: 24 }}>
-                <SectionCard title="Self Awareness Engine" subtitle="TRADE REVIEW CALIBRATION" delay={0.57} accentColor={C.purple}>
+                <SectionCard title="Self-awareness" subtitle="How well you grade your trades" delay={0.57} accentColor={C.purple}>
                   {/* trackedCount guard as well as the flag: older backends return
                       no `insufficient` on an empty sample, which would render a
                       meaningless 0% score instead of the unlock state. */}
@@ -1016,12 +1043,12 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Psychology Cost Calculator -------------------- */}
               {section === "psychology-cost" && (
               <div style={{ marginBottom: 24 }}>
-                <SectionCard title="Psychology Cost Calculator" subtitle="HOW MUCH BEHAVIOR IS COSTING YOU" delay={0.58} accentColor={C.bear}>
+                <SectionCard title="Psychology Cost Calculator" subtitle="How much behavior is costing you" delay={0.58} accentColor={C.bear}>
                   {psychologyCost && !psychologyCost.insufficient ? (
                     <>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
                         <div>
-                          <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>PSYCHOLOGY COST SCORE</div>
+                          <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Psychology cost score</div>
                           <div style={{ fontSize: 28, fontWeight: 900, color: (psychologyCost.psychologyCostScore || 0) >= 70 ? C.bull : (psychologyCost.psychologyCostScore || 0) >= 40 ? C.gold : C.bear, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
                             {psychologyCost.psychologyCostScore ?? 0}/100
                           </div>
@@ -1039,7 +1066,7 @@ function AnalyticsContent({ section = "overview" }) {
                               onClick={() => setPsychologyCostDays(range.value)}
                               style={{
                                 border: `1px solid ${psychologyCostDays === range.value ? C.purple : "var(--lg-line, #E2E8F0)"}`,
-                                background: psychologyCostDays === range.value ? "var(--lg-soft, #F5F3FF)" : "var(--lg-card, #FFFFFF)",
+                                background: psychologyCostDays === range.value ? "var(--lg-soft, var(--ec-accent-soft))" : "var(--lg-card, #FFFFFF)",
                                 color: psychologyCostDays === range.value ? C.purple : C.muted,
                                 borderRadius: 8,
                                 padding: "6px 10px",
@@ -1063,7 +1090,7 @@ function AnalyticsContent({ section = "overview" }) {
                                a broken rule need different fixes, and the list
                                previously rendered them identically. */
                             <div key={leak.name} style={{ borderRadius: 10, border: "1px solid var(--lg-red-soft, #FED7D7)", background: "var(--lg-red-soft, #FFF8F8)", padding: "10px 12px" }}>
-                              <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--lg-red, #B45B5B)", marginBottom: 3 }}>
+                              <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: "var(--lg-red, #B45B5B)", marginBottom: 3 }}>
                                 {LEAK_KIND_LABEL[leak.type] || "Behavior"}
                               </div>
                               <div style={{ fontSize: 12, fontWeight: 800, color: C.primary }}>{leak.name}</div>
@@ -1079,6 +1106,20 @@ function AnalyticsContent({ section = "overview" }) {
                           ))}
                         </div>
                       )}
+                      <PsychologyBreakdownCard psychologyCost={psychologyCost} currency="$" />
+                      <WithoutMistakesCard data={psychologyCost.withoutMistakes} topLeaks={psychologyCost.topLeaks} currency="$" />
+                      <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10 }}>
+                        Report Card — share your month →
+                      </Link>{" "}
+                      <Link href="/execution-report" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
+                        Execution report →
+                      </Link>{" "}
+                      <Link href="/monthly-review" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
+                        Monthly review →
+                      </Link>{" "}
+                      <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
+                        Leak Scan (free) — upload last month&apos;s P&amp;L →
+                      </Link>
                       <InterpretationGrid items={psychologyCostInterpretation} accent={C.bear} />
                     </>
                   ) : (
@@ -1095,7 +1136,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Trading DNA Engine ----------------------------- */}
               {section === "trading-dna" && (
               <div id="trading-dna" style={{ marginBottom: 24, scrollMarginTop: 90 }}>
-                <SectionCard title="Trading DNA Engine" subtitle="YOUR BEHAVIORAL FINGERPRINT" delay={0.59} accentColor={C.purple}>
+                <SectionCard title="Trading DNA" subtitle="Your trading habits" delay={0.59} accentColor={C.purple}>
                   {tradingDNA && !tradingDNA.insufficient ? (
                     <>
                       {tradingDNA.dnaSummary?.tradingIdentity && (
@@ -1121,7 +1162,9 @@ function AnalyticsContent({ section = "overview" }) {
                     </>
                   ) : (
                     <UnlockState
-                      title="Add more trades to unlock Trading DNA"
+                      have={summary?.totalTrades || 0}
+                      need={5}
+                      title="Trading DNA is still building"
                       text={tradingDNA?.message || "Add at least 5 trades with setup, session, emotion, and review data to generate your Trading DNA analysis."}
                       accent={C.purple}
                     />
@@ -1131,7 +1174,7 @@ function AnalyticsContent({ section = "overview" }) {
                     href="/trading-dna"
                     style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 14, fontSize: 13, fontWeight: 700, color: "var(--lg-green, #0D9E6E)", textDecoration: "none" }}
                   >
-                    Read your full AI Trading DNA report →
+                    Read your full Trading DNA →
                   </Link>
                 </SectionCard>
               </div>
@@ -1142,13 +1185,15 @@ function AnalyticsContent({ section = "overview" }) {
               <div style={{ marginBottom: 24 }}>
                 <PatternInsightsCard patterns={patterns} delay={0.6} />
                 {patternInterpretation ? (
-                  <SectionCard title="Pattern Interpretation" subtitle="WHAT THE ENGINE IS TELLING YOU" delay={0.61} accentColor={C.gold}>
+                  <SectionCard title="Pattern Interpretation" subtitle="What your data is telling you" delay={0.61} accentColor={C.gold}>
                     <InterpretationGrid items={patternInterpretation} accent={C.gold} />
                   </SectionCard>
                 ) : (
-                  <SectionCard title="Pattern Interpretation" subtitle="WHAT WILL UNLOCK NEXT" delay={0.61} accentColor={C.gold}>
+                  <SectionCard title="Pattern Interpretation" subtitle="What will unlock next" delay={0.61} accentColor={C.gold}>
                     <UnlockState
-                      title="Add more trades to unlock pattern interpretation"
+                      have={summary?.totalTrades || 0}
+                      need={5}
+                      title="Patterns are still building"
                       text={patterns?.message || "Add at least 10 trades with setup, session, confidence, emotion, and rule data to detect reliable repeated patterns."}
                       accent={C.gold}
                     />
@@ -1163,7 +1208,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- Repeated Mistakes Feed ------------------------- */}
               {section === "mistakes" && aiInsights?.mistakeFeed?.length > 0 && (
                 <div style={{ marginBottom: 24 }}>
-                  <SectionCard title="Repeated Mistakes" subtitle="YOUR MOST COSTLY PATTERNS" delay={0.6} accentColor={C.bear}>
+                  <SectionCard title="Repeated Mistakes" subtitle="Your most costly patterns" delay={0.6} accentColor={C.bear}>
                     <div style={{ fontSize: 11, color: C.muted, marginBottom: 14, lineHeight: 1.6 }}>
                       These are your self-tagged mistakes ranked by total P&L cost. Fixing the top one is worth more than finding new setups.
                     </div>
@@ -1193,7 +1238,7 @@ function AnalyticsContent({ section = "overview" }) {
                             </div>
                             {m.lessons?.length > 0 && (
                               <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid color-mix(in srgb, ${rankColor} 13%, transparent)` }}>
-                                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: rankColor, letterSpacing: "0.1em", marginBottom: 6 }}>LESSON LOGGED</div>
+                                <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, color: rankColor, letterSpacing: "0.1em", marginBottom: 6 }}>Lesson logged</div>
                                 <div style={{ fontSize: 11, color: "var(--lg-sub, #374151)", fontStyle: "italic", lineHeight: 1.6 }}>{m.lessons[0]}</div>
                               </div>
                             )}
@@ -1205,7 +1250,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </div>
               )}
               {section === "mistakes" && !aiInsights?.mistakeFeed?.length && (
-                <SectionCard title="Repeated Mistakes" subtitle="YOUR MOST COSTLY PATTERNS" delay={0.6} accentColor={C.bear}>
+                <SectionCard title="Repeated Mistakes" subtitle="Your most costly patterns" delay={0.6} accentColor={C.bear}>
                   <UnlockState
                     title="Add mistake tags to unlock this page"
                     text="Tag mistakes on completed trades. Once repeated mistakes appear, this page ranks them by P&L cost and shows what to fix first."
@@ -1220,7 +1265,7 @@ function AnalyticsContent({ section = "overview" }) {
                   <div className="analytics-section-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
 
                     {/* Discipline Trend */}
-                    <SectionCard title="Discipline Trend" subtitle="WEEKLY PLAN ADHERENCE" delay={0.62} accentColor={C.gold}>
+                    <SectionCard title="Discipline Trend" subtitle="Weekly plan adherence" delay={0.62} accentColor={C.gold}>
                       <div style={{ fontSize: 11, color: C.muted, marginBottom: 12 }}>% of trades following your plan each week</div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         {aiInsights.weeklyDisciplineTrend.slice(-8).map((w, i, arr) => {
@@ -1229,8 +1274,8 @@ function AnalyticsContent({ section = "overview" }) {
                           const weekLabel = w.week.replace(/^\d{4}-/, "");
                           const isLatest = i === arr.length - 1;
                           const prevPct = i > 0 ? arr[i - 1].planAdherencePct : null;
-                          const trend = prevPct !== null ? (pct > prevPct ? "?" : pct < prevPct ? "?" : "—") : "";
-                          const trendColor = trend === "?" ? C.bull : trend === "?" ? C.bear : C.muted;
+                          const trend = prevPct !== null ? (pct > prevPct ? "↑" : pct < prevPct ? "↓" : "—") : "";
+                          const trendColor = trend === "↑" ? C.bull : trend === "↓" ? C.bear : C.muted;
                           return (
                             <div key={w.week} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                               <div style={{ fontSize: "var(--fs-2xs)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", color: isLatest ? C.primary : C.muted, width: 48, flexShrink: 0, fontWeight: isLatest ? 700 : 400 }}>{weekLabel}</div>
@@ -1253,18 +1298,18 @@ function AnalyticsContent({ section = "overview" }) {
                         if (Math.abs(delta) < 5) return null;
                         return (
                           <div style={{ marginTop: 12, padding: "8px 12px", borderRadius: 8, background: delta > 0 ? "var(--lg-green-soft, #F0FDF4)" : "var(--lg-red-soft, #FFF8F8)", border: `1px solid ${delta > 0 ? "#BBF7D0" : "var(--lg-red-soft, #FED7D7)"}`, fontSize: 11, color: delta > 0 ? "var(--lg-green, #166534)" : "var(--lg-red, #9B1C1C)" }}>
-                            {delta > 0 ? "?" : "?"} Discipline {delta > 0 ? "improving" : "declining"} {Math.abs(delta).toFixed(0)}pp over last 4 weeks
+                            {delta > 0 ? "↑" : "↓"} Discipline {delta > 0 ? "improving" : "declining"} {Math.abs(delta).toFixed(0)}pp over last 4 weeks
                           </div>
                         );
                       })()}
                     </SectionCard>
 
                     {/* Revenge / Tilt Alerts */}
-                    <SectionCard title="Revenge & Tilt Alerts" subtitle="EMOTIONAL SPIRAL DETECTION" delay={0.64} accentColor={C.bear}>
+                    <SectionCard title="Revenge & Tilt Alerts" subtitle="Emotional spiral detection" delay={0.64} accentColor={C.bear}>
                       {/* Revenge trades */}
                       <div style={{ marginBottom: 16 }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>REVENGE TRADES</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Revenge trades</div>
                           <div style={{
                             fontSize: 18, fontWeight: 900, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
                             color: (aiInsights.behaviorDiscipline?.revengeTradesCount || 0) > 0 ? C.bear : C.bull,
@@ -1299,7 +1344,7 @@ function AnalyticsContent({ section = "overview" }) {
                       {/* Tilt days */}
                       <div style={{ borderTop: "1px solid var(--lg-soft, #F4F2EE)", paddingTop: 14 }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>TILT DAYS</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em" }}>Tilt days</div>
                           <div style={{
                             fontSize: 18, fontWeight: 900, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
                             color: (aiInsights.psychologicalPatterns?.tiltDays?.length || 0) > 0 ? C.bear : C.bull,
@@ -1332,7 +1377,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </div>
               )}
               {section === "discipline" && !(aiInsights?.weeklyDisciplineTrend?.length > 1) && (
-                <SectionCard title="Discipline Trend" subtitle="WEEKLY PLAN ADHERENCE" delay={0.62} accentColor={C.gold}>
+                <SectionCard title="Discipline Trend" subtitle="Weekly plan adherence" delay={0.62} accentColor={C.gold}>
                   <UnlockState
                     title="Add rule and plan adherence data"
                     text="Log setup rules and whether you followed the plan across multiple weeks to unlock discipline trend, revenge, and tilt analysis."
@@ -1344,7 +1389,7 @@ function AnalyticsContent({ section = "overview" }) {
               {/* -- AI Insights ------------------------------------- */}
               {section === "ai-insights" && aiInsights?.insights?.length > 0 && (
                 <div style={{ marginBottom: 24 }}>
-                  <SectionCard title="AI Insights" subtitle="AUTOMATED ANALYSIS" delay={0.7} accentColor={C.bull}>
+                  <SectionCard title="AI Insights" subtitle="From your trades" delay={0.7} accentColor={C.bull}>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 0 }}>
                       {aiInsights.insights.slice(0, 6).map((insight, i) => (
                         <InsightTag key={i} text={insight} type={classifyInsight(insight)} />
@@ -1354,7 +1399,7 @@ function AnalyticsContent({ section = "overview" }) {
                 </div>
               )}
               {section === "ai-insights" && !aiInsights?.insights?.length && (
-                <SectionCard title="AI Insights" subtitle="AUTOMATED ANALYSIS" delay={0.7} accentColor={C.bull}>
+                <SectionCard title="AI Insights" subtitle="From your trades" delay={0.7} accentColor={C.bull}>
                   <UnlockState
                     title="Keep logging trades to unlock AI insights"
                     text="AI insights appear once there is enough performance, setup, psychology, and discipline data to avoid generic advice."
@@ -1362,24 +1407,14 @@ function AnalyticsContent({ section = "overview" }) {
                   />
                 </SectionCard>
               )}
-          {/* -- No data state ------------------------------------ */}
-          {!has && !loading && (
-            <div style={{ textAlign: "center", padding: "80px 20px", color: C.muted }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: C.primary, marginBottom: 8 }}>No trades yet</div>
-              <div style={{ fontSize: 13, marginBottom: 24 }}>Upload your first trade to unlock analytics.</div>
-              <Link href="/upload-trade" style={{ display: "inline-block", background: C.bull, color: "var(--lg-card, #FFFFFF)", padding: "12px 24px", borderRadius: 10, textDecoration: "none", fontSize: 13, fontWeight: 700 }}>
-                Upload First Trade
-              </Link>
-            </div>
-          )}
         </main>
       </div>
 
       <style jsx global>{`
         @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
-        * { box-sizing: border-box; }
+        .ec-analytics * { box-sizing: border-box; }
         @media (max-width: 640px) {
-          main { padding: 14px !important; }
+          main.ec-analytics { padding: 14px !important; }
           .analytics-kpi-grid   { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
           .analytics-section-grid { grid-template-columns: 1fr !important; }
           .analytics-psych-grid { grid-template-columns: repeat(2, 1fr) !important; }

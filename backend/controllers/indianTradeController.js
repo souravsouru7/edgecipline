@@ -11,11 +11,17 @@ const tradeLifecycleService = require("../services/tradeLifecycle.service");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const { withQuota } = require("../utils/tradeQuotaResponse");
+const { disciplineBounded } = require("../services/disciplineCount.service");
 const {
   invalidateTradeCachesBounded,
   recordFunnelBounded,
   runAfterResponse,
+  tiltGuardBounded,
+  upgradePromptBounded,
 } = require("../utils/postCommit");
+const { debriefSavedTrades } = require("../services/lossDebriefService");
+// Missions and the 30-Day Discipline Programme count Indian trades too.
+const { onTradeSaved, onTradeDeleted } = require("../services/missionProgressService");
 
 // Official NSE lot sizes for the major indices, most-specific name first so
 // "BANKNIFTY"/"FINNIFTY"/"MIDCPNIFTY" don't get matched by the plain "NIFTY"
@@ -62,6 +68,7 @@ const { wrapBatchInsertError, requireEntryBasisCustomText,
   assertPositiveIfChanged,
   assertTradeLevels, } = require("../utils/tradeValidation");
 const { destroyImages } = require("../utils/cloudinaryHelpers");
+const { destroyOwnedImages, sanitizeImagePublicIds } = require("../utils/assetOwnership");
 const { logger } = require("../utils/logger");
 const { pickIndianTradeFields } = require("../utils/tradeFieldAllowlist");
 const {
@@ -168,6 +175,53 @@ function assertNonNegativeCharges(target) {
   }
 }
 
+/**
+ * A quick-logged Indian trade: no strike / expiry / lots / shares / prices
+ * required (the trader can add them later from Edit). The symbol is kept as
+ * typed in `pair`; option-only fields are dropped unless they were given.
+ */
+function buildQuickIndianTrade(userId, editablePayload, { accountCreatedAt, typedProfit } = {}) {
+  const t = { ...editablePayload };
+  const isEquity = String(t.instrumentType || "").toUpperCase() === "EQUITY";
+  const symbol = String(t.pair || t.stockSymbol || t.underlying || "").trim().toUpperCase();
+  if (!symbol) throw new ApiError(400, "Symbol is required", "VALIDATION_ERROR");
+  if (!t.tradeDate) throw new ApiError(400, "Trade date is required", "VALIDATION_ERROR");
+  // `profit` isn't an editable field (it is normally derived), so the typed
+  // value comes from the request itself.
+  const profit = parseFiniteNumber(typedProfit);
+  if (profit === null) throw new ApiError(400, "P&L is required", "VALIDATION_ERROR");
+
+  requireEntryBasisCustomText(t.entryBasis, t.entryBasisCustom);
+  applyRiskRewardRules(t);
+  for (const field of ["entryPrice", "exitPrice", "stopLoss", "takeProfit", "strikePrice", "brokerage", "sttTaxes"]) {
+    normalizeOptionalNumber(t, field);
+  }
+  for (const field of ["quantity", "lotSize", "sharesQty"]) {
+    const n = parseFiniteNumber(t[field]);
+    if (n === null || n <= 0) delete t[field];
+    else t[field] = n;
+  }
+  if (isEquity || !t.optionType) {
+    delete t.optionType;
+    delete t.strikePrice;
+    delete t.expiryDate;
+  }
+  const tradeData = {
+    ...t,
+    pair: symbol,
+    ...(isEquity ? { stockSymbol: symbol } : {}),
+    type: String(t.type).toUpperCase(),
+    instrumentType: isEquity ? "EQUITY" : "OPTION",
+    segment: isEquity ? "EQUITY" : "F&O",
+    logMode: "quick",
+    profit: Math.round(profit * 100) / 100,
+    tradeDate: normalizeTradeDate(t.tradeDate, { accountCreatedAt }),
+    user: userId,
+  };
+  tradeData.effectiveTradeDate = tradeData.tradeDate;
+  return tradeData;
+}
+
 function buildIndianTradeDocument(
   userId,
   payload,
@@ -182,6 +236,14 @@ function buildIndianTradeDocument(
   const validTypes = ["BUY", "SELL"];
   if (!validTypes.includes(type.toUpperCase())) {
     throw new ApiError(400, "Type must be BUY or SELL", "VALIDATION_ERROR");
+  }
+
+  // "Followed my plan: yes" counts as a plan-based entry when none was given.
+  if (editablePayload.followedPlan === "yes" && !editablePayload.entryBasis) editablePayload.entryBasis = "Plan";
+
+  // Quick log (+ sheet): symbol, side, date and a typed P&L are enough.
+  if (editablePayload.logMode === "quick" && !extractedTrades.length) {
+    return buildQuickIndianTrade(userId, editablePayload, { accountCreatedAt, typedProfit: payload.profit });
   }
 
   const isEquity = (instrumentType || "").toUpperCase() === "EQUITY";
@@ -372,12 +434,28 @@ exports.createTrade = asyncHandler(async (req, res) => {
     extractedTrades,
   });
   if (ocrJobId) tradeData.ocrJobId = String(ocrJobId);
+  if (Array.isArray(tradeData.tradeImages)) {
+    // Only images this user uploaded may carry a publicId (Task 5).
+    tradeData.tradeImages = await sanitizeImagePublicIds(req.user._id, tradeData.tradeImages);
+  }
   let trade;
   try {
     trade = await IndianTrade.create(tradeData);
   } catch (err) {
     if (ocrJobId) await releaseOcrJobClaim(req.user._id, ocrJobId);
     throw err;
+  }
+  // Atomic free-tier enforcement: a save that raced past the pre-check is
+  // undone before the OCR job is confirmed against it.
+  const slotOutcome = await tradeQuotaService.enforceFreeTradeSlots({
+    user: req.user,
+    market: tradeQuotaService.INDIAN,
+    trades: [trade],
+  });
+  if (!slotOutcome.ok) {
+    await tradeQuotaService.rollbackFreeTradeInsert({ user: req.user, market: tradeQuotaService.INDIAN, tradeIds: [trade._id] });
+    if (ocrJobId) await releaseOcrJobClaim(req.user._id, ocrJobId);
+    throw slotOutcome.error;
   }
 
   if (ocrJobId) {
@@ -401,6 +479,7 @@ exports.createTrade = asyncHandler(async (req, res) => {
     collection: "indian",
   }));
   runAfterResponse("STREAK_UPDATE_FAILED", () => updateStreaksForIndianTrade(req.user._id, trade));
+  runAfterResponse("MISSION_PROGRESS_TRADE_SAVE_FAILED", () => onTradeSaved(req.user._id, trade));
   runAfterResponse("ONBOARDING_MARK_FAILED", () =>
     onboardingService.markTradeLogged({ userId: req.user._id, fromScreenshot: Boolean(ocrJobId) })
   );
@@ -411,7 +490,15 @@ exports.createTrade = asyncHandler(async (req, res) => {
     user: req.user,
     market: tradeQuotaService.INDIAN,
   });
-  res.status(201).json(withQuota(trade, funnel));
+  const saved = trade ? [trade] : [];
+  const [upgradePrompt, tiltGuard, discipline] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: saved }),
+    tiltGuardBounded({ user: req.user, market: "Indian_Market", trades: saved }),
+    disciplineBounded({ user: req.user, trade }),
+  ]);
+  res.status(201).json(withQuota(trade, funnel, upgradePrompt, tiltGuard, discipline));
+  // AI Loss Debrief (Pro and up) — after the response, never slows the save.
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Indian_Market", trades: saved }));
 });
 
 exports.createTradesBatch = asyncHandler(async (req, res) => {
@@ -450,6 +537,11 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     if (ocrJobId) doc.ocrJobId = String(ocrJobId);
     return doc;
   });
+  for (const doc of docs) {
+    if (Array.isArray(doc.tradeImages)) {
+      doc.tradeImages = await sanitizeImagePublicIds(req.user._id, doc.tradeImages);
+    }
+  }
 
   // Atomic: insertMany + markOcrJobConfirmed in one transaction. If the OCR
   // confirm fails the trades roll back, preventing a half-written batch with
@@ -512,6 +604,22 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
     await session.endSession();
   }
 
+  // Atomic free-tier enforcement, all-or-nothing like the pre-check.
+  const batchSlotOutcome = await tradeQuotaService.enforceFreeTradeSlots({
+    user: req.user,
+    market: tradeQuotaService.INDIAN,
+    trades: createdTrades,
+  });
+  if (!batchSlotOutcome.ok) {
+    await tradeQuotaService.rollbackFreeTradeInsert({
+      user: req.user,
+      market: tradeQuotaService.INDIAN,
+      tradeIds: createdTrades.map((t) => t._id),
+    });
+    if (ocrJobId) await releaseOcrJobClaim(req.user._id, ocrJobId);
+    throw batchSlotOutcome.error;
+  }
+
   await invalidateTradeCachesBounded({
     userId: req.user._id,
     event: ocrJobId ? TRADE_CACHE_EVENTS.OCR_SAVE : TRADE_CACHE_EVENTS.BULK_IMPORT,
@@ -547,12 +655,24 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
       logger.warn("STREAK_BULK_RECOMPUTE_FAILED", { error: e?.message });
     }
   });
+  runAfterResponse("MISSION_PROGRESS_BULK_SAVE_FAILED", async () => {
+    for (const t of createdTrades) {
+      try { await onTradeSaved(userId, t); } catch (e) {
+        logger.warn("MISSION_PROGRESS_BULK_RECORD_FAILED", { error: e?.message });
+      }
+    }
+  });
 
+  const [upgradePrompt, tiltGuard] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Indian_Market", trades: createdTrades || [] }),
+    tiltGuardBounded({ user: req.user, market: "Indian_Market", trades: createdTrades || [] }),
+  ]);
   res.status(201).json(withQuota({
     success: true,
     count: createdTrades.length,
     trades: createdTrades,
-  }, funnel));
+  }, funnel, upgradePrompt, tiltGuard));
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Indian_Market", trades: createdTrades || [] }));
 });
 
 // Same maths as tradeRepository.summarizeForexTradesByUser and the client's
@@ -816,6 +936,9 @@ exports.updateTrade = asyncHandler(async (req, res) => {
   // Diff tradeImages to identify removed Cloudinary assets for cleanup.
   let removedImages = [];
   if (Array.isArray(update.tradeImages)) {
+    update.tradeImages = await sanitizeImagePublicIds(req.user._id, update.tradeImages, {
+      keepPublicIds: (existing?.tradeImages || []).map((img) => img?.publicId),
+    });
     if (existing?.tradeImages?.length) {
       const keepIds = new Set(
         update.tradeImages
@@ -840,7 +963,7 @@ exports.updateTrade = asyncHandler(async (req, res) => {
   }
 
   if (removedImages.length > 0) {
-    destroyImages(removedImages).catch(err => {
+    destroyOwnedImages(req.user._id, removedImages.map((img) => img.publicId), destroyImages).catch(err => {
       logger.warn("Indian trade evidence cleanup failed", {
         tradeId: req.params.id,
         error: err.message,
@@ -862,6 +985,7 @@ exports.updateTrade = asyncHandler(async (req, res) => {
     collection: "indian",
   }));
   runAfterResponse("STREAK_UPDATE_FAILED", () => updateStreaksForIndianTrade(req.user._id, trade));
+  runAfterResponse("MISSION_PROGRESS_TRADE_UPDATE_FAILED", () => onTradeSaved(req.user._id, trade));
 
   res.json(trade);
 });
@@ -887,6 +1011,9 @@ exports.deleteTrade = asyncHandler(async (req, res) => {
     tradeId: req.params.id,
     source: "manual_delete",
   });
+  onTradeDeleted(req.user._id, trade).catch(err =>
+    logger.warn("MISSION_PROGRESS_TRADE_DELETE_FAILED", { error: err?.message })
+  );
 
   res.json({ message: "Trade deleted", tradeId: trade._id, deletedAt: trade.deletedAt });
 });
@@ -912,3 +1039,6 @@ exports.restoreTrade = asyncHandler(async (req, res) => {
 
   res.json({ message: "Trade restored", tradeId: trade._id });
 });
+
+// Exposed for unit tests only.
+exports._test = { buildIndianTradeDocument, buildQuickIndianTrade };

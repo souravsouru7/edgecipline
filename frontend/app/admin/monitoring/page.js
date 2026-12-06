@@ -44,7 +44,7 @@ export default function MonitorOCRPage() {
   return (
     <div style={{
       minHeight: "100vh", background: "#F0EEE9",
-      fontFamily: "'Plus Jakarta Sans',sans-serif",
+      fontFamily: "var(--ec-font-sans)",
       color: "#0F1923",
     }}>
 

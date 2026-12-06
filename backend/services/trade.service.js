@@ -21,6 +21,7 @@ const {
   markOcrJobConfirmed,
 } = require("./ocrJob.service");
 const { destroyImages } = require("../utils/cloudinaryHelpers");
+const { destroyOwnedImages, sanitizeImagePublicIds } = require("../utils/assetOwnership");
 const { logger } = require("../utils/logger");
 const { pickForexTradeFields } = require("../utils/tradeFieldAllowlist");
 const {
@@ -73,6 +74,23 @@ function enforcePositiveTradeSize(tradePayload) {
   if (lotSize !== undefined) tradePayload.lotSize = lotSize;
 }
 
+/**
+ * Quick log (+ sheet): instrument, side, P&L, one emotion, plan yes/no.
+ * Prices and size are optional; a finite typed P&L is required instead.
+ * "Followed my plan: yes" counts as a plan-based entry when none was given.
+ */
+function applyQuickLogRules(tradePayload, payload) {
+  const profit = Number(payload.profit);
+  if (payload.profit === undefined || payload.profit === null || payload.profit === "" || !Number.isFinite(profit)) {
+    throw new ApiError(400, "P&L is required", "VALIDATION_ERROR");
+  }
+  tradePayload.profit = Math.round(profit * 100) / 100;
+}
+
+function applyFollowedPlan(tradePayload) {
+  if (tradePayload.followedPlan === "yes" && !tradePayload.entryBasis) tradePayload.entryBasis = "Plan";
+}
+
 function enforceManualForexPricing(tradePayload) {
   tradePayload.entryPrice = requirePositiveNumber(tradePayload.entryPrice, "Entry price");
   tradePayload.exitPrice = requirePositiveNumber(tradePayload.exitPrice, "Exit price");
@@ -122,7 +140,12 @@ async function createTrade(userId, payload, { accountCreatedAt } = {}) {
 
   const ocrJobId = payload.ocrJobId;
   const tradePayload = pickForexTradeFields(payload);
+  if (Array.isArray(tradePayload.tradeImages)) {
+    // Only images this user uploaded may carry a publicId (Task 5).
+    tradePayload.tradeImages = await sanitizeImagePublicIds(userId, tradePayload.tradeImages);
+  }
   enforcePositiveTradeSize(tradePayload);
+  applyFollowedPlan(tradePayload);
   requireEntryBasisCustomText(tradePayload.entryBasis, tradePayload.entryBasisCustom);
   applyRiskRewardRules(tradePayload);
   assertTradeLevels({ ...tradePayload, type: normalizeTradeType(payload.type) });
@@ -135,8 +158,13 @@ async function createTrade(userId, payload, { accountCreatedAt } = {}) {
     const extractedTrades = extractConfirmationTrades(claimedJob);
     trustedProfit = trustedOcrProfitForTrade(payload, extractedTrades);
   }
+  // Quick log: no prices, the trader types the P&L (see applyQuickLogRules).
+  const quick = !ocrJobId && tradePayload.logMode === "quick";
+  if (quick) applyQuickLogRules(tradePayload, payload);
   if (trustedProfit !== null) {
     tradePayload.profit = trustedProfit;
+  } else if (quick) {
+    // P&L already set from the typed value.
   } else {
     if (!ocrJobId) enforceManualForexPricing(tradePayload);
     const derivedProfit = deriveForexProfit(tradePayload);
@@ -298,6 +326,11 @@ async function createTradesBatch(userId, payload, { accountCreatedAt } = {}) {
     ocrConfirmed: Boolean(ocrJobId),
     ocrJobId,
   }));
+  for (const doc of docs) {
+    if (Array.isArray(doc.tradeImages)) {
+      doc.tradeImages = await sanitizeImagePublicIds(userId, doc.tradeImages);
+    }
+  }
   let createdTrades;
   try {
     createdTrades = await tradeRepository.createTrades(docs);
@@ -345,6 +378,16 @@ async function createTradesBatch(userId, payload, { accountCreatedAt } = {}) {
       handleStreakEvents(userId, recompute.events).catch(() => {});
     } catch (e) {
       logger.warn("STREAK_BULK_RECOMPUTE_FAILED", { error: e?.message });
+    }
+  });
+
+  // Missions (and the 30-Day Discipline Programme) count every trade of a
+  // multi-trade screenshot, same as a single save.
+  runAfterResponse("MISSION_PROGRESS_BULK_SAVE_FAILED", async () => {
+    for (const t of createdTrades) {
+      try { await onTradeSaved(userId, t); } catch (e) {
+        logger.warn("MISSION_PROGRESS_BULK_RECORD_FAILED", { error: e?.message });
+      }
     }
   });
 
@@ -607,6 +650,11 @@ async function updateTrade(userId, tradeId, payload, { accountCreatedAt } = {}) 
   // Cloudinary outage doesn't block the update.
   let removedImages = [];
   if (Array.isArray(update.tradeImages)) {
+    // Ids already on this trade stay; anything else must be the caller's own
+    // upload, or it loses its publicId and can never be destroyed via here.
+    update.tradeImages = await sanitizeImagePublicIds(userId, update.tradeImages, {
+      keepPublicIds: (existing?.tradeImages || []).map((img) => img?.publicId),
+    });
     if (existing?.tradeImages?.length) {
       const keepIds = new Set(
         update.tradeImages
@@ -630,7 +678,9 @@ async function updateTrade(userId, tradeId, payload, { accountCreatedAt } = {}) 
   }
 
   if (removedImages.length > 0) {
-    destroyImages(removedImages).catch(err => {
+    // After the update, so this trade no longer counts as a reference. Only
+    // ids the caller owns and nothing else references are destroyed.
+    destroyOwnedImages(userId, removedImages.map((img) => img.publicId), destroyImages).catch(err => {
       logger.warn("Trade evidence cleanup failed", { tradeId, error: err.message });
     });
   }
@@ -712,4 +762,6 @@ module.exports = {
   restoreTrade,
   updateTrade,
   wrapBatchInsertError,
+  // Exposed for unit tests only.
+  _test: { applyQuickLogRules, applyFollowedPlan },
 };

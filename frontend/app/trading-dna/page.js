@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Clock, RefreshCw } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, ErrorState } from "@/features/shared/components/ui";
+import { Button, ErrorState, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
 import { marketRoutes } from "@/features/shared/navigation";
 import { hasValidAuthToken } from "@/utils/auth";
 import { useMarket } from "@/context/MarketContext";
@@ -26,6 +26,7 @@ import {
   useTradingDna,
 } from "@/features/trading-dna";
 import { DNA_PERIODS } from "@/features/trading-dna/components/ControlsBar";
+import PeriodCompareCard from "@/features/trading-dna/components/PeriodCompareCard";
 
 function Notice({ tone = "warn", icon, children, action }) {
   return (
@@ -129,6 +130,7 @@ function TradingDnaContent() {
           identity={ai.identity}
           sample={bundle?.sample}
           generatedAt={report?.updatedAt || report?.createdAt}
+          aiModel={report?.aiModel}
         />
         {ai.coachSummary || ai.confidenceNote ? (
           <CoachSummaryCard summary={ai.coachSummary} confidenceNote={ai.confidenceNote} />
@@ -139,6 +141,7 @@ function TradingDnaContent() {
         <BehaviorPatternsCard items={ai.behaviorPatterns} />
         <EvolutionChart data={bundle?.monthlyEvolution || []} />
         <QuarterlyCompareCard comparison={bundle?.quarterlyComparison} market={marketType} />
+        <PeriodCompareCard market={marketType} />
       </div>
     );
   }
@@ -152,7 +155,8 @@ function TradingDnaContent() {
         </Link>
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
-            <h1 className="ec-log__title">Trading DNA</h1>
+            <h1 className="ec-log__title">Trading DNA<FeatureGuide id="tradingDna" /></h1>
+            <FeatureHint id="tradingDna" />
             <p className="ec-log__sub">
               {marketLabel} · Your trading style, read by the AI coach from the trades you&apos;ve logged.
             </p>
@@ -226,7 +230,7 @@ function TradingDnaContent() {
 
         {isRegenerating && hasReport ? (
           <Notice tone="info" icon={<RefreshCw size={16} className="ec-spin" />}>
-            Rebuilding from your latest trades. This can take up to a minute.
+            Rebuilding from your latest trades. This can take up to 2 minutes; you can leave this page and come back.
           </Notice>
         ) : null}
 

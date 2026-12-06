@@ -1,5 +1,4 @@
 const Razorpay = require("razorpay");
-const { addDays } = require("../utils/dateUtils");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Payment = require("../models/Payment");
@@ -23,54 +22,84 @@ const {
   reverseRedemptionForPayment,
 } = require("./promotionFulfillment.service");
 const { CHECKOUT_SESSION_TTL_MS } = require("../constants/promotions");
+const { LEGACY_PAID_TIER, TIER_LABELS, TIER_PRICES_INR, tierRank } = require("../constants/plans");
+const { nextRazorpayStateForUser, syncRazorpayEntitlement } = require("./entitlementLedgerService");
 
 // `amount` is the single source of truth for what a customer is charged:
 // createRazorpayOrder derives paise from it, and the webhook path re-checks
 // both the order and the payment against it. `listAmount` is the struck-through
 // "before" price the paywall shows — presentational only, never charged.
 const PLAN_CONFIG = {
-  monthly: {
-    amount: 349,
-    // Every price we have ever charged for this plan. A Razorpay order is
-    // created at whatever price was live when checkout opened, so an order
-    // placed before a price change — or a webhook retry for one — still
-    // carries the old amount. Validating against only the current price
-    // would reject an already-charged payment and strand the customer's
-    // money. Never remove entries; add the outgoing price on every change.
-    priorAmounts: [199],
-    // No listAmount: this IS the reference rate the longer plans are
-    // discounted against, so there is no honest "before" price to strike
-    // through. Inventing one would be the deceptive pricing that
-    // assertPlanConfigIsSane exists to catch.
+  // ── Tiers (Phase 3): the only plans sold. Monthly only. ──────────────────
+  starter_monthly: {
+    amount: TIER_PRICES_INR.starter,
+    priorAmounts: [],
     days: 30,
-    label: "1 month",
+    label: "Starter",
+    tier: "starter",
     userPlan: "monthly",
     orderable: true,
+  },
+  pro_monthly: {
+    amount: TIER_PRICES_INR.pro,
+    priorAmounts: [],
+    days: 30,
+    label: "Pro",
+    tier: "pro",
+    userPlan: "monthly",
+    orderable: true,
+  },
+  elite_monthly: {
+    amount: TIER_PRICES_INR.elite,
+    priorAmounts: [],
+    days: 30,
+    label: "Elite",
+    tier: "elite",
+    userPlan: "monthly",
+    orderable: true,
+  },
+
+  // ── Legacy single-level "Pro" durations. NEVER sold again, but still
+  // RECOGNISED: an order created before the switch, a webhook retry for it,
+  // a refund, a reconciliation replay or an admin record must still resolve,
+  // or a customer could be charged without being activated. All map to PRO —
+  // exactly the level (and limits) they bought. Never remove entries. ──────
+  monthly: {
+    amount: 349,
+    // Every price ever charged for this plan; see recognisedAmountsPaise.
+    priorAmounts: [199],
+    days: 30,
+    label: "1 month",
+    tier: "pro",
+    userPlan: "monthly",
+    orderable: false,
+    recognized: true,
   },
   "3_months": {
     amount: 899,
     priorAmounts: [150, 537],
-    // 349 x 3 — what the same 90 days cost at the monthly rate. Anchoring to
-    // a real, purchasable price keeps the advertised saving defensible;
-    // a made-up "was" number would not be.
     listAmount: 1047,
     days: 90,
     label: "3 months",
+    tier: "pro",
     userPlan: "monthly",
-    orderable: true,
+    orderable: false,
+    recognized: true,
   },
   "6_months": {
     amount: 1499,
     priorAmounts: [894],
-    // 349 x 6, same reasoning as above.
     listAmount: 2094,
     days: 180,
     label: "6 months",
+    tier: "pro",
     userPlan: "monthly",
-    orderable: true,
+    orderable: false,
+    recognized: true,
   },
   yearly: {
     days: 365,
+    tier: "pro",
     userPlan: "yearly",
   },
 };
@@ -124,6 +153,7 @@ function listOrderablePlans() {
       return {
         planType,
         label: plan.label || planType,
+        tier: plan.tier || null,
         days: plan.days,
         amount: plan.amount,
         listAmount: Number.isFinite(plan.listAmount) ? plan.listAmount : null,
@@ -172,6 +202,7 @@ function getPlanConfig(planType, options = {}) {
       planType: "custom",
       amount: options.amount,
       days: Math.ceil(customDays),
+      tier: options.tier || LEGACY_PAID_TIER,
       userPlan: "custom",
     };
   }
@@ -196,6 +227,17 @@ function resolveSubscriptionPlanLabel(currentLabel, nextLabel) {
 function getOrderablePlanConfig(planType) {
   const config = getPlanConfig(planType);
   if (!config?.orderable || !Number.isFinite(config.amount) || config.amount <= 0) {
+    return null;
+  }
+  return config;
+}
+
+// Plans a PAID order may be validated and activated for: everything sold now
+// plus the legacy durations (an order created before the tier switch can be
+// paid after it). New orders use getOrderablePlanConfig.
+function getRecognizedPlanConfig(planType) {
+  const config = getPlanConfig(planType);
+  if (!(config?.orderable || config?.recognized) || !Number.isFinite(config.amount) || config.amount <= 0) {
     return null;
   }
   return config;
@@ -281,7 +323,7 @@ async function fetchAndValidateRazorpayPayment({ orderId, paymentId, expectedUse
   const notes = order.notes && typeof order.notes === "object" ? order.notes : {};
   const planType = notes.planType || notes.plan_type;
   const userId = notes.userId || notes.user_id;
-  const plan = getOrderablePlanConfig(planType);
+  const plan = getRecognizedPlanConfig(planType);
   if (!plan || !userId) {
     throw paymentIntegrityError("Razorpay order is missing trusted plan or user metadata");
   }
@@ -344,7 +386,9 @@ async function fetchAndValidateRazorpayPayment({ orderId, paymentId, expectedUse
 
 async function loadPayer(userId) {
   try {
-    const found = await User.findById(userId).select("totalPaid subscriptionStatus").lean();
+    const found = await User.findById(userId)
+      .select("totalPaid subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry entitlements role")
+      .lean();
     if (found) return found;
   } catch {
     // Shallow unit-test mocks of User.findById don't implement .select().lean().
@@ -352,13 +396,46 @@ async function loadPayer(userId) {
   return { _id: userId, totalPaid: 0, subscriptionStatus: "inactive" };
 }
 
-async function createRazorpayOrder({ userId, planType = "3_months", couponCode }) {
+// Tier purchase rules for the web (Razorpay is prepaid, not a renewing
+// agreement, so there is nothing to "switch" — only what may be bought now):
+//   - a Play / App Store subscription is live: refuse, or the user would be
+//     billed twice for access they already have;
+//   - a higher Razorpay tier is still running: refuse the lower tier now (it
+//     can be bought when the current plan ends) — buying it would otherwise
+//     queue behind, or look like a downgrade that takes access away;
+//   - same tier: extends; higher tier: upgrades now with remaining time
+//     converted at the price ratio (entitlementLedgerService.applyGrant).
+function assertRazorpayPurchaseAllowed(payer, plan, now = Date.now()) {
+  const { hasActivePlaySubscription, hasActiveAppStoreSubscription, hasActiveSubscription } = require("../utils/premium");
+  if (hasActivePlaySubscription(payer, now) || hasActiveAppStoreSubscription(payer, now)) {
+    throw new ApiError(
+      409,
+      "You already have an active subscription through the app store. Manage it from your Play Store or App Store account.",
+      "STORE_SUBSCRIPTION_ACTIVE"
+    );
+  }
+  if (hasActiveSubscription(payer, now)) {
+    const { resolveTier } = require("./entitlementService");
+    const current = resolveTier(payer, now);
+    if (current.source === "razorpay" && tierRank(current.tier) > tierRank(plan.tier)) {
+      throw new ApiError(
+        409,
+        `You're on ${TIER_LABELS[current.tier]} until ${new Date(payer.subscriptionExpiry).toDateString()}. You can switch to ${TIER_LABELS[plan.tier]} when it ends.`,
+        "PLAN_DOWNGRADE_NOT_AVAILABLE",
+        { currentTier: current.tier, requestedTier: plan.tier, availableFrom: payer.subscriptionExpiry }
+      );
+    }
+  }
+}
+
+async function createRazorpayOrder({ userId, planType, couponCode }) {
   const plan = getOrderablePlanConfig(planType);
   if (!plan) {
     throw new ApiError(400, "Invalid plan type", "VALIDATION_ERROR");
   }
 
   const payer = await loadPayer(userId);
+  assertRazorpayPurchaseAllowed(payer, plan);
   const quote = await quoteCheckout({ user: payer, plan, couponCode });
 
   // Hold coupon capacity BEFORE the Razorpay order exists: the quote above is
@@ -475,6 +552,7 @@ async function ensureExistingPaymentApplied(existingPayment, session) {
     ],
     { session, updatePipeline: true }
   );
+  await syncRazorpayEntitlement(existingPayment.user, { session, source: "razorpay_replay" });
 }
 
 // MongoDB transactions require a replica set. Production runs on Atlas, which
@@ -552,7 +630,7 @@ async function activateRazorpaySubscriptionPayment({
   promo,
 }) {
   const plan = getPlanConfig(planType, { customDays });
-  if (!plan?.orderable) {
+  if (!(plan?.orderable || plan?.recognized)) {
     throw new ApiError(400, "Invalid plan type", "VALIDATION_ERROR");
   }
 
@@ -619,23 +697,15 @@ async function activateRazorpaySubscriptionPayment({
     }
 
     const now = new Date();
-    // Stack the paid window on top of whichever benefit ends latest: an
-    // existing paid subscription, a still-running trial, or "now" (no overlap).
-    // Without honoring trial.endsAt, a user paying on day-4 of a 7-day trial
-    // would silently lose 3 days they were already entitled to.
-    const benefitCandidates = [now.getTime()];
-    if (
-      userInTxn.subscriptionStatus === "active" &&
-      userInTxn.subscriptionExpiry &&
-      new Date(userInTxn.subscriptionExpiry) > now
-    ) {
-      benefitCandidates.push(new Date(userInTxn.subscriptionExpiry).getTime());
-    }
-    if (userInTxn.trial?.endsAt && new Date(userInTxn.trial.endsAt) > now) {
-      benefitCandidates.push(new Date(userInTxn.trial.endsAt).getTime());
-    }
-    const baseExpiry = new Date(Math.max(...benefitCandidates));
-    const expiryDate = addDays(baseExpiry, plan.days);
+    // Same rule as the ledger fold (entitlementLedgerService.applyGrant),
+    // starting from what the user record holds now: same tier stacks onto
+    // the running expiry (or a still-running trial), a higher tier starts now
+    // with remaining time converted at the price ratio.
+    const expiryDate = nextRazorpayStateForUser(userInTxn, {
+      at: now,
+      days: plan.days,
+      tier: plan.tier,
+    }).expiry;
 
     const [payment] = await Payment.create(
       [
@@ -650,7 +720,9 @@ async function activateRazorpaySubscriptionPayment({
           razorpayPaymentId,
           razorpaySignature,
           planType: plan.planType,
+          tier: plan.tier || LEGACY_PAID_TIER,
           expiryDate,
+          grantedAt: now,
           subscriptionDays: plan.days,
           listAmount,
           discountAmount,
@@ -682,8 +754,13 @@ async function activateRazorpaySubscriptionPayment({
       },
       { session }
     );
+    await syncRazorpayEntitlement(userId, { session, source: "razorpay_activation" });
 
     await txn.commit();
+
+    // After the commit, never inside it: every buyer touches the same seat
+    // counter. Never throws.
+    await require("./foundingMemberService").maybeGrantFoundingMember(userId, "razorpay");
 
     invalidateAuthCache(userId).catch(() => {});
     notifyPaymentReceived({
@@ -828,6 +905,7 @@ async function applyVerifiedRazorpayRefund({
     }
 
     await User.updateOne({ _id: payment.user }, updateStages, { session, updatePipeline: true });
+    await syncRazorpayEntitlement(payment.user, { session, source: "razorpay_refund" });
     if (becameFullyRefunded) {
       await reverseRedemptionForPayment(payment, session);
     }
@@ -852,6 +930,8 @@ async function applyVerifiedRazorpayRefund({
 
 module.exports = {
   PLAN_CONFIG,
+  assertRazorpayPurchaseAllowed,
+  getRecognizedPlanConfig,
   activateRazorpaySubscriptionPayment,
   applyVerifiedRazorpayRefund,
   resolveSubscriptionPlanLabel,

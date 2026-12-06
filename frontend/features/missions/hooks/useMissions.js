@@ -11,7 +11,16 @@ import {
   acceptMission,
   archiveMission,
   getRecommendations,
+  createCustomMission,
 } from "@/features/missions/api/missionsApi";
+
+export function useCreateCustomMission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => createCustomMission(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["missions"] }),
+  });
+}
 
 export const MISSIONS_KEY = ["missions"];
 

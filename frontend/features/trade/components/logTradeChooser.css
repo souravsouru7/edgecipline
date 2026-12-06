@@ -1,0 +1,14 @@
+/* + sheet: "Snap your trade" is the main way in. Tokens only. */
+.ec-chooser__opt--primary {
+  padding: var(--ec-s-4);
+  border-color: var(--ec-accent);
+  background: var(--ec-accent-soft);
+}
+.ec-chooser__opt--primary:hover { border-color: var(--ec-accent); background: var(--ec-accent-soft); }
+.ec-chooser__opt--primary .ec-chooser__icon { width: 48px; height: 48px; }
+.ec-chooser__opt--primary .ec-chooser__title { font-size: var(--ec-fs-4); font-weight: 700; }
+.ec-chooser__or {
+  display: flex; align-items: center; gap: var(--ec-s-3);
+  font-size: var(--ec-fs-1); color: var(--ec-text-3);
+}
+.ec-chooser__or::before, .ec-chooser__or::after { content: ""; flex: 1; height: 1px; background: var(--ec-border); }

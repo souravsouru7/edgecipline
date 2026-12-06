@@ -158,6 +158,20 @@ test("checklist used today is ticked, then row 2 shows the log", () => {
   assert.equal(loop.steps[1].sub, "2 logged today");
 });
 
+test("a market with no trades ignores the other market's trades today", () => {
+  const loop = buildTodayLoop(base({
+    market: "Indian_Market",
+    routes: indianRoutes,
+    stats: stats({ totalTrades: 0, pnlReadyTrades: 0, winningTrades: 0, losingTrades: 0, netPnL: 0, totalProfit: 0 }),
+    streaks: { todayKey: "2026-11-18", checklist: { lastQualifyingDate: "2026-11-18" } },
+    reflection: { today: { tradeCount: 1, completed: false } },
+  }));
+  const log = loop.steps.find((s) => s.key === "log");
+  assert.ok(log, "log row present");
+  assert.equal(log.done, false);
+  assert.equal(log.sub, "Screenshot or manual");
+});
+
 test("reflection done with a broken plan → coach", () => {
   const loop = buildTodayLoop(base({ reflection: { today: { tradeCount: 3, completed: true, followedPlan: "no" } } }));
   assertWellFormed(loop);

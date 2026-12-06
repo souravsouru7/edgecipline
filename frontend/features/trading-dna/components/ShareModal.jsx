@@ -6,6 +6,12 @@ import { toPng } from "html-to-image";
 import { Button, ResponsiveModal } from "@/features/shared/components/ui";
 import ShareableCard from "./ShareableCard";
 import { createTradingDnaShareToken } from "../api/tradingDnaApi";
+import {
+  dataUrlToBlob,
+  downloadDataUrl,
+  isNativeApp,
+  shareImageNatively as shareImageNativelyShared,
+} from "@/features/shared/utils/shareImage";
 
 const PNG_SCALE = 2;
 
@@ -17,41 +23,9 @@ function buildFilename(archetype) {
   return `${slug || "trading-dna"}.png`;
 }
 
-function downloadDataUrl(dataUrl, filename) {
-  const link = document.createElement("a");
-  link.download = filename;
-  link.href = dataUrl;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
-async function dataUrlToBlob(dataUrl) {
-  const res = await fetch(dataUrl);
-  return res.blob();
-}
-
-function isNativeApp() {
-  return typeof window !== "undefined" && Boolean(window.Capacitor?.isNativePlatform?.());
-}
-
-// Inside the Android/iOS app the WebView has no Web Share API and ignores
-// <a download>, so the image goes to the app cache and out through the
-// system share sheet (which also offers Save to Photos / Files).
-async function shareImageNatively(dataUrl, filename, { title, text }) {
-  const [{ Filesystem, Directory }, { Share }] = await Promise.all([
-    import("@capacitor/filesystem"),
-    import("@capacitor/share"),
-  ]);
-  // cache/images/ is the folder Android's FileProvider exposes
-  // (res/xml/file_paths.xml), so the share target can read the file.
-  const written = await Filesystem.writeFile({
-    path: `images/${filename}`,
-    data: dataUrl.split(",")[1] || "",
-    directory: Directory.Cache,
-    recursive: true,
-  });
-  await Share.share({ title, text, files: [written.uri], dialogTitle: "Share your Trading DNA" });
+// Image helpers are shared with the Monthly Report Card.
+function shareImageNatively(dataUrl, filename, { title, text }) {
+  return shareImageNativelyShared(dataUrl, filename, { title, text, dialogTitle: "Share your Trading DNA" });
 }
 
 async function shareLinkNatively(url, title) {

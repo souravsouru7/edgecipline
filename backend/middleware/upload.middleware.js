@@ -1,8 +1,10 @@
 const multer = require("multer");
 const path = require("path");
 const crypto = require("crypto");
+const https = require("https");
 const sharp = require("sharp");
 const cloudinary = require("../config/cloudinary");
+const { recordUserAsset } = require("../utils/assetOwnership");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 
@@ -128,7 +130,14 @@ function isCloudinaryConnectivityError(error) {
     return true;
   }
 
-  const message = String(error?.message || "");
+  // Cloudinary's own timeout arrives as { http_code: 499, message: "Request
+  // Timeout" }, and its outages as 5xx. Both are "couldn't reach storage",
+  // not a problem with the user's file.
+  const httpCode = Number(error?.http_code ?? error?.error?.http_code);
+  if (httpCode === 499 || httpCode >= 500) return true;
+
+  const message = String(error?.message || error?.error?.message || "");
+  if (/^request timeout$/i.test(message.trim())) return true;
   return /api\.cloudinary\.com/i.test(message) && /getaddrinfo|ENOTFOUND|EAI_AGAIN|timeout|network/i.test(message);
 }
 
@@ -151,7 +160,38 @@ function isHeicImage(file) {
 //                     API secret resolves. Required for support attachments,
 //                     which are one customer's private data and must not become
 //                     permanently world-readable the moment a link is forwarded.
-function uploadBufferToCloudinary(buffer, folderName, deliveryType = "upload") {
+// On a slow connection one Cloudinary call can time out while the next one
+// goes straight through. The file is already in memory, so try once more
+// before failing the upload. Two 45s attempts fit inside the route's deadline
+// (UPLOAD_REQUEST_TIMEOUT_MS, 100s) and the app's own 120s wait.
+const CLOUDINARY_ATTEMPT_TIMEOUT_MS = Number(process.env.CLOUDINARY_UPLOAD_TIMEOUT_MS || 45000);
+const CLOUDINARY_UPLOAD_ATTEMPTS = 2;
+// Node's shared HTTPS agent drops a socket after 5s of silence
+// (https.globalAgent.options.timeout === 5000 on Node 19+). On a slow line
+// Cloudinary is often silent that long, and the SDK reports the drop as
+// "Request Timeout" (499) — so every upload failed at ~5s whatever timeout we
+// asked for. Uploads get their own agent with the real per-attempt limit.
+const cloudinaryAgent = new https.Agent({ keepAlive: true, timeout: CLOUDINARY_ATTEMPT_TIMEOUT_MS });
+
+async function uploadBufferToCloudinary(buffer, folderName, deliveryType = "upload") {
+  let lastError;
+  for (let attempt = 1; attempt <= CLOUDINARY_UPLOAD_ATTEMPTS; attempt++) {
+    try {
+      return await uploadBufferOnce(buffer, folderName, deliveryType);
+    } catch (error) {
+      lastError = error;
+      if (!isCloudinaryConnectivityError(error) || attempt === CLOUDINARY_UPLOAD_ATTEMPTS) break;
+      logger.warn("Cloudinary upload failed, retrying once", {
+        attempt,
+        httpCode: error?.http_code,
+        message: String(error?.message || "").slice(0, 120),
+      });
+    }
+  }
+  throw lastError;
+}
+
+function uploadBufferOnce(buffer, folderName, deliveryType) {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
@@ -161,6 +201,8 @@ function uploadBufferToCloudinary(buffer, folderName, deliveryType = "upload") {
         secure: true,
         unique_filename: true,
         use_filename: false,
+        timeout: CLOUDINARY_ATTEMPT_TIMEOUT_MS,
+        agent: cloudinaryAgent,
       },
       (error, result) => {
         if (error) {
@@ -189,7 +231,7 @@ async function removeUploadedFile(file) {
 
 function createCloudinaryStorage(folderName, deliveryType = "upload") {
   return {
-    _handleFile(_req, file, cb) {
+    _handleFile(req, file, cb) {
       if (!isAllowedImage(file)) {
         if (isHeicImage(file)) {
           const error = new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname);
@@ -236,6 +278,15 @@ function createCloudinaryStorage(folderName, deliveryType = "upload") {
 
         try {
           const result = await uploadBufferToCloudinary(buffer, folderName, deliveryType);
+          // Who uploaded it — the basis for every later destroy/attach check.
+          // Never fails the upload: without a record the image is simply
+          // never destroyable through a trade or setup (safe direction).
+          await recordUserAsset({
+            userId: req?.user?._id,
+            publicId: result.public_id,
+            folder: folderName,
+            deliveryType,
+          });
           return done(null, {
             path: result.secure_url,
             imageUrl: result.secure_url,
@@ -315,7 +366,7 @@ function formatUploadError(error) {
   }
 
   if (isCloudinaryConnectivityError(error)) {
-    return "Image storage is temporarily unavailable. Check internet/DNS access to Cloudinary and try again.";
+    return "Image storage is temporarily unavailable, so your screenshot couldn't be uploaded. Check your internet connection and try again.";
   }
 
   return error?.message || "Image upload failed.";
@@ -462,6 +513,56 @@ function createMultiUploadMiddleware({
   };
 }
 
+// Free AI Leak Scan: screenshots are read in memory and never stored, so
+// this uploader keeps buffers (no Cloudinary) and checks every file decodes.
+function createMemoryImagesMiddleware({ fieldName, maxCount, fileSizeBytes }) {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: (fileSizeBytes || appConfig.upload.maxFileSizeBytes) + 1,
+      files: maxCount,
+      fields: 20,
+      parts: maxCount + 20,
+    },
+    fileFilter: (_req, file, cb) => {
+      if (!isAllowedImage(file)) {
+        if (isHeicImage(file)) {
+          const error = new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname);
+          error.message = "HEIC/HEIF images are not supported. Please upload a JPEG, PNG, or WEBP screenshot.";
+          return cb(error);
+        }
+        return cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname));
+      }
+      return cb(null, true);
+    },
+  });
+
+  return (req, res, next) => {
+    upload.array(fieldName, maxCount)(req, res, async (error) => {
+      const reject = (err) => {
+        logger.warn("Memory image upload rejected", { path: req.originalUrl, error: err.message, code: err.code || err.uploadCode });
+        return res.status(400).json({ status: "error", message: formatUploadError(err) });
+      };
+      if (error) {
+        if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_COUNT") {
+          return res.status(400).json({ status: "error", message: `You can add up to ${maxCount} screenshots.` });
+        }
+        return reject(error);
+      }
+      if (!req.files?.length) {
+        return res.status(400).json({ status: "error", message: "At least one image file is required." });
+      }
+      try {
+        for (const f of req.files) await assertDecodableImage(f.buffer);
+      } catch (err) {
+        return reject(err);
+      }
+      req.memoryImages = req.files.map((f) => ({ buffer: f.buffer, mimeType: f.mimetype, originalName: sanitizeFilename(f.originalname) }));
+      return next();
+    });
+  };
+}
+
 const uploadTradeImage = createUploadMiddleware({
   fieldName: "image",
   folderName: "trades",
@@ -512,6 +613,7 @@ const uploadSupportAttachments = createMultiUploadMiddleware({
 });
 
 module.exports = {
+  createMemoryImagesMiddleware,
   createUploadMiddleware,
   createMultiUploadMiddleware,
   uploadFeedbackScreenshot,

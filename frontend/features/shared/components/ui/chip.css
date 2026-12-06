@@ -1,0 +1,16 @@
+/* Toggle chip (ui/Chip). Tokens only; works in dark and light. */
+.ec-chip-group { display: flex; flex-wrap: wrap; gap: var(--ec-s-2); }
+.ec-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ec-s-2);
+  min-height: 40px; padding: 0 var(--ec-s-3);
+  border-radius: 999px; border: 1px solid var(--ec-border);
+  background: var(--ec-surface); color: var(--ec-text-2);
+  font: 600 var(--ec-fs-2) / 1.2 var(--ec-font-sans);
+  cursor: pointer; transition: background var(--ec-dur-1), border-color var(--ec-dur-1), color var(--ec-dur-1);
+}
+.ec-chip:hover { border-color: var(--ec-border-strong); color: var(--ec-text); }
+.ec-chip.is-on { border-color: var(--ec-accent); background: var(--ec-accent-soft); color: var(--ec-accent-text); }
+.ec-chip--loss.is-on { border-color: var(--ec-loss); background: var(--ec-loss-soft); color: var(--ec-loss); }
+.ec-chip--warning.is-on { border-color: var(--ec-warning); background: var(--ec-warning-soft); color: var(--ec-warning); }
+.ec-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+.ec-chip__emoji { font-size: var(--ec-fs-4); line-height: 1; }

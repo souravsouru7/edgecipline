@@ -10,7 +10,8 @@ const reflectionService = require("../services/reflectionService");
 const { logger } = require("../utils/logger");
 const { needsTermsAcceptance } = require("../constants/terms");
 const { toNum, fixed } = require("../utils/numbers");
-const { getTrialState, getPlanSource, isPremium } = require("../utils/premium");
+const { getTrialState, getPlanSource, isPremium, getEffectiveExpiry, getBillingProvider } = require("../utils/premium");
+const { entitlementPayload } = require("../services/entitlementService");
 const { getMarketDayStatus } = require("../utils/marketCalendar");
 
 // Is this market open today? Drives Home's "Today's plan" review mode on
@@ -40,9 +41,9 @@ async function loadStreakSnapshot(userId) {
   }
 }
 
-async function loadReflectionSnapshot(userId) {
+async function loadReflectionSnapshot(userId, user = null) {
   try {
-    const snapshot = await reflectionService.getSummarySnapshot(userId);
+    const snapshot = await reflectionService.getSummarySnapshot(userId, { user });
     const today = snapshot.today;
     return {
       today: {
@@ -58,6 +59,7 @@ async function loadReflectionSnapshot(userId) {
       },
       weekly:        snapshot.weekly,
       latestInsight: snapshot.latestInsight,
+      ...(snapshot.behaviour ? { behaviour: snapshot.behaviour } : {}),
       error: null,
     };
   } catch (error) {
@@ -223,7 +225,7 @@ exports.getDashboardSnapshot = asyncHandler(async (req, res) => {
       loadNotificationsSummary(req.user._id),
       loadOnboardingProgress(req.user._id),
       loadStreakSnapshot(req.user._id),
-      loadReflectionSnapshot(req.user._id),
+      loadReflectionSnapshot(req.user._id, req.user),
       backfill,
     ]);
 
@@ -244,16 +246,28 @@ exports.getDashboardSnapshot = asyncHandler(async (req, res) => {
     Boolean(o.firstInsightSeen) ||
     journalSeen;
 
+  const tierInfo = entitlementPayload(dashboardUser);
+
   res.json({
     profile: buildProfile(dashboardUser),
     monetization: {
       isPremium: isPremium(dashboardUser),
       planSource: getPlanSource(dashboardUser),  // "admin"|"subscription"|"trial"|"free"
+      tier: tierInfo.tier,
+      tierLabel: tierInfo.tierLabel,
+      entitlements: tierInfo.entitlements,
+      proTaste: tierInfo.proTaste,
+      foundingMember: tierInfo.foundingMember,
       trial: getTrialState(dashboardUser),       // null for legacy users
       subscription: {
         status:    dashboardUser.subscriptionStatus,
         plan:      dashboardUser.subscriptionPlan,
-        expiresAt: dashboardUser.subscriptionExpiry || null,
+        // Effective expiry across providers (as /trial/status): the raw
+        // subscriptionExpiry is the Razorpay ledger only, so Play / App Store
+        // subscribers used to read null here.
+        expiresAt: getEffectiveExpiry(dashboardUser),
+        provider: getBillingProvider(dashboardUser),
+        prepaidExpiresAt: dashboardUser.subscriptionExpiry || null,
       },
     },
     welcomeGuide: {
@@ -280,7 +294,7 @@ exports.getDashboardSnapshot = asyncHandler(async (req, res) => {
     },
     summary: analytics.summary,
     selfAwareness: analytics.selfAwareness,
-    psychologyCost: analytics.psychologyCost,
+    psychologyCost: require("../utils/tierShaping").shapePsychologyCostFor(req.user, analytics.psychologyCost),
     tradingDNA: analytics.tradingDNA,
     timeline: analytics.timeline,
     streaks,

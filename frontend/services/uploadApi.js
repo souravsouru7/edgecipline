@@ -11,7 +11,8 @@ export const uploadTradeImage = async ({ file, marketType, broker, tradeSubType,
   if (tradeSubType) formData.append("tradeSubType", tradeSubType);
   if (tradeDate) formData.append("tradeDate", tradeDate);
 
-  return await apiClient.post(`/upload?marketType=${marketType}`, formData, { timeout: 120000, signal });
+  // No auto-retry: a 429 here is the free reads allowance, not a burst.
+  return await apiClient.post(`/upload?marketType=${marketType}`, formData, { timeout: 120000, signal, skipRateLimitRetry: true });
 };
 
 export const getUploadJobStatus = async (jobId) => {

@@ -4,6 +4,12 @@ const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { guardedCall } = require("../utils/geminiCircuit");
 const { applyFeatureThinking, modelFor } = require("../utils/geminiConfig");
+const {
+  fallbackDeepInsights,
+  normalizeDeepInsights,
+  normalizeLevel,
+  promptScopeBlock,
+} = require("../utils/weeklyReportTiers");
 
 const DEFAULT_MAX_SNAPSHOT_BYTES = 200_000;
 const configuredMaxSnapshotBytes = Number(process.env.GEMINI_MAX_SNAPSHOT_BYTES);
@@ -248,7 +254,16 @@ function buildFallbackFeedback(snapshot, weekLabel) {
   };
 }
 
-async function generateWeeklyFeedback({ snapshot, weekLabel, userId = null }) {
+// `level` (Phase 3 tiers) only changes the scope block and, for "deep", the
+// extra deepInsights section. "full" produces exactly the pre-tier prompt.
+function buildLevelFallback(snapshot, weekLabel, level) {
+  const feedback = buildFallbackFeedback(snapshot, weekLabel);
+  if (level === "deep") feedback.deepInsights = fallbackDeepInsights(snapshot);
+  return feedback;
+}
+
+async function generateWeeklyFeedback({ snapshot, weekLabel, userId = null, level = "full" }) {
+  const reportLevel = normalizeLevel(level);
   const snapshotJson = JSON.stringify(snapshot);
   if (typeof snapshotJson !== "string") {
     throw new Error("[Gemini] Snapshot must be a JSON-serializable object");
@@ -297,7 +312,7 @@ ANALYSIS REQUIREMENTS:
 - Trading DNA: If "dna" is present in the snapshot, generate 1-2 sentences using exact DNA data. Reference dnaSummary.tradingIdentity if available. If bestSession or bestDay is present with netPnL, say "Your DNA shows peak performance during [name] (+$X)." If mostExpensiveEmotion is present, say "[emotion] cost you $X this week." If losingPattern is present, reference conditionLabel and winRate. NEVER invent DNA insights not present in the data.
 - Pattern Detection: If "patterns" is present in the snapshot, use it to sharpen coaching. Use topNegative[0] to identify the single biggest behavioral risk this week. Use topPositive[0] to highlight what is working. If mostDangerousCombination is present (e.g. "FOMO + Confidence 9-10"), name it explicitly. If lossStreakInsight is present, include it verbatim in mistakes or psychologyFeedback. If optimalConfidenceRange or optimalSetupScore is present, reference them in the action plan. NEVER invent pattern data — only reference patterns that exist in the snapshot.patterns object.
 - Confidence: If totalTrades < 10, set dataQualityScore ≤ 40 and state "Feedback confidence is limited due to a small sample size."
-
+${promptScopeBlock(reportLevel)}
 Return ONLY valid JSON (no markdown, no backticks, no explanation outside the JSON):
 {
   "week": string,
@@ -319,7 +334,13 @@ Return ONLY valid JSON (no markdown, no backticks, no explanation outside the JS
   ],
   "nextWeekChecklist": [string],
   "dataQualityScore": number,
-  "confidenceNote": string
+  "confidenceNote": string${reportLevel === "deep" ? `,
+  "deepInsights": {
+    "weekOverWeek": string,
+    "behaviouralInsights": [{ "title": string, "evidence": string, "impact": string }],
+    "setupReview": [{ "setup": string, "verdict": string, "evidence": string }],
+    "detailedRecommendations": [{ "title": string, "why": string, "how": string, "successMetric": string }]
+  }` : ""}
 }
 
 Week: ${weekLabel}
@@ -336,7 +357,8 @@ ${snapshotJson}
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: applyFeatureThinking("weekly_report", modelName, {
           temperature: 0.2,
-          maxOutputTokens: 4096,
+          // The deep report returns one more JSON section; same model.
+          maxOutputTokens: reportLevel === "deep" ? 6144 : 4096,
           responseMimeType: "application/json",
         }),
       }),
@@ -367,7 +389,7 @@ ${snapshotJson}
       return {
         model: `${modelName}-fallback`,
         fallback: true,
-        feedback: buildFallbackFeedback(snapshot, weekLabel),
+        feedback: buildLevelFallback(snapshot, weekLabel, reportLevel),
         raw: cleaned,
       };
     }
@@ -383,6 +405,8 @@ ${snapshotJson}
     parsed.nextWeekChecklist = Array.isArray(parsed.nextWeekChecklist) ? parsed.nextWeekChecklist : [];
     parsed.dataQualityScore = typeof parsed.dataQualityScore === "number" ? parsed.dataQualityScore : null;
     parsed.confidenceNote = typeof parsed.confidenceNote === "string" ? parsed.confidenceNote : "";
+    if (reportLevel === "deep") parsed.deepInsights = normalizeDeepInsights(parsed.deepInsights);
+    else delete parsed.deepInsights;
 
     if (feedbackContainsProhibitedAdvice(parsed)) {
       logger.warn("[Gemini] Weekly feedback contained prohibited financial-advice language; discarding", {
@@ -391,7 +415,7 @@ ${snapshotJson}
       return {
         model: `${modelName}-blocked`,
         fallback: true,
-        feedback: buildFallbackFeedback(snapshot, weekLabel),
+        feedback: buildLevelFallback(snapshot, weekLabel, reportLevel),
         raw: cleaned,
       };
     }

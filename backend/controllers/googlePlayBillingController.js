@@ -1,6 +1,7 @@
 "use strict";
 
 const asyncHandler = require("../utils/asyncHandler");
+const { entitlementPayload } = require("../services/entitlementService");
 const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const { appConfig } = require("../config");
@@ -15,7 +16,7 @@ const {
 } = require("../utils/playAccountIdentity");
 const {
   PRODUCT_ID,
-  BASE_PLAN_IDS,
+  SELLABLE_BASE_PLAN_IDS,
   isWellFormedPurchaseToken,
 } = require("../constants/googlePlay");
 const {
@@ -66,7 +67,9 @@ exports.getBillingConfig = asyncHandler(async (req, res) => {
   res.json({
     available,
     productId: PRODUCT_ID,
-    basePlanIds: BASE_PLAN_IDS,
+    // Only the tiers on sale; legacy durations are still verified but never
+    // offered.
+    basePlanIds: SELLABLE_BASE_PLAN_IDS,
     currentSubscription,
     // Opaque HMAC, not a user id — safe to hand to the client because that is
     // exactly where it has to go (into Play's billing flow), and it discloses
@@ -179,6 +182,7 @@ exports.getGooglePlaySubscription = asyncHandler(async (req, res) => {
     isPremium: isPremium(req.user),
     provider: getBillingProvider(req.user),
     expiresAt: getEffectiveExpiry(req.user),
+    ...entitlementPayload(req.user),
     subscription,
   });
 });

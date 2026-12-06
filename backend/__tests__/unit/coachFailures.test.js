@@ -156,13 +156,132 @@ describe("refundTurn", () => {
   });
 });
 
+function replyQuery(value) {
+  const q = { sort: () => q, select: () => q, lean: () => Promise.resolve(value) };
+  return q;
+}
+
+describe("client disconnect", () => {
+  it("maps an abort to a refundable COACH_CLIENT_DISCONNECTED", () => {
+    const abort = Object.assign(new Error("aborted"), { name: "AbortError" });
+    const described = describeFailure(abort);
+    expect(described.errorCode).toBe("COACH_CLIENT_DISCONNECTED");
+    expect(isRefundable("COACH_CLIENT_DISCONNECTED")).toBe(true);
+    const controller = new AbortController();
+    controller.abort();
+    expect(describeFailure(new Error("fetch failed"), { signal: controller.signal }).errorCode).toBe("COACH_CLIENT_DISCONNECTED");
+  });
+
+  it("streamWithRetry passes the signal upstream and never retries an abort", async () => {
+    const { streamWithRetry } = coachChatService;
+    const controller = new AbortController();
+    const model = {
+      generateContentStream: jest.fn(async () => {
+        controller.abort();
+        throw Object.assign(new Error("The operation was aborted"), { name: "AbortError" });
+      }),
+    };
+    await expect(streamWithRetry({ model, request: { contents: [] }, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    expect(model.generateContentStream).toHaveBeenCalledTimes(1);
+    expect(model.generateContentStream).toHaveBeenCalledWith({ contents: [] }, { signal: controller.signal });
+  });
+
+  it("stops consuming chunks once the client is gone", async () => {
+    const { streamWithRetry } = coachChatService;
+    const controller = new AbortController();
+    const seen = [];
+    const model = {
+      generateContentStream: jest.fn(async () => ({
+        stream: (async function* gen() {
+          yield { text: () => "first " };
+          controller.abort();
+          yield { text: () => "second" };
+        })(),
+        response: Promise.resolve({}),
+      })),
+    };
+    await expect(streamWithRetry({ model, request: {}, signal: controller.signal, onChunk: (c) => seen.push(c) }))
+      .rejects.toMatchObject({ name: "AbortError" });
+    expect(seen).toEqual(["first "]);
+  });
+});
+
+describe("network blips", () => {
+  const { streamWithRetry } = coachChatService;
+  const dropped = () => new Error("[GoogleGenerativeAI Error]: Error fetching from https://x: fetch failed");
+  const ok = (text) => ({
+    stream: (async function* gen() { yield { text: () => text }; })(),
+    response: Promise.resolve({}),
+  });
+  const noWait = jest.fn(async () => {});
+  beforeEach(() => noWait.mockClear());
+
+  it("says the connection dropped and the question wasn't counted", () => {
+    const mapped = describeFailure(dropped());
+    expect(mapped.errorCode).toBe("COACH_BUSY");
+    expect(mapped.message).toMatch(/Couldn't reach the coach/);
+    expect(mapped.message).toMatch(/wasn't counted/);
+    expect(describeFailure(upstream(503, "overloaded")).message).toMatch(/busy.*wasn't counted/);
+  });
+
+  it("retries a dropped connection up to 4 times, with growing waits", async () => {
+    const model = { generateContentStream: jest.fn().mockRejectedValueOnce(dropped()).mockRejectedValueOnce(dropped()).mockRejectedValueOnce(dropped()).mockResolvedValueOnce(ok("Answer")) };
+    const onRetry = jest.fn();
+    await expect(streamWithRetry({ model, request: {}, onRetry, wait: noWait })).resolves.toBe("Answer");
+    expect(model.generateContentStream).toHaveBeenCalledTimes(4);
+    expect(noWait.mock.calls.map((c) => c[0])).toEqual([1000, 3000, 5000]);
+    expect(onRetry.mock.calls.map((c) => c[1].attempt)).toEqual([2, 3, 4]);
+  });
+
+  it("gives up after 4 dropped connections", async () => {
+    const model = { generateContentStream: jest.fn().mockRejectedValue(dropped()) };
+    await expect(streamWithRetry({ model, request: {}, wait: noWait })).rejects.toThrow(/fetch failed/);
+    expect(model.generateContentStream).toHaveBeenCalledTimes(4);
+  });
+
+  it("tries an error Google answered with only twice", async () => {
+    const model = { generateContentStream: jest.fn().mockRejectedValue(upstream(503, "overloaded")) };
+    await expect(streamWithRetry({ model, request: {}, wait: noWait })).rejects.toMatchObject({ status: 503 });
+    expect(model.generateContentStream).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops retrying once the time limit would be passed", async () => {
+    let clock = 0;
+    const model = { generateContentStream: jest.fn(async () => { clock += 20_000; throw dropped(); }) };
+    await expect(streamWithRetry({ model, request: {}, wait: noWait, now: () => clock })).rejects.toThrow(/fetch failed/);
+    // 20s + 1s wait fits, 40s + 3s fits, 60s is past the limit.
+    expect(model.generateContentStream).toHaveBeenCalledTimes(3);
+  });
+
+  it("never retries once text reached the trader", async () => {
+    const model = {
+      generateContentStream: jest.fn(async () => ({
+        stream: (async function* gen() { yield { text: () => "half " }; throw dropped(); })(),
+        response: Promise.resolve({}),
+      })),
+    };
+    await expect(streamWithRetry({ model, request: {}, wait: noWait })).rejects.toMatchObject({ partialText: "half " });
+    expect(model.generateContentStream).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops if the trader leaves during the wait", async () => {
+    const controller = new AbortController();
+    const model = { generateContentStream: jest.fn().mockRejectedValue(dropped()) };
+    const wait = jest.fn(async () => controller.abort());
+    await expect(streamWithRetry({ model, request: {}, wait, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    expect(model.generateContentStream).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("supersedeTurn", () => {
   const user = { _id: "user-1" };
   beforeEach(() => jest.clearAllMocks());
 
   it("retires the failed pair and stops it counting", async () => {
     const createdAt = new Date("2026-10-08T10:00:00Z");
-    CoachMessage.findOne.mockReturnValue({ lean: () => Promise.resolve({ _id: "msg-1", createdAt }) });
+    CoachMessage.findOne
+      .mockReturnValueOnce({ lean: () => Promise.resolve({ _id: "msg-1", role: "user", createdAt }) })
+      .mockReturnValueOnce(replyQuery({ status: "error" }));
     CoachMessage.updateMany.mockResolvedValue({ modifiedCount: 2 });
 
     await expect(supersedeTurn({ user, conversationId: "c-1", userMessageId: "msg-1" })).resolves.toBe(true);
@@ -172,6 +291,29 @@ describe("supersedeTurn", () => {
     // Nothing before the failed question may be swept up by a retry.
     expect(filter.createdAt).toEqual({ $gte: createdAt });
     expect(filter.user).toBe("user-1");
+  });
+
+  it("refuses to retire a question that was answered (quota bypass)", async () => {
+    const createdAt = new Date("2026-10-08T10:00:00Z");
+    CoachMessage.findOne
+      .mockReturnValueOnce({ lean: () => Promise.resolve({ _id: "msg-1", role: "user", createdAt }) })
+      .mockReturnValueOnce(replyQuery({ status: "complete" }));
+    await expect(supersedeTurn({ user, conversationId: "c-1", userMessageId: "msg-1" })).resolves.toBe(false);
+    expect(CoachMessage.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("allows a retry when the question never got any reply", async () => {
+    CoachMessage.findOne
+      .mockReturnValueOnce({ lean: () => Promise.resolve({ _id: "msg-1", role: "user", createdAt: new Date() }) })
+      .mockReturnValueOnce(replyQuery(null));
+    CoachMessage.updateMany.mockResolvedValue({ modifiedCount: 1 });
+    await expect(supersedeTurn({ user, conversationId: "c-1", userMessageId: "msg-1" })).resolves.toBe(true);
+  });
+
+  it("refuses an assistant message id", async () => {
+    CoachMessage.findOne.mockReturnValueOnce({ lean: () => Promise.resolve({ _id: "a-1", role: "assistant", createdAt: new Date() }) });
+    await expect(supersedeTurn({ user, conversationId: "c-1", userMessageId: "a-1" })).resolves.toBe(false);
+    expect(CoachMessage.updateMany).not.toHaveBeenCalled();
   });
 
   it("is a no-op when the message isn't the caller's", async () => {

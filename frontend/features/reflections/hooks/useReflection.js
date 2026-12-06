@@ -18,6 +18,8 @@ const REFLECTION_KEY = ["reflection"];
 function invalidateAll(queryClient) {
   queryClient.invalidateQueries({ queryKey: REFLECTION_KEY });
   queryClient.invalidateQueries({ queryKey: ["dashboard", "snapshot"] });
+  // A reflection (and a "Sat out" answer) counts toward the journal streak.
+  queryClient.invalidateQueries({ queryKey: ["streaks"] });
 }
 
 export function useTodayReflection() {

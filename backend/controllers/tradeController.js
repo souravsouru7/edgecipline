@@ -4,7 +4,9 @@ const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
 const { paginated, success } = require("../utils/apiResponse");
 const { withQuota } = require("../utils/tradeQuotaResponse");
-const { recordFunnelBounded } = require("../utils/postCommit");
+const { disciplineBounded } = require("../services/disciplineCount.service");
+const { recordFunnelBounded, runAfterResponse, tiltGuardBounded, upgradePromptBounded } = require("../utils/postCommit");
+const { debriefSavedTrades } = require("../services/lossDebriefService");
 
 exports.getTradeQuota = asyncHandler(async (req, res) => {
   const quota = await tradeQuotaService.getQuota({
@@ -21,6 +23,21 @@ exports.getTradeQuota = asyncHandler(async (req, res) => {
   success(res, { quota });
 });
 
+async function enforceOrRollback(user, market, trades, ocrJobId = null) {
+  const outcome = await tradeQuotaService.enforceFreeTradeSlots({ user, market, trades });
+  if (outcome.ok) return;
+  await tradeQuotaService.rollbackFreeTradeInsert({
+    user,
+    market,
+    tradeIds: trades.map((t) => t._id),
+  });
+  if (ocrJobId) {
+    const { releaseOcrJobClaim } = require("../services/ocrJob.service");
+    await releaseOcrJobClaim(user._id, ocrJobId);
+  }
+  throw outcome.error;
+}
+
 exports.createTrade = asyncHandler(async (req, res) => {
   // Gate before the service does any work — an OCR job gets claimed and a
   // trade document built in there, so failing later would burn the job.
@@ -32,13 +49,23 @@ exports.createTrade = asyncHandler(async (req, res) => {
   const trade = await tradeService.createTrade(req.user._id, req.body, {
     accountCreatedAt: req.user.createdAt,
   });
+  // Atomic enforcement: a save that raced past the pre-check is undone.
+  await enforceOrRollback(req.user, tradeQuotaService.FOREX, trade ? [trade] : [], req.body?.ocrJobId);
   // Re-count after the insert so the client can render "1 free trade left"
   // from this response alone, and stamp T0 if that was the last slot.
   const funnel = await recordFunnelBounded({
     user: req.user,
     market: tradeQuotaService.FOREX,
   });
-  success(res, withQuota(trade, funnel), { statusCode: 201, message: "Trade created" });
+  const saved = trade ? [trade] : [];
+  const [upgradePrompt, tiltGuard, discipline] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Forex", trades: saved }),
+    tiltGuardBounded({ user: req.user, market: "Forex", trades: saved }),
+    disciplineBounded({ user: req.user, trade }),
+  ]);
+  success(res, withQuota(trade, funnel, upgradePrompt, tiltGuard, discipline), { statusCode: 201, message: "Trade created" });
+  // AI Loss Debrief (Pro and up) — after the response, never slows the save.
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Forex", trades: saved }));
 });
 
 exports.createTradesBatch = asyncHandler(async (req, res) => {
@@ -56,11 +83,24 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
   const result = await tradeService.createTradesBatch(req.user._id, req.body, {
     accountCreatedAt: req.user.createdAt,
   });
+  // All-or-nothing, like the pre-check: if any trade is over the limit the
+  // whole batch is removed.
+  await enforceOrRollback(
+    req.user,
+    tradeQuotaService.FOREX,
+    result?.trades || [],
+    req.body?.ocrJobId || (Array.isArray(req.body?.trades) ? req.body.trades.find((t) => t?.ocrJobId)?.ocrJobId : null)
+  );
   const funnel = await recordFunnelBounded({
     user: req.user,
     market: tradeQuotaService.FOREX,
   });
-  success(res, withQuota(result, funnel), { statusCode: 201, message: "Trades created" });
+  const [upgradePrompt, tiltGuard] = await Promise.all([
+    upgradePromptBounded({ user: req.user, market: "Forex", trades: result?.trades || [] }),
+    tiltGuardBounded({ user: req.user, market: "Forex", trades: result?.trades || [] }),
+  ]);
+  success(res, withQuota(result, funnel, upgradePrompt, tiltGuard), { statusCode: 201, message: "Trades created" });
+  runAfterResponse("LOSS_DEBRIEF_FAILED", () => debriefSavedTrades({ user: req.user, market: "Forex", trades: result?.trades || [] }));
 });
 
 exports.getTrades = asyncHandler(async (req, res) => {

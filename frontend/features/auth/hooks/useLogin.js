@@ -62,6 +62,56 @@ function seedOnboardingCache(queryClient, state) {
   queryClient.setQueryData(["onboarding", "state"], state);
 }
 
+// The market a returning user lands on: the one saved on their account (set
+// during onboarding and every time they use the market switcher). Anything
+// missing or unknown falls back to Forex. The choice is also written to the
+// browser so MarketContext agrees from the first paint instead of briefly
+// showing whatever market a previous session left behind.
+const LANDING_MARKETS = ["Forex", "Indian_Market"];
+
+function dashboardForMarket(preferredMarket) {
+  const market = LANDING_MARKETS.includes(preferredMarket) ? preferredMarket : "Forex";
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem("currentMarket", market);
+    } catch {
+      // Storage can be unavailable in private mode.
+    }
+  }
+  return market === "Indian_Market" ? "/indian-market/dashboard" : "/dashboard";
+}
+
+// A saved redirect that only points at a Home page carries no intent of its
+// own: it is whatever page the last session happened to be on. Following it
+// would open the other market's Home. Real deep links (a trade, a report) are
+// still honoured.
+const HOME_PATHS = new Set(["/", "/dashboard", "/indian-market", "/indian-market/dashboard"]);
+
+function takeSavedRedirect() {
+  if (typeof window === "undefined") return null;
+  try {
+    const saved = sessionStorage.getItem("auth_redirect");
+    if (!saved) return null;
+    const path = saved.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+    if (HOME_PATHS.has(path)) {
+      sessionStorage.removeItem("auth_redirect");
+      return null;
+    }
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function clearSavedRedirect() {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem("auth_redirect");
+  } catch {
+    // Storage can be unavailable in private mode.
+  }
+}
+
 function clearFreshStartClientState() {
   if (typeof window === "undefined") return;
   try {
@@ -80,7 +130,9 @@ function clearFreshStartClientState() {
 export async function resolveLandingPath() {
   try {
     const state = await apiClient.get("/onboarding");
-    if (hasCompletedActivation(state)) return { path: "/dashboard", state };
+    if (hasCompletedActivation(state)) {
+      return { path: dashboardForMarket(state?.preferredMarket), state };
+    }
     clearFreshStartClientState();
     return { path: "/onboarding", state };
   } catch {
@@ -93,8 +145,9 @@ export async function resolveLandingPath() {
         o.welcomeSeen && o.marketSelected &&
         o.setupAdded && (o.tradeAdded || o.tradeSkipped) && o.journalSeen;
       const hasCompletionStamp = Boolean(o.completedAt || o.tourCompleted);
-      if (prefs?.isOnboardingCompleted && hasCompletionStamp) return { path: "/dashboard", state: null };
-      if (corePassed) return { path: "/dashboard", state: null };
+      if ((prefs?.isOnboardingCompleted && hasCompletionStamp) || corePassed) {
+        return { path: dashboardForMarket(prefs?.preferredMarket), state: null };
+      }
       clearFreshStartClientState();
       return { path: "/onboarding", state: null };
     } catch {
@@ -287,9 +340,7 @@ export function useLogin() {
         throw err;
       }
       if (newToken && !cancelled) {
-        const savedRedirect = typeof window !== "undefined"
-          ? sessionStorage.getItem("auth_redirect")
-          : null;
+        const savedRedirect = takeSavedRedirect();
         try {
           // Both requests answer independent questions; running them in
           // series added a whole round-trip to every restored session.
@@ -300,18 +351,15 @@ export function useLogin() {
           seedOnboardingCache(queryClient, landing.state);
           if (profile?.requiresTermsAcceptance) {
             router.push("/accept-terms");
-          } else if (savedRedirect && landing.path !== "/onboarding") {
-            sessionStorage.removeItem("auth_redirect");
-            router.push(savedRedirect);
           } else {
-            if (savedRedirect) sessionStorage.removeItem("auth_redirect");
-            router.push(landing.path);
+            clearSavedRedirect();
+            router.push(savedRedirect && landing.path !== "/onboarding" ? savedRedirect : landing.path);
           }
         } catch {
           const landing = await resolveLandingPath();
           seedOnboardingCache(queryClient, landing.state);
+          clearSavedRedirect();
           router.push(savedRedirect && landing.path !== "/onboarding" ? savedRedirect : landing.path);
-          if (savedRedirect) sessionStorage.removeItem("auth_redirect");
         }
         return;
       }
@@ -365,20 +413,13 @@ export function useLogin() {
     }).catch(() => {});
 
     // Restore destination saved by useRequireAuth (e.g. notification deep-link)
-    const savedRedirect = typeof window !== "undefined"
-      ? sessionStorage.getItem("auth_redirect")
-      : null;
+    const savedRedirect = takeSavedRedirect();
     const landing = await resolveLandingPath();
     seedOnboardingCache(queryClient, landing.state);
-    if (savedRedirect && landing.path !== "/onboarding") {
-      sessionStorage.removeItem("auth_redirect");
-      router.push(savedRedirect);
-    } else {
-      if (savedRedirect) sessionStorage.removeItem("auth_redirect");
-      // New users go to /onboarding; returning users go straight to /dashboard.
-      // resolveLandingPath() reads the user's onboarding state from the server.
-      router.push(landing.path);
-    }
+    clearSavedRedirect();
+    // New users go to /onboarding; returning users go to the Home of their own
+    // market. resolveLandingPath() reads both from the server.
+    router.push(savedRedirect && landing.path !== "/onboarding" ? savedRedirect : landing.path);
   };
 
   // Email/password login

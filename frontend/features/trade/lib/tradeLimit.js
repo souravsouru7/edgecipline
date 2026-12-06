@@ -17,6 +17,15 @@ export function tradeLimitRequested(error) {
   return error?.data?.details?.requested ?? null;
 }
 
+// The Free allowance is AI screenshot reads per month (logging is never
+// limited). The server answers a used-up allowance with 429 UPLOAD_DAILY_LIMIT.
+export const AI_READ_LIMIT_ERROR_CODE = "UPLOAD_DAILY_LIMIT";
+
+export function isAiReadLimitError(error) {
+  const code = error?.data?.errorCode || error?.data?.error?.code;
+  return error?.status === 429 && code === AI_READ_LIMIT_ERROR_CODE;
+}
+
 export function marketLabel(market) {
   return market === "Indian_Market" ? "Indian market" : "Forex";
 }

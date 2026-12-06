@@ -67,7 +67,7 @@ function StatCard({ label, value, sub, accentColor, icon, delay = 0, loading = f
         <div style={{ fontSize: 30, fontWeight: 700, fontFamily: "'JetBrains Mono',monospace", color: accentColor, lineHeight: 1, marginBottom: 6 }}>
           {displayValue}
         </div>
-        {sub && <div style={{ fontSize: "var(--fs-2xs)", color: "#94A3B8", letterSpacing: "0.06em", fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{sub}</div>}
+        {sub && <div style={{ fontSize: "var(--fs-2xs)", color: "#94A3B8", letterSpacing: "0.06em", fontFamily: "var(--ec-font-sans)" }}>{sub}</div>}
       </div>
       {tooltip && showTip && (
         <div style={{

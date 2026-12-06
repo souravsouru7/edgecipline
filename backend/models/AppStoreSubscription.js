@@ -91,6 +91,21 @@ const appStoreSubscriptionSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Ordering guard: signedDate of the newest Apple-signed transaction this
+    // row was built from. A state derived only from a signed transaction (no
+    // Server API answer) is applied only if it is at least this new, so a
+    // replayed old transaction or a late notification can never overwrite a
+    // newer state — e.g. restore access after a refund.
+    lastTransactionSignedAt: {
+      type: Date,
+      default: null,
+    },
+    // "server_api" (authoritative current status) or "transaction".
+    stateSource: {
+      type: String,
+      enum: ["server_api", "transaction", null],
+      default: null,
+    },
     lastNotificationType: {
       type: String,
       default: null,

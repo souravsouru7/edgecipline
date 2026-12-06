@@ -189,6 +189,9 @@ function startMissionProgressCron() {
     async () => {
       try {
         await runLocked("mission-daily", async () => {
+          // Open due Discipline Programme weeks first, so a week is graded on
+          // its day even for traders who logged nothing and never opened Missions.
+          await require("../services/disciplineProgrammeService").advanceAllActive();
           await runDailyEvaluation();
           await expireOldMissions();
         });

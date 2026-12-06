@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 
-const { getSetups, saveSetups, uploadSetupReferenceImage, uploadSetupReferenceImages } = require("../controllers/setupController");
+const { getSetups, getRuleStats, saveSetups, uploadSetupReferenceImage, uploadSetupReferenceImages } = require("../controllers/setupController");
 const { protect } = require("../middleware/authMiddleware");
 const { uploadRateLimiter } = require("../middleware/rateLimiter");
 const {
@@ -11,6 +11,9 @@ const {
 
 // Get all setups for current user
 router.get("/", protect, getSetups);
+
+// What each rule earned: followed vs skipped P&L, last 90 days (Pro and up).
+router.get("/rule-stats", protect, getRuleStats);
 
 // Single image upload (legacy, backward-compat) — rate-limited to prevent
 // abuse of Cloudinary storage.

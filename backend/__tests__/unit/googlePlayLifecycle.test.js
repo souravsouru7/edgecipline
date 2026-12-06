@@ -8,6 +8,10 @@
 jest.mock("../../services/googlePlayApiService");
 jest.mock("../../models/PlaySubscription");
 jest.mock("../../models/Users");
+// The 7-day Pro taste grant is tested in proTasteGrant.test.js; here it
+// would add an extra User write to the calls this suite counts.
+jest.mock('../../services/proTasteService', () => ({ maybeGrantProTaste: jest.fn().mockResolvedValue({ granted: false }) }));
+jest.mock('../../services/foundingMemberService', () => ({ maybeGrantFoundingMember: jest.fn().mockResolvedValue({ granted: false }) }));
 jest.mock("../../services/authCacheService", () => ({
   invalidateAuthCache: jest.fn().mockResolvedValue(true),
 }));
@@ -232,6 +236,11 @@ describe("multi-row recompute", () => {
     playApi.getSubscriptionPurchase.mockResolvedValueOnce(playResponse({ token: OLD_TOKEN }));
     await syncPurchase({ purchaseToken: OLD_TOKEN, userId: USER_A, source: "verify" });
     for (const [, update] of User.updateOne.mock.calls) {
+      // The tier-window write is a pipeline that touches only entitlements.
+      if (Array.isArray(update)) {
+        expect(update.map((stage) => Object.keys(stage.$set))).toEqual([["entitlements"]]);
+        continue;
+      }
       expect(Object.keys(update.$set).sort()).toEqual(["playEntitlementExpiry", "subscriptionPlan"]);
     }
   });

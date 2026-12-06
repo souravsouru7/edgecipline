@@ -23,6 +23,8 @@ import { invalidateTradeDependentQueries } from "@/utils/queryInvalidation";
 import { sanitizeNumericField } from "@/features/trade/lib/numericInput";
 import { focusTradeField, riskRewardPayload, validateTradeRules } from "@/features/trade/lib/tradeValidation";
 import { announceJournalSaved } from "@/features/mind-progress/rewardBus";
+import { readLogDefaults, rememberLogDefaults } from "@/features/trade/lib/logDefaults.mjs";
+import { clearHandoff, fromChecklist, peekHandoff } from "@/features/trade/lib/logHandoff.mjs";
 import { getUserMessage } from "@/utils/userMessage";
 import { newIdempotencyKey } from "@/utils/idempotency";
 import { markOnboardingStep } from "@/services/api";
@@ -159,7 +161,8 @@ function buildIndianTradeTemplate(imageUrl, t = {}) {
   return {
     pair,
     _dateAutoFilled: dateAutoFilled,
-    action: "buy",
+    // Option writers sell first; keep the direction the screenshot showed.
+    action: String(t.type || t.action || "buy").toLowerCase(),
     quantity: t.quantity != null ? String(t.quantity) : "",
     lotSize: lotSize != null ? String(lotSize) : "",
     profit: t.pnl != null ? String(t.pnl) : (t.profit != null ? String(t.profit) : ""),
@@ -312,6 +315,8 @@ function buildEquityTradeTemplate(imageUrl, t = {}) {
   return {
     pair: t.stockSymbol || t.pair || "",
     stockSymbol: t.stockSymbol || "",
+    // Name as printed on the screenshot; shown as a hint, never saved.
+    displayName: t.displayName || "",
     exchange: t.exchange || "NSE",
     sharesQty: t.sharesQty != null ? String(t.sharesQty) : "",
     action: (t.type || t.action || "buy").toLowerCase(),
@@ -563,9 +568,14 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
   // journal redirect is parked in `pendingRedirectRef` and fires on close.
   const [lastFreeTradeSheet, setLastFreeTradeSheet] = useState(null);
   const pendingRedirectRef = useRef(null);
+  // Single save: the reward sheet (create response + where "Done" goes).
+  const [loggedSheet, setLoggedSheet] = useState(null);
+  // Where the saved screen goes next (journal, or /onboarding in onboarding).
+  const [redirectDest, setRedirectDest] = useState(null);
 
   // Single place that decides "redirect now, or after the sheet closes".
   const scheduleRedirect = (res, dest) => {
+    setRedirectDest(dest);
     const quota = applyQuotaFromResponse(queryClient, marketType, res);
     if (res?.showLastFreeTradeSheet && quota) {
       pendingRedirectRef.current = dest;
@@ -1028,10 +1038,16 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     return null;
   };
 
-  // ─ apply default setup (first saved strategy) ─
+  // ─ apply default setup: the one used last time (smart defaults), else the first saved ─
   const applyDefaultSetup = (tradeObj, savedStrategies) => {
+    // Rules just ticked on the Checklist win: they aren't ticked twice.
+    const fromList = fromChecklist(peekHandoff("checklist", marketType));
+    if (fromList?.setupRules?.length) {
+      return { ...tradeObj, strategy: fromList.strategy || tradeObj.strategy, setupRules: fromList.setupRules };
+    }
     if (!savedStrategies?.length) return tradeObj;
-    const first = savedStrategies[0];
+    const remembered = readLogDefaults(marketType).strategy;
+    const first = savedStrategies.find((s) => s.name === remembered) || savedStrategies[0];
     const rules = first.rules?.length
       ? first.rules.map((r, i) => ({ id: r.id ?? i + 1, label: r.label, followed: false }))
       : [];
@@ -1396,8 +1412,16 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
       clearSubmissionKey(t?._rowId ? `row:${t._rowId}` : idx !== null ? `idx:${idx}` : "single");
       invalidateTradeDependentQueries(queryClient);
 
-      addToast("Trade saved to your trade log!", "success");
-      announceJournalSaved("trade");
+      rememberLogDefaults(marketType, res && typeof res === "object" && res.pair ? res : t);
+      clearHandoff("checklist", marketType);
+      // Multi-row review keeps the toast + one Mind Score reward; a single
+      // save gets the reward sheet instead.
+      if (idx !== null) {
+        addToast("Trade saved to your Journal!", "success");
+        announceJournalSaved("trade");
+      } else {
+        announceJournalSaved("trade", { handled: true });
+      }
 
       if (idx !== null) {
         setSavedTrades(prev => {
@@ -1409,7 +1433,8 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
             markOnboardingStep("tradeAdded", true).catch(() => {});
             const onboardingMode = searchParams?.get("onboarding") === "1";
             const journalRoute = isInd ? "/indian-market/trades" : "/trades";
-            const dest = onboardingMode ? `${journalRoute}?onboarding=1` : journalRoute;
+            // Onboarding continues with the free Leak Scan.
+            const dest = onboardingMode ? "/onboarding" : journalRoute;
             scheduleRedirect(res, dest);
           } else {
             // Not the last row: still refresh the quota pill from the response.
@@ -1427,8 +1452,16 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         markOnboardingStep("tradeAdded", true).catch(() => {});
         const onboardingMode = searchParams?.get("onboarding") === "1";
         const journalRoute = isInd ? "/indian-market/trades" : "/trades";
-        const dest = onboardingMode ? `${journalRoute}?onboarding=1` : journalRoute;
-        scheduleRedirect(res, dest);
+        // Onboarding continues with the free Leak Scan.
+        const dest = onboardingMode ? "/onboarding" : journalRoute;
+        const quota = applyQuotaFromResponse(queryClient, marketType, res);
+        setRedirectDest(dest);
+        setLoggedSheet({
+          trade: res && typeof res === "object" ? res : {},
+          dest,
+          viewDest: res?._id ? `${journalRoute}/view?id=${res._id}` : dest,
+          lastFree: res?.showLastFreeTradeSheet && quota ? { quota } : null,
+        });
       }
     },
     onError: (err) => {
@@ -1756,13 +1789,41 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     setPreExtractDate(val);
   };
 
+  // Safety net: the saved screen must never be a dead end. With no sheet
+  // waiting for a tap, move on even if the scheduled redirect was lost.
+  useEffect(() => {
+    if (!isRedirecting || loggedSheet || lastFreeTradeSheet || !redirectDest) return undefined;
+    const id = setTimeout(() => router.push(redirectDest), 4000);
+    return () => clearTimeout(id);
+  }, [isRedirecting, loggedSheet, lastFreeTradeSheet, redirectDest, router]);
+
   return {
     file, setFile: handleFileSelect, trade, setTrade, trades, savedTrades, loading, error, errorDetail, setError,
     extractedText, extractionInsights, strategies, setupsLoading, jobId, processingStatus, mounted, saved, isRedirecting,
+    redirectDest,
+    // True while the saved screen waits on a sheet tap rather than a timer.
+    awaitingSheet: Boolean(loggedSheet || lastFreeTradeSheet),
     showCustomRR, setShowCustomRR, broker, setBroker, setupRules, isInd, marketType,
     tradeCount, tradeSubType, setTradeSubType,
     limitBlock,
     dismissLimitBlock: () => setLimitBlock(null),
+    loggedTrade: loggedSheet?.trade || null,
+    viewLoggedTrade: () => {
+      const next = loggedSheet;
+      setLoggedSheet(null);
+      if (next) router.push(next.viewDest);
+    },
+    doneLoggedTrade: () => {
+      const next = loggedSheet;
+      setLoggedSheet(null);
+      if (!next) return;
+      if (next.lastFree) {
+        pendingRedirectRef.current = next.dest;
+        setLastFreeTradeSheet(next.lastFree);
+        return;
+      }
+      router.push(next.dest);
+    },
     lastFreeTradeSheet,
     closeLastFreeTradeSheet: () => {
       setLastFreeTradeSheet(null);
@@ -1790,7 +1851,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     // just uploaded via TradeEvidenceSection) that bypasses setState's async
     // closure — mirrors the tradeOverrides pattern in useAddTrade.
     saveTrade: (overrides) => {
-      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your trade log.", "info"); return; }
+      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your Journal.", "info"); return; }
       if (saveTradeMutation.isPending || saved) return;
       const tradeToSave = overrides ? { ...trade, ...overrides } : trade;
       if (!canSaveTrade(tradeToSave)) return;
@@ -1802,7 +1863,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
       });
     },
     saveExtractedTrade: (idx, overrides) => {
-      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your trade log.", "info"); return; }
+      if (isDemo) { addToast("Demo trade — not saved. Upload your own screenshot to save real trades to your Journal.", "info"); return; }
       if (saveTradeMutation.isPending || savedTrades[idx]) return;
       const row = overrides ? { ...trades[idx], ...overrides } : trades[idx];
       if (!canSaveTrade(row)) return;
@@ -1818,7 +1879,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     // map — same async-closure workaround as saveExtractedTrade above, applied
     // per-row for the batch path.
     saveAllTrades: async (evidenceOverridesByIdx) => {
-      if (isDemo) { addToast("Demo trades — not saved. Upload your own screenshot to save real trades to your trade log.", "info"); return; }
+      if (isDemo) { addToast("Demo trades — not saved. Upload your own screenshot to save real trades to your Journal.", "info"); return; }
       // Edge #1: prevent double-tap from creating duplicate trades
       if (saveAllLockRef.current || saveTradeMutation.isPending) return;
       saveAllLockRef.current = true;
@@ -1949,7 +2010,8 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
           markOnboardingStep("tradeAdded", true).catch(() => {});
           const onboardingMode = searchParams?.get("onboarding") === "1";
           const journalRoute = isInd ? "/indian-market/trades" : "/trades";
-          const dest = onboardingMode ? `${journalRoute}?onboarding=1` : journalRoute;
+          // Onboarding continues with the free Leak Scan.
+          const dest = onboardingMode ? "/onboarding" : journalRoute;
           scheduleRedirect(batchRes, dest);
         } catch (err) {
           removeToast(toastId);

@@ -5,6 +5,7 @@ import { Target } from "lucide-react";
 import { Button, Placeholder, ResponsiveModal, useToast } from "@/features/shared/components/ui";
 import { success as hapticSuccess } from "@/utils/haptics";
 import { useCancelMindTarget, useMindTargetSuggestions, useSetMindTarget } from "@/features/mind-progress/hooks/useMindProgress";
+import { tierRequiredFromError } from "@/features/premium/utils/entitlement.mjs";
 
 /**
  * Weekly focus picker. Every option is built by the server from the trader's
@@ -30,6 +31,11 @@ export default function TargetPicker({ open, onClose, current = null }) {
           onClose();
         },
         onError: (e) => {
+          const tier = tierRequiredFromError(e);
+          if (tier) {
+            addToast(`That focus is part of ${tier.label}. See Plans to unlock it.`, "info");
+            return;
+          }
           addToast(e?.message || "Couldn't set that focus. Try again.", "error");
           if (e?.status === 400) refetch();
         },

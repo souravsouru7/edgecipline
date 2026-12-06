@@ -7,9 +7,12 @@ import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from "rea
 import { useSearchParams } from "next/navigation";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Link from "next/link";
+import { Button, Card, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
 import TradeLimitDialog from "@/features/trade/components/TradeLimitDialog";
 import PageHeader            from "@/features/shared/components/PageHeader";
 import LastFreeTradeSheet    from "@/features/trade/components/LastFreeTradeSheet";
+import LoggedSheet from "@/features/trade/components/LoggedSheet";
+import { Check } from "lucide-react";
 import TradeQuotaPill        from "@/features/trade/components/TradeQuotaPill";
 import FileUploadZone        from "@/features/trade/components/FileUploadZone";
 import SetupChecklist        from "@/features/trade/components/SetupChecklist";
@@ -21,35 +24,18 @@ import { FormSelect }        from "@/features/trade/components/FormSelect";
 import { useUploadTrade }    from "@/features/trade/hooks/useUploadTrade";
 import { useUserProfile }   from "@/features/auth/hooks/useUserProfile";
 import OcrConfirmationBanner from "@/features/issues/OcrConfirmationBanner";
-import PaywallGate           from "@/components/PaywallGate";
+import IndianScreenshotNote  from "@/features/trade/components/IndianScreenshotNote";
 import { canShowPurchaseUI } from "@/config/payments";
 import OnboardingMarketGuard from "@/features/onboarding/components/OnboardingMarketGuard";
 import { getOnboardingUploadPath } from "@/features/onboarding/utils/onboardingMarketRouting.mjs";
-import { isTradeLimitError, tradeLimitQuota, marketLabel } from "@/features/trade/lib/tradeLimit";
+import { isAiReadLimitError, isTradeLimitError } from "@/features/trade/lib/tradeLimit";
+import "@/features/trade/components/readLimit.css";
 
 // ── shared form constants ─────────────────────────────────────────────────────
-const ENTRY_BASIS  = ["Plan", "Impulsive", "Emotion", "Custom"];
-const MOODS        = [
-  { v: 1, e: "😤", label: "Stressed"   },
-  { v: 2, e: "😟", label: "Anxious"    },
-  { v: 3, e: "😐", label: "Neutral"    },
-  { v: 4, e: "🙂", label: "Confident"  },
-  { v: 5, e: "😄", label: "Peak"       },
-];
-const EMOTIONS = [
-  { tag: "FOMO",         emoji: "😱" },
-  { tag: "Revenge",      emoji: "😤" },
-  { tag: "Fear",         emoji: "😨" },
-  { tag: "Greed",        emoji: "🤑" },
-  { tag: "Calm",         emoji: "😌" },
-  { tag: "Bored",        emoji: "😑" },
-  { tag: "Focused",      emoji: "🎯" },
-  { tag: "Frustrated",   emoji: "😠" },
-  { tag: "Disciplined",  emoji: "💪" },
-  { tag: "Rushed",       emoji: "⚡" },
-];
-const MISTAKE_TAGS = ["Early Entry", "Late Entry", "No SL", "Sized Too Big", "Chased Price", "Broke Rules", "Overleveraged", "News Trade"];
-const CONFIDENCE_OPTS = ["Low", "Medium", "High", "Overconfident"].map(v => ({ value: v, label: v }));
+import { CONFIDENCE, EMOTIONS, ENTRY_BASIS, MOODS as MOOD_LIST, mistakeOptions } from "@/features/trade/data/tradeTags.mjs";
+// One shared list for every trade form (features/trade/data/tradeTags.mjs).
+const MOODS = MOOD_LIST.map((m) => ({ v: m.value, e: m.emoji, label: m.label }));
+const CONFIDENCE_OPTS = CONFIDENCE;
 const BROKER_OPTIONS   = [
   { value: "AUTO", label: "Select broker..." },
   { value: "Zerodha",     label: "Zerodha (Kite)"   },
@@ -76,25 +62,28 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
   const isEquityMode = isInd && tradeSubType === "EQUITY";
   const [showSample, setShowSample] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [showPaywall, setShowPaywall] = useState(false);
   const confirmSubmitRef = useRef(false);
   const confirmImageUrl = useMemo(
     () => (showConfirmModal && file ? URL.createObjectURL(file) : ""),
     [showConfirmModal, file]
   );
 
-  const [previewFailed, setPreviewFailed] = useState(false);
+  // Remember WHICH file failed to preview: a newly picked file shows its
+  // preview again by itself (no effect resetting state on every change).
+  const [failedPreview, setFailedPreview] = useState(null);
+  const previewFailed = Boolean(file) && failedPreview === file;
 
   useEffect(() => {
     if (showConfirmModal) confirmSubmitRef.current = false;
   }, [showConfirmModal]);
 
-  useEffect(() => { setPreviewFailed(false); }, [file]);
   const normalizedError = String(error || "").toLowerCase();
   // Driven off the 402 TRADE_LIMIT_REACHED envelope, not the copy, so this card
   // and TradeQuotaPill above are reading the same quota object.
-  const isSubscriptionError = isTradeLimitError(errorDetail);
-  const limitQuota = isSubscriptionError ? tradeLimitQuota(errorDetail) : null;
+  // Free screenshot reads used up (429 UPLOAD_DAILY_LIMIT), or the trade
+  // limit if that switch is ever turned back on. Never a paywall: the card
+  // offers to type the trade in.
+  const isSubscriptionError = isAiReadLimitError(errorDetail) || isTradeLimitError(errorDetail);
   const isWrongScreenshotError =
     normalizedError.includes("doesn't look like a trade screenshot") ||
     normalizedError.includes("does not appear to be a trade screenshot") ||
@@ -202,7 +191,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
       {/* Broker picker (Indian only) */}
       {isInd && (
         <div style={{ marginTop: 14 }}>
-          <FormSelect label="BROKER (REQUIRED)" name="broker" value={broker} onChange={e => setBroker(e.target.value)} options={BROKER_OPTIONS} />
+          <FormSelect label="Broker (required)" name="broker" value={broker} onChange={e => setBroker(e.target.value)} options={BROKER_OPTIONS} />
           <div style={{ marginTop: 6, fontSize: 11, color: "var(--lg-sub, #64748B)" }}>Select your exact broker for best AI extraction accuracy.</div>
         </div>
       )}
@@ -230,7 +219,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
       {/* Trade Date */}
       <div style={{ marginTop: 14 }}>
         <label style={{ display: "block", fontSize: "var(--fs-2xs)", fontWeight: 600, color: "var(--lg-sub, #4A5568)", letterSpacing: "0.1em", marginBottom: 7, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
-          TRADE DATE
+          Trade date
         </label>
         <input
           type="date"
@@ -247,118 +236,20 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
         )}
       </div>
 
-      {/* ── Subscription upgrade card (never an error, always a value unlock) ── */}
+      {/* ── Free screenshot reads used up: logging itself is never blocked ── */}
       {isSubscriptionError && (
-        <div
-          style={{
-            marginTop: 16,
-            borderRadius: 14,
-            overflow: "hidden",
-            border: "1.5px solid rgba(184,134,11,0.35)",
-            background: "var(--lg-card, #FFFFFF)",
-            boxShadow: "0 2px 12px rgba(15,25,35,0.06)",
-            animation: "fadeSlideUp 0.35s cubic-bezier(0.22,1,0.36,1) both",
-          }}
-        >
-          {/* Gold accent top bar — matches SectionCard pattern */}
-          <div style={{ height: 3, background: "linear-gradient(90deg,var(--lg-gold, #B8860B),#D4A917)" }} />
-
-          <div style={{ padding: "16px 18px 18px" }}>
-            {/* Header */}
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 14 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(184,134,11,0.1)", border: "1.5px solid rgba(184,134,11,0.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 17h18l-2-9-4.5 4L12 5l-2.5 7L5 8z" fill="#D4A917" stroke="#B8860B" strokeWidth="1.5" strokeLinejoin="round"/><path d="M3 17v2h18v-2" stroke="#B8860B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 3 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: "var(--lg-ink, #0F1923)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>Continue with Edgecipline Pro</span>
-                  <span style={{ fontSize: "var(--fs-2xs)", fontWeight: 700, background: "linear-gradient(90deg,var(--lg-gold, #B8860B),#D4A917)", color: "var(--lg-card, #fff)", padding: "2px 7px", borderRadius: 20, letterSpacing: "0.08em", ...monoStyle }}>PRO</span>
-                </div>
-                <p style={{ margin: 0, fontSize: 11, color: "var(--lg-sub, #64748B)", lineHeight: 1.6 }}>
-                  {limitQuota
-                    ? `You've used all ${limitQuota.limit} free ${marketLabel(limitQuota.market)} trades. `
-                    : "You've used your free trades. "}
-                  Unlock unlimited extractions and keep building better trading habits.
-                </p>
-              </div>
-            </div>
-
-            {/* Feature list */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "5px 10px", marginBottom: 14 }}>
-              {[
-                { icon: "✨", label: "Unlimited AI Imports"  },
-                { icon: "🧬", label: "Trading DNA"           },
-                { icon: "🖼️", label: "Multi-image Upload"    },
-                { icon: "📊", label: "Weekly AI Review"      },
-                { icon: "🤖", label: "AI Trade Extraction"   },
-                { icon: "🧠", label: "Psychology Analytics"  },
-                { icon: "🔔", label: "Smart Notifications"   },
-                { icon: "🏆", label: "Missions & Streaks"    },
-              ].map(({ icon, label }) => (
-                <div key={label} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <div style={{ width: 16, height: 16, borderRadius: 4, background: "rgba(13,158,110,0.1)", border: "1px solid rgba(13,158,110,0.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#0D9E6E" strokeWidth="3.5"><polyline points="20 6 9 17 4 12"/></svg>
-                  </div>
-                  <span style={{ fontSize: 11, color: "var(--lg-sub, #475569)", fontWeight: 500 }}>{icon} {label}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Divider */}
-            <div style={{ height: 1, background: "var(--lg-line, #E2E8F0)", marginBottom: 14 }} />
-
-            {/* CTAs */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {canShowPurchaseUI() && (
-              <button
-                type="button"
-                onClick={() => setShowPaywall(true)}
-                style={{
-                  width: "100%", padding: "13px", borderRadius: 10, border: "none",
-                  background: "linear-gradient(135deg,var(--lg-gold, #B8860B),#D4A917)",
-                  color: "var(--lg-ink, #0F1923)", fontSize: 12, fontWeight: 800,
-                  letterSpacing: "0.1em", ...monoStyle,
-                  cursor: "pointer",
-                  boxShadow: "0 4px 16px rgba(184,134,11,0.35)",
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                  transition: "all 0.2s",
-                }}
-                onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "0 8px 24px rgba(184,134,11,0.45)"; }}
-                onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 4px 16px rgba(184,134,11,0.35)"; }}
-              >
-                ✨ UPGRADE TO EDGECIPLINE PRO
-              </button>
-              )}
-
-              <Link
-                href={manualEntryPath}
-                style={{
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                  padding: "10px", borderRadius: 10,
-                  border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-soft, #F8FAFC)",
-                  color: "var(--lg-sub, #64748B)", fontSize: 11, fontWeight: 600,
-                  ...monoStyle, letterSpacing: "0.08em", textDecoration: "none",
-                  transition: "all 0.2s",
-                }}
-                onMouseEnter={e => { e.currentTarget.style.background = "var(--lg-line, #F1F5F9)"; e.currentTarget.style.color = "var(--lg-ink, #0F1923)"; }}
-                onMouseLeave={e => { e.currentTarget.style.background = "var(--lg-soft, #F8FAFC)"; e.currentTarget.style.color = "var(--lg-sub, #64748B)"; }}
-              >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                CONTINUE WITH MANUAL ENTRY
-              </Link>
-            </div>
+        <Card className="ec-readlimit">
+          <p className="ec-readlimit__title">You&apos;ve used this month&apos;s free screenshot reads</p>
+          <p className="ec-readlimit__text">
+            {error || "You can still log this trade by typing it in. Reads reset on the 1st."}
+          </p>
+          <div className="ec-readlimit__actions">
+            <Button as={Link} href={manualEntryPath} block>Type it in instead</Button>
+            {canShowPurchaseUI() && (
+              <Button as={Link} href="/pricing?plan=pro&from=screenshot-reads" variant="ghost" block>See plans</Button>
+            )}
           </div>
-        </div>
-      )}
-
-      {/* SmartPaywall modal — triggered by upgrade CTA */}
-      {canShowPurchaseUI() && (
-        <PaywallGate
-          isOpen={showPaywall}
-          variant="upgrade"
-          onClose={() => setShowPaywall(false)}
-          onSuccess={() => { setShowPaywall(false); setError(null); }}
-        />
+        </Card>
       )}
 
       {/* ── Non-subscription errors (wrong screenshot, upload failure, etc.) ── */}
@@ -388,7 +279,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
                   letterSpacing: "0.08em", ...monoStyle, cursor: "pointer",
                 }}
               >
-                CHECK AGAIN
+                Check again
               </button>
             )}
             {isWrongScreenshotError && (
@@ -466,7 +357,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
               <circle cx="8.5" cy="8.5" r="1.5"/>
               <polyline points="21 15 16 10 5 21"/>
             </svg>
-            EXTRACT TRADE DATA
+            Extract trade data
           </>
         )}
       </button>
@@ -503,7 +394,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
             <div style={{ height: 3, background: `linear-gradient(90deg, ${isInd ? "#1B5E20" : "var(--lg-gold, #B8860B)"}, transparent)` }} />
             <div style={{ padding: "18px 18px 16px" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "var(--lg-ink, #0F1923)", letterSpacing: "0.06em", marginBottom: 6 }}>
-                CONFIRM SCREENSHOT
+                Confirm screenshot
               </div>
               <div style={{ fontSize: 12, color: "var(--lg-sub, #64748B)", marginBottom: 14 }}>
                 Please verify this is the correct {isInd ? "Indian" : "Forex"} trade image before extraction.
@@ -514,7 +405,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
                   <img
                     src={confirmImageUrl}
                     alt="Upload confirmation preview"
-                    onError={() => setPreviewFailed(true)}
+                    onError={() => setFailedPreview(file)}
                     style={{ display: "block", width: "100%", maxHeight: 320, objectFit: "contain", background: "var(--lg-soft, #F8FAFC)" }}
                   />
                 </div>
@@ -752,6 +643,11 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
     else         await state.saveTrade({ tradeImages });
   };
 
+  const printedName = String(trade?.displayName || "").trim();
+  const sameAsTicker = printedName.toUpperCase().replace(/\s+/g, "") === String(trade?.stockSymbol || "").toUpperCase();
+  const readAsName = printedName && !sameAsTicker ? printedName : "";
+  const readAsId = `stock-read-as-${tradeIdx ?? 0}`;
+
   return (
     <div style={{ marginBottom: isMulti ? 20 : 0 }}>
       {/* Remove entry button — multi-trade only, unsaved only */}
@@ -765,7 +661,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
             onMouseLeave={e => { e.currentTarget.style.background = "var(--lg-red-soft, #FEF2F2)"; }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-            REMOVE ENTRY
+            Remove entry
           </button>
         </div>
       )}
@@ -793,11 +689,11 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
 
         <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
           <FormInput label={isInd ? "SYMBOL" : "PAIR"} name="pair" value={trade?.pair} onChange={onChange} placeholder={isInd ? "NIFTY 26100 CE" : "EUR/USD"} />
-          <FormSelect label="ACTION" name="action" value={trade?.action} onChange={onChange} options={[{ value: "buy", label: "Buy / Long" }, { value: "sell", label: "Sell / Short" }]} />
+          <FormSelect label="Action" name="action" value={trade?.action} onChange={onChange} options={[{ value: "buy", label: "Buy / Long" }, { value: "sell", label: "Sell / Short" }]} />
         </div>
         <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
           <div>
-            <FormInput label="TRADE DATE" name="tradeDate" value={trade?.tradeDate} onChange={onChange} type="date" required min={accountCreatedDate || undefined} max={todayInputMax || undefined} />
+            <FormInput label="Trade date" name="tradeDate" value={trade?.tradeDate} onChange={onChange} type="date" required min={accountCreatedDate || undefined} max={todayInputMax || undefined} />
             {trade?._dateAutoFilled && (
               <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 5, padding: "4px 8px", background: "var(--lg-gold-soft, #FFFBEB)", border: "1px solid var(--lg-gold, #FCD34D)", borderRadius: 6 }}>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#B45309" strokeWidth="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -814,8 +710,17 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         {isEquityMode ? (
           <>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="STOCK SYMBOL" name="stockSymbol" value={trade?.stockSymbol} onChange={onChange} placeholder="RELIANCE" />
-              <FormInput label="SHARES QTY" name="sharesQty" value={trade?.sharesQty} onChange={onChange} placeholder="10" type="number" />
+              {/* Show the name as printed when it differs from the ticker
+                  ("Hitachi Energy" → POWERINDIA), so a wrong match is easy to spot. */}
+              {readAsName ? (
+                <div className="ec-field">
+                  <FormInput label="Stock symbol" name="stockSymbol" value={trade?.stockSymbol} onChange={onChange} placeholder="RELIANCE" aria-describedby={readAsId} />
+                  <span id={readAsId} className="ec-field__hint">Read as: {readAsName}</span>
+                </div>
+              ) : (
+                <FormInput label="Stock symbol" name="stockSymbol" value={trade?.stockSymbol} onChange={onChange} placeholder="RELIANCE" />
+              )}
+              <FormInput label="Shares qty" name="sharesQty" value={trade?.sharesQty} onChange={onChange} placeholder="10" type="number" />
             </div>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
               <FormInput label="ENTRY PRICE (₹)" name="entryPrice" value={trade?.entryPrice} onChange={onChange} placeholder="0.00" type="number" />
@@ -823,19 +728,19 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
             </div>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
               <FormInput label="P&L (₹)" name="profit" value={trade?.profit} onChange={onChange} placeholder="0.00" type="number" />
-              <FormSelect label="EXCHANGE" name="exchange" value={trade?.exchange || "NSE"} onChange={onChange} options={[{ value: "NSE", label: "NSE" }, { value: "BSE", label: "BSE" }]} />
+              <FormSelect label="Exchange" name="exchange" value={trade?.exchange || "NSE"} onChange={onChange} options={[{ value: "NSE", label: "NSE" }, { value: "BSE", label: "BSE" }]} />
             </div>
           </>
         ) : isInd ? (
           <>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="QUANTITY" name="quantity" value={trade?.quantity} onChange={onChange} placeholder="50" type="number" />
-              <FormInput label="LOT SIZE" name="lotSize" value={trade?.lotSize} onChange={onChange} placeholder="25" type="number" />
-              <FormSelect label="OPTION TYPE" name="optionType" value={trade?.optionType} onChange={onChange} options={[{ value: "CE", label: "CE — Call" }, { value: "PE", label: "PE — Put" }]} />
+              <FormInput label="Quantity" name="quantity" value={trade?.quantity} onChange={onChange} placeholder="50" type="number" />
+              <FormInput label="Lot size" name="lotSize" value={trade?.lotSize} onChange={onChange} placeholder="25" type="number" />
+              <FormSelect label="Option type" name="optionType" value={trade?.optionType} onChange={onChange} options={[{ value: "CE", label: "CE — Call" }, { value: "PE", label: "PE — Put" }]} />
             </div>
             {/* The server requires a strike on every option trade. */}
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="STRIKE PRICE" name="strikePrice" value={trade?.strikePrice} onChange={onChange} placeholder="26100" type="number" />
+              <FormInput label="Strike price" name="strikePrice" value={trade?.strikePrice} onChange={onChange} placeholder="26100" type="number" />
               <div />
             </div>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
@@ -844,11 +749,11 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
             </div>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
               <FormInput label="P&L (₹)" name="profit" value={trade?.profit} onChange={onChange} placeholder="0.00" type="number" />
-              <FormInput label="EXPIRY"  name="expiryDate" value={trade?.expiryDate} onChange={onChange} placeholder="2025-12-26" type="date" required min={trade?.tradeDate || undefined} />
+              <FormInput label="Expiry"  name="expiryDate" value={trade?.expiryDate} onChange={onChange} placeholder="2025-12-26" type="date" required min={trade?.tradeDate || undefined} />
             </div>
             <div style={{ marginBottom: 14 }}>
               <FormSelect
-                label="PLANNED R:R"
+                label="Planned R:R"
                 name="riskRewardRatio"
                 value={trade?.riskRewardRatio || ""}
                 onChange={onChange}
@@ -864,7 +769,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
               />
               {trade?.riskRewardRatio === "custom" && (
                 <div style={{ marginTop: 12 }}>
-                  <FormInput label="CUSTOM R:R" name="riskRewardCustom" value={trade?.riskRewardCustom || ""} onChange={onChange} placeholder="e.g. 1:2.5" />
+                  <FormInput label="Custom R:R" name="riskRewardCustom" value={trade?.riskRewardCustom || ""} onChange={onChange} placeholder="e.g. 1:2.5" />
                 </div>
               )}
             </div>
@@ -872,23 +777,23 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         ) : (
           <>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="ENTRY PRICE" name="entryPrice" value={trade?.entryPrice} onChange={onChange} placeholder="1.08500" type="number" />
-              <FormInput label="EXIT PRICE"  name="exitPrice"  value={trade?.exitPrice}  onChange={onChange} placeholder="1.09200" type="number" />
+              <FormInput label="Entry price" name="entryPrice" value={trade?.entryPrice} onChange={onChange} placeholder="1.08500" type="number" />
+              <FormInput label="Exit price"  name="exitPrice"  value={trade?.exitPrice}  onChange={onChange} placeholder="1.09200" type="number" />
             </div>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="LOT SIZE" name="lotSize" value={trade?.lotSize} onChange={onChange} placeholder="0.10" type="number" />
+              <FormInput label="Lot size" name="lotSize" value={trade?.lotSize} onChange={onChange} placeholder="0.10" type="number" />
               <div>
                 <FormInput label="P&L ($)"  name="profit"  value={trade?.profit}  onChange={onChange} placeholder="0.00" type="number" />
                 <PnlCheck trade={trade} onChange={onChange} />
               </div>
             </div>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="STOP LOSS"   name="stopLoss"   value={trade?.stopLoss}   onChange={onChange} placeholder="1.08000" type="number" />
-              <FormInput label="TAKE PROFIT" name="takeProfit" value={trade?.takeProfit} onChange={onChange} placeholder="1.09500" type="number" />
+              <FormInput label="Stop loss"   name="stopLoss"   value={trade?.stopLoss}   onChange={onChange} placeholder="1.08000" type="number" />
+              <FormInput label="Take profit" name="takeProfit" value={trade?.takeProfit} onChange={onChange} placeholder="1.09500" type="number" />
             </div>
             <div style={{ marginBottom: 14 }}>
               <FormSelect
-                label="PLANNED R:R"
+                label="Planned R:R"
                 name="riskRewardRatio"
                 value={trade?.riskRewardRatio || ""}
                 onChange={onChange}
@@ -903,7 +808,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
               />
               {trade?.riskRewardRatio === "custom" && (
                 <div style={{ marginTop: 12 }}>
-                  <FormInput label="CUSTOM R:R" name="riskRewardCustom" value={trade?.riskRewardCustom || ""} onChange={onChange} placeholder="e.g. 1:2.5" />
+                  <FormInput label="Custom R:R" name="riskRewardCustom" value={trade?.riskRewardCustom || ""} onChange={onChange} placeholder="e.g. 1:2.5" />
                 </div>
               )}
             </div>
@@ -912,11 +817,11 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
 
         {/* Entry basis */}
         <div style={{ marginBottom: 16 }}>
-          <FormSelect label="ENTRY BASIS" name="entryBasis" value={trade?.entryBasis} onChange={onChange} options={ENTRY_BASIS.map(v => ({ value: v, label: v }))} />
+          <FormSelect label="Entry basis" name="entryBasis" value={trade?.entryBasis} onChange={onChange} options={ENTRY_BASIS} />
           {/* Without this input, picking "Custom" made the trade impossible to save. */}
           {trade?.entryBasis === "Custom" && (
             <div style={{ marginTop: 12 }}>
-              <FormInput label="DESCRIBE YOUR ENTRY BASIS" name="entryBasisCustom" value={trade?.entryBasisCustom || ""} onChange={onChange} placeholder="e.g. News-driven breakout" />
+              <FormInput label="Describe your entry basis" name="entryBasisCustom" value={trade?.entryBasisCustom || ""} onChange={onChange} placeholder="e.g. News-driven breakout" />
             </div>
           )}
         </div>
@@ -924,7 +829,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         {/* Session (Forex only) */}
         {!isInd && (
           <div style={{ marginBottom: 16 }}>
-            <FormSelect label="SESSION" name="session" value={trade?.session} onChange={onChange} options={[
+            <FormSelect label="Session" name="session" value={trade?.session} onChange={onChange} options={[
               { value: "Asia", label: "Asia" }, { value: "London", label: "London" },
               { value: "New York", label: "New York" }, { value: "London-NY Overlap", label: "London-NY Overlap" },
             ]} />
@@ -933,16 +838,16 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
 
         {/* Notes */}
         <div>
-          <label style={labelSt}>NOTES</label>
+          <label style={labelSt}>Notes</label>
           <textarea name="notes" value={trade?.notes || ""} onChange={onChange} placeholder="What went well? What to improve?" rows={3}
-            style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
+            style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--ec-font-sans)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
         </div>
       </SectionCard>
 
       {/* ── Setup / Strategy ── */}
-      <SectionCard accentColor="#B8860B" title="Setup & Strategy" subtitle="WHICH SETUP DID YOU TRADE?" delay={0.12}>
+      <SectionCard accentColor="#B8860B" title="Setup & Strategy" subtitle="Which setup did you trade?" delay={0.12}>
         <div style={{ marginBottom: 16 }}>
-          <FormSelect label="STRATEGY / SETUP" name="strategy" value={trade?.strategy} onChange={onStrategyChange} options={strategyOpts} />
+          <FormSelect label="Setup" name="strategy" value={trade?.strategy} onChange={onStrategyChange} options={strategyOpts} />
           {!state.strategies?.length && (
             <div style={{ marginTop: 8, fontSize: 11, color: "var(--lg-gold, #B8860B)" }}>
               <Link href="/setups" style={{ color: "var(--lg-gold, #B8860B)", fontWeight: 700 }}>+ Go to Setups</Link> to create your strategies and rules.
@@ -950,7 +855,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
           )}
           {trade?.strategy === "Custom" && (
             <div style={{ marginTop: 8 }}>
-              <FormInput label="CUSTOM SETUP NAME" name="strategyCustom" value={trade?.strategyCustom} onChange={onChange} placeholder="e.g. MACD Fakeout" />
+              <FormInput label="Custom setup name" name="strategyCustom" value={trade?.strategyCustom} onChange={onChange} placeholder="e.g. MACD Fakeout" />
             </div>
           )}
         </div>
@@ -959,7 +864,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
       </SectionCard>
 
       {/* ── Visual Evidence — extra proof screenshots on top of the OCR'd one ── */}
-      <SectionCard accentColor={isInd ? "#1B5E20" : "var(--lg-gold, #B8860B)"} title="Visual Evidence" subtitle="ATTACH ADDITIONAL PROOF SCREENSHOTS" delay={0.13}>
+      <SectionCard accentColor={isInd ? "#1B5E20" : "var(--lg-gold, #B8860B)"} title="Visual Evidence" subtitle="Attach additional proof screenshots" delay={0.13}>
         <TradeEvidenceSection
           ref={evidenceRef}
           value={trade?.tradeImages || []}
@@ -970,18 +875,18 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
       </SectionCard>
 
       {/* ── Psychology ── */}
-      <SectionCard accentColor="#8B5CF6" title="Psychology" subtitle="HOW WERE YOU FEELING?" delay={0.14} cardRef={!isMulti ? psychologyRef : null}>
+      <SectionCard accentColor="var(--ec-accent)" title="Psychology" subtitle="How were you feeling?" delay={0.14} cardRef={!isMulti ? psychologyRef : null}>
 
         {/* Mood */}
         <div style={{ marginBottom: 24 }}>
-          <label style={labelSt}>EMOTIONAL STATE</label>
+          <label style={labelSt}>Emotional state</label>
           <div className="mood-grid" style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 }}>
             {MOODS.map(m => (
               <button key={m.v} type="button"
                 onClick={() => onChange({ target: { name: "mood", value: trade?.mood === m.v ? null : m.v } })}
-                style={{ padding: "10px 4px", borderRadius: 12, cursor: "pointer", minHeight: 70, border: trade?.mood === m.v ? "2px solid #8B5CF6" : "1px solid var(--lg-line, #E2E8F0)", background: trade?.mood === m.v ? "rgba(139,92,246,0.08)" : "var(--lg-card, #FFF)", transition: "all 0.2s", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                style={{ padding: "10px 4px", borderRadius: 12, cursor: "pointer", minHeight: 70, border: trade?.mood === m.v ? "2px solid var(--ec-accent)" : "1px solid var(--lg-line, #E2E8F0)", background: trade?.mood === m.v ? "var(--ec-accent-soft)" : "var(--lg-card, #FFF)", transition: "all 0.2s", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                 <div style={{ fontSize: 22, marginBottom: 4 }}>{m.e}</div>
-                <div style={{ fontSize: "var(--fs-2xs)", color: trade?.mood === m.v ? "#8B5CF6" : "var(--lg-muted, #94A3B8)", fontWeight: 800, letterSpacing: "0.02em" }}>{m.label.toUpperCase()}</div>
+                <div style={{ fontSize: "var(--fs-2xs)", color: trade?.mood === m.v ? "var(--ec-accent-text)" : "var(--lg-muted, #94A3B8)", fontWeight: 800, letterSpacing: "0.02em" }}>{m.label}</div>
               </button>
             ))}
           </div>
@@ -989,18 +894,18 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
 
         {/* Confidence */}
         <div style={{ marginBottom: 20 }}>
-          <FormSelect label="TRADE CONFIDENCE" name="confidence" value={trade?.confidence || ""} onChange={onChange} options={[{ value: "", label: "Select..." }, ...CONFIDENCE_OPTS]} />
+          <FormSelect label="Trade confidence" name="confidence" value={trade?.confidence || ""} onChange={onChange} options={[{ value: "", label: "Select..." }, ...CONFIDENCE_OPTS]} />
         </div>
 
         {/* Emotional tags */}
         <div style={{ marginBottom: 20 }}>
-          <label style={labelSt}>EMOTIONAL TAGS</label>
+          <label style={labelSt}>Emotional tags</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {EMOTIONS.map(({ tag, emoji }) => {
               const sel = trade?.emotionalTags?.includes(tag);
               return (
                 <button key={tag} type="button" onClick={() => toggleEmotion(tag)}
-                  style={{ padding: "7px 14px", borderRadius: 99, fontSize: 12, fontWeight: 700, cursor: "pointer", border: sel ? "2px solid #8B5CF6" : "1.5px solid var(--lg-line, #E2E8F0)", background: sel ? "rgba(139,92,246,0.1)" : "var(--lg-card, #FFF)", color: sel ? "#8B5CF6" : "var(--lg-sub, #64748B)", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 5 }}>
+                  style={{ padding: "7px 14px", borderRadius: 99, fontSize: 12, fontWeight: 700, cursor: "pointer", border: sel ? "2px solid var(--ec-accent)" : "1.5px solid var(--lg-line, #E2E8F0)", background: sel ? "var(--ec-accent-soft)" : "var(--lg-card, #FFF)", color: sel ? "var(--ec-accent-text)" : "var(--lg-sub, #64748B)", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 5 }}>
                   <span style={{ fontSize: 15 }}>{emoji}</span>{tag}
                 </button>
               );
@@ -1010,12 +915,12 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
 
         {/* Would retake */}
         <div style={{ marginBottom: 20 }}>
-          <label style={labelSt}>WOULD YOU RETAKE THIS TRADE?</label>
+          <label style={labelSt}>Would you retake this trade?</label>
           <div style={{ display: "flex", gap: 10 }}>
             {["Yes", "No"].map(v => (
               <button key={v} type="button"
                 onClick={() => onChange({ target: { name: "wouldRetake", value: trade?.wouldRetake === v ? "" : v } })}
-                style={{ flex: 1, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", border: trade?.wouldRetake === v ? "2px solid #8B5CF6" : "1.5px solid var(--lg-line, #E2E8F0)", background: trade?.wouldRetake === v ? "rgba(139,92,246,0.1)" : "var(--lg-card, #FFF)", color: trade?.wouldRetake === v ? "#8B5CF6" : "var(--lg-muted, #94A3B8)", transition: "all 0.2s" }}>
+                style={{ flex: 1, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", border: trade?.wouldRetake === v ? "2px solid var(--ec-accent)" : "1.5px solid var(--lg-line, #E2E8F0)", background: trade?.wouldRetake === v ? "var(--ec-accent-soft)" : "var(--lg-card, #FFF)", color: trade?.wouldRetake === v ? "var(--ec-accent-text)" : "var(--lg-muted, #94A3B8)", transition: "all 0.2s" }}>
                 {v}
               </button>
             ))}
@@ -1024,7 +929,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
 
         {/* Trade Quality */}
         <div style={{ marginBottom: isInd ? 20 : 0 }}>
-          <label style={labelSt}>TRADE QUALITY</label>
+          <label style={labelSt}>Trade quality</label>
           <div style={{ display: "flex", gap: 10 }}>
             {[
               { val: "Great", color: "var(--lg-green, #0D9E6E)", bg: "rgba(13,158,110,0.1)", desc: "Followed the plan" },
@@ -1048,24 +953,24 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         {isInd && (
           <>
             <div style={{ marginBottom: 16 }}>
-              <label style={labelSt}>MISTAKE TAG</label>
+              <label style={labelSt}>Mistake tag</label>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {MISTAKE_TAGS.map(tag => {
+                {mistakeOptions({ market: "Indian_Market", instrumentType: trade?.instrumentType || "OPTION" }).map(({ value: tag, label }) => {
                   const sel = trade?.mistakeTag === tag;
                   return (
                     <button key={tag} type="button"
                       onClick={() => onChange({ target: { name: "mistakeTag", value: sel ? "" : tag } })}
                       style={{ padding: "7px 14px", borderRadius: 99, fontSize: 11, fontWeight: 700, cursor: "pointer", border: sel ? "2px solid var(--lg-red, #D63B3B)" : "1.5px solid var(--lg-line, #E2E8F0)", background: sel ? "rgba(214,59,59,0.08)" : "var(--lg-card, #FFF)", color: sel ? "var(--lg-red, #D63B3B)" : "var(--lg-muted, #94A3B8)", transition: "all 0.2s" }}>
-                      {tag}
+                      {label}
                     </button>
                   );
                 })}
               </div>
             </div>
             <div>
-              <label style={labelSt}>LESSON LEARNED</label>
+              <label style={labelSt}>Lesson learned</label>
               <textarea name="lesson" value={trade?.lesson || ""} onChange={onChange} placeholder="What will you do differently next time?" rows={2}
-                style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
+                style={{ width: "100%", padding: "11px 14px", fontSize: 13, fontFamily: "var(--ec-font-sans)", color: "var(--lg-ink, #0F1923)", background: "var(--lg-soft, #F8FAFC)", border: "1.5px solid var(--lg-line, #E2E8F0)", borderRadius: 8, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
             </div>
           </>
         )}
@@ -1097,7 +1002,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
           onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; }}
         >
           {committingEvidence ? (
-            <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>UPLOADING EVIDENCE...</>
+            <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Uploading screenshots…</>
           ) : state.savingAll ? (
             <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>{state.confirmingSave ? "CONFIRMING SAVE..." : "SAVING..."}</>
           ) : !accuracyAcknowledged ? (
@@ -1189,41 +1094,43 @@ function UploadTradeContent() {
 
   if (!mounted) {
     return (
-      <main className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", color: "var(--lg-ink, #0F1923)" }}>
+      <main className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--ec-font-sans)", color: "var(--lg-ink, #0F1923)" }}>
         <div style={{ textAlign: "center" }}>
           <div style={{ width: 32, height: 32, margin: "0 auto 12px", border: "2.5px solid var(--lg-line, #E2E8F0)", borderTopColor: "var(--lg-gold, #B8860B)", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--lg-muted, #94A3B8)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.08em" }}>LOADING AI EXTRACTOR...</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--lg-muted, #94A3B8)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.08em" }}>Loading AI extractor…</div>
         </div>
         <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes fadeSlideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}`}</style>
       </main>
     );
   }
 
+  // Sheets render on every branch: the saved screen below waits on them.
+  const sheets = (
+    <>
+      <LoggedSheet trade={state.loggedTrade} onViewTrade={state.viewLoggedTrade} onDone={state.doneLoggedTrade} />
+      <LastFreeTradeSheet
+        open={Boolean(state.lastFreeTradeSheet)}
+        quota={state.lastFreeTradeSheet?.quota}
+        onClose={state.closeLastFreeTradeSheet}
+      />
+    </>
+  );
+
   if (isRedirecting) {
+    const toOnboarding = state.redirectDest === "/onboarding";
     return (
-      <div className="ec-app" style={{ minHeight: "100vh", background: "var(--lg-soft, #F0EEE9)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)" }}>
-        <div style={{ textAlign: "center", padding: 40 }}>
-          {/* Animated checkmark circle */}
-          <div style={{ width: 72, height: 72, borderRadius: "50%", background: "linear-gradient(135deg,var(--lg-green, #0D9E6E),var(--lg-green, #22C78E))", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px", boxShadow: "0 12px 32px rgba(13,158,110,0.35)", animation: "journalPop 0.5s cubic-bezier(0.22,1,0.36,1) both" }}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.8">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: "var(--lg-ink, #0F1923)", marginBottom: 8, letterSpacing: "-0.01em" }}>
-            Trade saved!
-          </div>
-          <div style={{ fontSize: 13, color: "var(--lg-sub, #64748B)", marginBottom: 28, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.04em" }}>
-            TAKING YOU TO YOUR TRADE LOG...
-          </div>
-          {/* Progress bar */}
-          <div style={{ width: 200, height: 4, background: "var(--lg-line, #E2E8F0)", borderRadius: 99, margin: "0 auto", overflow: "hidden" }}>
-            <div style={{ height: "100%", background: "linear-gradient(90deg,var(--lg-green, #0D9E6E),var(--lg-green, #22C78E))", borderRadius: 99, animation: "journalProgress 1.1s ease-out forwards" }} />
-          </div>
+      <div className="ec-app ec-saved">
+        <div className="ec-saved__body" role="status">
+          <span className="ec-saved__check" aria-hidden="true"><Check size={32} strokeWidth={2.8} /></span>
+          <h1 className="ec-saved__title">Trade saved</h1>
+          {!state.awaitingSheet && (
+            <>
+              <p className="ec-saved__sub">{toOnboarding ? "Next: your free Leak Scan…" : "Taking you to your Journal…"}</p>
+              <span className="ec-saved__bar" aria-hidden="true"><span /></span>
+            </>
+          )}
         </div>
-        <style>{`
-          @keyframes journalPop { from { opacity:0; transform:scale(0.6); } to { opacity:1; transform:scale(1); } }
-          @keyframes journalProgress { from { width:0%; } to { width:100%; } }
-        `}</style>
+        {sheets}
       </div>
     );
   }
@@ -1238,14 +1145,10 @@ function UploadTradeContent() {
         onClose={state.dismissLimitBlock}
       />
 
-      <LastFreeTradeSheet
-        open={Boolean(state.lastFreeTradeSheet)}
-        quota={state.lastFreeTradeSheet?.quota}
-        onClose={state.closeLastFreeTradeSheet}
-      />
+      {sheets}
 
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-        <PageHeader themed showMarketSwitcher title="Log trade" />
+        <PageHeader themed showMarketSwitcher={false} title="Log trade" />
 
         <main className="ec-page ec-log ec-log--wide">
           <RiskLimitsPrompt market={onboardingMarket} disabled={onboardingMode || isDemo} />
@@ -1257,10 +1160,10 @@ function UploadTradeContent() {
               marginBottom: 18,
             }}>
               <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.12em", color: "#0284C7", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", marginBottom: 4 }}>
-                DEMO MODE · SAMPLE SCREENSHOT
+                Demo mode · Sample screenshot
               </div>
               <div style={{ fontSize: 13, color: "var(--lg-ink, #0F1923)", lineHeight: 1.6 }}>
-                We loaded a <strong>sample {isInd ? "Indian broker" : "MT5"} screenshot</strong> for you. Hit <strong>Extract Trade Data</strong> to watch the AI read it — exactly how it works with your own screenshots. <strong>Nothing here is saved</strong> to your trade log.
+                We loaded a <strong>sample {isInd ? "Indian broker" : "MT5"} screenshot</strong> for you. Hit <strong>Extract Trade Data</strong> to watch the AI read it — exactly how it works with your own screenshots. <strong>Nothing here is saved</strong> to your Journal.
               </div>
               <div style={{ marginTop: 8, fontSize: 11, color: "var(--lg-sub, #64748B)" }}>
                 Ready with your own? <Link href={realUploadPath} style={{ color: "#0284C7", fontWeight: 700, textDecoration: "none" }}>Upload a real screenshot →</Link>
@@ -1275,11 +1178,11 @@ function UploadTradeContent() {
               marginBottom: 18,
             }}>
               <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.12em", color: "var(--lg-green, #0D9E6E)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", marginBottom: 4 }}>
-                STEP 2 OF 3 · LOG YOUR FIRST TRADE
+                Step 2 of 3 · Log your first trade
               </div>
               <div style={{ fontSize: 13, color: "var(--lg-ink, #0F1923)", lineHeight: 1.6 }}>
                 {isInd ? (
-                  <>Upload a <strong>Zerodha, Upstox, Groww, Angel One, Dhan, or Fyers screenshot</strong>. Our AI reads it and fills in the symbol, quantity, entry, exit, and P&amp;L. Review the details, then save it to your Indian Market trade log.</>
+                  <>Upload a <strong>Zerodha, Upstox, Groww, Angel One, Dhan, or Fyers screenshot</strong>. Our AI fills in what&apos;s shown on your screenshot. You can type in anything it couldn&apos;t read. Review the details, then save it to your Indian Market trade log.</>
                 ) : (
                   <>Upload an <strong>MT4, MT5, cTrader, or Forex broker screenshot</strong>. Our AI reads it and fills in the pair, lot size, entry, exit, and P&amp;L. Review the details, then save it to your Forex trade log.</>
                 )}
@@ -1313,7 +1216,7 @@ function UploadTradeContent() {
                   Don&apos;t have a screenshot? Try a demo
                 </div>
                 <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.5 }}>
-                  We&apos;ll load a sample {isInd ? "Indian" : "Forex"} screenshot and run real AI extraction — so you see exactly how it works. Nothing is saved to your trade log.
+                  We&apos;ll load a sample {isInd ? "Indian" : "Forex"} screenshot and run real AI extraction — so you see exactly how it works. Nothing is saved to your Journal.
                 </div>
               </div>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0284C7" strokeWidth="2.5" style={{ flexShrink: 0 }}><polyline points="9 18 15 12 9 6"/></svg>
@@ -1323,15 +1226,20 @@ function UploadTradeContent() {
           {/* Page heading */}
           <div className="ec-log__head">
             <div style={{ minWidth: 0 }}>
-              <h1 className="ec-log__title">Log from a screenshot</h1>
+              <h1 className="ec-log__title">Log from a screenshot<FeatureGuide id="logTrade" /></h1>
+              <FeatureHint id="logTrade" />
               <p className="ec-log__sub">
-                {isInd ? "Indian market" : "Forex"} · upload a broker screenshot and the AI fills in the trade for you to check
+                {isInd
+                  ? "Indian market · upload a broker screenshot and the AI fills in what's on it. Type in the rest."
+                  : "Forex · upload a broker screenshot and the AI fills in the trade for you to check"}
               </p>
             </div>
             <Link href={isInd ? "/indian-market/trades" : "/trades"} className="ec-psy__back ec-focusable" style={{ marginBottom: 0 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg> Journal
             </Link>
           </div>
+
+          {isInd && !loading && visibleTradeCount === 0 && <IndianScreenshotNote mode="before" />}
 
           {/* Upload zone */}
           <UploadCard state={state} accountCreatedDate={accountCreatedDate} todayInputMax={todayInputMax} />
@@ -1366,7 +1274,7 @@ function UploadTradeContent() {
                 </div>
 
                 <div style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", ...monoStyle, letterSpacing: "0.06em" }}>
-                  PLEASE KEEP THIS SCREEN OPEN UNTIL EXTRACTION FINISHES
+                  Please keep this screen open until extraction finishes
                 </div>
                 <button
                   type="button"
@@ -1391,7 +1299,7 @@ function UploadTradeContent() {
                   {visibleTradeCount === 1 ? "1 trade extracted" : `${visibleTradeCount} trades extracted`}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--lg-green, #6EE7B7)", ...monoStyle }}>
-                  Review the details below and save to your trade log
+                  Review the details below and save to your Journal
                 </div>
               </div>
               <button
@@ -1399,7 +1307,7 @@ function UploadTradeContent() {
                 onClick={state.clearOcrSession}
                 style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid var(--lg-green-line, #A7F3D0)", background: "var(--lg-card, #FFFFFF)", color: "var(--lg-green, #047857)", fontSize: 11, fontWeight: 800, cursor: "pointer", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.06em" }}
               >
-                CLEAR FORM
+                Clear form
               </button>
             </div>
           )}
@@ -1410,6 +1318,14 @@ function UploadTradeContent() {
               insights={state.extractionInsights}
               marketType={isInd ? "Indian_Market" : "Forex"}
               module={isInd ? "upload-trade-indian" : "upload-trade-forex"}
+            />
+          )}
+
+          {isInd && !loading && visibleTradeCount > 0 && (
+            <IndianScreenshotNote
+              mode="after"
+              trades={trades.length > 1 ? trades : [trade]}
+              isEquity={state.tradeSubType === "EQUITY"}
             />
           )}
 
@@ -1498,7 +1414,7 @@ function UploadTradeContent() {
                   onClick={handleSaveAll} disabled={savingAll || committingAllEvidence || !accuracyAcknowledged}
                   style={{ width: "100%", padding: "16px", background: savingAll || committingAllEvidence || !accuracyAcknowledged ? "var(--lg-line, #F1F5F9)" : "linear-gradient(135deg,var(--lg-ink, #0F1923),#1a2d3d)", color: savingAll || committingAllEvidence || !accuracyAcknowledged ? "var(--lg-muted, #94A3B8)" : "var(--lg-green, #22C78E)", border: "1px solid rgba(34,199,142,0.3)", borderRadius: 12, fontSize: 13, ...monoStyle, fontWeight: 700, letterSpacing: "0.1em", cursor: savingAll || committingAllEvidence || !accuracyAcknowledged ? "not-allowed" : "pointer", boxShadow: accuracyAcknowledged ? "0 4px 16px rgba(15,25,35,0.2)" : "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 8 }}
                 >
-                  {committingAllEvidence ? (<><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>UPLOADING EVIDENCE...</>) : savingAll ? (<><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>{state.confirmingSave ? "CONFIRMING SAVE..." : "SAVING..."}</>) : !accuracyAcknowledged ? "REVIEW DATA TO ENABLE SAVE ALL" : "SAVE ALL TRADES"}
+                  {committingAllEvidence ? (<><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Uploading screenshots…</>) : savingAll ? (<><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>{state.confirmingSave ? "CONFIRMING SAVE..." : "SAVING..."}</>) : !accuracyAcknowledged ? "REVIEW DATA TO ENABLE SAVE ALL" : "SAVE ALL TRADES"}
                 </button>
               )}
             </>
@@ -1523,12 +1439,12 @@ function UploadTradeContent() {
         @keyframes fadeUp       { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
         @keyframes shimmer      { 0%{transform:translateX(-100%)} 100%{transform:translateX(200%)} }
         @keyframes fadeSlideUp  { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
-        * { box-sizing:border-box; margin:0; padding:0; }
-        textarea { resize:vertical; }
+        .ec-log * { box-sizing:border-box; margin:0; padding:0; }
+        .ec-log textarea { resize:vertical; }
         .ec-log input::placeholder, .ec-log textarea::placeholder { color:var(--lg-line-strong, #CBD5E1); font-size:12px; }
         @media (max-width:640px) {
           /* No tab bar on this route, so clear the phone's system nav bar here. */
-          main { padding:14px 12px calc(32px + env(safe-area-inset-bottom, 0px)) !important; }
+          main.ec-log { padding:14px 12px calc(32px + env(safe-area-inset-bottom, 0px)) !important; }
           .form-2col  { grid-template-columns: 1fr !important; }
           .mood-grid  { grid-template-columns: repeat(5,1fr) !important; gap: 6px !important; }
         }
@@ -1542,13 +1458,13 @@ function UploadTradeContent() {
 
 function UploadErrorFallback({ error, resetError }) {
   return (
-    <div className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--lg-sans, 'Plus Jakarta Sans', sans-serif)", padding: 24 }}>
+    <div className="ec-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--lg-soft, #F0EEE9)", fontFamily: "var(--ec-font-sans)", padding: 24 }}>
       <div style={{ maxWidth: 420, width: "100%", background: "var(--lg-card, #FFFFFF)", borderRadius: 14, border: "1px solid var(--lg-red-soft, #FCA5A5)", overflow: "hidden", boxShadow: "0 4px 24px rgba(15,25,35,0.08)" }}>
         <div style={{ height: 3, background: "linear-gradient(90deg,var(--lg-red, #D63B3B),var(--lg-red-soft, #FCA5A5))" }} />
         <div style={{ padding: "24px 24px 20px" }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: "var(--lg-red, #9B1C1C)", marginBottom: 8 }}>Something went wrong</div>
           <p style={{ fontSize: 12, color: "var(--lg-red, #7F1D1D)", lineHeight: 1.6, margin: "0 0 16px" }}>
-            The upload form encountered an error. Your unsaved data may be lost, but your previously saved trades are safe in your trade log.
+            The upload form encountered an error. Your unsaved data may be lost, but your previously saved trades are safe in your Journal.
           </p>
           {error?.message && (
             <pre style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", background: "var(--lg-soft, #F8FAFC)", border: "1px solid var(--lg-line, #E2E8F0)", borderRadius: 6, padding: "8px 10px", overflowX: "auto", marginBottom: 16 }}>
@@ -1560,13 +1476,13 @@ function UploadErrorFallback({ error, resetError }) {
               onClick={resetError}
               style={{ flex: 1, padding: "10px", borderRadius: 8, border: "none", background: "var(--lg-gold, #B8860B)", color: "var(--lg-card, #FFF)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.06em" }}
             >
-              TRY AGAIN
+              Try again
             </button>
             <a
               href="/trades"
               style={{ flex: 1, padding: "10px", borderRadius: 8, border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-card, #FFF)", color: "var(--lg-sub, #4A5568)", fontSize: 12, fontWeight: 700, cursor: "pointer", textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.06em" }}
             >
-              MY TRADE LOG
+              My Journal
             </a>
           </div>
         </div>

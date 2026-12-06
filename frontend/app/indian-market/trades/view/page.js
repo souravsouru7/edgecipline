@@ -8,6 +8,7 @@ import { getTrade, updateTrade } from "@/services/tradeApi";
 import { MARKETS } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
 import TradeEvidenceGallery from "@/features/trade/components/TradeEvidenceGallery";
+import LossDebriefCard from "@/features/trade/components/LossDebriefCard";
 import { Button, Money, StatCard, useToast } from "@/features/shared/components/ui";
 import { reportUserError } from "@/utils/userMessage";
 import { invalidateTradeDependentQueries } from "@/utils/queryInvalidation";
@@ -185,6 +186,8 @@ function IndianTradeDetailContent() {
           </div>
 
           <div className="ec-detail__col">
+            <LossDebriefCard tradeId={id} marketType="Indian_Market" profit={profit} />
+
             <DetailSection title="Review">
               {hasReview ? (
                 <>
@@ -243,7 +246,7 @@ function IndianTradeDetailContent() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher={false} title="Trade" />
       <main className="ec-page ec-detail">
-        <DetailTopBar backHref="/indian-market/trades" editHref={trade && id ? `/indian-market/trades/edit?id=${id}` : null} />
+        <DetailTopBar backHref="/indian-market/trades" editHref={trade && id ? `/indian-market/trades/edit?id=${id}` : null} quick={trade?.logMode === "quick"} />
         {body}
       </main>
     </div>

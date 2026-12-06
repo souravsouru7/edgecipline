@@ -28,6 +28,7 @@ jest.mock("../../services/streak.service", () => ({
     todayKey: "2026-06-28",
     timezone: "Asia/Kolkata",
   }),
+  recordReflectionAndRecompute: jest.fn().mockResolvedValue({ satOut: false }),
 }));
 
 jest.mock("../../utils/logger", () => ({
@@ -169,6 +170,21 @@ describe("reflectionService.upsertReflection", () => {
     expect(updateCall[1].$set.followedPlan).toBe("no_trades");
     expect(updateCall[1].$set.mood).toBe(4);
     expect(updateCall[1].$set.skipped).toBe(false);
+  });
+
+  it("a reflection counts for the streak; only an explicit 'Sat out' marks sat out", async () => {
+    await reflectionService.upsertReflection({ userId: "user-1", payload: { mood: 4 } });
+    expect(streak.recordReflectionAndRecompute).toHaveBeenLastCalledWith("user-1", { day: "2026-06-28", satOut: false });
+
+    await reflectionService.upsertReflection({ userId: "user-1", payload: { followedPlan: "no_trades" } });
+    expect(streak.recordReflectionAndRecompute).toHaveBeenLastCalledWith("user-1", { day: "2026-06-28", satOut: true });
+  });
+
+  it("a streak failure never fails the reflection", async () => {
+    streak.recordReflectionAndRecompute.mockRejectedValueOnce(new Error("db down"));
+    const result = await reflectionService.upsertReflection({ userId: "user-1", payload: { mood: 3 } });
+    expect(result.reflection).toBeDefined();
+    expect(result.satOut).toBe(false);
   });
 
   it("counts Indian Market trades in the end-of-day reflection context", async () => {

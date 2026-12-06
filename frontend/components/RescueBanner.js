@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useUpsellSlot } from "@/features/premium/hooks/useUpsellSlot";
+import { AlarmClock, Dna, Hand, Hourglass, Mail, Target, Wand2 } from "lucide-react";
 import { useRescueBanner } from "@/features/shared/hooks/useRescueBanner";
 import useIsNarrow from "@/features/shared/hooks/useIsNarrow";
 import { recordRescueEvent } from "@/services/api";
@@ -26,13 +28,13 @@ import { canShowPurchaseUI } from "@/config/payments";
 //   last_call                    → soft slate (no pressure)
 
 const TONE_STYLES = {
-  celebrate:     { bg: "linear-gradient(90deg,#D1FAE5 0%,#A7F3D0 100%)", accent: "#059669", text: "#065F46", icon: "🎯" },
-  loss_aversion: { bg: "linear-gradient(90deg,#FEF3C7 0%,#FDE68A 100%)", accent: "#D97706", text: "#92400E", icon: "⌛" },
-  urgent:        { bg: "linear-gradient(90deg,#FEE2E2 0%,#FECACA 100%)", accent: "#DC2626", text: "#991B1B", icon: "⏰" },
-  graceful:      { bg: "linear-gradient(90deg,#FFE4D6 0%,#FED7AA 100%)", accent: "#EA580C", text: "#9A3412", icon: "🪄" },
-  we_miss_you:   { bg: "linear-gradient(90deg,#E0F2FE 0%,#BAE6FD 100%)", accent: "#0284C7", text: "#075985", icon: "👋" },
-  dna_fading:    { bg: "linear-gradient(90deg,#E0E7FF 0%,#C7D2FE 100%)", accent: "#4F46E5", text: "#3730A3", icon: "🧬" },
-  last_call:     { bg: "linear-gradient(90deg,#F1F5F9 0%,#E2E8F0 100%)", accent: "#475569", text: "#1E293B", icon: "✉️" },
+  celebrate:     { bg: "linear-gradient(90deg,#D1FAE5 0%,#A7F3D0 100%)", accent: "#059669", text: "#065F46", icon: Target },
+  loss_aversion: { bg: "linear-gradient(90deg,#FEF3C7 0%,#FDE68A 100%)", accent: "#D97706", text: "#92400E", icon: Hourglass },
+  urgent:        { bg: "linear-gradient(90deg,#FEE2E2 0%,#FECACA 100%)", accent: "#DC2626", text: "#991B1B", icon: AlarmClock },
+  graceful:      { bg: "linear-gradient(90deg,#FFE4D6 0%,#FED7AA 100%)", accent: "#EA580C", text: "#9A3412", icon: Wand2 },
+  we_miss_you:   { bg: "linear-gradient(90deg,#E0F2FE 0%,#BAE6FD 100%)", accent: "#0284C7", text: "#075985", icon: Hand },
+  dna_fading:    { bg: "linear-gradient(90deg,#E0E7FF 0%,#C7D2FE 100%)", accent: "var(--ec-accent-text)", text: "#3730A3", icon: Dna },
+  last_call:     { bg: "linear-gradient(90deg,#F1F5F9 0%,#E2E8F0 100%)", accent: "#475569", text: "#1E293B", icon: Mail },
 };
 
 // Event names per funnel. Both go through the same allowlisted endpoint.
@@ -98,12 +100,19 @@ export default function RescueBanner({ onUpgrade }) {
   // Optimistic hide for this session. Holding the touchpoint instead of a
   // boolean means it clears itself when the funnel moves to a new message.
   const [dismissedTouchpoint, setDismissedTouchpoint] = useState(null);
+  // One upsell banner per session (upsellBudget).
+  const allowed = useUpsellSlot(
+    "banner",
+    touchpoint ? `rescue:${touchpoint}` : null,
+    canShowPurchaseUI() && !loading && Boolean(banner) && !persistedDismissed && dismissedTouchpoint !== touchpoint,
+  );
 
   // Both funnels exist only to lead to a purchase; with no checkout available
   // they have nowhere to send the user.
   if (!canShowPurchaseUI()) return null;
   if (loading || !banner) return null;
   if (persistedDismissed || dismissedTouchpoint === touchpoint) return null;
+  if (!allowed) return null;
 
   const funnel = bannerFunnel(banner);
   const events = EVENTS[funnel];
@@ -132,10 +141,10 @@ export default function RescueBanner({ onUpgrade }) {
 
   const iconEl = (
     <div
-      style={{ fontSize: stacked ? 18 : 22, lineHeight: 1, flexShrink: 0 }}
+      style={{ lineHeight: 0, flexShrink: 0, color: tone.accent }}
       aria-hidden="true"
     >
-      {tone.icon}
+      <tone.icon size={stacked ? 18 : 22} />
     </div>
   );
 
@@ -162,7 +171,7 @@ export default function RescueBanner({ onUpgrade }) {
         className={stacked ? "rb-clamp rb-clamp-2" : undefined}
         style={{
           fontSize: stacked ? 11.5 : 12,
-          color: `${tone.text}cc`,
+          color: `color-mix(in srgb, ${tone.text} 80%, transparent)`,
           marginTop: stacked ? 1 : 2,
           lineHeight: stacked ? 1.25 : 1.4,
           overflowWrap: "anywhere",
@@ -184,7 +193,7 @@ export default function RescueBanner({ onUpgrade }) {
       justifyContent: "center",
       padding: stacked ? "3px 9px" : "6px 12px",
       background: "rgba(255,255,255,0.55)",
-      border: `1px solid ${tone.accent}33`,
+      border: `1px solid color-mix(in srgb, ${tone.accent} 20%, transparent)`,
       borderRadius: 10,
       flexShrink: 0,
     }}>
@@ -192,7 +201,7 @@ export default function RescueBanner({ onUpgrade }) {
         fontSize: "var(--fs-2xs)",
         fontWeight: 700,
         color: tone.text,
-        textTransform: "uppercase",
+
         letterSpacing: "0.05em",
         whiteSpace: "nowrap",
         lineHeight: stacked ? 1.15 : 1.3,
@@ -268,14 +277,14 @@ export default function RescueBanner({ onUpgrade }) {
         background: tone.bg,
         color: tone.text,
         display: "flex",
-        fontFamily: "'Plus Jakarta Sans', sans-serif",
-        borderBottom: `1px solid ${tone.accent}22`,
+        fontFamily: "var(--ec-font-sans)",
+        borderBottom: `1px solid color-mix(in srgb, ${tone.accent} 13%, transparent)`,
         // Tone colours handed to the <style jsx> rules below, which cannot read
         // the tone object. Keeps the close button's hover/active/focus states
         // tone-aware without hardcoding one palette.
         "--rb-accent": tone.accent,
         "--rb-text": tone.text,
-        "--rb-text-muted": `${tone.text}99`,
+        "--rb-text-muted": `color-mix(in srgb, ${tone.text} 60%, transparent)`,
         ...(stacked ? {
           flexDirection: "column",
           // The 96px budget, stacked: 10 padding + 45 of clamped copy + 4 gap

@@ -1,5 +1,10 @@
 "use strict";
 
+// The free trade limit is off by default (logging is never paywalled).
+// These tests cover the switch when it is on; cleared again after the file.
+process.env.FREE_TRADE_LIMIT_ENFORCED = "true";
+afterAll(() => { delete process.env.FREE_TRADE_LIMIT_ENFORCED; });
+
 jest.mock("../../models/Trade", () => ({ countDocuments: jest.fn() }));
 jest.mock("../../models/IndianTrade", () => ({ countDocuments: jest.fn() }));
 

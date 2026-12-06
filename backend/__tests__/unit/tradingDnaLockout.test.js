@@ -13,6 +13,12 @@ jest.mock("../../utils/cacheUtils", () => ({
 
 jest.mock("../../services/analyticsSnapshotService", () => ({}));
 
+// Tier lookup (Phase 3): a userId-only call resolves the user; none here
+// means Free (basic level, 7-day window) — the lockout semantics are the same.
+jest.mock("../../models/Users", () => ({
+  findById: () => ({ select: () => ({ lean: async () => null }) }),
+}));
+
 jest.mock("../../utils/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));

@@ -42,7 +42,7 @@ export default function IssueReporterButton({
     cursor: "pointer",
     fontSize: 13,
     borderRadius: 8,
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+    fontFamily: "var(--ec-font-sans)",
     transition: "background 120ms ease, border-color 120ms ease",
   };
 

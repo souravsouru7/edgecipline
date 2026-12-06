@@ -13,7 +13,7 @@ export default function OnboardingCompleteDialog({ onDashboard, onClose }) {
       alignItems: "center",
       justifyContent: "center",
       padding: 20,
-      fontFamily: "var(--font-plus-jakarta-sans)",
+      fontFamily: "var(--ec-font-sans)",
     }}>
       <FocusTrap>
         <div role="dialog" aria-modal="true" aria-label="Onboarding complete" style={{
@@ -34,24 +34,24 @@ export default function OnboardingCompleteDialog({ onDashboard, onClose }) {
               margin: "0 auto 14px",
               background: "color-mix(in srgb, var(--ec-accent) 12%, transparent)",
               border: "1px solid color-mix(in srgb, var(--ec-accent) 32%, transparent)",
-              color: "var(--ec-accent)",
+              color: "var(--ec-accent-text)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               fontSize: 12,
               fontWeight: 900,
               letterSpacing: "0.08em",
-              textTransform: "uppercase",
+
             }}>
               Done
             </div>
             <div style={{
               fontSize: "var(--fs-2xs)",
               fontWeight: 800,
-              color: "var(--ec-accent)",
+              color: "var(--ec-accent-text)",
               letterSpacing: "0.12em",
               fontFamily: "'JetBrains Mono', monospace",
-              textTransform: "uppercase",
+
               marginBottom: 8,
             }}>
               Setup finished

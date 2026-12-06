@@ -1,9 +1,25 @@
 "use strict";
 
+// The free trade limit is off by default (logging is never paywalled).
+// These tests cover the switch when it is on; cleared again after the file.
+process.env.FREE_TRADE_LIMIT_ENFORCED = "true";
+afterAll(() => { delete process.env.FREE_TRADE_LIMIT_ENFORCED; });
+
 // Proves the gate is actually wired into every create path — that a blocked
 // user never reaches trade creation, and never burns an OCR job claim.
 
+// Atomic slot claims (Task 11) are exercised against a real MongoDB in
+// __tests__/integration/freeTradeSlots.test.js; here the write is stubbed.
+jest.mock("../../models/FreeTradeSlot", () => ({
+  create: jest.fn().mockResolvedValue({}),
+  findOne: jest.fn(() => ({ lean: () => Promise.resolve(null) })),
+  findOneAndUpdate: jest.fn(() => ({ lean: () => Promise.resolve(null) })),
+  deleteMany: jest.fn().mockResolvedValue({}),
+}));
 jest.mock("../../models/Trade", () => ({ countDocuments: jest.fn() }));
+// The reward sheet's weekly discipline count is its own query (see
+// disciplineCount.test.js); keep it out of the quota assertions here.
+jest.mock("../../services/disciplineCount.service", () => ({ disciplineBounded: jest.fn().mockResolvedValue(null) }));
 jest.mock("../../models/IndianTrade", () => ({
   countDocuments: jest.fn(),
   create: jest.fn(),
@@ -65,6 +81,28 @@ describe("Forex create is gated", () => {
 
     expect(error).toBeUndefined();
     expect(tradeService.createTrade).toHaveBeenCalled();
+  });
+
+  test("a save that loses the atomic slot race is rolled back and gets the same 402", async () => {
+    const FreeTradeSlot = require("../../models/FreeTradeSlot");
+    const { releaseOcrJobClaim } = require("../../services/ocrJob.service");
+    Trade.countDocuments.mockResolvedValue(1);          // pre-check passes (1 of 2 used)
+    Trade.exists = jest.fn().mockResolvedValue(true);   // the rival trade is real
+    Trade.deleteMany = jest.fn().mockResolvedValue({ deletedCount: 1 });
+    tradeService.createTrade.mockResolvedValueOnce({ _id: "507f1f77bcf86cd799439aaa" });
+    FreeTradeSlot.create.mockRejectedValueOnce(Object.assign(new Error("dup"), { code: 11000 }));
+    FreeTradeSlot.findOne.mockReturnValueOnce({ lean: () => Promise.resolve({ _id: "s", tradeId: "507f1f77bcf86cd799439bbb" }) });
+
+    const error = await callForex(tradeController.createTrade, {
+      user: freeUser,
+      body: { pair: "EURUSD", ocrJobId: "507f1f77bcf86cd799439ccc" },
+    });
+
+    expect(error?.statusCode).toBe(402);
+    expect(error?.errorCode).toBe("TRADE_LIMIT_REACHED");
+    expect(Trade.deleteMany).toHaveBeenCalledWith({ _id: { $in: ["507f1f77bcf86cd799439aaa"] }, user: USER_ID });
+    expect(FreeTradeSlot.deleteMany).toHaveBeenCalled();
+    expect(releaseOcrJobClaim).toHaveBeenCalledWith(USER_ID, "507f1f77bcf86cd799439ccc");
   });
 
   test("a premium user goes through without a count query", async () => {

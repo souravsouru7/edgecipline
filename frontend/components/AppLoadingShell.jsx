@@ -101,7 +101,7 @@ function Header({ colors, showMarketTape }) {
                   whiteSpace: "nowrap",
                 }}
               >
-                {label} <span style={{ color: "#A5D6A7" }}>SYNCING</span>
+                {label} <span style={{ color: "#A5D6A7" }}>Syncing</span>
               </span>
             ))}
           </div>
@@ -209,7 +209,7 @@ export default function AppLoadingShell({
           padding: "24px",
           background: fullPage ? colors.bg : "transparent",
           color: colors.ink,
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          fontFamily: "var(--ec-font-sans)",
         }}
       >
         <style>{`
@@ -259,7 +259,7 @@ export default function AppLoadingShell({
         minHeight: fullPage ? "100dvh" : "auto",
         background: fullPage ? colors.bg : "transparent",
         color: colors.ink,
-        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontFamily: "var(--ec-font-sans)",
       }}
     >
       <style>{`

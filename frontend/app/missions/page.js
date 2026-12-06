@@ -1,13 +1,20 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { Target, Sparkles, Search } from "lucide-react";
+import Link from "next/link";
+import { Lock, Target, Sparkles, Search } from "lucide-react";
+import CustomMissionCard from "@/features/missions/components/CustomMissionCard";
+import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, Card, EmptyState, Placeholder, SegmentedControl } from "@/features/shared/components/ui";
+import YouTabs from "@/features/you/components/YouTabs";
+import { Button, Card, EmptyState, FeatureGuide, FeatureHint, Placeholder, SegmentedControl } from "@/features/shared/components/ui";
 import { useActiveMissions, useMissionStats, useGetRecommendations, useMissionTemplates } from "@/features/missions/hooks/useMissions";
 import MissionCard from "@/features/missions/components/MissionCard";
 import MissionHistory from "@/features/missions/components/MissionHistory";
+import DisciplineProgrammeCard from "@/features/missions/components/DisciplineProgrammeCard";
+import { ownActiveMissions } from "@/features/missions/utils/programme.mjs";
 import { CategoryBadge, DifficultyDot } from "@/features/missions/components/MissionProgress";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const CATEGORIES = [
   { value: "all", label: "All" },
@@ -44,7 +51,8 @@ export default function MissionsPage() {
   const templates = (templatesData?.data || []).filter((t) => !category || t.category === category);
   const counts = stats?.data || {};
 
-  const analyzeCta = availableMissions.length === 0 && activeMissions.length < 3 && (
+  // Programme weeks don't use the user's own 3 active mission slots.
+  const analyzeCta = availableMissions.length === 0 && ownActiveMissions(allMissions).length < 3 && (
     <Card>
       <div className="ec-mission__cta">
         <span className="ec-mission__cta-icon" aria-hidden="true"><Sparkles size={18} /></span>
@@ -62,9 +70,11 @@ export default function MissionsPage() {
     <div className="ec-app ec-home">
       <PageHeader themed showMarketSwitcher title="Missions" />
       <main className="ec-page ec-disc">
+        <YouTabs />
         <div className="ec-log__head">
           <div style={{ minWidth: 0 }}>
-            <h1 className="ec-log__title">Missions</h1>
+            <h1 className="ec-log__title">Missions<FeatureGuide id="missions" /></h1>
+            <FeatureHint id="missions" />
             <p className="ec-log__sub">Small, measurable habits that build discipline.</p>
           </div>
         </div>
@@ -74,6 +84,10 @@ export default function MissionsPage() {
           <div><strong className="ec-tone--warn">{counts.active ?? 0}</strong><span>Active</span></div>
           <div><strong>{counts.archived ?? 0}</strong><span>Archived</span></div>
         </div>
+
+        <DisciplineProgrammeCard />
+
+        <CustomMissionCard onCreated={() => setTab("recommended")} />
 
         {analyzeCta}
 
@@ -153,10 +167,21 @@ export default function MissionsPage() {
                       <span className="ec-mission__tags">
                         <CategoryBadge category={t.category} />
                         <DifficultyDot difficulty={t.difficulty} />
+                        {t.locked && (
+                          <span className="ec-mission__chip ec-mission__chip--muted">
+                            <Lock size={11} aria-hidden="true" style={{ verticalAlign: "-1px", marginRight: 3 }} />
+                            {TIER_LABELS[t.requiredTier] || "Paid plan"}
+                          </span>
+                        )}
                       </span>
                       <span className="ec-mission__name">{t.name}</span>
                       {t.description && <span className="ec-mission__desc" style={{ display: "block", marginTop: 6 }}>{t.description}</span>}
-                      <span className="ec-disc__row-meta" style={{ display: "block", marginTop: 8 }}>Target: {t.target} {t.unit}</span>
+                      <span className="ec-disc__row-meta" style={{ display: "block", marginTop: 8 }}>
+                        Target: {t.target} {t.unit}
+                        {t.locked && (
+                          <> · <Link href={pricingHref(t.requiredTier, "missions")} className="ec-link">Unlock with {TIER_LABELS[t.requiredTier] || "a paid plan"}</Link></>
+                        )}
+                      </span>
                     </span>
                   </div>
                 </article>

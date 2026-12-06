@@ -1,0 +1,15 @@
+/* What each setup rule earned. Tokens only; green/red only on the P&L. */
+/* A rule row with a result wraps it onto a second line, under the rule text
+   (26px number + 8px gap). */
+.ec-setup__rule.has-result { flex-wrap: wrap; row-gap: 0; padding-bottom: var(--ec-s-2); }
+.ec-rule-result {
+  flex-basis: 100%;
+  display: flex; flex-wrap: wrap; gap: var(--ec-s-1) var(--ec-s-4);
+  margin: 0; padding-left: 34px;
+  font-size: var(--ec-fs-1); line-height: 1.4; color: var(--ec-text-3);
+}
+.ec-rule-result__pnl { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ec-text-2); }
+.ec-rule-result__pnl.is-up { color: var(--ec-profit); }
+.ec-rule-result__pnl.is-down { color: var(--ec-loss); }
+.ec-rule-result__note { margin: 0 0 var(--ec-s-3); font-size: var(--ec-fs-1); color: var(--ec-text-3); }
+.ec-rule-result__lock { margin-bottom: var(--ec-s-3); }

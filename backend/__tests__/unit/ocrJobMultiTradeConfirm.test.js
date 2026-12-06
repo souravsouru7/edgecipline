@@ -31,7 +31,7 @@ function setup({ job, liveStamped = 0, liveLegacy = 0, claimSucceeds = false }) 
   };
   const countDocuments = jest.fn((query) =>
     Promise.resolve(query.ocrJobId === jobId ? liveStamped : liveLegacy));
-  jest.doMock("../../models/OCRJob", () => ({ OCRJob }));
+  jest.doMock("../../models/OCRJob", () => ({ OCRJob, EXTRACTION_VERSION: 1 }));
   jest.doMock("../../models/Trade", () => ({ countDocuments }));
   jest.doMock("../../models/IndianTrade", () => ({ countDocuments }));
   jest.doMock("../../queues/ocrQueue", () => ({
@@ -108,6 +108,35 @@ describe("multi-trade screenshot confirmation", () => {
       expect.objectContaining({ status: "CONFIRMED" }),
       { $set: { status: "COMPLETED" } }
     );
+  });
+
+  test("re-upload of an unsaved screenshot read by older code reads it again", async () => {
+    const { updateOne } = setup({ job: makeJob({ status: "COMPLETED", extractionVersion: 0 }) });
+    const uploadService = require("../../services/upload.service");
+    // Past the duplicate check the upload carries on; whatever it fails on
+    // next in this mock, it must not be DUPLICATE_UPLOAD.
+    const outcome = await uploadService.submitTradeUpload({
+      user: { _id: userId, createdAt: new Date("2026-01-01") },
+      body: { marketType: "Forex" },
+      query: {},
+      uploadedImage: { imageUrl: "https://example.test/a.png", imageHash: "abc" },
+    }).catch((err) => err);
+    expect(outcome?.errorCode).not.toBe("DUPLICATE_UPLOAD");
+    expect(updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "COMPLETED" }),
+      { $set: { status: "CANCELLED" } }
+    );
+  });
+
+  test("re-upload of an unsaved screenshot read by current code reopens it", async () => {
+    setup({ job: makeJob({ status: "COMPLETED", extractionVersion: 1 }) });
+    const uploadService = require("../../services/upload.service");
+    await expect(uploadService.submitTradeUpload({
+      user: { _id: userId, createdAt: new Date("2026-01-01") },
+      body: { marketType: "Forex" },
+      query: {},
+      uploadedImage: { imageUrl: "https://example.test/a.png", imageHash: "abc" },
+    })).rejects.toMatchObject({ errorCode: "DUPLICATE_UPLOAD", details: expect.objectContaining({ resumable: true }) });
   });
 
   test("re-upload of a fully saved screenshot is still blocked", async () => {

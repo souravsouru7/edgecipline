@@ -171,7 +171,7 @@ export default function TradeStatus({ status, data, error, onRetry, onReset }) {
           color: errorDetails.color, 
           marginBottom: 10,
           textAlign: "center",
-          fontFamily: "'Plus Jakarta Sans',sans-serif",
+          fontFamily: "var(--ec-font-sans)",
         }}>
           {errorDetails.title}
         </div>
@@ -246,7 +246,7 @@ export default function TradeStatus({ status, data, error, onRetry, onReset }) {
             onClick={onReset} 
             style={secondaryButtonStyle}
           >
-            UPLOAD DIFFERENT TRADE
+            Upload different trade
           </button>
         </div>
       </div>

@@ -19,7 +19,10 @@ const webhookEventSchema = new mongoose.Schema(
       // eventId} unique index is the replay guard, and the reconciliation and
       // retention crons are already provider-blind. Nothing here is
       // Razorpay-specific except the default.
-      enum: ["razorpay", "google_play"],
+      // App Store Server Notifications V2 use it for replay dedupe only
+      // (eventId "app_store:<notificationUUID>"); Apple retries delivery
+      // itself, so the reconciliation cron skips them.
+      enum: ["razorpay", "google_play", "app_store"],
       default: "razorpay",
       index: true,
     },

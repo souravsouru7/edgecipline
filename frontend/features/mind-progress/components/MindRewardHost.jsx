@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Brain } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getMindMicro, markMindWinsSeen } from "@/features/mind-progress/api/mindProgressApi";
 import { MIND_KEY } from "@/features/mind-progress/hooks/useMindProgress";
@@ -85,7 +86,9 @@ export default function MindRewardHost() {
     }
   }, [qc]);
 
-  useEffect(() => subscribeJournalSaved(() => {
+  useEffect(() => subscribeJournalSaved((event) => {
+    // The trade reward sheet shows the Mind Score line itself: no second pop-up.
+    if (event?.handled) return;
     // A batch of saves (multi-trade review, bulk import) → one reward.
     clearTimeout(settleTimer.current);
     settleTimer.current = setTimeout(() => { void runMicro(); }, SETTLE_MS);
@@ -116,7 +119,7 @@ export default function MindRewardHost() {
             {micro.status === "locked" ? (
               <>
                 <div className="ec-mind-micro__row">
-                  <span className="ec-mind-micro__title">🧠 Mind Score</span>
+                  <span className="ec-mind-micro__title"><Brain size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Mind Score</span>
                   <UnlockDots have={micro.journaledDays} need={micro.unlockDays} />
                 </div>
                 <p className="ec-mind-micro__line">{micro.line}</p>
@@ -125,7 +128,7 @@ export default function MindRewardHost() {
               <>
                 <div className="ec-mind-micro__row">
                   <span className="ec-mind-micro__title">
-                    🧠 Mind Score {micro.delta !== 0 && <span className="ec-mind-micro__from">{micro.before} →</span>} <strong>{micro.score}</strong>
+                    <Brain size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Mind Score {micro.delta !== 0 && <span className="ec-mind-micro__from">{micro.before} →</span>} <strong>{micro.score}</strong>
                   </span>
                   <DeltaChip delta={micro.delta} size="sm" />
                 </div>

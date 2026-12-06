@@ -1,0 +1,29 @@
+{
+  "rules": {
+    "color-no-hex": true,
+    "declaration-property-value-disallowed-list": {
+      "/.*/": ["/var\\(\\s*--(lg|color)-/"],
+      "outline": ["none", "0"]
+    }
+  },
+  "overrides": [
+    {
+      "files": [
+        "app/design-system.css",
+        "app/fonts.css",
+        "app/globals.css",
+        "app/mobile-optimizations.css"
+      ],
+      "rules": {
+        "color-no-hex": [true, { "severity": "warning" }],
+        "declaration-property-value-disallowed-list": [
+          {
+            "/.*/": ["/var\\(\\s*--(lg|color)-/"],
+            "outline": ["none", "0"]
+          },
+          { "severity": "warning" }
+        ]
+      }
+    }
+  ]
+}

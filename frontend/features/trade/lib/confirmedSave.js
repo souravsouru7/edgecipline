@@ -21,7 +21,7 @@ const UNANSWERED_STATUSES = new Set([408, 502, 503, 504]);
 
 export const SAVE_UNCONFIRMED = "SAVE_UNCONFIRMED";
 export const SAVE_UNCONFIRMED_MESSAGE =
-  "We couldn't confirm the save. Check your trade log before trying again.";
+  "We couldn't confirm the save. Check your Journal before trying again.";
 
 const errorCodeOf = (err) => err?.data?.errorCode || err?.data?.error || err?.code || null;
 

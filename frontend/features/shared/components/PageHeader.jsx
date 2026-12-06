@@ -6,14 +6,14 @@ import { useRouter, usePathname } from "next/navigation";
 import { CreditCard, LogOut } from "lucide-react";
 import MarketSwitcher from "@/components/MarketSwitcher";
 import { MARKET_SWITCH_TIMING } from "@/context/marketTransition";
-import PricingModal from "@/components/PricingModal";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import TrialCountdownBanner from "@/components/TrialCountdownBanner";
 import RescueBanner from "@/components/RescueBanner";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import MobileUserDrawer from "./MobileUserDrawer";
 import { useLogout } from "@/features/auth/hooks/useLogout";
-import { primaryNav, secondaryNav } from "@/features/shared/navigation";
+import { isItemActive, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 import { canShowPurchaseUI } from "@/config/payments";
 
 function getInitials(name) {
@@ -29,19 +29,19 @@ export default function PageHeader({
   showClock = false,
   clock = "",
   rightSlot = null,
-  // Redesigned screens (wrapped in .ec-app) pass `themed` so the header
-  // follows the design-system tokens and the dark/light preference. Legacy
-  // screens keep the original light header until they are migrated.
-  themed = false,
+  // Follows the design-system tokens and the dark/light preference. Every
+  // screen is themed now; `themed={false}` keeps the old light bar.
+  themed = true,
   // Page name shown in place of the logo when the desktop sidebar is present.
   title = "",
+  // Optional node after the title, e.g. <PlanBadge feature="coachLetter" />.
+  titleBadge = null,
 }) {
   const bar = themed ? "var(--ec-bg)" : "rgba(240,238,233,0.97)";
   const router   = useRouter();
   const pathname = usePathname();
   const handleLogout = useLogout();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [pricingOpen, setPricingOpen] = useState(false);
   const { profile } = useUserProfile();
   // Prompting a paying customer to upgrade reads as the app not knowing they
   // paid. `isPremium` is resolved server-side (paid plan or admin) so the UI
@@ -50,8 +50,8 @@ export default function PageHeader({
   const { currentMarket } = useMarket();
   const isIndianMarket = currentMarket === MARKETS.INDIAN_MARKET;
   // Same destinations as the sidebar and bottom tabs (features/shared/navigation).
-  const navLinks = [...primaryNav(currentMarket), ...secondaryNav(currentMarket)].map(
-    ({ href, label, Icon }) => ({ href, label, icon: <Icon size={16} /> }),
+  const navLinks = [...primaryNav(currentMarket), ...toolsNav(currentMarket)].map(
+    (item) => ({ item, href: item.href, label: item.label, icon: <item.Icon size={16} /> }),
   );
   const dashboardHref = isIndianMarket ? "/indian-market/dashboard" : "/dashboard";
 
@@ -84,10 +84,6 @@ export default function PageHeader({
     };
   }, [themed, title, pathname]);
 
-  const isActive = (href) => {
-    const base = href.split("?")[0];
-    return pathname === base || (base !== "/" && pathname?.startsWith(`${base}/`));
-  };
 
   return (
     <>
@@ -123,8 +119,9 @@ export default function PageHeader({
       />
       <div aria-hidden="true" style={{ height: "env(safe-area-inset-top, 0px)" }} />
 
-      <TrialCountdownBanner onUpgrade={() => setPricingOpen(true)} />
-      <RescueBanner onUpgrade={() => setPricingOpen(true)} />
+      {/* Every upgrade goes to /pricing with the plan picked. */}
+      <TrialCountdownBanner onUpgrade={() => router.push(pricingHref("pro", "trial-banner"))} />
+      <RescueBanner onUpgrade={() => router.push(pricingHref("pro", "rescue-banner"))} />
       <header style={{
         // Sticks BELOW the status bar, not under it. With top:0 the pinned header
         // slid beneath the Island as soon as the page scrolled.
@@ -143,7 +140,7 @@ export default function PageHeader({
 
         {/* Logo. The wordmark image has black lettering, so themed headers use
             the green mark + live text, which follows the theme. */}
-        {title && <h1 className="hdr-title">{title}</h1>}
+        {title && <h1 className="hdr-title">{title}{titleBadge}</h1>}
         <Link href={dashboardHref} className="hdr-logo" style={{ textDecoration: "none", flexShrink: 0 }}>
           {themed ? (
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -162,7 +159,7 @@ export default function PageHeader({
         <div className="hdr-desktop" style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <nav id="tour-nav" className="hdr-nav" style={{ display: "flex", alignItems: "center", gap: 2, marginRight: 8 }}>
             {navLinks.map(n => {
-              const active = isActive(n.href);
+              const active = isItemActive(pathname, n.item);
               const tourId = `tour-nav-${n.label.toLowerCase()}`;
               return (
                 <Link key={n.href} href={n.href} id={tourId} className="hdr-link"
@@ -172,7 +169,7 @@ export default function PageHeader({
                     color: active ? "var(--color-primary)" : "var(--color-text-secondary)",
                     textDecoration: "none",
                     padding: "6px 12px", borderRadius: 6,
-                    fontFamily: "var(--font-plus-jakarta-sans)",
+                    fontFamily: "var(--ec-font-sans)",
                     transition: "all 0.15s",
                     background: active ? "var(--color-primary-bg)" : "transparent",
                   }}>
@@ -202,18 +199,18 @@ export default function PageHeader({
           {showUpgrade && (
             <button
               className="hdr-upgrade"
-              onClick={() => setPricingOpen(true)}
+              onClick={() => router.push(pricingHref(null, "header"))}
               style={{
                 display: "flex", alignItems: "center", gap: 7,
                 height: 36, marginLeft: 8, padding: "0 12px",
                 background: "var(--color-dark)", border: "1px solid var(--color-dark)",
                 borderRadius: 8, cursor: "pointer", color: "var(--color-surface)",
                 fontSize: 12, fontWeight: 700,
-                fontFamily: "var(--font-plus-jakarta-sans)",
+                fontFamily: "var(--ec-font-sans)",
               }}
             >
               <CreditCard size={15} />
-              Upgrade
+              See plans
             </button>
           )}
 
@@ -230,9 +227,11 @@ export default function PageHeader({
 
         {/* Mobile avatar */}
         <button
+          type="button"
           className="hdr-mobile"
           onClick={() => setDrawerOpen(true)}
-          style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))", color: "var(--color-surface)", border: "none", cursor: "pointer", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-plus-jakarta-sans)", boxShadow: "0 4px 10px var(--color-primary-shadow)", flexShrink: 0 }}
+          aria-label="Open menu"
+          style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))", color: "var(--color-surface)", border: "none", cursor: "pointer", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--ec-font-sans)", boxShadow: "0 4px 10px var(--color-primary-shadow)", flexShrink: 0 }}
         >
           {getInitials(profile?.name)}
         </button>
@@ -243,8 +242,11 @@ export default function PageHeader({
         onClose={() => setDrawerOpen(false)}
         onLogout={handleLogout}
         profile={profile}
-        navItems={primaryNav(currentMarket).map(({ href, label, Icon }) => ({ href, label, icon: <Icon size={20} /> }))}
-        secondaryItems={secondaryNav(currentMarket).map(({ href, label, Icon }) => ({ href, label, icon: <Icon size={18} /> }))}
+        navItems={[...primaryNav(currentMarket), ...toolsNav(currentMarket)].map((item) => ({
+          href: item.href, label: item.label, icon: <item.Icon size={20} />, active: isItemActive(pathname, item),
+        }))}
+        // Help has its own row in the drawer's Account section.
+        secondaryItems={secondaryNav(currentMarket).filter((i) => i.key !== "help").map(({ href, label, Icon }) => ({ href, label, icon: <Icon size={18} /> }))}
         extraSlot={showMarketSwitcher ? (
           // Let the pill finish gliding before the drawer slides away, so the
           // new market's dashboard is what the closing drawer reveals.
@@ -252,28 +254,20 @@ export default function PageHeader({
         ) : null}
         paymentSlot={showUpgrade ? (
           <button
-            onClick={() => { setDrawerOpen(false); setPricingOpen(true); }}
+            onClick={() => { setDrawerOpen(false); router.push(pricingHref(null, "menu")); }}
             style={{
               width: "100%", height: 46,
               display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
               background: "var(--color-dark)", border: "none", color: "var(--color-surface)",
               borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer",
-              fontFamily: "var(--font-plus-jakarta-sans)",
+              fontFamily: "var(--ec-font-sans)",
             }}
           >
             <CreditCard size={16} />
-            Upgrade plan
+            See plans
           </button>
         ) : null}
       />
-
-      {canShowPurchaseUI() && (
-        <PricingModal
-          isOpen={pricingOpen}
-          onClose={() => setPricingOpen(false)}
-          onSuccess={() => router.refresh()}
-        />
-      )}
 
       <style jsx global>{`
         /* Themed header (redesigned screens): token colours, overriding the

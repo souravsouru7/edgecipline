@@ -1,0 +1,16 @@
+/* Post-save reward sheet (LoggedSheet.jsx). Calm: a check and one line. Tokens only. */
+.ec-logged { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--ec-s-2); padding-bottom: var(--ec-s-2); }
+.ec-logged__check { color: var(--ec-accent); line-height: 0; }
+.ec-logged__title { margin: 0; font-size: var(--ec-fs-5); font-weight: 700; color: var(--ec-text); }
+.ec-logged__line { margin: 0; font-size: var(--ec-fs-3); color: var(--ec-text-2); line-height: 1.5; }
+.ec-logged__insight {
+  width: 100%; margin-top: var(--ec-s-2); padding: var(--ec-s-3);
+  border-radius: var(--ec-r-md); background: var(--ec-surface-2); text-align: left;
+}
+.ec-logged__insight-label { font-size: var(--ec-fs-1); font-weight: 600; color: var(--ec-text-3); }
+.ec-logged__insight p { margin: var(--ec-s-1) 0 0; font-size: var(--ec-fs-2); color: var(--ec-text); line-height: 1.5; }
+.ec-logged__actions { width: 100%; display: flex; flex-direction: column; gap: var(--ec-s-2); margin-top: var(--ec-s-3); }
+/* AI Loss Debrief inside the sheet (Pro and up). */
+.ec-logged__debrief b { font-weight: 600; color: var(--ec-text-2); }
+.ec-logged__insight .ec-logged__muted { color: var(--ec-text-2); }
+.ec-logged__note { margin: 0; font-size: var(--ec-fs-2); color: var(--ec-text-2); line-height: 1.5; }

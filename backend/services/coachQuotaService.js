@@ -5,6 +5,7 @@ const { client: redis, isRedisReady } = require("../config/redis");
 const { logger } = require("../utils/logger");
 
 const { appConfig } = require("../config");
+const { getEntitlements } = require("./entitlementService");
 
 // Free tier: N user-authored questions per ISO week (default 5).
 // Premium: a fair-use cap per UTC day (default 40). No real trader asks that
@@ -16,6 +17,30 @@ const PREMIUM_DAILY_LIMIT = Math.max(1, Number(appConfig.ai?.coachPremiumDailyLi
 // user (Monday 00:00 UTC). Keeps support conversations simple.
 const QUOTA_TTL_SECONDS = 14 * 24 * 60 * 60;
 const DAILY_TTL_SECONDS = 2 * 24 * 60 * 60;
+const MONTHLY_TTL_SECONDS = 40 * 24 * 60 * 60;
+
+// Paid tiers (Phase 3): a daily cap plus a monthly fair-use ceiling per tier
+// (config/entitlements.js). Free keeps the weekly allowance above.
+function coachLimitsFor(user) {
+  return getEntitlements(user).limits.coach;
+}
+
+function utcMonthKey(date = new Date()) {
+  return date.toISOString().slice(0, 7);
+}
+
+function monthlyKey(userId, monthKey) {
+  return `coach:quota:month:${userId}:${monthKey}`;
+}
+
+function monthStartFromKey(monthKey) {
+  return new Date(`${monthKey}-01T00:00:00.000Z`);
+}
+
+function nextMonthStart(monthKey) {
+  const start = monthStartFromKey(monthKey);
+  return new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+}
 
 function quotaKey(userId, weekKey) {
   return `coach:quota:${userId}:${weekKey}`;
@@ -118,8 +143,71 @@ async function readDailyUsage(userId, dayKey) {
   return count;
 }
 
+// Same Redis-first / Mongo-authoritative pattern for the monthly ceiling.
+async function readMonthlyUsage(userId, monthKey) {
+  if (isRedisReady()) {
+    try {
+      const cached = await redis.get(monthlyKey(userId, monthKey));
+      if (cached != null) {
+        const n = Number(cached);
+        if (Number.isFinite(n)) return n;
+      }
+    } catch (error) {
+      logger.warn("COACH_MONTHLY_QUOTA_REDIS_READ_FAILED", { userId: String(userId), error: error?.message });
+    }
+  }
+  const count = await CoachMessage.countDocuments({
+    user: userId,
+    role: "user",
+    billable: { $ne: false },
+    superseded: { $ne: true },
+    createdAt: { $gte: monthStartFromKey(monthKey) },
+  });
+  if (isRedisReady()) {
+    try {
+      await redis.set(monthlyKey(userId, monthKey), String(count), "EX", MONTHLY_TTL_SECONDS);
+    } catch {
+      // best-effort prime
+    }
+  }
+  return count;
+}
+
+async function incrementMonthlyUsage(user) {
+  const monthKey = utcMonthKey();
+  if (isRedisReady()) {
+    try {
+      const next = await redis.incr(monthlyKey(user._id, monthKey));
+      if (next === 1) await redis.expire(monthlyKey(user._id, monthKey), MONTHLY_TTL_SECONDS);
+      return next;
+    } catch (error) {
+      logger.warn("COACH_MONTHLY_QUOTA_REDIS_INC_FAILED", { userId: String(user._id), error: error?.message });
+    }
+  }
+  const used = await readMonthlyUsage(user._id, monthKey);
+  return used + 1;
+}
+
+async function refundMonthlyUsage(user) {
+  if (!isRedisReady()) return null;
+  const key = monthlyKey(user._id, utcMonthKey());
+  try {
+    const next = await redis.decr(key);
+    if (next < 0) {
+      await redis.set(key, "0", "EX", MONTHLY_TTL_SECONDS);
+      return 0;
+    }
+    return next;
+  } catch (error) {
+    logger.warn("COACH_MONTHLY_QUOTA_REDIS_REFUND_FAILED", { userId: String(user._id), error: error?.message });
+    return null;
+  }
+}
+
 async function getQuota(user) {
   const premium = isPremium(user);
+  const entitlements = getEntitlements(user);
+  const limits = entitlements.limits.coach;
   const weekKey = isoWeekKey(new Date());
   const used = await readUsage(user._id, weekKey);
   const remaining = Math.max(0, FREE_WEEKLY_LIMIT - used);
@@ -133,17 +221,31 @@ async function getQuota(user) {
     limit: premium ? null : FREE_WEEKLY_LIMIT,
     remaining: premium ? null : remaining,
     resetsAt: nextResetDate(weekKey),
+    tier: entitlements.tier,
+    tierLabel: entitlements.tierLabel,
+    period: limits.period,
   };
 
   if (premium) {
     const dayKey = utcDayKey();
+    const dailyLimit = Math.max(1, Number(limits.daily) || PREMIUM_DAILY_LIMIT);
     const dailyUsed = await readDailyUsage(user._id, dayKey);
     quota.daily = {
-      limit: PREMIUM_DAILY_LIMIT,
+      limit: dailyLimit,
       used: dailyUsed,
-      remaining: Math.max(0, PREMIUM_DAILY_LIMIT - dailyUsed),
+      remaining: Math.max(0, dailyLimit - dailyUsed),
       resetsAt: new Date(dayStartFromKey(dayKey).getTime() + 24 * 60 * 60 * 1000).toISOString(),
     };
+    if (Number(limits.monthly) > 0) {
+      const monthKey = utcMonthKey();
+      const monthlyUsed = await readMonthlyUsage(user._id, monthKey);
+      quota.monthly = {
+        limit: Number(limits.monthly),
+        used: monthlyUsed,
+        remaining: Math.max(0, Number(limits.monthly) - monthlyUsed),
+        resetsAt: nextMonthStart(monthKey).toISOString(),
+      };
+    }
   }
 
   return quota;
@@ -231,9 +333,14 @@ async function refundUsage(user) {
 module.exports = {
   FREE_WEEKLY_LIMIT,
   PREMIUM_DAILY_LIMIT,
+  coachLimitsFor,
   getQuota,
   incrementDailyUsage,
+  incrementMonthlyUsage,
   incrementUsage,
+  readMonthlyUsage,
+  refundMonthlyUsage,
+  utcMonthKey,
   readDailyUsage,
   readUsage,
   refundDailyUsage,

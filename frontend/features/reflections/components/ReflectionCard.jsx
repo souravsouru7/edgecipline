@@ -6,6 +6,49 @@ import { Moon, Sparkles, ChevronRight, ChevronDown, HelpCircle } from "lucide-re
 import ReflectionScoreRing from "./ReflectionScoreRing";
 import ReflectionSheet from "./ReflectionSheet";
 import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
+import LockedFeature from "@/features/premium/components/LockedFeature";
+import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+
+// Pro: what the weekly score is made of (server: weekly.breakdown, 0–10 per
+// part, completion 0–100). Free / Starter: breakdown is null + tierLimits.
+const BREAKDOWN_PARTS = [
+  { key: "plan", label: "Followed plan", weight: "40%", max: 10 },
+  { key: "repeat", label: "Would repeat", weight: "20%", max: 10 },
+  { key: "mood", label: "Mood & confidence", weight: "20%", max: 10 },
+  { key: "completion", label: "Showed up", weight: "20%", max: 100 },
+];
+
+function WeeklyBreakdown({ weekly }) {
+  if (!weekly || !(weekly.submittedDays > 0)) return null;
+  if (!weekly.breakdown) {
+    const tier = TIER_LABELS[weekly.tierLimits?.upgradeTier];
+    if (!tier) return null;
+    return (
+      <div style={{ marginTop: 12 }}>
+        <LockedFeature compact tierLabel={tier} title="Score breakdown" text="See which part of your week pulled the score down." />
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+      {BREAKDOWN_PARTS.map((p) => {
+        const value = Number(weekly.breakdown[p.key]) || 0;
+        const pct = Math.max(0, Math.min(100, (value / p.max) * 100));
+        return (
+          <div key={p.key}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--lg-sub, #64748B)", marginBottom: 4 }}>
+              <span>{p.label} <span style={{ opacity: 0.7 }}>· {p.weight}</span></span>
+              <b style={{ color: "var(--lg-ink, #0F1923)" }}>{Math.round(pct)}%</b>
+            </div>
+            <div style={{ height: 6, borderRadius: 999, background: "var(--lg-line, #E2E8F0)", overflow: "hidden" }}>
+              <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: pct >= 70 ? "var(--lg-green, #0D9E6E)" : pct >= 40 ? "var(--lg-gold, #B8860B)" : "var(--lg-red, #D63B3B)" }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 // Dashboard widget anchoring the End-of-Day Reflection loop.
 //
@@ -74,7 +117,6 @@ export default function ReflectionCard({ data, loading }) {
     <>
       <section
         aria-label="End of day reflection"
-      themed
         style={{
           background: "var(--lg-card, #FFFFFF)",
           borderRadius: 14,
@@ -84,12 +126,12 @@ export default function ReflectionCard({ data, loading }) {
           marginBottom: 20,
         }}
       >
-        <div style={{ height: 3, background: "linear-gradient(90deg, #8B5CF6, transparent)" }} />
+        <div style={{ height: 3, background: "linear-gradient(90deg, var(--ec-accent), transparent)" }} />
         <div style={{ padding: "16px 20px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
-                <Moon size={14} color="#8B5CF6" />
+                <Moon size={14} color="var(--ec-accent)" />
                 <span style={{ fontSize: 14, fontWeight: 800, color: "var(--lg-ink, #0F1923)" }}>End-of-Day Reflection</span>
               </div>
               <div style={{ fontSize: 11, color: "var(--lg-muted, #94A3B8)" }}>
@@ -107,8 +149,8 @@ export default function ReflectionCard({ data, loading }) {
                 <HelpCircle size={12} /> How it works <ChevronDown size={12} style={{ transform: guideOpen ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
               </button>
               <Link
-                href="/reflection"
-                style={{ fontSize: 11, fontWeight: 800, color: "#8B5CF6", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 2, whiteSpace: "nowrap" }}
+                href="/reflection#reflection-history"
+                style={{ fontSize: 11, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 2, whiteSpace: "nowrap" }}
               >
                 History <ChevronRight size={12} />
               </Link>
@@ -124,7 +166,7 @@ export default function ReflectionCard({ data, loading }) {
               <div style={{ display: "flex", alignItems: "center", gap: 12, flex: "1 1 240px", minWidth: 0 }}>
                 <ReflectionScoreRing score={score} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", letterSpacing: "0.08em", fontWeight: 700, textTransform: "uppercase" }}>
+                  <div style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", fontWeight: 700,}}>
                     Weekly score
                   </div>
                   <div style={{ fontSize: 13, color: "var(--lg-ink, #0F1923)", fontWeight: 700, marginTop: 2 }}>
@@ -171,24 +213,26 @@ export default function ReflectionCard({ data, loading }) {
             </div>
           )}
 
+          {!loading && <WeeklyBreakdown weekly={weekly} />}
+
           {latestInsight?.insight && (
             <div
               style={{
                 marginTop: 14,
                 padding: "10px 12px",
                 borderRadius: 10,
-                background: "rgba(139, 92, 246, 0.06)",
-                border: "1px solid rgba(139, 92, 246, 0.18)",
+                background: "var(--ec-accent-soft)",
+                border: "1px solid var(--ec-accent-soft)",
                 display: "flex",
                 gap: 10,
                 alignItems: "flex-start",
               }}
             >
-              <div style={{ width: 26, height: 26, borderRadius: 8, background: "rgba(139, 92, 246, 0.18)", color: "#7C3AED", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <div style={{ width: 26, height: 26, borderRadius: 8, background: "var(--ec-accent-soft)", color: "var(--ec-accent-text)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                 <Sparkles size={14} />
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: "var(--fs-2xs)", color: "#7C3AED", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 2 }}>
+                <div style={{ fontSize: "var(--fs-2xs)", color: "var(--ec-accent-text)", fontWeight: 800, marginBottom: 2 }}>
                   AI coach{latestInsight.fallback ? " · offline" : ""}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--lg-ink, #1E293B)", lineHeight: 1.55, fontWeight: 600, marginBottom: 8 }}>
@@ -232,7 +276,7 @@ const GUIDE_STEPS = [
     n: "3",
     title: "Do it 7 days, get a score + a coach",
     body: "Each day builds the weekly score (plan adherence 40%, would-repeat 20%, mood & confidence 20%, showing up 20%). The AI coach reads your answers with your trades and tells you what to fix tomorrow.",
-    accent: "#8B5CF6",
+    accent: "var(--ec-accent-text)",
   },
 ];
 
@@ -248,7 +292,7 @@ function ReflectionGuide({ onStart }) {
         border: "1px solid var(--lg-line, #E2E8F0)",
       }}
     >
-      <div style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-sub, #64748B)", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 10 }}>
+      <div style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-sub, #64748B)", fontWeight: 800, marginBottom: 10 }}>
         How to use this in your trading journey
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>

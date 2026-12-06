@@ -3,18 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Copy, ImagePlus, ListChecks, Plus, Save, Trash2, X,
 } from "lucide-react";
 import { genId } from "@/utils/genId";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
-import { fetchSetups, saveSetups, uploadSetupReferenceImages } from "@/services/setupApi";
+import { fetchSetups, getSetupRuleStats, saveSetups, uploadSetupReferenceImages } from "@/services/setupApi";
+import RuleResult, { RuleStatsNote } from "@/features/setups/components/RuleResult";
+import { ruleResultFor, setupStatsFor } from "@/features/setups/utils/ruleResult.mjs";
 import { markOnboardingStep } from "@/services/api";
 import { invalidateSetupDependentQueries } from "@/utils/queryInvalidation";
 import { refreshChecklistNotificationFromSetups } from "@/services/checklistNotificationSync";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, Card, Placeholder, ResponsiveModal } from "@/features/shared/components/ui";
+import { Button, Card, FeatureGuide, FeatureHint, Placeholder, PlanBadge, ResponsiveModal } from "@/features/shared/components/ui";
 import { ImageLightbox } from "@/features/checklist/components/ChecklistParts";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
@@ -72,6 +74,16 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
 
   const totalPendingCount = Object.values(pendingByStrategy).reduce((s, a) => s + a.length, 0);
   const selected = strategies.find(s => s.id === selectedId) || strategies[0] || null;
+
+  // Followed vs skipped P&L per rule (Pro and up; a lock below that). Under
+  // the "setups" key, so a save refreshes it with the rest.
+  const { data: ruleStats } = useQuery({
+    queryKey: ["setups", "rule-stats", market],
+    queryFn: () => getSetupRuleStats(market),
+    enabled: Boolean(ready),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
 
   useEffect(() => {
     if (!ready) return;
@@ -466,6 +478,8 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
     const totalImgs = uploadedImgs.length + pendingImgs.length;
     const issue = strategyIssue(strategy);
     const filled = strategy.rules.filter(r => (r.label || "").trim()).length;
+    // What each rule earned, matched by the setup's saved name.
+    const setupStats = setupStatsFor(ruleStats, strategy.name);
 
     return (
       <section className="ec-setup__editor" aria-label="Edit setup">
@@ -501,18 +515,21 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
         <div className="ec-setup__block">
           <div className="ec-setup__block-head">
             <div>
-              <h3 className="ec-setup__block-title">Rules</h3>
+              <h3 className="ec-setup__block-title">Rules{ruleStats?.status === "ready" && <PlanBadge feature="setupRuleStats" />}{filled > 0 && <FeatureGuide id="setupRuleStats" />}</h3>
               <p className="ec-setup__block-sub">What must be true before you enter? These become your pre-trade checklist, in this order. Press Enter for the next rule.</p>
             </div>
             {filled > 0 && <span className="ec-setup__count">{filled}</span>}
           </div>
+          {filled > 0 && <RuleStatsNote stats={ruleStats} setupStats={setupStats} minTrades={ruleStats?.minTrades} />}
 
           {strategy.rules.length === 0 && (
             <p className="ec-setup__empty-rules">No rules yet. Add the first thing you check before entering.</p>
           )}
           <ol className="ec-setup__rules">
-            {strategy.rules.map((rule, rIdx) => (
-              <li key={rule.id} className="ec-setup__rule">
+            {strategy.rules.map((rule, rIdx) => {
+              const hasResult = Boolean(ruleResultFor(setupStats, rule.label));
+              return (
+              <li key={rule.id} className={`ec-setup__rule${hasResult ? " has-result" : ""}`}>
                 <span className="ec-setup__rule-num" aria-hidden="true">{rIdx + 1}</span>
                 <input
                   type="text"
@@ -536,8 +553,10 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
                     <X size={16} />
                   </button>
                 </span>
+                {hasResult && <RuleResult setupStats={setupStats} label={rule.label} currency={ruleStats?.currency} />}
               </li>
-            ))}
+              );
+            })}
           </ol>
           <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={() => addRuleToStrategy(strategy.id)}>Add rule</Button>
         </div>
@@ -636,7 +655,8 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
       <main className="ec-page ec-setup">
         <div className="ec-setup__head">
           <div style={{ minWidth: 0 }}>
-            <h1 className="ec-setup__title">Your setups</h1>
+            <h1 className="ec-setup__title">Your setups<FeatureGuide id="setups" /></h1>
+            <FeatureHint id="setups" />
             <p className="ec-setup__sub">
               A setup is the pattern you wait for. Its rules become the checklist you confirm before every entry.
               {marketChip ? ` · ${marketChip}` : ""}

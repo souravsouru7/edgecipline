@@ -46,7 +46,7 @@ export default function OnboardingMarketGuard({ children }) {
 
   if (marketQuery.isError) {
     return (
-      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--ec-bg)", color: "var(--ec-text)", fontFamily: "var(--font-plus-jakarta-sans)" }}>
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--ec-bg)", color: "var(--ec-text)", fontFamily: "var(--ec-font-sans)" }}>
         <div style={{ textAlign: "center", padding: 24 }}>
           <p style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700 }}>Could not verify your selected market.</p>
           <button
@@ -69,7 +69,7 @@ export default function OnboardingMarketGuard({ children }) {
       <main
         role="status"
         aria-live="polite"
-        style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--ec-bg)", fontFamily: "var(--font-plus-jakarta-sans)" }}
+        style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--ec-bg)", fontFamily: "var(--ec-font-sans)" }}
       >
         <div style={{ display: "grid", gap: 12, justifyItems: "center" }}>
           <span

@@ -1,0 +1,18 @@
+/* ⓘ "How it works" next to a feature title. 40px tap target, 16px icon,
+   sits inline with the title text. Tokens only. */
+.ec-guide__btn {
+  display: inline-grid; place-items: center; vertical-align: middle; flex-shrink: 0;
+  width: 40px; height: 40px; margin: -8px -8px -8px 0; padding: 0;
+  border: 0; border-radius: var(--ec-r-full); background: none; cursor: pointer;
+  color: var(--ec-text-3); font: inherit;
+}
+.ec-guide__btn:hover { color: var(--ec-text); background: var(--ec-surface-2); }
+.ec-guide__btn:focus-visible { outline: 2px solid var(--ec-accent); outline-offset: -4px; }
+
+.ec-guide { display: grid; gap: var(--ec-s-4); padding-bottom: var(--ec-s-2); }
+.ec-guide__list { display: grid; gap: var(--ec-s-3); margin: 0; }
+.ec-guide__row { display: grid; gap: var(--ec-s-1); }
+.ec-guide__row dt { font-size: var(--ec-fs-1); font-weight: 700; color: var(--ec-text-3); }
+.ec-guide__row dd { margin: 0; font-size: var(--ec-fs-2); line-height: 1.5; color: var(--ec-text); }
+.ec-guide__help { margin: 0; font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+.ec-guide__link { color: var(--ec-accent-text); font-weight: 600; }

@@ -1,7 +1,9 @@
 "use client";
 
 import { memo } from "react";
-import { Sparkles, User, AlertTriangle, RotateCw } from "lucide-react";
+import { Sparkles, User, CloudOff, RotateCw } from "lucide-react";
+import { Button, Spinner } from "@/features/shared/components/ui";
+import { plainWords } from "@/features/coach-chat/lib/plainWords.mjs";
 
 // Lightweight bubble. We treat double-newlines as paragraph breaks and single
 // newlines as soft line breaks — enough structure for streaming Markdown-ish
@@ -37,10 +39,14 @@ function renderContent(text) {
 // 360px screen two 30px avatars and an 82% bubble left ~240px for text. Below
 // 600px the coach reply runs full width without a bubble (the ChatGPT/Claude
 // pattern) and the user's own message stays a right-aligned bubble.
+//
+// A failure is shown calmly — muted text, normal border, no red. Red is for
+// losses only, and a network blip is not the trader's fault.
 function CoachMessage({ message, streaming, onRetry }) {
   const isAssistant = message.role === "assistant";
   const isError = message.status === "error";
-  const isStreaming = streaming && message.status === "streaming";
+  const isReconnecting = message.status === "reconnecting";
+  const isStreaming = streaming && (message.status === "streaming" || isReconnecting);
   // `retryable` is set by the server. Retrying is pointless for a blocked
   // question or an exhausted quota, so those get no button.
   const canRetry =
@@ -52,10 +58,31 @@ function CoachMessage({ message, streaming, onRetry }) {
 
   const variant = isError ? "error" : isAssistant ? "assistant" : "user";
 
+  let body;
+  if (isError) {
+    body = (
+      <div className="cm-error">
+        <CloudOff size={16} className="cm-error-icon" aria-hidden />
+        <div role="alert">{message.content || "Coach couldn't reply. Your question wasn't counted."}</div>
+      </div>
+    );
+  } else if (isReconnecting && !message.content) {
+    body = (
+      <div className="cm-status" role="status">
+        <Spinner size="16px" />
+        <span>Reconnecting to the coach… this can take up to a minute. You can leave and come back.</span>
+      </div>
+    );
+  } else {
+    // Coach answers never show internal field names; the trader's own text is left as typed.
+    body = renderContent(isAssistant ? plainWords(message.content) : message.content)
+      || <span className="cm-typing" aria-label="Coach is typing"><i /><i /><i /></span>;
+  }
+
   return (
     <article className={`cm cm-${isAssistant ? "assistant" : "user"}`}>
       <div aria-hidden className="cm-avatar">
-        {isAssistant ? <Sparkles size={15} /> : <User size={15} />}
+        {isAssistant ? <Sparkles size={16} /> : <User size={16} />}
       </div>
 
       <div className={`cm-bubble cm-bubble-${variant}`}>
@@ -64,21 +91,20 @@ function CoachMessage({ message, streaming, onRetry }) {
             <Sparkles size={12} /> Coach
           </div>
         )}
-        {isError ? (
-          <div className="cm-error">
-            <AlertTriangle size={14} color="#D63B3B" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden />
-            <div role="alert">{message.content || "Coach couldn't reply."}</div>
-          </div>
-        ) : (
-          renderContent(message.content) || <span className="cm-typing" aria-label="Coach is typing"><i /><i /><i /></span>
-        )}
+        {body}
 
         {/* Only our own failures are worth re-asking. A blocked question or an
             exhausted quota will fail again the same way, so no button. */}
-        {isError && canRetry && (
-          <button type="button" className="cm-retry" onClick={() => onRetry?.(message)}>
-            <RotateCw size={14} /> Try again
-          </button>
+        {canRetry && (
+          <Button
+            variant="secondary"
+            block
+            className="cm-retry"
+            icon={<RotateCw size={16} aria-hidden />}
+            onClick={() => onRetry?.(message)}
+          >
+            Try again
+          </Button>
         )}
         {isStreaming && message.content && <span aria-hidden className="cm-caret" />}
       </div>
@@ -86,47 +112,44 @@ function CoachMessage({ message, streaming, onRetry }) {
       <style jsx>{`
         .cm {
           display: flex;
-          gap: 10px;
+          gap: var(--ec-s-3);
           align-items: flex-start;
         }
         .cm-user { flex-direction: row-reverse; }
 
         .cm-avatar {
-          width: 30px;
-          height: 30px;
-          border-radius: 10px;
+          width: 32px;
+          height: 32px;
+          border-radius: var(--ec-r-md);
           display: flex;
           align-items: center;
           justify-content: center;
           flex-shrink: 0;
+          background: var(--ec-accent-soft);
+          color: var(--ec-accent-text);
         }
-        .cm-assistant .cm-avatar { background: rgba(139, 92, 246, 0.14); color: #7C3AED; }
-        .cm-user .cm-avatar { background: rgba(13, 158, 110, 0.12); color: var(--lg-green, #0D9E6E); }
+        .cm-user .cm-avatar { background: var(--ec-surface-2); color: var(--ec-text-2); }
 
         .cm-bubble {
           max-width: 82%;
           min-width: 60px;
-          padding: 10px 14px;
-          border-radius: 14px;
-          color: var(--lg-ink, #0F1923);
-          font-size: 13.5px;
+          padding: var(--ec-s-3) var(--ec-s-4);
+          border-radius: var(--ec-r-lg);
+          color: var(--ec-text);
+          font-size: 14px;
           overflow-wrap: anywhere;
         }
-        .cm-bubble-assistant {
-          background: var(--lg-card, #FFFFFF);
-          border: 1px solid var(--lg-line, #E2E8F0);
-          border-top-left-radius: 4px;
-          box-shadow: 0 1px 3px rgba(15, 25, 35, 0.04);
+        .cm-bubble-assistant,
+        .cm-bubble-error {
+          background: var(--ec-surface);
+          border: 1px solid var(--ec-border);
+          border-top-left-radius: var(--ec-r-sm);
+          box-shadow: var(--ec-shadow-1);
         }
         .cm-bubble-user {
-          background: rgba(13, 158, 110, 0.1);
-          border: 1px solid rgba(13, 158, 110, 0.2);
-          border-top-right-radius: 4px;
-        }
-        .cm-bubble-error {
-          background: rgba(214, 59, 59, 0.06);
-          border: 1px solid rgba(214, 59, 59, 0.25);
-          border-top-left-radius: 4px;
+          background: var(--ec-accent-soft);
+          border: 1px solid var(--ec-border);
+          border-top-right-radius: var(--ec-r-sm);
         }
 
         .cm-label { display: none; }
@@ -136,51 +159,40 @@ function CoachMessage({ message, streaming, onRetry }) {
           line-height: 1.6;
           white-space: pre-wrap;
         }
-        .cm-bubble :global(.cm-p + .cm-p) { margin-top: 8px; }
+        .cm-bubble :global(.cm-p + .cm-p) { margin-top: var(--ec-s-2); }
 
-        .cm-error {
+        .cm-error,
+        .cm-status {
           display: flex;
-          gap: 8px;
+          gap: var(--ec-s-2);
           align-items: flex-start;
-          color: var(--lg-red, #B23030);
+          color: var(--ec-text-2);
           line-height: 1.5;
         }
-
-        .cm-retry {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 6px;
-          margin-top: 10px;
-          min-height: 44px;
-          padding: 0 16px;
-          width: 100%;
-          border-radius: 10px;
-          border: 1px solid rgba(214, 59, 59, 0.3);
-          background: var(--lg-card, #FFFFFF);
-          color: var(--lg-red, #B23030);
-          font: inherit;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          touch-action: manipulation;
+        .cm-error :global(.cm-error-icon) {
+          flex-shrink: 0;
+          margin-top: 2px;
+          color: var(--ec-text-3);
         }
+        .cm-status :global(.spinner-container) { flex-shrink: 0; margin-top: 2px; color: var(--ec-accent); }
+
+        .cm-bubble :global(.cm-retry) { margin-top: var(--ec-s-3); }
 
         .cm-caret {
           display: inline-block;
           width: 6px;
           height: 13px;
-          margin-left: 4px;
-          background: #7C3AED;
+          margin-left: var(--ec-s-1);
+          background: var(--ec-accent);
           vertical-align: -2px;
           animation: coachblink 0.9s infinite;
         }
-        .cm-typing { display: inline-flex; gap: 4px; padding: 6px 0; }
+        .cm-typing { display: inline-flex; gap: var(--ec-s-1); padding: var(--ec-s-2) 0; }
         .cm-typing i {
           width: 6px;
           height: 6px;
           border-radius: 50%;
-          background: #A78BFA;
+          background: var(--ec-accent);
           animation: coachdot 1.2s infinite ease-in-out;
         }
         .cm-typing i:nth-child(2) { animation-delay: 0.15s; }
@@ -200,7 +212,7 @@ function CoachMessage({ message, streaming, onRetry }) {
 
         @media (max-width: 600px) {
           .cm-avatar { display: none; }
-          .cm-bubble { font-size: 15px; }
+          .cm-bubble { font-size: 16px; }
 
           .cm-bubble-assistant {
             max-width: 100%;
@@ -213,18 +225,16 @@ function CoachMessage({ message, streaming, onRetry }) {
           .cm-label {
             display: flex;
             align-items: center;
-            gap: 5px;
-            margin-bottom: 4px;
-            font-size: 12px;
-            font-weight: 800;
-            color: #7C3AED;
+            gap: var(--ec-s-1);
+            margin-bottom: var(--ec-s-1);
+            font-size: var(--ec-fs-1);
+            font-weight: 700;
+            color: var(--ec-accent-text);
           }
           .cm-bubble-user {
             max-width: 85%;
-            border-radius: 18px;
-            border-bottom-right-radius: 6px;
-            border-top-right-radius: 18px;
-            padding: 10px 14px;
+            border-radius: var(--ec-r-lg);
+            border-bottom-right-radius: var(--ec-r-sm);
           }
           .cm-bubble-error { max-width: 100%; width: 100%; }
         }

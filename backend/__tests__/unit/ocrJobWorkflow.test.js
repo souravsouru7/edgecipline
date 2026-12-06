@@ -44,6 +44,13 @@ describe("OCR job workflow", () => {
     jest.doMock("../../utils/logger", () => ({
       logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
     }));
+    // Paid-tier upload allowance (Phase 3): real counters are covered in
+    // __tests__/integration/uploadTierQuota.test.js.
+    jest.doMock("../../services/usageCounterService", () => ({
+      tryIncrement: jest.fn().mockResolvedValue({ ok: true, count: 1 }),
+      decrement: jest.fn().mockResolvedValue(undefined),
+      read: jest.fn().mockResolvedValue({}),
+    }));
 
     const tradeRepository = require("../../repositories/trade.repository");
     const { OCRJob } = require("../../models/OCRJob");

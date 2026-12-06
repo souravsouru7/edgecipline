@@ -1,6 +1,6 @@
 const cron = require("node-cron");
 const { appConfig } = require("../config");
-const { sendMorningMentor } = require("../services/morningMentorService");
+const { MENTOR_USER_PROJECTION, sendMorningMentor } = require("../services/morningMentorService");
 const { runLocalTimeJob } = require("../services/localTimeJobRunner");
 const { LOCAL_TIME_TICK, parseLocalTime } = require("../utils/localTimeSchedule");
 const { logger } = require("../utils/logger");
@@ -30,6 +30,8 @@ async function runMorningMentorJob(now = new Date()) {
       lockName: LOCK_NAME,
       target: parseLocalTime(appConfig.morningMentor?.localTime, DEFAULT_TARGET),
       requireTrades: true,
+      // Tier fields so each user's mentor level is resolved (Phase 3).
+      projection: MENTOR_USER_PROJECTION,
       concurrency: resolveConcurrency(),
       now,
       work: (user, ctx) => sendMorningMentor(user, { now: ctx.now }),

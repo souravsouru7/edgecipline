@@ -23,6 +23,14 @@ import {
 import FocusTrap from "@/features/shared/components/FocusTrap";
 import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/components/RecentTradeCards";
 import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
+import { invalidatePlanDependentQueries } from "@/utils/queryInvalidation";
+import {
+  PRODUCT_LABELS,
+  isLowerTier,
+  preselectProduct,
+  selectSellableProducts,
+  tierForProduct,
+} from "@/features/premium/utils/appStorePlan.mjs";
 
 // The iPhone paywall. Apple In-App Purchase only — this component must never
 // reference any other payment processor or mention buying elsewhere (App Store
@@ -46,19 +54,10 @@ const PHASE = {
   ERROR: "error",
 };
 
-const GREEN = "#0D9E6E";
+const GREEN = "var(--ec-accent)";
 
-// Cheapest first, matching the Android paywall. Unknown ids are not sold.
-const PLAN_ORDER = [
-  "com.edgecipline.pro.monthly",
-  "com.edgecipline.pro.3month",
-  "com.edgecipline.pro.6month",
-];
-const PLAN_LABELS = {
-  "com.edgecipline.pro.monthly": "1 month",
-  "com.edgecipline.pro.3month": "3 months",
-  "com.edgecipline.pro.6month": "6 months",
-};
+// Plan order, labels and tiers live in features/premium/utils/appStorePlan.mjs
+// (Starter / Pro / Elite monthly; legacy 3/6-month recognised, never sold).
 
 function periodText(period) {
   if (!period?.unit) return "";
@@ -67,7 +66,7 @@ function periodText(period) {
   return value === 1 ? `per ${unit}` : `every ${value} ${unit}`;
 }
 
-export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = "upgrade" }) {
+export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = "upgrade", initialTier = null, confirmOnly = false }) {
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState(PHASE.LOADING);
   const [error, setError] = useState("");
@@ -90,8 +89,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
   }, []);
 
   const markPremium = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ["trial", "status"] });
-    queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+    invalidatePlanDependentQueries(queryClient);
   }, [queryClient]);
 
   // ─── Verification ────────────────────────────────────────────────────────
@@ -111,7 +109,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
         if (!mountedRef.current) return;
         markPremium();
         if (result?.premium || result?.subscription?.entitled) {
-          setCelebrating({ planLabel: "Premium", expiresAt: result?.expiresAt || null });
+          setCelebrating({ expiresAt: result?.expiresAt || null });
           return;
         }
         setPhase(PHASE.ERROR);
@@ -146,7 +144,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
       if (!mountedRef.current) return;
       markPremium();
       if (result?.premium) {
-        setCelebrating({ planLabel: "Premium", expiresAt: result?.expiresAt || null });
+        setCelebrating({ expiresAt: result?.expiresAt || null });
         return;
       }
       setPhase(PHASE.READY);
@@ -195,9 +193,9 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
 
         const { products: storeProducts } = await getStoreKitProducts(storeConfig.productIds);
         if (cancelled) return;
-        const ordered = (storeProducts || [])
-          .filter((p) => PLAN_ORDER.includes(p.productId))
-          .sort((a, b) => PLAN_ORDER.indexOf(a.productId) - PLAN_ORDER.indexOf(b.productId));
+        // Only what the server sells and StoreKit really returned — a product
+        // not yet in App Store Connect just doesn't appear.
+        const ordered = selectSellableProducts(storeProducts, storeConfig.productIds);
 
         if (!ordered.length) {
           setPhase(PHASE.UNAVAILABLE);
@@ -205,7 +203,10 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
           return;
         }
         setProducts(ordered);
-        setSelectedId(ordered[0].productId);
+        const current = storeConfig.currentSubscription?.entitled ? storeConfig.currentSubscription.productId : null;
+        // /pricing?plan=… asked for a tier: start on it.
+        const wanted = initialTier ? ordered.find((p) => tierForProduct(p.productId) === initialTier) : null;
+        setSelectedId((wanted || preselectProduct(ordered, current) || ordered[0]).productId);
         setPhase(PHASE.READY);
       } catch (err) {
         if (cancelled) return;
@@ -248,9 +249,21 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
   }, [active, verifyAndFinish]);
 
   const selected = products.find((p) => p.productId === selectedId) || products[0] || null;
+  // The live App Store plan (server's view), for "Current plan" and the
+  // lower-tier note. Apple applies a lower tier at the next renewal.
+  const currentProductId = config?.currentSubscription?.entitled ? config.currentSubscription.productId : null;
+  const isCurrentSelected = Boolean(currentProductId && selected?.productId === currentProductId);
+  const isLowerSelected = Boolean(selected && isLowerTier(currentProductId, selected.productId));
+  // Strategy copy (promise, features) per tier, from paywall-context.
+  const cardByTier = Object.fromEntries(
+    (Array.isArray(ctx?.plans) ? ctx.plans : []).map((card) => [card.tier, card])
+  );
+  const selectedCard = cardByTier[tierForProduct(selected?.productId)] || null;
 
   const handleSubscribe = useCallback(async () => {
     if (!selected || !config) return;
+    // Already subscribed to exactly this plan: nothing to buy.
+    if (isCurrentSelected) return;
     if (phase === PHASE.PURCHASING || phase === PHASE.VERIFYING) return;
     try {
       setPhase(PHASE.PURCHASING);
@@ -285,7 +298,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
       setPhase(PHASE.ERROR);
       setError(err?.message || "The purchase couldn't be completed. Please try again.");
     }
-  }, [selected, config, phase, variant, ctx, verifyAndFinish]);
+  }, [selected, config, phase, variant, ctx, verifyAndFinish, isCurrentSelected]);
 
   const handleClose = useCallback(() => {
     recordTrialEvent("paywall_dismissed", { variant, provider: "app_store" });
@@ -312,7 +325,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
   const busy = phase === PHASE.PURCHASING || phase === PHASE.VERIFYING || phase === PHASE.RESTORING;
   const headline = ctx?.headline || "Unlock your full edge";
   const subheadline =
-    ctx?.subheadline || "Unlimited AI insights, weekly reports, and the full coach.";
+    ctx?.subheadline || "AI insights, weekly reports and the coach.";
 
   return (
     <div
@@ -323,7 +336,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "rgba(10, 15, 20, 0.78)",
+        background: "var(--ec-overlay)",
         padding: "max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px))",
       }}
     >
@@ -331,20 +344,20 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Upgrade to Edgecipline Premium"
+          aria-label="See plans"
           style={{
-            background: "#FFFFFF",
+            background: "var(--ec-surface)",
             borderRadius: 28,
             width: "100%",
             maxWidth: 520,
             maxHeight: "min(720px, calc(100vh - 40px))",
             display: "flex",
             flexDirection: "column",
-            border: "1px solid rgba(226, 232, 240, 0.8)",
+            border: "1px solid var(--ec-border)",
             boxShadow: "0 40px 100px -20px rgba(0,0,0,0.35)",
             position: "relative",
             overflow: "hidden",
-            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontFamily: "var(--ec-font-sans)",
           }}
         >
           <button
@@ -356,7 +369,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               position: "absolute",
               top: 20,
               right: 20,
-              background: "#F1F5F9",
+              background: "var(--ec-surface-2)",
               border: "none",
               width: 34,
               height: 34,
@@ -366,7 +379,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               justifyContent: "center",
               cursor: busy ? "default" : "pointer",
               opacity: busy ? 0.5 : 1,
-              color: "#64748B",
+              color: "var(--ec-text-3)",
               zIndex: 10,
             }}
           >
@@ -381,23 +394,23 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               style={{
                 display: "inline-block",
                 padding: "6px 12px",
-                background: "rgba(13,158,110,0.1)",
+                background: "var(--ec-accent-soft)",
                 color: GREEN,
                 borderRadius: 99,
                 fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: "0.06em",
-                textTransform: "uppercase",
+
                 marginBottom: 16,
               }}
             >
               {variant === "trade-limit" ? "Free plan limit" : "Keep your edge"}
             </div>
 
-            <h2 style={{ fontSize: 26, fontWeight: 800, color: "#0F1923", margin: 0, letterSpacing: "-0.03em", lineHeight: 1.2 }}>
+            <h2 style={{ fontSize: 26, fontWeight: 800, color: "var(--ec-text)", margin: 0, letterSpacing: "-0.03em", lineHeight: 1.2 }}>
               {headline}
             </h2>
-            <p style={{ fontSize: 14, color: "#64748B", lineHeight: 1.55, marginTop: 10, marginBottom: 24 }}>
+            <p style={{ fontSize: 14, color: "var(--ec-text-3)", lineHeight: 1.55, marginTop: 10, marginBottom: 24 }}>
               {subheadline}
             </p>
 
@@ -414,7 +427,7 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               <StatusPanel
                 tone="info"
                 title="Waiting for approval"
-                body="This purchase needs approval (for example Ask to Buy). Premium unlocks automatically once it's approved — you won't be charged twice."
+                body="This purchase needs approval (for example Ask to Buy). Your plan unlocks automatically once it's approved — you won't be charged twice."
               />
             )}
 
@@ -422,7 +435,10 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
 
             {products.length > 0 && phase !== PHASE.PENDING && phase !== PHASE.UNAVAILABLE && (
               <div role="radiogroup" aria-label="Choose a plan" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
-                {products.map((product) => {
+                {(confirmOnly && initialTier && products.some((p) => tierForProduct(p.productId) === initialTier)
+                  ? products.filter((p) => tierForProduct(p.productId) === initialTier)
+                  : products
+                ).map((product) => {
                   const isSelected = product.productId === selected?.productId;
                   return (
                     <button
@@ -441,19 +457,34 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
                         padding: "14px 16px",
                         borderRadius: 16,
                         cursor: busy ? "default" : "pointer",
-                        border: isSelected ? `2px solid ${GREEN}` : "1px solid #E2E8F0",
-                        background: isSelected ? "rgba(13,158,110,0.06)" : "#FFFFFF",
+                        border: isSelected ? `2px solid ${GREEN}` : "1px solid var(--ec-border)",
+                        background: isSelected ? "var(--ec-accent-soft)" : "var(--ec-surface)",
                       }}
                     >
                       <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                        <span style={{ fontSize: 15, fontWeight: 700, color: "#0F1923" }}>
-                          Pro · {PLAN_LABELS[product.productId] || product.displayName}
+                        <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--ec-text)" }}>
+                            {PRODUCT_LABELS[product.productId] || product.displayName}
+                          </span>
+                          {product.productId === currentProductId && (
+                            <span style={{
+                              fontSize: "var(--fs-2xs)", fontWeight: 800,
+                              color: GREEN, background: "var(--ec-accent-soft)", borderRadius: 999, padding: "3px 8px", whiteSpace: "nowrap",
+                            }}>
+                              Current plan
+                            </span>
+                          )}
                         </span>
-                        <span style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+                        {cardByTier[tierForProduct(product.productId)]?.promise && (
+                          <span style={{ fontSize: 12, fontWeight: 600, color: GREEN }}>
+                            {cardByTier[tierForProduct(product.productId)].promise}
+                          </span>
+                        )}
+                        <span style={{ fontSize: 12, color: "var(--ec-text-3)", marginTop: 2 }}>
                           Auto-renews {periodText(product.period)}
                         </span>
                       </span>
-                      <span style={{ fontSize: 16, fontWeight: 800, color: "#0F1923", whiteSpace: "nowrap" }}>
+                      <span style={{ fontSize: 16, fontWeight: 800, color: "var(--ec-text)", whiteSpace: "nowrap" }}>
                         {product.displayPrice}
                       </span>
                     </button>
@@ -462,13 +493,39 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               </div>
             )}
 
+            {/* What the selected tier includes (Strategy PDF Section 3). */}
+            {Array.isArray(selectedCard?.features) && selectedCard.features.length > 0
+              && phase !== PHASE.PENDING && phase !== PHASE.UNAVAILABLE && (
+              <div style={{ background: "var(--ec-surface-2)", border: "1px solid var(--ec-border)", borderRadius: 14, padding: "12px 14px", marginBottom: 16 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ec-text)", marginBottom: 6 }}>
+                  {selectedCard.everythingInLabel
+                    ? `Everything in ${selectedCard.everythingInLabel}, plus:`
+                    : `${selectedCard.tierLabel} includes:`}
+                </div>
+                <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+                  {selectedCard.features.map((line) => (
+                    <li key={line} style={{ display: "flex", gap: 8, fontSize: 12, color: "var(--ec-text-2)", lineHeight: 1.4 }}>
+                      <span aria-hidden="true" style={{ color: GREEN, fontWeight: 800 }}>✓</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {isLowerSelected && !busy && (
+              <p role="status" style={{ fontSize: 12, color: "var(--ec-warning)", background: "var(--ec-warning-soft)", border: "1px solid var(--ec-warning-soft)", borderRadius: 12, padding: "10px 12px", lineHeight: 1.5, margin: "0 0 12px" }}>
+                {`${PRODUCT_LABELS[selected.productId]} starts when your current plan renews. You keep ${PRODUCT_LABELS[currentProductId] || "your current plan"} until then.`}
+              </p>
+            )}
+
             {error && phase !== PHASE.UNAVAILABLE && phase !== PHASE.PENDING && (
               <p
                 role="alert"
                 style={{
                   fontSize: 13,
-                  color: "#B91C1C",
-                  background: "rgba(220,38,38,0.08)",
+                  color: "var(--ec-loss)",
+                  background: "var(--ec-loss-soft)",
                   borderRadius: 12,
                   padding: "10px 12px",
                   marginBottom: 14,
@@ -483,23 +540,27 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
               <button
                 type="button"
                 onClick={handleSubscribe}
-                disabled={busy || !selected}
+                disabled={busy || !selected || isCurrentSelected}
                 style={{
                   width: "100%",
                   padding: "15px 20px",
                   borderRadius: 16,
                   border: "none",
-                  background: busy || !selected ? "#94A3B8" : GREEN,
-                  color: "#FFFFFF",
+                  background: busy || !selected || isCurrentSelected ? "var(--ec-surface-3)" : GREEN,
+                  color: "var(--ec-on-accent)",
                   fontSize: 15,
                   fontWeight: 800,
-                  cursor: busy || !selected ? "default" : "pointer",
+                  cursor: busy || !selected || isCurrentSelected ? "default" : "pointer",
                 }}
               >
                 {phase === PHASE.VERIFYING
                   ? "Confirming your subscription…"
                   : phase === PHASE.PURCHASING
                     ? "Opening the App Store…"
+                    : isCurrentSelected
+                      ? "This is your current plan"
+                    : selected && currentProductId
+                      ? `Switch to ${PRODUCT_LABELS[selected.productId]} · ${selected.displayPrice}`
                     : selected
                       ? `Subscribe · ${selected.displayPrice}`
                       : "Subscribe"}
@@ -515,9 +576,9 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
                 marginTop: 10,
                 padding: "12px 20px",
                 borderRadius: 16,
-                border: "1px solid #E2E8F0",
-                background: "#FFFFFF",
-                color: "#475569",
+                border: "1px solid var(--ec-border)",
+                background: "var(--ec-surface)",
+                color: "var(--ec-text-2)",
                 fontSize: 14,
                 fontWeight: 700,
                 cursor: busy ? "default" : "pointer",
@@ -527,25 +588,25 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
             </button>
 
             {/* Guideline 3.1.2 auto-renewal disclosure. */}
-            <p style={{ fontSize: 11, color: "#94A3B8", lineHeight: 1.55, marginTop: 14, textAlign: "center" }}>
+            <p style={{ fontSize: 11, color: "var(--ec-text-3)", lineHeight: 1.55, marginTop: 14, textAlign: "center" }}>
               Billed to your Apple ID at confirmation of purchase. The subscription renews
               automatically at the same price unless auto-renew is turned off at least 24 hours
               before the end of the current period. Manage or cancel any time in{" "}
               <button
                 type="button"
                 onClick={() => openStoreKitManageSubscriptions().catch(() => {})}
-                style={{ background: "none", border: "none", padding: 0, color: "#64748B", textDecoration: "underline", fontSize: 11, cursor: "pointer" }}
+                style={{ background: "none", border: "none", padding: 0, color: "var(--ec-text-3)", textDecoration: "underline", fontSize: 11, cursor: "pointer" }}
               >
                 Settings › Apple ID › Subscriptions
               </button>
               .
             </p>
-            <p style={{ fontSize: 11, color: "#64748B", marginTop: 8, textAlign: "center" }}>
-              <Link href="/terms" style={{ color: "#64748B", textDecoration: "underline" }}>
+            <p style={{ fontSize: 11, color: "var(--ec-text-3)", marginTop: 8, textAlign: "center" }}>
+              <Link href="/terms" style={{ color: "var(--ec-text-3)", textDecoration: "underline" }}>
                 Terms of Use
               </Link>
               {"  ·  "}
-              <Link href="/privacy-policy" style={{ color: "#64748B", textDecoration: "underline" }}>
+              <Link href="/privacy-policy" style={{ color: "var(--ec-text-3)", textDecoration: "underline" }}>
                 Privacy Policy
               </Link>
             </p>
@@ -559,12 +620,12 @@ export default function AppStorePaywall({ isOpen, onClose, onSuccess, variant = 
 function StatusPanel({ tone, title, body }) {
   const palette =
     tone === "warn"
-      ? { bg: "rgba(217,119,6,0.08)", fg: "#B45309" }
-      : { bg: "rgba(13,158,110,0.08)", fg: "#0F766E" };
+      ? { bg: "var(--ec-warning-soft)", fg: "var(--ec-warning)" }
+      : { bg: "var(--ec-accent-soft)", fg: "var(--ec-accent-text)" };
   return (
     <div style={{ background: palette.bg, borderRadius: 16, padding: "16px 18px", marginBottom: 18 }}>
       <p style={{ margin: 0, fontSize: 14, fontWeight: 800, color: palette.fg }}>{title}</p>
-      <p style={{ margin: "6px 0 0", fontSize: 13, color: "#475569", lineHeight: 1.55 }}>{body}</p>
+      <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--ec-text-2)", lineHeight: 1.55 }}>{body}</p>
     </div>
   );
 }
@@ -578,7 +639,7 @@ function PaywallSkeleton() {
           style={{
             height: 62,
             borderRadius: 16,
-            background: "linear-gradient(90deg,#F1F5F9 0%,#E2E8F0 50%,#F1F5F9 100%)",
+            background: "linear-gradient(90deg,var(--ec-surface-2) 0%,var(--ec-surface-3) 50%,var(--ec-surface-2) 100%)",
           }}
         />
       ))}

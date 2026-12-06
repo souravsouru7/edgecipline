@@ -125,7 +125,7 @@ export default function MobileUserDrawer({
           <nav aria-label="Sections">
             <ul className="ec-drawer__grid">
               {navItems.map((item) => {
-                const active = isNavActive(pathname, item.href);
+                const active = item.active ?? isNavActive(pathname, item.href);
                 return (
                   <li key={item.href}>
                     <Link

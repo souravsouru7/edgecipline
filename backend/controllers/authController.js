@@ -10,6 +10,7 @@ const { appConfig } = require("../config");
 const { getFirebaseAdmin } = require("../config/firebaseAdmin");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
+const { entitlementPayload } = require("../services/entitlementService");
 const { logger } = require("../utils/logger");
 const { CURRENT_TERMS_VERSION, needsTermsAcceptance } = require("../constants/terms");
 const { isAccountActive } = require("../utils/accountStatus");
@@ -824,6 +825,8 @@ exports.getMe = asyncHandler(async (req, res) => {
 
   const provider = getBillingProvider(req.user);
   const appStoreGoverns = provider === "app_store";
+  // Effective tier + entitlements (Phase 3), from the same user document.
+  const tierInfo = entitlementPayload(req.user);
 
   res.json({
     _id: req.user._id,
@@ -837,6 +840,11 @@ exports.getMe = asyncHandler(async (req, res) => {
     subscriptionPlan: req.user.subscriptionPlan || "free",
     subscriptionExpiry: req.user.subscriptionExpiry || null,
     isPremium: isPremium(req.user),
+    tier: tierInfo.tier,
+    tierLabel: tierInfo.tierLabel,
+    entitlements: tierInfo.entitlements,
+    proTaste: tierInfo.proTaste,
+    foundingMember: tierInfo.foundingMember,
     // Resolved across BOTH ledgers. The three raw fields above are the
     // Razorpay ledger only, so a Play subscriber reads "inactive" there with no
     // expiry while isPremium is true. The settings page renders this object;
@@ -844,7 +852,9 @@ exports.getMe = asyncHandler(async (req, res) => {
     subscription: {
       status: getEffectiveSubscriptionStatus(req.user),
       plan: req.user.subscriptionPlan || "free",
-      planLabel: getPlanLabel(req.user, playSummary, appStoreSummary, razorpaySummary),
+      planLabel: getPlanLabel(req.user, playSummary, appStoreSummary, razorpaySummary, tierInfo.tier),
+      tier: tierInfo.tier,
+      tierLabel: tierInfo.tierLabel,
       provider,
       expiresAt: getEffectiveExpiry(req.user),
       // Store lifecycle detail. Null for Razorpay-only accounts; a Razorpay

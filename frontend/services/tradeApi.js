@@ -1,5 +1,17 @@
 import apiClient from "./apiClient";
 import { IDEMPOTENCY_HEADER } from "@/utils/idempotency";
+import { publishUpgradePrompt } from "@/features/premium/upgradePromptBus";
+import { publishTiltGuard } from "@/features/premium/tiltGuardBus";
+
+// A save may come back with an upgrade prompt (revenge trade / big loss, Free
+// and Starter). Hand it to the app-wide host; the caller gets the response
+// unchanged.
+const withUpgradePrompt = (res) => {
+  if (res?.upgradePrompt) publishUpgradePrompt(res.upgradePrompt);
+  // Tilt Guard (Pro and up): "2 losses in a row ... Take a break."
+  if (res?.tiltGuard) publishTiltGuard(res.tiltGuard);
+  return res;
+};
 
 // Helper to get URL path prefix based on market
 const getMarketPath = (marketType) => {
@@ -19,7 +31,7 @@ const idempotent = (idempotencyKey) =>
 export const createTrade = async (tradeData, marketType = 'Forex', { idempotencyKey } = {}) => {
   const path = getMarketPath(marketType);
   // apiClient handles the 'Authorization' header and response data returning!
-  return await apiClient.post(`${path}/trades`, tradeData, idempotent(idempotencyKey));
+  return withUpgradePrompt(await apiClient.post(`${path}/trades`, tradeData, idempotent(idempotencyKey)));
 };
 
 export const createTradesBatch = async (
@@ -28,11 +40,11 @@ export const createTradesBatch = async (
   { idempotencyKey } = {}
 ) => {
   const path = getMarketPath(marketType);
-  return await apiClient.post(
+  return withUpgradePrompt(await apiClient.post(
     `${path}/trades/batch`,
     { trades, ocrJobId },
     idempotent(idempotencyKey)
-  );
+  ));
 };
 
 // Remaining free-tier allowance for this market. Lets the form warn before a
@@ -121,6 +133,13 @@ export const getTradesPage = async (
 export const getTrade = async (id, marketType = 'Forex') => {
   const path = getMarketPath(marketType);
   return await apiClient.get(`${path}/trades/${id}`);
+};
+
+// AI Loss Debrief (Pro and up): two lines on a losing trade. May make one AI
+// call on the server the first time, so it gets a longer timeout.
+export const getLossDebrief = async (id, marketType = 'Forex') => {
+  const path = getMarketPath(marketType);
+  return await apiClient.get(`${path}/trades/${id}/debrief`, { timeout: 35000 });
 };
 
 export const getTradeStatus = async (id) => {

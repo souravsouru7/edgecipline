@@ -3,6 +3,7 @@ const ApiError = require("../utils/ApiError");
 const setupRepository = require("../repositories/setup.repository");
 const ChecklistNotificationSetting = require("../models/ChecklistNotificationSetting");
 const cloudinary = require("../config/cloudinary");
+const { destroyOwnedImages, sanitizeImagePublicIds } = require("../utils/assetOwnership");
 const { logger } = require("../utils/logger");
 const { TRADE_CACHE_EVENTS, invalidateTradeCaches } = require("../utils/cacheUtils");
 
@@ -128,22 +129,24 @@ function assertNoDuplicateNames(docs) {
   }
 }
 
-async function destroyStaleImages(existingStrategies, docs) {
+function stalePublicIds(existingStrategies, docs) {
   const nextPublicIds = new Set(
     docs.flatMap((doc) => doc.referenceImages.map((image) => image.publicId).filter(Boolean))
   );
-  const stalePublicIds = existingStrategies
+  return existingStrategies
     .flatMap((strategy) => (Array.isArray(strategy.referenceImages) ? strategy.referenceImages : []))
     .map((image) => image.publicId)
     .filter((publicId) => publicId && !nextPublicIds.has(publicId));
+}
 
-  if (stalePublicIds.length === 0) return;
-
-  await Promise.allSettled(
-    stalePublicIds.map((publicId) =>
-      cloudinary.uploader.destroy(publicId, { resource_type: "image" })
-    )
-  );
+// Runs AFTER the save: a failed save must not delete images, and the saved
+// setups must no longer count as references. Only images the user owns and
+// nothing else references are destroyed (utils/assetOwnership).
+async function destroyStaleImages(userId, publicIds) {
+  if (!publicIds.length) return;
+  await destroyOwnedImages(userId, publicIds, async (ids) => {
+    await Promise.allSettled(ids.map((publicId) => cloudinary.uploader.destroy(publicId, { resource_type: "image" })));
+  });
 }
 
 // The pre-trade checklist notification is bound to a strategy by id and shows
@@ -217,13 +220,25 @@ async function saveSetups(userId, marketType = "Forex", strategies) {
 
   const existingStrategies = await setupRepository.findRawSetupsByUserAndMarket(userId, marketType);
 
-  await destroyStaleImages(existingStrategies, docs);
+  // A reference image keeps its publicId only if it is already on one of this
+  // user's setups in this market or is the user's own upload (Task 5).
+  const existingImageIds = existingStrategies
+    .flatMap((strategy) => (Array.isArray(strategy.referenceImages) ? strategy.referenceImages : []))
+    .map((image) => image.publicId);
+  for (const doc of docs) {
+    doc.referenceImages = await sanitizeImagePublicIds(userId, doc.referenceImages, { keepPublicIds: existingImageIds });
+  }
+  const staleIds = stalePublicIds(existingStrategies, docs);
 
   const { strategies: saved, deletedIds, renamed } = await setupRepository.applySetupsDiff(
     userId,
     marketType,
     docs
   );
+
+  await destroyStaleImages(userId, staleIds).catch((error) => {
+    logger.warn("Setup reference image cleanup failed", { userId: String(userId), error: error?.message });
+  });
 
   await reconcileChecklistNotification(userId, marketType, { deletedIds, renamed });
 

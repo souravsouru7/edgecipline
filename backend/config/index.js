@@ -198,6 +198,18 @@ const appConfig = {
     schedule: process.env.WEBHOOK_RECONCILIATION_CRON || "*/15 * * * *",
     batchSize: readNumber("WEBHOOK_RECONCILIATION_BATCH_SIZE", 50),
   },
+  // Safety net for captured Razorpay payments whose client /verify never
+  // arrived (tab closed, app killed) and whose webhook did not activate them.
+  // Re-checks recent unpaid CheckoutSessions with Razorpay and activates paid
+  // orders through the normal, idempotent activation path.
+  checkoutReconciliation: {
+    enabled: readBoolean("ENABLE_CHECKOUT_RECONCILE_CRON", true),
+    schedule: process.env.CHECKOUT_RECONCILE_CRON || "*/15 * * * *",
+    batchSize: readNumber("CHECKOUT_RECONCILE_BATCH_SIZE", 50),
+    minAgeMs: readNumber("CHECKOUT_RECONCILE_MIN_AGE_MS", 10 * 60 * 1000),
+    maxAgeMs: readNumber("CHECKOUT_RECONCILE_MAX_AGE_MS", 72 * 60 * 60 * 1000),
+    maxAttempts: readNumber("CHECKOUT_RECONCILE_MAX_ATTEMPTS", 8),
+  },
   // Google auto-refunds a subscription purchase that is not acknowledged
   // within three days. The verify path acknowledges inline; this sweep is
   // the retry for the ones where that call failed and nothing (no RTDN, no
@@ -319,7 +331,21 @@ const appConfig = {
     coachFreeWeeklyLimit: readNumber("COACH_FREE_WEEKLY_LIMIT", 5),
     // Premium fair use: no real trader asks 40 questions a day; a script does.
     coachPremiumDailyLimit: readNumber("COACH_PREMIUM_DAILY_LIMIT", 40),
+    // Request deadline for a streamed coach answer. The global API timeout
+    // (15s) destroys the socket once headers are sent, which cut long answers
+    // mid-sentence. Covers 2 attempts x 60s SDK timeout plus context build.
+    coachStreamTimeoutMs: readNumber("COACH_STREAM_TIMEOUT_MS", 150_000),
     uploadPremiumDailyLimit: readNumber("UPLOAD_PREMIUM_DAILY_LIMIT", 50),
+    // Free-tier upload allowance (Step 2, Task 6). PROVISIONAL values: final
+    // numbers are a product decision and become tier parameters later.
+    // Mode: "off" | "observe" (log would-block, never block) | "enforce".
+    // Enforce only after the shipped-app staging check and explicit approval.
+    freeUploadCapMode: process.env.FREE_UPLOAD_CAP_MODE || "observe",
+    freeUploadDailyLimit: readNumber("FREE_UPLOAD_DAILY_LIMIT", 10),
+    // Free AI screenshot reads per calendar month (UTC). Always enforced for
+    // Free (the paid-for part of logging); typing a trade in is unlimited.
+    freeAiReadsPerMonth: readNumber("FREE_AI_READS_PER_MONTH", 10),
+    freeUnsavedExtractionLimit: readNumber("FREE_UNSAVED_EXTRACTION_LIMIT", 5),
     // 0 = off. Over budget, free-tier AI falls back to deterministic output.
     dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 0),
     // Screenshot extraction: ~1 in 4 Gemini calls hangs. Send a backup
@@ -333,19 +359,34 @@ const appConfig = {
       coach: process.env.GEMINI_MODEL_COACH || "",
       coach_summary: process.env.GEMINI_MODEL_COACH_SUMMARY || "",
       trade_vision: process.env.GEMINI_MODEL_TRADE_VISION || "",
+      // Second, careful read of an Indian screenshot that failed the checks.
+      // Newest Flash, same price as 3.6. 5/5 calls answered on 2026-12-03 at
+      // 2-6s (3.6: ~1.4s); it runs only on the few reads that fail the
+      // checks. If it errors, the first read is kept.
+      trade_vision_strong: process.env.GEMINI_MODEL_TRADE_VISION_STRONG || "gemini-3.8-flash",
       trade_text: process.env.GEMINI_MODEL_TRADE_TEXT || "",
       weekly_report: process.env.GEMINI_MODEL_WEEKLY_REPORT || "",
       trading_dna: process.env.GEMINI_MODEL_TRADING_DNA || "",
       reflection: process.env.GEMINI_MODEL_REFLECTION || "",
       mind_progress: process.env.GEMINI_MODEL_MIND_PROGRESS || "",
     },
+    // Indian screenshots: when the fast read fails the sanity checks
+    // (utils/indianExtractionChecks), read once more with thinking on.
+    // Logged as AI feature "trade_vision_escalation". Lower the thinking cap
+    // to cut cost; TRADE_VISION_ESCALATION=off turns the second read off.
+    visionEscalation: {
+      enabled: process.env.TRADE_VISION_ESCALATION !== "off",
+      thinkingBudget: readNumber("TRADE_VISION_ESCALATION_THINKING", 2048),
+    },
     // Thinking cap for the long JSON generations ("" = model default).
     featureThinkingBudget: {
       // 1024 by default: uncapped, thinking used 3.4-3.9k of the 4,096-token
       // limit, the JSON was cut off and every report fell back to the template
       // (runInsightEval, 2026-11-28). Capped: real AI report at half the cost.
+      // Trading DNA had the same cut-off (thinking 3.1-3.3k + JSON 0.8-1k =
+      // 4,092 of 4,096, 2026-12-05), so it gets the same cap.
       weekly_report: process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "1024",
-      trading_dna: process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "",
+      trading_dna: process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "1024",
     },
     // Spend alerts (Sentry, throttled). Alert only: nothing is blocked.
     // 0 = off.
@@ -365,6 +406,14 @@ const appConfig = {
       openMs: readNumber("GEMINI_CIRCUIT_OPEN_MS", 60_000),
     },
   },
+  entitlementLedger: {
+    // Razorpay/manual expiry derived from the Payment + EntitlementAdjustment
+    // ledger (services/entitlementLedgerService.js). "shadow" computes and logs
+    // divergence without writing; "enforce" makes the ledger authoritative.
+    // Switch to enforce only after the baseline migration and a clean
+    // divergence period.
+    mode: process.env.ENTITLEMENT_LEDGER_MODE || "shadow",
+  },
   trial: {
     // The 7-day free trial is retired: the free tier is now the 2-trades-per-
     // market allowance and nothing else. Flipping this back to true restores
@@ -377,12 +426,11 @@ const appConfig = {
     // Free accounts may log this many trades in EACH market. Premium — an
     // active paid plan, the 7-day trial, or an admin — is unlimited.
     freeLimit: readNumber("FREE_TRADE_LIMIT", 2),
-    // Kill switch. The limit is only honest if there is somewhere to pay: with
-    // the purchase surface compiled out (NEXT_PUBLIC_PAYMENTS_ENABLED=false,
-    // which is what the mobile store policies require) an enforced limit
-    // strands free users with no way to unblock themselves. Set this to false
-    // to ship the code inert until checkout is live.
-    freeLimitEnforced: readBoolean("FREE_TRADE_LIMIT_ENFORCED", true),
+    // Off by default: logging a trade is never paywalled (product rule — a
+    // journal that stops at trade 3 can't build the habit). The Free
+    // allowance lives on AI screenshot reads instead (ai.freeAiReadsPerMonth).
+    // Kept as a switch only; turning it on paywalls logging again.
+    freeLimitEnforced: readBoolean("FREE_TRADE_LIMIT_ENFORCED", false),
   },
   // ── Customer support ──────────────────────────────────────────────────────
   // Centralised so the WhatsApp number and support address exist in exactly

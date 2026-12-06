@@ -42,6 +42,10 @@ const tradingDnaReportSchema = new mongoose.Schema(
     // on read lets us tell the user "your data has changed since this
     // report was generated" without scanning the trades collection.
     dataVersion: { type: String, default: "" },
+    // Entitlement level the report was generated at (Phase 3): basic | full |
+    // multi_period. Reports are stored as generated and stay readable after a
+    // downgrade; null on pre-tier reports (generated as full).
+    tierLevel: { type: String, default: null },
   },
   { timestamps: true }
 );

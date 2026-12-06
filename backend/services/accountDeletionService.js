@@ -32,7 +32,7 @@ const Users = require("../models/Users");
 const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const RefreshToken = require("../models/RefreshToken");
-// Needed by collectImagePublicIds as well as the purge table below. Mongoose
+// Needed by collectImageRefs as well as the purge table below. Mongoose
 // caches models, so this is the same object the table's inline require returns.
 const SupportMessage = require("../models/SupportMessage");
 // Detached rather than purged; see detachPlaySubscriptions below.
@@ -42,6 +42,7 @@ const AppStoreSubscription = require("../models/AppStoreSubscription");
 
 const { getFirebaseAdmin } = require("../config/firebaseAdmin");
 const { destroyImages } = require("../utils/cloudinaryHelpers");
+const { filterDestroyable } = require("../utils/assetOwnership");
 const { logger } = require("../utils/logger");
 const { grantsEntitlement } = require("../constants/googlePlay");
 const { fingerprintPurchaseToken } = require("../utils/playAccountIdentity");
@@ -92,6 +93,26 @@ const USER_OWNED_COLLECTIONS = [
   ["user",   require("../models/DailyDisciplineEntry")],
   ["user",   require("../models/DailyReflection")],
   ["user",   require("../models/DeviceToken")],
+  // Admin time grants for the entitlement ledger. Unlike Payment they are
+  // not financial records, so they go with the account.
+  ["user",   require("../models/EntitlementAdjustment")],
+  // Cloudinary ownership records (utils/assetOwnership). Purged before the
+  // image sweep: the user's own unreferenced images still pass as legacy,
+  // while other accounts' records keep protecting their files.
+  ["user",   require("../models/UserAsset")],
+  // Free-tier trade slot claims (tradeQuotaService.enforceFreeTradeSlots).
+  ["user",   require("../models/FreeTradeSlot")],
+  // Tier usage counters (coach/OCR allowances).
+  ["user",   require("../models/UsageCounter")],
+  // Phase 3: Elite monthly reviews, and Elite custom-mission templates
+  // (private templates owned by the user; system templates have no owner).
+  ["user",   require("../models/MonthlyReview")],
+  ["user",   require("../models/LeakScan")],
+  ["user",   require("../models/PremarketPlan")],
+  ["user",   require("../models/DisciplineProgramme")],
+  ["user",   require("../models/CoachLetter")],
+  ["user",   require("../models/MentorShare")],
+  ["ownerUser", require("../models/MissionTemplate")],
   ["user",   require("../models/ExtractionLog")],
   ["user",   require("../models/Feedback")],
   // Write-dedupe keys. They hold a copy of the response body — which for a
@@ -140,14 +161,21 @@ for (const [field, Model] of USER_OWNED_COLLECTIONS) {
   }
 }
 
-// Pull every Cloudinary public ID this user owns, across both trade types.
-async function collectImagePublicIds(userId) {
-  const publicIds = [];
+// Pull every Cloudinary public ID referenced by this user's records.
+//
+// Trade image ids come from the client (they are resent on every edit), so
+// they are only destroyed after filterDestroyable has checked ownership —
+// otherwise a user could plant someone else's id on a trade and delete their
+// own account to destroy the victim's file. Support attachment ids are
+// written by the server alone and are destroyed as before.
+async function collectImageRefs(userId) {
+  const tradeImageIds = [];
+  const supportAttachmentIds = [];
 
   const push = (docs) => {
     for (const doc of docs) {
       for (const img of doc.tradeImages || []) {
-        if (img?.publicId) publicIds.push(img.publicId);
+        if (img?.publicId) tradeImageIds.push(img.publicId);
       }
     }
   };
@@ -168,11 +196,14 @@ async function collectImagePublicIds(userId) {
 
   for (const message of supportMessages) {
     for (const attachment of message.attachments || []) {
-      if (attachment?.publicId) publicIds.push(attachment.publicId);
+      if (attachment?.publicId) supportAttachmentIds.push(attachment.publicId);
     }
   }
 
-  return [...new Set(publicIds)];
+  return {
+    tradeImageIds: [...new Set(tradeImageIds)],
+    supportAttachmentIds: [...new Set(supportAttachmentIds)],
+  };
 }
 
 // Remove the Firebase Auth user so the same Google account can register fresh
@@ -344,7 +375,7 @@ async function deleteAccount(userId) {
   await RefreshToken.deleteMany({ userId });
 
   // 2. Capture image pointers before the rows that hold them are removed.
-  const publicIds = await collectImagePublicIds(userId);
+  const imageRefs = await collectImageRefs(userId);
 
   // 3. Drop the Firebase Auth identity.
   const firebase = await deleteFirebaseUser(user.email);
@@ -364,7 +395,10 @@ async function deleteAccount(userId) {
   // 6. Storage cleanup. Runs after the account is gone: a Cloudinary failure
   //    leaves orphaned blobs to sweep later, which is far better than leaving
   //    the account alive because an image delete timed out.
-  const images = await destroyImages(publicIds);
+  //    Ownership is checked now, after the purge: ids still referenced by
+  //    another account's records (planted or shared) are left in place.
+  const { allowed: ownedTradeImageIds } = await filterDestroyable(userId, imageRefs.tradeImageIds);
+  const images = await destroyImages([...new Set([...ownedTradeImageIds, ...imageRefs.supportAttachmentIds])]);
 
   logger.info("Account deletion completed", {
     userId: String(userId),

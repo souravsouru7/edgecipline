@@ -251,6 +251,26 @@ const tradeSchema = new mongoose.Schema(
       default: null
     },
 
+    // ── Quick log (logged in seconds from the + sheet) ──
+    // "quick": instrument, side, P&L, one emotion and plan yes/no only; the
+    // trader can add detail later. "full": the full form or a screenshot.
+    logMode: {
+      type: String,
+      enum: ["full", "quick"],
+      default: "full"
+    },
+    // Did the trader follow their plan on this trade? Discipline, not outcome.
+    followedPlan: {
+      type: String,
+      enum: ["yes", "no", ""],
+      default: ""
+    },
+    // Result in R (multiples of the planned risk), when logged that way.
+    rMultiple: {
+      type: Number,
+      default: null
+    },
+
     // ── Psychology / Emotional Tracking ──
     entryBasis: {
       type: String,
@@ -312,6 +332,20 @@ const tradeSchema = new mongoose.Schema(
       default: ""
     },
 
+    // AI Loss Debrief (Pro and up): 2 lines saved once per losing trade,
+    // so reopening the trade never costs another AI call. Absent until made.
+    lossDebrief: {
+      type: new mongoose.Schema(
+        {
+          why: { type: String, maxlength: 300 },
+          next: { type: String, maxlength: 300 },
+          model: { type: String, maxlength: 100 },
+          createdAt: { type: Date },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     deletedAt: {
       type: Date,
       default: null,

@@ -1,0 +1,8 @@
+/* Upload (Indian market): what the screenshot can and can't fill in. Tokens only. */
+.ec-indnote { display: flex; gap: var(--ec-s-3); align-items: flex-start; margin-top: var(--ec-s-4); }
+.ec-indnote__icon { flex-shrink: 0; color: var(--ec-text-2); margin-top: 2px; }
+.ec-indnote__body { display: flex; flex-direction: column; gap: var(--ec-s-2); min-width: 0; }
+.ec-indnote__title { margin: 0; font-size: var(--ec-fs-3); font-weight: 600; color: var(--ec-text); }
+.ec-indnote__text { margin: 0; font-size: var(--ec-fs-3); color: var(--ec-text-2); line-height: 1.5; }
+.ec-indnote__list { margin: 0; padding-left: var(--ec-s-4); font-size: var(--ec-fs-3); color: var(--ec-text); line-height: 1.6; }
+.ec-indnote__count { color: var(--ec-text-3); }

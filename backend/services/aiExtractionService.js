@@ -6,6 +6,8 @@ const { guardedCall } = require("../utils/geminiCircuit");
 const { hedgedGenerate } = require("../utils/geminiHedge");
 const { modelFor, withThinkingBudget } = require("../utils/geminiConfig");
 const { recordAiUsage, readOpenAiUsage } = require("../utils/aiUsage");
+const { checkIndianExtraction } = require("../utils/indianExtractionChecks");
+const { resolveSymbol } = require("../utils/nseSymbolResolver");
 
 // Healthy Gemini extraction calls answer in ~0.3-3s, but about 1 in 4 hangs.
 // Rather than wait 45s on a hang, every extraction call is hedged: a backup
@@ -68,7 +70,7 @@ If the screenshot is clearly from a Forex/CFD broker (MetaTrader 4, MetaTrader 5
 {"error":"WRONG_MARKET_TYPE","detectedMarket":"Forex","message":"This appears to be a Forex/MT5 screenshot. Please use the Forex upload page."}
 
 CRITICAL RULES:
-1. If this is a POSITIONS / F&O / OPEN POSITIONS screen, IGNORE "TOTAL P&L", index quotes/cards, tabs, and summary widgets. Extract only the individual option rows.
+1. If this is a POSITIONS / F&O / OPEN POSITIONS screen, IGNORE "TOTAL P&L", index quotes/cards, tabs, and summary widgets. Extract only the individual option rows. (The total may only go into "screenTotal", never into a row.)
 2. Never invent a strike price. Use the exact strike visible in each row.
 3. Convert option names exactly:
    - "Call" => "CE"
@@ -78,18 +80,31 @@ CRITICAL RULES:
 6. LTP (Last Traded Price) is the CURRENT MARKET PRICE — it is NOT the entry price and NOT the exit price. NEVER put LTP into entryPrice or exitPrice. entryPrice comes only from "Avg", "Avg Price", "Buy Avg", "Entry". exitPrice comes only from "Sell Avg", "Exit Price", "Close Price".
 7. When "Avg" or "Avg Price" shows "0", "0.00", or "₹0.00" — the position is fully closed. Set entryPrice = null and exitPrice = null for that row.
 8. P&L sign: GREEN color or "+" prefix = positive number. RED color or "-" prefix = negative number. Extract the P&L for EACH ROW INDEPENDENTLY — never copy P&L from one row to another.
+9. Read every digit carefully. Index strikes are round: NIFTY and FINNIFTY in steps of 50, BANKNIFTY and SENSEX in steps of 100, MIDCPNIFTY in steps of 25. If a strike you read breaks that step, look again.
+10. Never guess a value. If a field is not printed on the screen, return null.
+
+SCREEN TYPES — work out which one this is first:
+- POSITIONS (Zerodha Kite, Upstox, Fyers, Dhan, Angel One, Groww F&O): one row per position with P&L, Qty, Avg, LTP. Follow rules 1-8.
+- TRADEBOOK / ORDER HISTORY / EXECUTED ORDERS: separate BUY and SELL fills, each with qty, price and time. Pair the buy and sell fills of the same instrument into ONE trade: entryPrice = price of the opening fill, exitPrice = price of the closing fill, type = direction of the opening fill, quantity = filled qty. profit = (exit - entry) x qty for BUY, (entry - exit) x qty for SELL, unless a P&L is printed. An instrument with only one side filled is still open: one trade with exitPrice null and profit null.
+- P&L STATEMENT (Zerodha Console, Upstox/Angel/Dhan P&L report): one row per instrument with Buy value/Sell value or Buy avg/Sell avg and Realised P&L. entryPrice = Buy avg, exitPrice = Sell avg (swap them if the row was a short sale), profit = Realised P&L.
+- ORDER / TRADE DETAIL CARD (Groww, Dhan, Angel One, Paytm Money): one trade per card. Read Buy price / Sell price / Avg price, Qty and P&L from that card only.
 
 FIELD EXTRACTION RULES:
 - pair: instrument name with strike (e.g. "NIFTY 24200 CE", "BANKNIFTY 48000 PE").
 - underlying: index name only (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, or stock ticker).
 - optionType: "CE" or "PE".
 - strikePrice: the numeric strike price only.
-- quantity: Qty shown in the row (may be 0 for closed positions).
+- type: "BUY" if the trade opened with a buy, "SELL" if it opened with a sell (option writing / short). Look for B/S tags, "Buy"/"Sell" labels, "Short", or a negative open Qty. null if the screen does not show it.
+- quantity: Qty shown in the row in units (may be 0 for closed positions).
+- lots: number of lots if printed separately (e.g. "2 lots"), else null.
+- expiry: option expiry as YYYY-MM-DD if a full date is visible (e.g. "26 DEC 2026", "26DEC26"). null if only a weekday/month is shown.
 - entryPrice: null if Avg=0/0.00 or not shown. Otherwise the Avg/Buy Avg value. NEVER LTP.
 - exitPrice: null unless "Sell Avg" or "Exit Price" or "Close Price" is explicitly shown. NEVER LTP.
 - profit: the P&L value of THIS row only. Strip ₹, commas. Negative if red/minus. Indian lakh format "1,23,456" = 123456.
 - productType: "Overnight"/"NRML"/"CNC"/"Delivery" => "DELIVERY". "Intraday"/"Intraday-BO"/"MIS"/"BO"/"CO" => "INTRADAY". Default "INTRADAY".
+- tradeDate: the trade's date as YYYY-MM-DD if a date is printed on the row or the page. null if not visible.
 - broker: app/platform name from logo or title bar.
+- screenTotal (top level only): the single "Total P&L" / "Realised P&L" number printed for ALL the rows you extracted, or null if none is shown. Do not add it up yourself.
 
 FYERS / ZERODHA POSITIONS PAGE EXAMPLE:
 Row 1: NIFTY 24200 CE  +₹520.00 | LTP 79.70 | Qty 0 | Overnight | Avg 0.00
@@ -132,10 +147,11 @@ STOCK SYMBOL RULES — VERY IMPORTANT:
 - Examples: "POWERGRID"→POWERGRID, "RELIANCE"→RELIANCE, "TCS"→TCS, "NTPC"→NTPC, "ONGC"→ONGC, "SBIN"→SBIN.
 - Convert full company names: "Vedanta"→VEDL, "HDFC Bank"→HDFCBANK, "Voltas"→VOLTAS, "Shipping Corporation"→SCI, "Infosys"→INFY, "Wipro"→WIPRO, "ICICI Bank"→ICICIBANK, "Power Grid"→POWERGRID, "Power Grid Corporation"→POWERGRID, "Coforge"→COFORGE, "NIIT Technologies"→COFORGE.
 - Never extract "LT" from UI labels like "LTP" or "Total P&L". Use LT only when the stock row itself visibly says "LT" or "L&T".
-- If unsure, use the name in UPPERCASE with spaces removed. NEVER invent a short abbreviation not visible in the image.
+- If you are not sure of the ticker, set stockSymbol to null. NEVER guess a ticker and NEVER invent an abbreviation not visible in the image. A wrong ticker is worse than null.
 
 FIELD EXTRACTION RULES:
-- stockSymbol: NSE ticker as described above.
+- displayName: the stock/company name EXACTLY as printed on that row (e.g. "Hitachi Energy", "Data Patterns (I)", "POWERGRID"). Copy it, do not translate it. Always fill this.
+- stockSymbol: NSE ticker as described above, or null if not sure.
 - exchange: "NSE" or "BSE". If row shows "NSE EQ" or "NSE" → "NSE". If "BSE EQ" or "BSE" → "BSE". Default "NSE".
 - sharesQty: integer shares quantity from the Qty field. null if Qty=0 or not shown.
 - type: "BUY" for long/buy, "SELL" for short/sell. Default "BUY" if direction not shown.
@@ -143,22 +159,30 @@ FIELD EXTRACTION RULES:
 - exitPrice: avg sell price per share in ₹. null if not explicitly shown as Sell Avg / Close price.
 - profit: net realized P&L in ₹ from THAT SPECIFIC STOCK ROW (not the summary total). Green/+ = positive. Red/- = negative. Strip ₹ and commas. Indian format: "1,23,456" = 123456. "+1,554.60" = 1554.60.
 - productType: "DELIVERY" or "INTRADAY" as per rule 7 above.
+- tradeDate: the trade's date as YYYY-MM-DD if a date is printed on the row or the page. null if not visible.
 - broker: app/platform name visible (Zerodha/Upstox/Angel One/Groww/Dhan/Fyers/5paisa/ICICI Direct/Kotak/Paytm Money). null if not visible.
+- screenTotal (top level only): the single "Total P&L" / "Total returns" / "Realised P&L" number printed for ALL the rows you extracted, or null if none is shown. It never becomes a row. Do not add it up yourself.
+
+OTHER SCREEN TYPES:
+- TRADEBOOK / ORDER HISTORY / EXECUTED ORDERS: separate BUY and SELL fills, each with qty, price and time. Pair the buy and sell fills of the same stock into ONE trade: entryPrice = opening fill price, exitPrice = closing fill price, type = direction of the opening fill, sharesQty = filled qty. profit = (exit - entry) x qty for BUY, (entry - exit) x qty for SELL, unless a P&L is printed. A stock with only one side filled is still open: one trade with exitPrice null and profit null.
+- P&L STATEMENT (Zerodha Console, Upstox/Angel/Dhan P&L report): one row per stock with Buy avg, Sell avg and Realised P&L. entryPrice = Buy avg, exitPrice = Sell avg, profit = Realised P&L.
+- ORDER / TRADE DETAIL CARD (Groww, Dhan, Angel One, Paytm Money): one trade per card. Read prices, Qty and P&L from that card only.
+Never guess a value. If a field is not printed on the screen, return null.
 
 MULTI-TRADE: If MULTIPLE stock rows are visible, extract ALL of them into "trades" array. The top-level fields should contain the first trade.
 
 UPSTOX POSITIONS PAGE EXAMPLE:
 Screen shows: "Closed (1)" section, row: "POWERGRID  +1,554.60 | NSE EQ | Delivery  Qty. 0 | 0.00 Avg. | 296.55 (-3.04%) LTP"
 Correct output:
-JSON: {"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox"}]}
+JSON: {"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox"}]}
 
 ZERODHA POSITIONS PAGE EXAMPLE (2 stocks):
-JSON: {"stockSymbol":"VEDL","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY","broker":"Zerodha","trades":[{"stockSymbol":"VEDL","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY"},{"stockSymbol":"VOLTAS","exchange":"NSE","sharesQty":null,"type":"SELL","entryPrice":null,"exitPrice":null,"profit":-2783.20,"productType":"INTRADAY"}]}
+JSON: {"stockSymbol":"VEDL","displayName":"Vedanta","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY","broker":"Zerodha","trades":[{"stockSymbol":"VEDL","displayName":"Vedanta","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":211.90,"productType":"INTRADAY"},{"stockSymbol":"VOLTAS","displayName":"Voltas","exchange":"NSE","sharesQty":null,"type":"SELL","entryPrice":null,"exitPrice":null,"profit":-2783.20,"productType":"INTRADAY"}]}
 
 GROWW INTRADAY POSITIONS PAGE EXAMPLE:
 Screen shows a "TOTAL RETURNS +₹5,390.80" summary card, then below it "0 ACTIVE", then the row: "Intraday | Data Patterns (I)  +₹5,390.80 | Avg ₹0.00 | Mkt ₹4,589.30". The summary card and the row show the SAME number because there is only one closed position — do not treat the summary card as a separate trade, and do not invent any other number.
 Correct output:
-JSON: {"stockSymbol":"DATAPATTERNS","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY","broker":"Groww","trades":[{"stockSymbol":"DATAPATTERNS","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY"}]}`;
+JSON: {"stockSymbol":"DATAPATTNS","displayName":"Data Patterns (I)","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY","broker":"Groww","trades":[{"stockSymbol":"DATAPATTNS","displayName":"Data Patterns (I)","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":5390.80,"productType":"INTRADAY"}]}`;
 
 // Forex pair patterns: 6-char currency pairs, commodity codes, index CFDs.
 // Anchored with $ and restricted to real ISO currency codes so it never
@@ -173,6 +197,18 @@ const FOREX_PAIR_RE = new RegExp(
 );
 // Indian market signals in the pair name
 const INDIAN_PAIR_RE = /(CE|PE)$|\d{4,6}\s*(CE|PE)/i;
+
+// The AI copies the printed name; NSE's list picks the ticker (see
+// utils/nseSymbolResolver). displayName goes to the review form so the
+// trader can see what was read.
+function equitySymbolFields(item) {
+  const str = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const displayName = str(item.displayName);
+  return {
+    stockSymbol: resolveSymbol({ printedName: displayName, modelSymbol: str(item.stockSymbol) }),
+    displayName,
+  };
+}
 
 function throwIfMarketMismatch(parsed, marketType) {
   if (!parsed || typeof parsed !== "object") return;
@@ -214,12 +250,16 @@ function throwIfMarketMismatch(parsed, marketType) {
 
 async function extractTradeWithGeminiVision(imageUrl, options = {}) {
   const geminiKey = appConfig.ai.geminiApiKey;
-  if (!geminiKey || !imageUrl) return null;
+  if (!geminiKey || (!imageUrl && !options.imageBuffer)) return null;
 
   const marketType = options.marketType || "Forex";
   const isIndian = marketType === "Indian_Market";
   const isEquity = isIndian && options.tradeSubType === "EQUITY";
-  const timeoutMs = GEMINI_EXTRACTION_TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs || GEMINI_EXTRACTION_TIMEOUT_MS;
+  const hedgeAfterMs = options.hedgeAfterMs || HEDGE_AFTER_MS;
+  // Indian screens can hold many rows; 2048 tokens cut long ones off.
+  const maxOutputTokens = options.maxOutputTokens || (isIndian ? 4096 : 2048);
+  const thinkingBudget = options.thinkingBudget ?? 0;
 
   try {
     let base64, mimeType;
@@ -246,8 +286,8 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
       model: visionModel,
       generationConfig: withThinkingBudget(visionModel, {
         temperature: 0,
-        maxOutputTokens: 2048,
-      }, 0),
+        maxOutputTokens,
+      }, thinkingBudget),
     });
 
     const basePrompt = isEquity ? INDIAN_EQUITY_VISION_PROMPT : isIndian ? INDIAN_VISION_PROMPT : FOREX_VISION_PROMPT;
@@ -255,7 +295,8 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
     // Behind the shared circuit: during an outage this throws immediately,
     // the catch below returns null, and the caller falls back to OCR text.
     const result = await guardedCall({
-      feature: "trade_vision",
+      // Leak Scan reuses this extraction but logs its own AI cost line.
+      feature: options.aiFeature || "trade_vision",
       userId: options.userId,
       model: visionModel,
       operationId: options.operationId,
@@ -265,7 +306,7 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
           { inlineData: { data: base64, mimeType } },
           { text: prompt },
         ],
-        { hedgeAfterMs: HEDGE_AFTER_MS, timeoutMs, label: "Gemini Vision call", signal: options.signal, onAttempts: meter.onAttempts }
+        { hedgeAfterMs, timeoutMs, label: "Gemini Vision call", signal: options.signal, onAttempts: meter.onAttempts }
       ),
     });
     const rawText = result?.response?.text?.()?.trim();
@@ -302,7 +343,7 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
 
     if (isEquity) {
       const mapOne = (item) => ({
-        stockSymbol: item.stockSymbol && typeof item.stockSymbol === "string" ? item.stockSymbol.trim().toUpperCase() : null,
+        ...equitySymbolFields(item),
         exchange: item.exchange === "BSE" ? "BSE" : "NSE",
         sharesQty: toNumberOrNull(item.sharesQty),
         type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
@@ -310,29 +351,34 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
         exitPrice: toNumberOrNull(item.exitPrice),
         profit: toNumberOrNull(item.profit),
         productType: item.productType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
+        tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
         broker: item.broker ?? null,
       });
       const main = mapOne(parsed);
       const trades = Array.isArray(parsed.trades) ? parsed.trades.map(mapOne) : [];
-      return { ...main, trades, rawResponse: rawText };
+      return { ...main, trades, screenTotal: toNumberOrNull(parsed.screenTotal), rawResponse: rawText };
     }
 
     if (isIndian) {
       const mapOne = (item) => ({
         pair: item.pair ?? null,
+        type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
         profit: toNumberOrNull(item.profit),
         quantity: toNumberOrNull(item.quantity),
+        lots: toNumberOrNull(item.lots),
         strikePrice: toNumberOrNull(item.strikePrice),
         optionType: item.optionType === "PE" || item.optionType === "CE" ? item.optionType : null,
         underlying: item.underlying ?? null,
+        expiry: toIsoDateOrNull(item.expiry),
         entryPrice: toNumberOrNull(item.entryPrice),
         exitPrice: toNumberOrNull(item.exitPrice),
         broker: item.broker ?? null,
         productType: item.productType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
+        tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
       });
       const main = mapOne(parsed);
       const trades = Array.isArray(parsed.trades) ? parsed.trades.map(mapOne) : [];
-      return { ...main, trades, rawResponse: rawText };
+      return { ...main, trades, screenTotal: toNumberOrNull(parsed.screenTotal), rawResponse: rawText };
     }
 
     const mapOneForex = (item) => ({
@@ -362,6 +408,72 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
     logger.warn("Gemini Vision extraction failed", { error: err.message, imageUrl });
     return null;
   }
+}
+
+// Second read of an Indian screenshot, used only when the first one fails the
+// sanity checks in utils/indianExtractionChecks. Same image, but the model may
+// think before answering, which is what fixes rows matched to the wrong P&L
+// or a misread strike. Its cost is logged as "trade_vision_escalation".
+const ESCALATION_MIN_WINDOW_MS = 12_000;
+const ESCALATION_HEDGE_AFTER_MS = 15_000;
+
+/**
+ * Screenshot → trade. Forex: one read, exactly as before. Indian market: a
+ * fast read, then a careful second read if the fast one looks wrong.
+ * `options.budgetMs` is the time the caller will wait in total.
+ */
+async function extractTradeFromImage(imageUrl, options = {}) {
+  const startedAt = Date.now();
+  const first = await extractTradeWithGeminiVision(imageUrl, options);
+
+  const isIndian = options.marketType === "Indian_Market";
+  const escalation = appConfig.ai.visionEscalation || {};
+  if (!isIndian || escalation.enabled === false) return first;
+
+  const isEquity = options.tradeSubType === "EQUITY";
+  const firstProblems = checkIndianExtraction(first, { isEquity });
+  if (firstProblems.length === 0) return first;
+
+  const budgetMs = options.budgetMs || TIMEOUT_CONFIG.aiTimeout;
+  const leftMs = budgetMs - (Date.now() - startedAt) - 1_000;
+  if (leftMs < ESCALATION_MIN_WINDOW_MS || options.signal?.aborted) {
+    logger.info("Indian vision: second read skipped, not enough time left", { leftMs, firstProblems });
+    return first;
+  }
+
+  logger.info("Indian vision: first read failed checks, reading again carefully", {
+    operationId: options.operationId,
+    firstProblems,
+  });
+
+  let second = null;
+  try {
+    second = await extractTradeWithGeminiVision(imageUrl, {
+      ...options,
+      model: modelFor("trade_vision_strong"),
+      thinkingBudget: escalation.thinkingBudget ?? 2048,
+      maxOutputTokens: 8192,
+      timeoutMs: Math.min(GEMINI_EXTRACTION_TIMEOUT_MS + 10_000, leftMs),
+      hedgeAfterMs: ESCALATION_HEDGE_AFTER_MS,
+      aiFeature: "trade_vision_escalation",
+    });
+  } catch (err) {
+    // The first read already passed the wrong-market check; a second opinion
+    // must not turn a usable result into an error.
+    logger.warn("Indian vision: second read failed", { error: err.message });
+    return first;
+  }
+  if (!second) return first;
+
+  const secondProblems = checkIndianExtraction(second, { isEquity });
+  const useSecond = !first || secondProblems.length <= firstProblems.length;
+  logger.info("Indian vision: second read done", {
+    operationId: options.operationId,
+    firstProblems: firstProblems.length,
+    secondProblems,
+    used: useSecond ? "second" : "first",
+  });
+  return useSecond ? second : first;
 }
 
 // `deadlineAt` (epoch ms) and `signal` come from the caller's overall budget
@@ -545,6 +657,24 @@ function toNumberOrNull(value) {
 
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+// Only a real calendar date in YYYY-MM-DD survives; anything else the model
+// wrote ("Thu", "DEC", "2026-02-30") becomes null so nothing invented is saved.
+// `notFuture` is for trade dates: a trade can't happen tomorrow, so a future
+// date is a misread (an expiry can be in the future, so it doesn't pass it).
+function toIsoDateOrNull(value, { notFuture = false } = {}) {
+  if (typeof value !== "string") return null;
+  const s = value.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return null;
+  const year = Number(m[1]);
+  if (year < 2000 || year > 2100) return null;
+  // One day of slack for the IST/UTC difference.
+  if (notFuture && d.getTime() > Date.now() + 24 * 60 * 60 * 1000) return null;
+  return s;
 }
 
 // A text model given OCR it cannot use will hand back the prompt's worked
@@ -792,10 +922,11 @@ STOCK SYMBOL RULES:
 - If stock name is already a known NSE ticker (all caps), keep it exactly: POWERGRID→POWERGRID, RELIANCE→RELIANCE, TCS→TCS, NTPC→NTPC, ONGC→ONGC, SBIN→SBIN, HDFCBANK→HDFCBANK.
 - Convert full names: VEDANTA→VEDL, HDFC BANK→HDFCBANK, SHIPPING CORPORATION→SCI, VOLTAS→VOLTAS, INFOSYS→INFY, WIPRO→WIPRO, ICICI BANK→ICICIBANK, STATE BANK→SBIN, POWER GRID→POWERGRID, POWER GRID CORPORATION→POWERGRID, COFORGE→COFORGE, NIIT TECHNOLOGIES→COFORGE.
 - Never extract "LT" from UI labels like "LTP" or "Total P&L". Use LT only when the stock row itself visibly says "LT" or "L&T".
-- If unsure, uppercase the name with spaces removed. NEVER invent a short abbreviation.
+- If you are not sure of the ticker, set stockSymbol to null. NEVER guess a ticker or invent an abbreviation. A wrong ticker is worse than null.
 
 EXTRACTION RULES:
-- stockSymbol: NSE ticker as above.
+- displayName: the stock/company name EXACTLY as it appears in the text (e.g. "Hitachi Energy"). Copy it, do not translate it. Always fill this.
+- stockSymbol: NSE ticker as above, or null if not sure.
 - exchange: "NSE" or "BSE". "NSE EQ" → "NSE". Default "NSE".
 - sharesQty: integer shares. null if Qty=0 or not shown.
 - type: "BUY" for long/buy, "SELL" for short/sell. Default "BUY".
@@ -811,14 +942,14 @@ The example below is illustrative only — its values are NOT your answer. Every
 OCR text:
 ${ocrSlice}
 
-JSON: {"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY"}]}`;
+JSON: {"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY","broker":"Upstox","trades":[{"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY","entryPrice":null,"exitPrice":null,"profit":1554.60,"productType":"DELIVERY"}]}`;
 
   const data = await callAIForTradeExtraction(prompt, TIMEOUT_CONFIG.aiTimeout, { preferGemini: true, ...budgetOptions(options) });
   const content = data?.choices?.[0]?.message?.content?.trim();
   if (!content) return null;
 
   const mapOne = (item) => ({
-    stockSymbol: item.stockSymbol && typeof item.stockSymbol === "string" ? item.stockSymbol.trim().toUpperCase() : null,
+    ...equitySymbolFields(item),
     exchange: item.exchange === "BSE" ? "BSE" : "NSE",
     sharesQty: toNumberOrNull(item.sharesQty),
     type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
@@ -852,4 +983,11 @@ JSON: {"stockSymbol":"POWERGRID","exchange":"NSE","sharesQty":null,"type":"BUY",
   }
 }
 
-module.exports = { extractIndianTradeWithAI, extractEquityIntradayWithAI, extractTradeWithAI, extractTradeWithGeminiVision };
+module.exports = {
+  extractIndianTradeWithAI,
+  extractEquityIntradayWithAI,
+  extractTradeWithAI,
+  extractTradeWithGeminiVision,
+  extractTradeFromImage,
+  toIsoDateOrNull,
+};
