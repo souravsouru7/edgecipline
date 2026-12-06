@@ -385,6 +385,9 @@ const appConfig = {
     // Gemini 3 ignores a non-zero budget (it thinks fully), so "1024" here
     // means "model default"; only 0 / levels actually limit thinking.
     featureThinking: {
+      // Coach: 512 behaves as full thinking (~870 tokens). runCoachEval
+      // 2026-12-06: "low" -19% cost but judge 6 win / 6 tie / 11 loss;
+      // "minimal" -63% but invented numbers twice. Kept until one is as good.
       coach: process.env.GEMINI_THINKING_COACH ?? process.env.COACH_THINKING_BUDGET ?? "512",
       coach_summary: process.env.GEMINI_THINKING_COACH_SUMMARY ?? "off",
       trade_vision: process.env.GEMINI_THINKING_TRADE_VISION ?? "off",
@@ -394,9 +397,12 @@ const appConfig = {
       loss_debrief: process.env.GEMINI_THINKING_LOSS_DEBRIEF ?? "off",
       premarket_plan: process.env.GEMINI_THINKING_PREMARKET_PLAN ?? "off",
       coach_letter: process.env.GEMINI_THINKING_COACH_LETTER ?? "off",
-      weekly_report: process.env.GEMINI_THINKING_WEEKLY_REPORT ?? process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "1024",
-      trading_dna: process.env.GEMINI_THINKING_TRADING_DNA ?? process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "1024",
-      monthly_review: process.env.GEMINI_THINKING_MONTHLY_REVIEW ?? "",
+      // Long JSON reports: thinking kept, capped at "low" (runInsightEval
+      // 2026-12-06: 1 win / 1 tie vs the old 1024, grounded 100%). The old
+      // 1024 was not a cap on Gemini 3; Trading DNA used ~1.7k thinking.
+      weekly_report: process.env.GEMINI_THINKING_WEEKLY_REPORT ?? process.env.GEMINI_THINKING_BUDGET_WEEKLY_REPORT ?? "low",
+      trading_dna: process.env.GEMINI_THINKING_TRADING_DNA ?? process.env.GEMINI_THINKING_BUDGET_TRADING_DNA ?? "low",
+      monthly_review: process.env.GEMINI_THINKING_MONTHLY_REVIEW ?? "low",
     },
     // Spend alerts (Sentry, throttled). Alert only: nothing is blocked.
     // 0 = off.

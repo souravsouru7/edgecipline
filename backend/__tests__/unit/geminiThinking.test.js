@@ -48,7 +48,9 @@ describe("thinkingFor / applyFeatureThinking", () => {
   it("defaults keep today's requests", () => {
     expect(thinkingFor("coach")).toBe(512);
     expect(thinkingFor("reflection")).toBe("off");
-    expect(thinkingFor("weekly_report")).toBe(1024);
+    expect(thinkingFor("weekly_report")).toBe("low");
+    expect(thinkingFor("trading_dna")).toBe("low");
+    expect(thinkingFor("monthly_review")).toBe("low");
   });
 
   it("an env value wins over the service fallback", () => {

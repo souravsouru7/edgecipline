@@ -37,7 +37,7 @@ const configs = String(args.configs || "gemini-3.6-flash:full,gemini-3.5-flash-l
   .map((s) => {
     const [spec, think] = s.split("@");
     const [model, mode = "full"] = spec.split(":");
-    return { model, mode, think: think === undefined ? 512 : Number(think), name: s };
+    return { model, mode, think: think === undefined ? 512 : think, name: s };
   });
 const SUMMARY_MODEL = String(args["summary-model"] || "gemini-3.5-flash-lite");
 const JUDGE_MODEL = String(args.judge || "gemini-3.6-flash");
