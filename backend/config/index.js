@@ -358,7 +358,11 @@ const appConfig = {
     featureModels: {
       coach: process.env.GEMINI_MODEL_COACH || "",
       coach_summary: process.env.GEMINI_MODEL_COACH_SUMMARY || "",
-      trade_vision: process.env.GEMINI_MODEL_TRADE_VISION || "",
+      // Flash-Lite for the simple jobs (2026-12-06). Screenshot first read:
+      // same accuracy as 3.6 Flash on 31 real screenshots (74.2% fully
+      // correct, same misses), 54% cheaper, 1.8s vs 3.2s. Indian reads that
+      // fail the checks still get the 3.8 Flash second look.
+      trade_vision: process.env.GEMINI_MODEL_TRADE_VISION || "gemini-3.5-flash-lite",
       // Second, careful read of an Indian screenshot that failed the checks.
       // Newest Flash, same price as 3.6. 5/5 calls answered on 2026-12-03 at
       // 2-6s (3.6: ~1.4s); it runs only on the few reads that fail the
@@ -367,8 +371,16 @@ const appConfig = {
       trade_text: process.env.GEMINI_MODEL_TRADE_TEXT || "",
       weekly_report: process.env.GEMINI_MODEL_WEEKLY_REPORT || "",
       trading_dna: process.env.GEMINI_MODEL_TRADING_DNA || "",
-      reflection: process.env.GEMINI_MODEL_REFLECTION || "",
-      mind_progress: process.env.GEMINI_MODEL_MIND_PROGRESS || "",
+      // runInsightEval 2026-12-06: reflection line 3 win / 1 loss vs 3.6
+      // Flash at half the cost; Mind Score line 2 win / 1 loss, all usable.
+      reflection: process.env.GEMINI_MODEL_REFLECTION || "gemini-3.5-flash-lite",
+      mind_progress: process.env.GEMINI_MODEL_MIND_PROGRESS || "gemini-3.5-flash-lite",
+      // Stays on the main model: on 8 real losing trades Flash-Lite was
+      // vaguer 3 times ("log the trade details", blamed price action) for
+      // ~₹0.07 a debrief. GEMINI_MODEL_LOSS_DEBRIEF=gemini-3.5-flash-lite to switch.
+      loss_debrief: process.env.GEMINI_MODEL_LOSS_DEBRIEF || "",
+      premarket_plan: process.env.GEMINI_MODEL_PREMARKET_PLAN || "",
+      coach_letter: process.env.GEMINI_MODEL_COACH_LETTER || "",
     },
     // Indian screenshots: when the fast read fails the sanity checks
     // (utils/indianExtractionChecks), read once more with thinking on.
