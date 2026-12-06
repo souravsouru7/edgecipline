@@ -48,8 +48,8 @@ describe('strategy copy on plan cards', () => {
 
   test('today the text matches the strategy numbers exactly', () => {
     expect(c.starter.features[0]).toBe('Unlimited journal · screenshot auto-fill 20/day (300/month)');
-    expect(c.pro.features.at(-1)).toBe('AI Coach 40/day (200/month) · screenshots 50/day (750/month)');
-    expect(c.elite.features.at(-1)).toBe('AI Coach 80/day (300/month) · screenshots 75/day (1,100/month)');
+    expect(c.pro.features.at(-1)).toBe('AI Coach 40/day (200/month) · screenshots 50/day (500/month)');
+    expect(c.elite.features.at(-1)).toBe('AI Coach 80/day (300/month) · screenshots 75/day (700/month)');
     expect(c.pro.features).toContain('Full Trading DNA and weekly report (refresh every 24h)');
   });
 

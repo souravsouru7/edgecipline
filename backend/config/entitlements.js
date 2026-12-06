@@ -114,7 +114,7 @@ function buildMatrix() {
         // The pre-tier premium caps were exactly these; the env overrides keep
         // working for PRO so an operator tweak is not silently dropped.
         coach: Object.freeze({ period: "day", weekly: null, daily: Number(ai.coachPremiumDailyLimit ?? 40), monthly: 200 }),
-        ocr: Object.freeze({ daily: Number(ai.uploadPremiumDailyLimit ?? 50), monthly: 750, unsaved: null, mode: "enforce" }),
+        ocr: Object.freeze({ daily: Number(ai.uploadPremiumDailyLimit ?? 50), monthly: 500, unsaved: null, mode: "enforce" }),
         // AI Loss Debrief (one Gemini call per losing trade, saved on the trade).
         lossDebrief: Object.freeze({ daily: 15, monthly: 200 }),
       }),
@@ -146,7 +146,7 @@ function buildMatrix() {
       limits: Object.freeze({
         tradesLifetimePerMarket: null,
         coach: Object.freeze({ period: "day", weekly: null, daily: 80, monthly: 300 }),
-        ocr: Object.freeze({ daily: 75, monthly: 1100, unsaved: null, mode: "enforce" }),
+        ocr: Object.freeze({ daily: 75, monthly: 700, unsaved: null, mode: "enforce" }),
         lossDebrief: Object.freeze({ daily: 25, monthly: 350 }),
       }),
       features: Object.freeze({
