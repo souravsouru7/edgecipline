@@ -23,9 +23,9 @@ describe("Help articles from the in-app guides", () => {
   });
 
   test("one article per guide, valid slugs, within the model limits", () => {
-    expect(articles).toHaveLength(18);
+    expect(articles).toHaveLength(19);
     const slugs = articles.map((a) => a.slug);
-    expect(new Set(slugs).size).toBe(18);
+    expect(new Set(slugs).size).toBe(19);
     for (const a of articles) {
       expect(a.slug).toMatch(/^how-[a-z0-9]+(?:-[a-z0-9]+)*-works$/);
       expect(a.title.length).toBeLessThanOrEqual(200);

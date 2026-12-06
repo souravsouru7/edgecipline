@@ -72,6 +72,13 @@ export const FEATURE_GUIDES = Object.freeze({
     youDo: "After a month ends, open Coach Letter and build it.",
     when: "One letter per finished month, per market. If it doesn't come through, you can try again (up to 3 tries a day).",
   },
+  monthlyReview: {
+    title: "Monthly review",
+    feature: "monthlyReview",
+    what: "A look back at a finished month: your numbers against the month before, what your emotions cost, and a plan for next month.",
+    youDo: "After a month ends, open Monthly review and create it. It takes up to 2 minutes; you can leave the page and come back.",
+    when: "One review per finished month, per market. If it doesn't come through, you can try again (up to 3 tries a day). A review you made stays readable if you change plans.",
+  },
   mentorShare: {
     title: "Mentor Share",
     feature: "mentorShare",
@@ -169,6 +176,7 @@ export const GUIDE_PATHS = Object.freeze({
   tradingDna: ["/trading-dna"],
   leakScan: ["/leak-scan"],
   coachLetter: ["/coach-letter"],
+  monthlyReview: ["/monthly-review"],
   mentorShare: ["/mentor-share"],
 });
 

@@ -36,9 +36,9 @@ test("edge cases: loading, unknown feature, notes", () => {
   assert.deepEqual(guidePlan({ feature: "x" }, { requiredTiers: { x: { true: "free" } } }), { kind: "note", text: "Every plan." });
 });
 
-test("18 guides; slugs valid and unique; page paths unique", () => {
+test("19 guides; slugs valid and unique; page paths unique", () => {
   const ids = Object.keys(FEATURE_GUIDES);
-  assert.equal(ids.length, 18);
+  assert.equal(ids.length, 19);
   const slugs = ids.map(guideSlug);
   for (const slug of slugs) assert.match(slug, /^how-[a-z0-9]+(?:-[a-z0-9]+)*-works$/);
   assert.equal(new Set(slugs).size, slugs.length);
@@ -57,6 +57,8 @@ test("guideForPath: Indian pages, query, trailing slash, nested, unknown", () =>
   assert.equal(guideForPath("/weekly-reports/"), "weeklyReport");
   assert.equal(guideForPath("/coach-letter"), "coachLetter"); // not "coach"
   assert.equal(guideForPath("/coach"), "coach");
+  assert.equal(guideForPath("/monthly-review"), "monthlyReview");
+  assert.equal(guideSlug("monthlyReview"), "how-monthly-review-works");
   assert.equal(guideForPath("/trading-dna/share"), "tradingDna");
   assert.equal(guideForPath("/dashboard"), null);
   assert.equal(guideForPath("/"), null);
