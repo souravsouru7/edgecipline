@@ -61,4 +61,41 @@ describe("coach usage metering", () => {
     expect(recordAiUsage).toHaveBeenNthCalledWith(1, expect.objectContaining({ feature: "coach", ok: false, attempt: 1, operationId: "m1", errorCode: "COACH_BUSY" }));
     expect(recordAiUsage).toHaveBeenNthCalledWith(2, expect.objectContaining({ feature: "coach", ok: true, attempt: 2, operationId: "m1" }));
   });
+
+  it("marks a mid-answer disconnect as having called Gemini (so it uses the refund allowance)", async () => {
+    const controller = new AbortController();
+    mockGenerate.mockResolvedValueOnce({
+      stream: (async function* gen() {
+        yield { text: () => "Your win rate is " };
+        controller.abort();
+        yield { text: () => "41.7%." };
+      })(),
+      response: Promise.resolve({}),
+    });
+    const error = await coachChatService.streamCompletion({
+      conversation: { _id: "c1", market: "Forex", anchor: { kind: "freeform" } },
+      user: { _id: "u1" },
+      history: [],
+      userMessage: { _id: "m2", content: "Where am I at?" },
+      signal: controller.signal,
+    }).catch((e) => e);
+    expect(error.errorCode).toBe("COACH_CLIENT_DISCONNECTED");
+    expect(error.geminiCalled).toBe(true);
+  });
+
+  it("marks a disconnect before the request went out as not having called Gemini", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    mockGenerate.mockRejectedValueOnce(Object.assign(new Error("aborted"), { name: "AbortError" }));
+    const error = await coachChatService.streamCompletion({
+      conversation: { _id: "c1", market: "Forex", anchor: { kind: "freeform" } },
+      user: { _id: "u1" },
+      history: [],
+      userMessage: { _id: "m3", content: "Where am I at?" },
+      signal: controller.signal,
+    }).catch((e) => e);
+    expect(error.errorCode).toBe("COACH_CLIENT_DISCONNECTED");
+    expect(error.geminiCalled).toBe(false);
+    expect(mockGenerate).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ signal: controller.signal }));
+  });
 });

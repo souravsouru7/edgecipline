@@ -617,6 +617,11 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
       throw new ApiError(503, "Coach is taking a short break. Your question wasn't counted — try again later.", "COACH_BUSY");
     }
 
+    // Gone before we asked: nothing was sent, so nothing is charged and the
+    // refund allowance is not touched.
+    if (signal?.aborted) {
+      throw Object.assign(new Error("Coach stream aborted: client disconnected"), { name: "AbortError" });
+    }
     geminiCalled = true;
     fullText = await streamWithRetry({
       signal,
