@@ -68,7 +68,11 @@ async function main() {
     .toArray();
   const market = await coachContextService.resolveMarket({ market: conversation.market, userId: conversation.user });
   const full = await coachContextService.buildContext({ userId: conversation.user, market });
-  const compact = coachContextService.toCompactContext(full);
+  const oldContext = coachContextService.fullView(full);
+  const compactFor = (question) => {
+    const { contextText, tradesText } = coachContextService.compactPromptParts(full, question);
+    return { contextText, tradesText };
+  };
 
   // Real usage rows for these questions, for "billed then" input tokens.
   const usage = await db.collection("aiusages")
@@ -85,7 +89,7 @@ async function main() {
     if (m.role !== "user") continue;
     const before = messages.slice(0, i);
     const oldInput = buildModelInput({
-      context: full,
+      context: oldContext,
       anchor: conversation.anchor,
       history: before.slice(-OLD_TURNS * 2),
       nextUserMessage: m.content,
@@ -96,7 +100,7 @@ async function main() {
       `Trader Context (JSON):\n{"version":"v2","generatedAt":"${new Date().toISOString()}",`
     );
     const newInput = buildModelInput({
-      context: compact,
+      ...compactFor(m.content),
       anchor: conversation.anchor,
       history: trimHistoryForModel(before.slice(-24)),
       nextUserMessage: m.content,
@@ -105,9 +109,7 @@ async function main() {
     rows.push({ question: rows.length + 1, billed: billedInput.get(String(m._id)), oldTokens, newTokens });
   }
 
-  const contextBytes = { full: Buffer.byteLength(JSON.stringify(full)), compact: Buffer.byteLength(JSON.stringify(compact)) };
-  console.log(`Conversation ${String(conversationId).slice(-6)} · market ${market} · ${full.recentTrades.length} trades loaded`);
-  console.log(`Snapshot JSON: full ${contextBytes.full} bytes → compact ${contextBytes.compact} bytes\n`);
+  console.log(`Conversation ${String(conversationId).slice(-6)} · market ${market} · ${full.tradePool.length} trades in the pool\n`);
   console.log("| Q | Billed input then | Old prompt now | New prompt | Saved |");
   console.log("|---:|---:|---:|---:|---:|");
   for (const r of rows) {
@@ -123,8 +125,14 @@ async function main() {
   console.log(`Answer ${Math.round(avgOut)} + thinking ${Math.round(avgThink)} tokens (from the real replies)`);
   console.log(`Cost per question at $${RATE_IN}/$${RATE_OUT}: old ₹${inr(avg("oldTokens"), avgOut, avgThink).toFixed(3)} → new ₹${inr(avg("newTokens"), avgOut, avgThink).toFixed(3)}`);
   console.log("\nNEW PROMPT (last question), for a read-through:\n");
-  const lastNew = buildModelInput({ context: compact, anchor: conversation.anchor, history: [], nextUserMessage: "(question)" });
+  const lastQuestion = [...messages].reverse().find((x) => x.role === "user")?.content || "";
+  const lastNew = buildModelInput({ ...compactFor(lastQuestion), anchor: conversation.anchor, history: [], nextUserMessage: lastQuestion });
   console.log(lastNew.contents[0].parts[0].text);
+  console.log(`\n--- sent with the question ---\n${lastNew.contents.at(-1).parts[0].text}`);
+  // How trade picking behaves on typical questions (no tokens counted).
+  for (const q of String(args.probe || "").split("|").filter(Boolean)) {
+    console.log(`\n--- probe: ${q} ---\n${compactFor(q).tradesText}`);
+  }
 }
 
 main()
