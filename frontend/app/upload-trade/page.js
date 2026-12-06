@@ -67,13 +67,15 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
     [showConfirmModal, file]
   );
 
-  const [previewFailed, setPreviewFailed] = useState(false);
+  // Remember WHICH file failed to preview: a newly picked file shows its
+  // preview again by itself (no effect resetting state on every change).
+  const [failedPreview, setFailedPreview] = useState(null);
+  const previewFailed = Boolean(file) && failedPreview === file;
 
   useEffect(() => {
     if (showConfirmModal) confirmSubmitRef.current = false;
   }, [showConfirmModal]);
 
-  useEffect(() => { setPreviewFailed(false); }, [file]);
   const normalizedError = String(error || "").toLowerCase();
   // Driven off the 402 TRADE_LIMIT_REACHED envelope, not the copy, so this card
   // and TradeQuotaPill above are reading the same quota object.
@@ -402,7 +404,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
                   <img
                     src={confirmImageUrl}
                     alt="Upload confirmation preview"
-                    onError={() => setPreviewFailed(true)}
+                    onError={() => setFailedPreview(file)}
                     style={{ display: "block", width: "100%", maxHeight: 320, objectFit: "contain", background: "var(--lg-soft, #F8FAFC)" }}
                   />
                 </div>
