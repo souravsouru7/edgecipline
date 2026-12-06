@@ -11,7 +11,8 @@ jest.mock("../../models/CoachMessage", () => ({ create: jest.fn(async () => ({ _
 jest.mock("../../services/coachContextService", () => ({
   resolveMarket: jest.fn(async () => "Forex"),
   getContext: jest.fn(async () => ({ context: {}, digest: { sourceHash: "h" }, cached: true })),
-  toCompactContext: jest.fn((context) => context),
+  compactPromptParts: jest.fn(() => ({ contextText: "ctx", tradesText: "trades" })),
+  fullView: jest.fn((context) => context),
 }));
 jest.mock("../../services/coachQuotaService", () => ({}));
 jest.mock("../../utils/aiUsage", () => ({

@@ -70,22 +70,34 @@ describe("trimHistoryForModel", () => {
 });
 
 describe("contextForModel", () => {
-  const full = { market: "Forex", generatedAt: "2026-12-06T00:00:00Z", recentTrades: Array(20).fill({ pair: "EURUSD", profit: 1 }) };
+  const full = { market: "Forex", currencySymbol: "$", generatedAt: "2026-12-06T00:00:00Z", recentTrades: [{ pair: "EURUSD" }], summary: { totalTrades: 3 }, tradePool: [] };
   const original = appConfig.ai.coachContextMode;
   afterEach(() => { appConfig.ai.coachContextMode = original; });
 
-  it("sends the compact snapshot by default", () => {
+  it("sends the summary text and picked trades by default", () => {
     expect(original).toBe("compact");
-    expect(coachChatService.contextForModel(full).recentTrades).toHaveLength(8);
+    const params = coachChatService.contextForModel(full, "hi");
+    expect(params.contextText).toMatch(/All trades: 3 trades/);
+    expect(params.tradesText).toBe("No trades logged yet.");
+    expect(params.context).toBeUndefined();
   });
 
-  it("sends the full snapshot when COACH_CONTEXT_MODE=full", () => {
+  it("sends the old JSON snapshot, without the pool, when COACH_CONTEXT_MODE=full", () => {
     appConfig.ai.coachContextMode = "full";
-    expect(coachChatService.contextForModel(full)).toBe(full);
+    const params = coachChatService.contextForModel(full, "hi");
+    expect(params.context.recentTrades).toHaveLength(1);
+    expect(params.context.tradePool).toBeUndefined();
+    expect(params.context.summary).toBeUndefined();
   });
 });
 
 describe("buildModelInput", () => {
+  it("puts the picked trades with the question, after the history", () => {
+    const input = buildModelInput({ contextText: "Market: Forex.", tradesText: "TRADES", history: [{ role: "user", content: "earlier" }], nextUserMessage: "q" });
+    expect(input.contents[0].parts[0].text).toMatch(/^Trader Context:\nMarket: Forex\./);
+    expect(input.contents.at(-1).parts[0].text).toBe("TRADES\n\nMy question: q");
+  });
+
   it("leaves the snapshot timestamp out so the prompt prefix stays stable", () => {
     const a = buildModelInput({ context: { market: "Forex", generatedAt: "1" }, nextUserMessage: "q" });
     const b = buildModelInput({ context: { market: "Forex", generatedAt: "2" }, nextUserMessage: "q" });

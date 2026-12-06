@@ -96,10 +96,13 @@ function trimHistoryForModel(
   ];
 }
 
-// What the model reads: the short snapshot by default, the full one when
-// COACH_CONTEXT_MODE=full.
-function contextForModel(context) {
-  return appConfig.ai.coachContextMode === "full" ? context : coachContextService.toCompactContext(context);
+// What the model reads, as buildModelInput params. Compact (default): a
+// summary of all trades + up to 10 trades picked for this question.
+// COACH_CONTEXT_MODE=full: the old 20-trade JSON snapshot.
+function contextForModel(context, question = "") {
+  if (appConfig.ai.coachContextMode === "full") return { context: coachContextService.fullView(context) };
+  const { contextText, tradesText } = coachContextService.compactPromptParts(context, question);
+  return { contextText, tradesText };
 }
 
 function getGeminiModel() {
@@ -516,7 +519,7 @@ async function streamCompletion({ conversation, user, history, userMessage, onCh
     : { recent: history, summary: "" };
 
   const input = coachPromptService.buildModelInput({
-    context: contextForModel(context),
+    ...contextForModel(context, userMessage.content),
     anchor: conversation.anchor,
     history: trimHistoryForModel(window.recent),
     nextUserMessage: userMessage.content,

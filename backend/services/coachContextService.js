@@ -7,8 +7,10 @@ const analyticsSnapshotService = require("./analyticsSnapshotService");
 const weeklyReportRepository = require("../repositories/weeklyReport.repository");
 const { client: redis, isRedisReady } = require("../config/redis");
 const { logger } = require("../utils/logger");
+const traderData = require("./coachTraderData");
 
-const CONTEXT_VERSION = "v2";
+// v3: adds the compact-mode summary and trade pool.
+const CONTEXT_VERSION = "v3";
 const CACHE_TTL_SECONDS = 5 * 60;
 const RECENT_TRADE_LIMIT = 20;
 const REFLECTION_LOOKBACK_DAYS = 7;
@@ -232,8 +234,10 @@ async function loadTrades(userId, limit, market = "Forex") {
 }
 
 async function buildContext({ userId, market = "Forex" } = {}) {
-  const [trades, streakSnap, reflectionWindow, latestReports, analyticsSnap] = await Promise.all([
-    loadTrades(userId, RECENT_TRADE_LIMIT, market),
+  const [pool, streakSnap, reflectionWindow, latestReports, analyticsSnap] = await Promise.all([
+    // The compact coach picks trades to fit each question, so it needs more
+    // than the last 20. Stored small (coachTraderData.poolTrade).
+    loadTrades(userId, traderData.POOL_SIZE, market),
     streakService.getStreakSnapshot(userId).catch(() => null),
     reflectionService.getRecentReflections(userId, REFLECTION_LOOKBACK_DAYS).catch(() => ({ items: [] })),
     weeklyReportRepository.findWeeklyReportsByUser(userId, market, 1).catch(() => []),
@@ -241,6 +245,8 @@ async function buildContext({ userId, market = "Forex" } = {}) {
       .getSnapshot({ userId, market, period: "weekly" })
       .catch(() => null),
   ]);
+  const trades = pool.slice(0, RECENT_TRADE_LIMIT);
+  const tradePool = pool.map(traderData.poolTrade);
 
   const context = {
     version: CONTEXT_VERSION,
@@ -265,9 +271,21 @@ async function buildContext({ userId, market = "Forex" } = {}) {
     topBrokenRules: summariseBrokenRules(trades),
     reflections: (reflectionWindow.items || []).slice(0, REFLECTION_LOOKBACK_DAYS).map(shortReflection),
     latestWeeklyReport: shortWeeklyReport(latestReports?.[0] || null),
+    // Compact mode only: summary of ALL trades + the trade pool.
+    summary: analyticsSnap
+      ? traderData.summaryFromSnapshot(analyticsSnap, tradePool)
+      : traderData.summaryFromTrades(shortAnalyticsSnapshot(analyticsSnap) || {}, tradePool),
+    tradePool,
   };
 
   return context;
+}
+
+// The context as the old (COACH_CONTEXT_MODE=full) prompt sent it: without
+// the compact-mode summary and trade pool.
+function fullView(context = {}) {
+  const { summary: _s, tradePool: _p, ...rest } = context;
+  return rest;
 }
 
 function digest(context) {
@@ -286,157 +304,61 @@ function digest(context) {
 }
 
 function trimIfTooLarge(context) {
-  const json = JSON.stringify(context);
-  if (Buffer.byteLength(json, "utf8") <= MAX_CONTEXT_BYTES) return context;
+  // Measures what the full-mode prompt sends; the trade pool is never sent.
+  const size = () => Buffer.byteLength(JSON.stringify(fullView(context)), "utf8");
+  if (size() <= MAX_CONTEXT_BYTES) return context;
   // Drop the noisiest things first: tail-end trades, then older reflections.
-  while (
-    context.recentTrades.length > 6 &&
-    Buffer.byteLength(JSON.stringify(context), "utf8") > MAX_CONTEXT_BYTES
-  ) {
+  while (context.recentTrades.length > 6 && size() > MAX_CONTEXT_BYTES) {
     context.recentTrades.pop();
   }
   while (
     context.reflections.length > 3 &&
-    Buffer.byteLength(JSON.stringify(context), "utf8") > MAX_CONTEXT_BYTES
+    size() > MAX_CONTEXT_BYTES
   ) {
     context.reflections.pop();
   }
   return context;
 }
 
-const COMPACT_TRADES = 8;
-const COMPACT_LEAKS = 3;
 const COMPACT_REFLECTIONS = 2;
 
-const isEmpty = (v) =>
-  v == null || v === "" || (Array.isArray(v) && v.length === 0) ||
-  (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
-
-// Drops null / empty fields, deepest first. Every key costs tokens.
-function prune(value) {
-  if (Array.isArray(value)) return value.map(prune).filter((v) => !isEmpty(v));
-  if (value && typeof value === "object" && !(value instanceof Date)) {
-    const out = {};
-    for (const [key, v] of Object.entries(value)) {
-      const p = prune(v);
-      if (!isEmpty(p)) out[key] = p;
+// Compact mode (COACH_CONTEXT_MODE=compact): the prompt parts.
+//   contextText: summary of ALL trades + streaks, reflections and the latest
+//                weekly report, as short lines. Same for every question until
+//                the data changes, so it sits before the thread.
+//   tradesText:  up to 10 trades picked for THIS question (else the last 5),
+//                as one-line rows. Changes per question, so it goes last.
+function compactPromptParts(context = {}, question = "", { now = new Date() } = {}) {
+  const symbol = context.currencySymbol || "$";
+  const lines = [
+    `Market: ${context.market || "Forex"}. Money is in ${context.currency || "USD"} (${symbol}).`,
+    traderData.renderSummary(context.summary, { symbol, streak: context.streak }),
+  ];
+  const reflections = Array.isArray(context.reflections) ? context.reflections : [];
+  if (reflections.length) {
+    const logged = reflections.filter((r) => !r.skipped).length;
+    const followed = reflections.filter((r) => r.followedPlan === "yes").length;
+    const moods = reflections.map((r) => r.mood).filter((m) => Number.isFinite(m));
+    const avgMood = moods.length ? Math.round((moods.reduce((s, m) => s + m, 0) / moods.length) * 100) / 100 : null;
+    lines.push(`Reflections, last 7 days: ${logged} written, plan followed on ${followed}${avgMood !== null ? `, average mood ${avgMood}/5` : ""}.`);
+    for (const r of reflections.slice(0, COMPACT_REFLECTIONS)) {
+      lines.push(`- ${r.day}: followed plan ${r.followedPlan || "?"}, mood ${r.mood ?? "?"}${r.improvement ? `, to improve: ${String(r.improvement).slice(0, 160)}` : ""}`);
     }
-    return out;
   }
-  return value;
-}
-
-const round2 = (n) => Math.round(n * 100) / 100;
-
-// Trades, wins and net P&L per session (or strategy) across the loaded
-// trades: answers "is London better for me?" without listing all 20.
-function rollUp(trades, key) {
-  const groups = new Map();
-  for (const t of trades) {
-    const name = t[key];
-    if (!name || !Number.isFinite(t.profit)) continue;
-    const g = groups.get(name) || { trades: 0, wins: 0, netPnL: 0 };
-    g.trades += 1;
-    if (t.profit > 0) g.wins += 1;
-    g.netPnL += t.profit;
-    groups.set(name, g);
+  // Only a recent report: an old one reads as "this week" to the model.
+  const report = context.latestWeeklyReport;
+  const reportAgeDays = report?.weekEnd ? (now - new Date(report.weekEnd)) / 864e5 : 0;
+  if ((report?.summary || report?.nextWeekChecklist?.length) && reportAgeDays <= 14) {
+    const summary = String(report.summary || "").replace(/\s+/g, " ").slice(0, 400);
+    const checklist = (report.nextWeekChecklist || []).slice(0, 3).join("; ");
+    lines.push(`Latest weekly report${report.weekStart ? ` (week of ${String(report.weekStart).slice(0, 10)})` : ""}: ${summary}${checklist ? ` Checklist: ${checklist}.` : ""}`);
   }
-  return Object.fromEntries(
-    [...groups.entries()]
-      .sort((a, b) => b[1].trades - a[1].trades)
-      .slice(0, 5)
-      .map(([name, g]) => [name, { ...g, netPnL: round2(g.netPnL) }])
-  );
-}
-
-function dayOf(value) {
-  if (!value) return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
-}
-
-// The short snapshot the coach model reads (COACH_CONTEXT_MODE=compact):
-// key stats, the top leaks, a roll-up of the 20 loaded trades and only the
-// last 5 in full. Built from the full context, so data loading and the Redis
-// cache are unchanged. ~1/4 of the full snapshot's tokens.
-function toCompactContext(full = {}) {
-  const trades = Array.isArray(full.recentTrades) ? full.recentTrades : [];
-  const withProfit = trades.filter((t) => Number.isFinite(t.profit));
-  const wins = withProfit.filter((t) => t.profit > 0).length;
-  const reflections = Array.isArray(full.reflections) ? full.reflections : [];
-  const moods = reflections.map((r) => r.mood).filter((m) => Number.isFinite(m));
-  const a = full.analytics || {};
-  const report = full.latestWeeklyReport || null;
-
-  return prune({
-    market: full.market,
-    currency: full.currency,
-    currencySymbol: full.currencySymbol,
-    streak: full.streak
-      ? {
-          journalDays: full.streak.journal?.current,
-          checklistDays: full.streak.checklist?.current,
-          ruleDays: full.streak.rule?.current,
-        }
-      : null,
-    stats: {
-      period: a.period,
-      totalTrades: a.totalTrades,
-      wins: a.wins,
-      losses: a.losses,
-      winRate: a.winRate,
-      netPnL: a.netPnL,
-      avgSetupScore: a.avgSetupScore,
-      psychologyScore: a.psychology?.score,
-      planAdherencePct: a.psychology?.planAdherencePct,
-      calmTradingPct: a.psychology?.calmTradingPct,
-      noRevengePct: a.psychology?.noRevengePct,
-      topEmotionalTags: a.psychology?.topEmotionalTags,
-      bestSession: a.tradingDNA?.bestSession,
-      bestStrategy: a.tradingDNA?.bestStrategy,
-      mostExpensiveEmotion: a.tradingDNA?.mostExpensiveEmotion,
-      mostProfitableEmotion: a.tradingDNA?.mostProfitableEmotion,
-      tradingIdentity: a.tradingDNA?.identity,
-    },
-    lastTrades: trades.length
-      ? {
-          count: trades.length,
-          wins,
-          winRate: withProfit.length ? round2((wins / withProfit.length) * 100) : null,
-          netPnL: round2(withProfit.reduce((sum, t) => sum + t.profit, 0)),
-          bySession: rollUp(trades, "session"),
-          byStrategy: rollUp(trades, "strategy"),
-        }
-      : null,
-    topLeaks: {
-      biggest: a.psychologyCost?.biggestLeak,
-      mistakes: (full.topMistakes || []).slice(0, COMPACT_LEAKS),
-      brokenRules: (full.topBrokenRules || []).slice(0, COMPACT_LEAKS),
-    },
-    // Confidence and "would retake" are left out: low value, ~15 tokens a trade.
-    recentTrades: trades.slice(0, COMPACT_TRADES).map(({ market, confidence: _c, wouldRetake: _w, ...t }) => ({
-      ...t,
-      // One market per snapshot; repeating it on every trade is waste.
-      ...(market && market !== full.market ? { market } : {}),
-      date: dayOf(t.date),
-    })),
-    reflectionWeek: reflections.length
-      ? {
-          daysLogged: reflections.filter((r) => !r.skipped).length,
-          followedPlanDays: reflections.filter((r) => r.followedPlan === "yes").length,
-          avgMood: moods.length ? round2(moods.reduce((s, m) => s + m, 0) / moods.length) : null,
-        }
-      : null,
-    reflections: reflections.slice(0, COMPACT_REFLECTIONS).map((r) => ({
-      day: r.day,
-      followedPlan: r.followedPlan,
-      mood: r.mood,
-      improvement: r.improvement,
-    })),
-    weeklyReport: report
-      ? { summary: report.summary, checklist: (report.nextWeekChecklist || []).slice(0, 3) }
-      : null,
-  });
+  const selection = traderData.selectTrades(context.tradePool || [], question, { now });
+  return {
+    contextText: lines.filter(Boolean).join("\n"),
+    tradesText: traderData.renderTrades(selection, { symbol }),
+    selection,
+  };
 }
 
 async function getContext({ userId, market = "Forex", forceRefresh = false } = {}) {
@@ -490,7 +412,8 @@ module.exports = {
   getContext,
   invalidate,
   resolveMarket,
-  toCompactContext,
+  compactPromptParts,
+  fullView,
   trimIfTooLarge,
   // Exported for testing
   summariseBrokenRules,
