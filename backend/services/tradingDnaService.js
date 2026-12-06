@@ -1,6 +1,8 @@
 "use strict";
 
 const ApiError = require("../utils/ApiError");
+const usageCounterService = require("./usageCounterService");
+const { TRADING_DNA } = require("../config/entitlements");
 const { logger } = require("../utils/logger");
 const { appConfig } = require("../config");
 const analyticsSnapshotService = require("./analyticsSnapshotService");
@@ -210,12 +212,43 @@ function buildNoDataDna() {
   };
 }
 
+// Daily AI-build cap (config/entitlements TRADING_DNA). Returns the counter
+// key to give back if the build turns out to cost nothing, or throws 429.
+async function reserveAiBuild(userId, market, tierLevel, now = new Date()) {
+  const limit = TRADING_DNA.aiBuildsPerDay[tierLevel] ?? TRADING_DNA.aiBuildsPerDay.basic;
+  const key = `dna-ai:${market}:${now.toISOString().slice(0, 10)}`;
+  const expiresAt = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+  const { ok } = await usageCounterService.tryIncrement(userId, key, limit, expiresAt);
+  if (!ok) {
+    const error = new ApiError(
+      429,
+      `You've rebuilt your Trading DNA ${limit} time${limit === 1 ? "" : "s"} today. You can rebuild it again tomorrow.`,
+      "TRADING_DNA_DAILY_LIMIT",
+      { limit },
+      true
+    );
+    // The background worker must not retry it.
+    error.nonRetryable = true;
+    throw error;
+  }
+  return key;
+}
+
+async function releaseAiBuild(userId, key) {
+  if (!key) return;
+  await usageCounterService.decrement(userId, key).catch((error) => {
+    logger.warn("[TradingDNA] could not give back an AI build", { error: error?.message });
+  });
+}
+
 async function generateReport({
   userId,
   marketType = "Forex",
   periodType = DEFAULT_PERIOD,
   level = null,
   user = null,
+  // Admin rebuilds only (generateNowOnce).
+  skipAiCap = false,
 } = {}) {
   // Resolved here so the sync path and the queue worker behave the same: the
   // tier at generation time decides what is stored.
@@ -271,9 +304,15 @@ async function generateReport({
       dna: buildNoDataDna(),
     };
   } else {
+    // Counted only when the request reaches Gemini: a build that costs
+    // nothing (circuit open, no key, oversized bundle) is given back. An
+    // answered but unusable build counts — it was paid for.
+    const buildKey = skipAiCap ? null : await reserveAiBuild(userId, market, tierLevel);
     try {
       aiPayload = await generateTradingDna(bundle, { userId });
+      if (!aiPayload?.aiCalled) await releaseAiBuild(userId, buildKey);
     } catch (err) {
+      await releaseAiBuild(userId, buildKey);
       logger.warn(
         "[TradingDNA] generation failed, persisting deterministic fallback",
         { error: err.message, userId: userId?.toString?.(), market, periodType }
@@ -372,7 +411,7 @@ async function generateNowOnce({
     isAdmin,
     lockoutHours: lockoutHoursFor(level),
   });
-  return generateReport({ userId, marketType, periodType, level });
+  return generateReport({ userId, marketType, periodType, level, skipAiCap: Boolean(isAdmin) });
 }
 
 // Elite (multi_period): the latest report for each period side by side.

@@ -294,6 +294,15 @@ const COACH_LETTER = Object.freeze({
   maxSectionChars: 450,
 });
 
+// Trading DNA: AI builds per user, market and UTC day, across all periods,
+// by the tier's tradingDna level. On top of the 24h / 7-day lockout, which a
+// rebuild after any trade change skips (adding a trade is free), so without
+// this a loop of "add a trade, rebuild" was unlimited paid calls. Elite gets
+// more because it builds 30 / 90 / 180-day periods. Admins are not capped.
+const TRADING_DNA = Object.freeze({
+  aiBuildsPerDay: Object.freeze({ basic: 1, full: 3, multi_period: 6 }),
+});
+
 // Mentor Share (build-plan job 29): read-only links an Elite trader gives a
 // mentor. At most `maxActiveLinks` live links; each lasts one of
 // `expiryDays`. The shared view covers the last `lookbackDays`, up to
@@ -307,4 +316,4 @@ const MENTOR_SHARE = Object.freeze({
   weeklyReports: 4,
 });
 
-module.exports = { COACH_LETTER, MENTOR_SHARE, ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
+module.exports = { COACH_LETTER, MENTOR_SHARE, TRADING_DNA, ENTITLEMENT_MATRIX, FEATURE_LEVELS, DISCIPLINE_PROGRAMME, FOUNDING_MEMBER, PREMARKET_PLAN, TILT_GUARD, LEAK_SCAN, PRO_TASTE, UPGRADE_PROMPTS, buildMatrix };
