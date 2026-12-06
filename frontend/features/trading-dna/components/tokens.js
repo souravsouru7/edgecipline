@@ -56,9 +56,9 @@ export function pnlColor(value) {
 }
 
 // Accent per archetype, shared by the report hero and the public share page.
-// Unknown archetypes fall back to purple; the low-sample (null) case is muted.
+// Unknown archetypes fall back to the accent; the low-sample (null) case is muted.
 export const ARCHETYPE_ACCENTS = {
-  "Patient Sniper": "#A855F7",
+  "Patient Sniper": "#14B8A6",
   "Momentum Rider": "#F97316",
   "Disciplined Grinder": "#0D9E6E",
   "Volatility Surfer": "#06B6D4",

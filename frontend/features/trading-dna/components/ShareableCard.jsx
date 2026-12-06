@@ -4,7 +4,7 @@ import { forwardRef } from "react";
 import { C, FONT } from "./tokens";
 
 const ARCHETYPE_ACCENTS = {
-  "Patient Sniper": "#A855F7",
+  "Patient Sniper": "#14B8A6",
   "Momentum Rider": "#F97316",
   "Disciplined Grinder": "#0D9E6E",
   "Volatility Surfer": "#06B6D4",
