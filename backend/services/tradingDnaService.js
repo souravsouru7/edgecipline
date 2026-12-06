@@ -234,6 +234,19 @@ async function reserveAiBuild(userId, market, tierLevel, now = new Date()) {
   return key;
 }
 
+// Free plan only: over the day's AI budget, no AI build (the no-AI report
+// is saved instead). Budget first: it is a cheap Redis read.
+async function freePlanPaused(userId, user) {
+  const { isOverDailyBudget } = require("../utils/aiUsage");
+  if (!(await isOverDailyBudget())) return false;
+  const { isPremium } = require("../utils/premium");
+  const doc = user || await require("../models/Users")
+    .findById(userId)
+    .select("role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements")
+    .lean();
+  return !isPremium(doc);
+}
+
 async function releaseAiBuild(userId, key) {
   if (!key) return;
   await usageCounterService.decrement(userId, key).catch((error) => {
@@ -302,6 +315,13 @@ async function generateReport({
       model: "no-data",
       promptVersion: PROMPT_VERSION,
       dna: buildNoDataDna(),
+    };
+  } else if (!skipAiCap && tierLevel === "basic" && await freePlanPaused(userId, user)) {
+    logger.warn("[TradingDNA] Free plan paused over the daily AI budget; saving the no-AI report", { userId: userId?.toString?.(), market });
+    aiPayload = {
+      model: "fallback",
+      promptVersion: PROMPT_VERSION,
+      dna: normalizeDna(buildFallbackDna(bundle), bundle),
     };
   } else {
     // Counted only when the request reaches Gemini: a build that costs

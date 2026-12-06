@@ -349,8 +349,12 @@ const appConfig = {
     // Free (the paid-for part of logging); typing a trade in is unlimited.
     freeAiReadsPerMonth: readNumber("FREE_AI_READS_PER_MONTH", 10),
     freeUnsavedExtractionLimit: readNumber("FREE_UNSAVED_EXTRACTION_LIMIT", 5),
-    // 0 = off. Over budget, free-tier AI falls back to deterministic output.
-    dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 0),
+    // Tokens a day across all users. Over it, Free-plan AI pauses (coach,
+    // reflection, mind progress, screenshot reads, Leak Scan, Trading DNA)
+    // and paying users are never blocked. 20M is far above real use (~30k a
+    // day on 2026-12-06), so it only trips on abuse such as farmed Free
+    // accounts. 0 = off. Redis down counts as under budget.
+    dailyTokenBudget: readNumber("GEMINI_DAILY_TOKEN_BUDGET", 20_000_000),
     // Screenshot extraction: ~1 in 4 Gemini calls hangs. Send a backup
     // request after hedgeAfterMs; give up on both at extractionTimeoutMs.
     hedgeAfterMs: readNumber("GEMINI_HEDGE_AFTER_MS", 8_000),
@@ -434,8 +438,10 @@ const appConfig = {
     // Spend alerts (Sentry, throttled). Alert only: nothing is blocked.
     // 0 = off.
     spendAlerts: {
-      dailyUsd: readNumber("AI_DAILY_SPEND_ALERT_USD", 0),
-      userDailyUsd: readNumber("AI_USER_DAILY_SPEND_ALERT_USD", 0),
+      // On by default (2026-12-06): an alert only, it never blocks. The
+      // heaviest real Pro day is ~$0.20 (40 questions + 50 screenshots).
+      dailyUsd: readNumber("AI_DAILY_SPEND_ALERT_USD", 5),
+      userDailyUsd: readNumber("AI_USER_DAILY_SPEND_ALERT_USD", 0.5),
     },
     // Coach history: "full" = last 10 turns (today). "summary" = last 4 turns
     // plus a rolling summary of older turns. Off until the eval passes.
