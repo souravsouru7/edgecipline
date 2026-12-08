@@ -80,7 +80,7 @@ artifacts/
 uploads/
 backend/uploads/
 frontend/tsconfig.tsbuildinfo
-reports/
+/reports/
 scratch/
 backups/
 *.bak
