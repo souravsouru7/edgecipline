@@ -2,178 +2,86 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { getAdminAiCosts } from "@/services/adminApi";
+import {
+  Badge, Button, Card, ErrorState, Field, Input, ProgressBar, SegmentedControl, Spinner, StatCard,
+} from "@/features/shared/components/ui";
+import {
+  STATUS_TEXT, count, featureName, headline, heavyUsers, moneyByFeature, notes, perAction,
+  periodRange, planHealth, rangeDays, rupees,
+} from "./aiCostSummary.mjs";
+import "./aiCosts.css";
 
-/* ─────────────────────────────────────────
-   AI COST ANALYTICS – Light theme
-   Every figure is calculated from metered tokens x the price table on the
-   server. It is not Google's invoice; the "metered / estimated" split says
-   how much of each figure rests on provider usage numbers.
-───────────────────────────────────────── */
+/* Admin › AI costs, in plain words: rupees first, one big number, a budget
+   check per plan, where the money goes and who uses the most. The technical
+   tables (tokens, models, retries) sit under "Details for developers". */
 
-const FEATURE_LABELS = {
-  coach: "AI Coach",
-  coach_summary: "Coach summary",
-  trade_vision: "Screenshot (Gemini Vision)",
-  trade_vision_escalation: "Screenshot second read (Indian)",
-  trade_text: "Screenshot (OCR text AI)",
-  trade_text_openai: "Screenshot (OpenAI fallback)",
-  ocr_vision: "Cloud Vision OCR",
-  weekly_report: "Weekly report",
-  monthly_review: "Monthly review (Elite)",
-  trading_dna: "Trading DNA",
-  reflection: "Reflection insight",
-  mind_progress: "Mind Score line",
-};
+const PERIODS = [
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "month", label: "This month" },
+  { value: "custom", label: "Pick dates" },
+];
 
-const isoDay = (d) => d.toISOString().slice(0, 10);
+const STATUS_TONE = { ok: "neutral", close: "warning", over: "warning", none: "neutral" };
 
-function usd(n) {
-  const v = Number(n) || 0;
-  if (v === 0) return "$0";
-  if (Math.abs(v) < 0.01) return `$${v.toFixed(5)}`;
-  return `$${v.toFixed(2)}`;
-}
-
-function inr(n) {
-  const v = Number(n) || 0;
-  if (Math.abs(v) < 1 && v !== 0) return `₹${v.toFixed(3)}`;
-  return `₹${v.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-}
-
-const num = (n) => (Number(n) || 0).toLocaleString("en-IN");
-
-const card = { background: "white", padding: 20, borderRadius: 16, border: "1px solid #E2E8F0" };
-const th = { padding: "12px 16px", fontSize: 11, fontWeight: 700, color: "#64748B", textAlign: "left" };
-const td = { padding: "12px 16px", fontSize: 13, borderTop: "1px solid #F1F5F9" };
-const tdNum = { ...td, textAlign: "right", fontFamily: "'JetBrains Mono',monospace", fontSize: 12 };
-
-function SplitNote({ row }) {
-  if (!row) return null;
-  const parts = [];
-  if (row.meteredUsd) parts.push(`metered ${usd(row.meteredUsd)}`);
-  if (row.estimatedUsd) parts.push(`estimated ${usd(row.estimatedUsd)}`);
-  if (row.unitUsd) parts.push(`unit-priced ${usd(row.unitUsd)}`);
-  if (row.legacyRows) parts.push(`${num(row.legacyRows)} unpriced legacy rows`);
-  return <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 4 }}>{parts.join(" · ") || "no spend"}</div>;
-}
-
-function Kpi({ label, value, sub, color = "#0F1923", split }) {
+function SpendPerDay({ daily, rate }) {
+  const days = Array.isArray(daily) ? daily : [];
+  const max = Math.max(0, ...days.map((d) => Number(d.costUsd) || 0));
+  if (!days.length || max === 0) return <p className="aic__row-note">No AI spend on these days.</p>;
   return (
-    <div style={card}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", marginBottom: 4 }}>{label.toUpperCase()}</div>
-      <div style={{ fontSize: 22, fontWeight: 800, color }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>{sub}</div>}
-      {split && <SplitNote row={split} />}
-    </div>
+    <>
+      <div className="aic__days" role="img" aria-label={`AI spend per day, highest ${rupees(max * rate)}`}>
+        {days.map((d) => {
+          const cost = Number(d.costUsd) || 0;
+          return (
+            <span
+              key={d.day}
+              className={cost ? "aic__day" : "aic__day aic__day--empty"}
+              style={{ height: `${Math.max(2, (cost / max) * 100)}%` }}
+              title={`${d.day}: ${rupees(cost * rate)} · ${count(d.requests)} AI calls`}
+            />
+          );
+        })}
+      </div>
+      <div className="aic__days-axis">
+        <span>{days[0].day}</span>
+        <span>Highest day: {rupees(max * rate)}</span>
+        <span>{days[days.length - 1].day}</span>
+      </div>
+    </>
   );
 }
 
-function DailyBars({ daily }) {
-  const width = 900;
-  const height = 180;
-  const pad = 24;
-  const max = Math.max(...daily.map((d) => d.costUsd), 0);
-  if (!daily.length || max === 0) {
-    return <div style={{ color: "#94A3B8", fontSize: 13, padding: 24 }}>No spend recorded in this range.</div>;
-  }
-  const barW = Math.max(2, (width - pad * 2) / daily.length - 2);
-  const axis = { fontSize: 11, color: "#64748B", fontFamily: "'JetBrains Mono',monospace" };
+function DevTable({ title, rows, keyName, labelFor, rate }) {
   return (
     <div>
-      <div style={{ ...axis, textAlign: "right", marginBottom: 4 }}>max {usd(max)}/day</div>
-      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} preserveAspectRatio="none" role="img" aria-label="Daily AI spend">
-      {daily.map((d, i) => {
-        const x = pad + i * ((width - pad * 2) / daily.length);
-        const h = (d.costUsd / max) * height;
-        const est = d.costUsd ? (d.estimatedUsd / d.costUsd) * h : 0;
-        return (
-          <g key={d.day}>
-            <title>{`${d.day}: ${usd(d.costUsd)} (${num(d.requests)} requests, estimated ${usd(d.estimatedUsd)})`}</title>
-            <rect x={x} y={height - h} width={barW} height={h - est} fill="#B8860B" rx={2} />
-            {est > 0 && <rect x={x} y={height - est} width={barW} height={est} fill="#E5C77A" />}
-          </g>
-        );
-      })}
-      </svg>
-      <div style={{ ...axis, display: "flex", justifyContent: "space-between", marginTop: 6 }}>
-        <span>{daily[0].day}</span>
-        <span>{daily[daily.length - 1].day}</span>
-      </div>
-    </div>
-  );
-}
-
-// AI spend per paying user, grouped by the tier each payer is on today.
-// Strategy rule: if a plan's AI cost per payer climbs toward what we keep
-// from its price, lower that plan's monthly caps (never the price).
-function TierCostTable({ rows }) {
-  if (!Array.isArray(rows) || rows.length === 0) return null;
-  return (
-    <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: "16px 16px 8px", fontSize: 13, fontWeight: 800 }}>
-        Cost by tier <span style={{ fontWeight: 500, color: "#94A3B8", fontSize: 11 }}>(payers grouped by their tier today)</span>
-      </div>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <h3 className="aic__section-title">{title}</h3>
+      <div className="aic__table-wrap">
+        <table className="aic__table">
           <thead>
-            <tr style={{ background: "#F8FAFC" }}>
-              <th style={th}>Tier</th>
-              <th style={{ ...th, textAlign: "right" }}>Payers</th>
-              <th style={{ ...th, textAlign: "right" }}>Requests</th>
-              <th style={{ ...th, textAlign: "right" }}>Spend</th>
-              <th style={{ ...th, textAlign: "right" }}>Avg per payer</th>
+            <tr>
+              <th>{keyName}</th>
+              <th className="aic__num">Calls</th>
+              <th className="aic__num">Cost</th>
+              <th className="aic__num">Estimated</th>
+              <th className="aic__num">Failed</th>
+              <th className="aic__num">Retries / backups</th>
+              <th className="aic__num">Tokens in / out / thinking / cached</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.tier}>
-                <td style={{ ...td, fontWeight: 700 }}>{r.tierLabel || r.tier}</td>
-                <td style={tdNum}>{num(r.payers)}</td>
-                <td style={tdNum}>{num(r.requests)}</td>
-                <td style={tdNum}>{inr(r.costInr)}<div style={{ color: "#94A3B8" }}>{usd(r.costUsd)}</div></td>
-                <td style={tdNum}>{inr(r.avgCostPerPayerInr)}<div style={{ color: "#94A3B8" }}>{usd(r.avgCostPerPayerUsd)}</div></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function BreakdownTable({ title, rows, keyName, labelFor }) {
-  return (
-    <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: "16px 16px 8px", fontSize: 13, fontWeight: 800 }}>{title}</div>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr style={{ background: "#F8FAFC" }}>
-              <th style={th}>{keyName.toUpperCase()}</th>
-              <th style={{ ...th, textAlign: "right" }}>REQUESTS</th>
-              <th style={{ ...th, textAlign: "right" }}>COST</th>
-              <th style={{ ...th, textAlign: "right" }}>OF WHICH ESTIMATED</th>
-              <th style={{ ...th, textAlign: "right" }}>AVG / REQUEST</th>
-              <th style={{ ...th, textAlign: "right" }}>FAILED</th>
-              <th style={{ ...th, textAlign: "right" }}>RETRIES / HEDGES</th>
-              <th style={{ ...th, textAlign: "right" }}>TOKENS IN / OUT / THINK / CACHED</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr><td style={td} colSpan={8}>No data.</td></tr>
-            )}
+            {rows.length === 0 && <tr><td colSpan={7}>No data.</td></tr>}
             {rows.map((r) => (
               <tr key={r[keyName]}>
-                <td style={{ ...td, fontWeight: 600 }}>{labelFor ? labelFor(r[keyName]) : r[keyName]}</td>
-                <td style={tdNum}>{num(r.requests)}</td>
-                <td style={tdNum}>{usd(r.costUsd)}<div style={{ color: "#94A3B8" }}>{inr(r.costInr)}</div></td>
-                <td style={tdNum}>{usd(r.estimatedUsd)}</td>
-                <td style={tdNum}>{usd(r.avgCostPerRequestUsd)}</td>
-                <td style={{ ...tdNum, color: r.failures ? "#D63B3B" : undefined }}>{num(r.failures)}</td>
-                <td style={tdNum}>{num(r.retries)} / {num(r.hedgedAborted)}</td>
-                <td style={tdNum}>{num(r.inputTokens)} / {num(r.outputTokens)} / {num(r.thinkingTokens)} / {num(r.cachedTokens)}</td>
+                <td>{labelFor ? labelFor(r[keyName]) : r[keyName]}</td>
+                <td className="aic__num">{count(r.requests)}</td>
+                <td className="aic__num">{rupees(r.costInr)}</td>
+                <td className="aic__num">{rupees((Number(r.estimatedUsd) || 0) * rate)}</td>
+                <td className="aic__num">{count(r.failures)}</td>
+                <td className="aic__num">{count(r.retries)} / {count(r.hedgedAborted)}</td>
+                <td className="aic__num">{count(r.inputTokens)} / {count(r.outputTokens)} / {count(r.thinkingTokens)} / {count(r.cachedTokens)}</td>
               </tr>
             ))}
           </tbody>
@@ -186,143 +94,165 @@ function BreakdownTable({ title, rows, keyName, labelFor }) {
 export default function AiCostsPage() {
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
-  const [from, setFrom] = useState(isoDay(new Date(today.getTime() - 29 * 86400000)));
-  const [to, setTo] = useState(isoDay(today));
-  const [feature, setFeature] = useState("");
+  const [period, setPeriod] = useState("30d");
+  const [custom, setCustom] = useState(() => periodRange("30d", today));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const range = period === "custom" ? custom : periodRange(period, today);
+  const days = rangeDays(range.from, range.to);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      setData(await getAdminAiCosts({ from, to, feature }));
+      setData(await getAdminAiCosts({ from: range.from, to: range.to }));
     } catch (err) {
-      setError(err?.message || "Could not load AI cost analytics.");
+      setError(err?.message || "Could not load AI costs.");
     } finally {
       setLoading(false);
     }
-  }, [from, to, feature]);
+  }, [range.from, range.to]);
 
   useEffect(() => { load(); }, [load]);
 
-  const label = (f) => FEATURE_LABELS[f] || f;
-  const mostExpensive = data?.byFeature?.[0];
-
-  const input = {
-    padding: "8px 10px", borderRadius: 10, border: "1px solid #E2E8F0",
-    fontSize: 13, background: "white", color: "#0F1923",
-  };
+  const rate = Number(data?.usdToInr) || 90;
+  const hero = data ? headline(data, days) : null;
+  const actions = data ? perAction(data) : null;
+  const plans = data ? planHealth(data.byTier, days) : [];
+  const money = data ? moneyByFeature(data.byFeature, rate) : [];
+  const users = data ? heavyUsers(data.topUsers, rate) : [];
 
   return (
-    <div style={{ minHeight: "100vh", background: "#F0EEE9", fontFamily: "var(--ec-font-sans)", color: "#0F1923" }}>
-      <header style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "0 28px", height: 60, background: "rgba(255,255,255,0.92)",
-        backdropFilter: "blur(20px)", borderBottom: "1px solid #E2E8F0",
-        position: "sticky", top: 0, zIndex: 100,
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button aria-label="Back to dashboard" onClick={() => router.push("/admin/dashboard")} style={{ background: "none", border: "none", cursor: "pointer", color: "#0F1923" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-          </button>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 800 }}>AI COST ANALYTICS</div>
-            <div style={{ fontSize: 8, color: "#B8860B", letterSpacing: "0.15em", fontFamily: "'JetBrains Mono'" }}>GEMINI · CLOUD VISION · OPENAI</div>
-          </div>
+    <div className="aic">
+      <header className="aic__bar">
+        <Button variant="ghost" iconOnly aria-label="Back to dashboard" icon={<ArrowLeft size={20} />} onClick={() => router.push("/admin/dashboard")} />
+        <div>
+          <h1 className="aic__title">AI costs</h1>
+          <p className="aic__sub">What AI is costing you, in plain words</p>
         </div>
       </header>
 
-      <div style={{ height: 3, background: "linear-gradient(90deg,#B8860B 0%,#D63B3B 50%,#B8860B 100%)" }} />
+      <main className="aic__main">
+        <Card>
+          <div className="aic__filters">
+            <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} />
+            {period === "custom" && (
+              <div className="aic__dates">
+                <Field label="From">
+                  <Input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
+                </Field>
+                <Field label="To">
+                  <Input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
+                </Field>
+              </div>
+            )}
+          </div>
+        </Card>
 
-      <main style={{ padding: "28px", maxWidth: 1400, margin: "0 auto", display: "grid", gap: 20 }}>
-        {/* Filters */}
-        <div style={{ ...card, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end" }}>
-          <label style={{ display: "grid", gap: 4, fontSize: 11, fontWeight: 700, color: "#64748B" }}>
-            FROM
-            <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} style={input} />
-          </label>
-          <label style={{ display: "grid", gap: 4, fontSize: 11, fontWeight: 700, color: "#64748B" }}>
-            TO
-            <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} style={input} />
-          </label>
-          <label style={{ display: "grid", gap: 4, fontSize: 11, fontWeight: 700, color: "#64748B" }}>
-            FEATURE
-            <select value={feature} onChange={(e) => setFeature(e.target.value)} style={input}>
-              <option value="">All features</option>
-              {(data?.features || Object.keys(FEATURE_LABELS)).map((f) => (
-                <option key={f} value={f}>{label(f)}</option>
-              ))}
-            </select>
-          </label>
-          <button onClick={load} disabled={loading} style={{ ...input, cursor: "pointer", fontWeight: 700, background: "#0F1923", color: "white", border: "none" }}>
-            {loading ? "Loading…" : "Refresh"}
-          </button>
-          {data && (
-            <div style={{ fontSize: 11, color: "#94A3B8", marginLeft: "auto" }}>
-              Price table {data.pricingVersion} · ₹{data.usdToInr}/$
-            </div>
-          )}
-        </div>
-
-        <div style={{ ...card, background: "#FFFBEB", borderColor: "#F5E2A8", fontSize: 12, color: "#7C5E10" }}>
-          <strong>Calculated cost, not the Google invoice.</strong>{" "}
-          {data?.note || "Costs are calculated from provider token counts × the server price table."}
-          {" "}<em>Metered</em> = provider usage numbers × price table. <em>Estimated</em> = no usage numbers (e.g. an aborted hedge request).
-        </div>
-
-        {error && <div style={{ ...card, color: "#D63B3B" }}>{error}</div>}
+        {error && <ErrorState title="Could not load AI costs" body={error} onRetry={load} />}
+        {loading && !data && <Spinner size="28px" />}
 
         {data && (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 16 }}>
-              <Kpi label="Today" value={usd(data.today.costUsd)} sub={`${inr(data.today.costInr)} · ${num(data.today.requests)} requests`} split={data.today} />
-              <Kpi label="This month" value={usd(data.monthToDate.costUsd)} sub={`${inr(data.monthToDate.costInr)} · ${num(data.monthToDate.requests)} requests`} split={data.monthToDate} />
-              <Kpi label="Selected range" value={usd(data.totals.costUsd)} sub={`${inr(data.totals.costInr)} · ${num(data.totals.requests)} requests`} split={data.totals} />
-              <Kpi label="Avg per request" value={usd(data.totals.avgCostPerRequestUsd)} />
-              <Kpi label="Avg per active user" value={usd(data.avgCostPerActiveUserUsd)} sub={`${num(data.activeUsers)} users made AI calls`} />
-              <Kpi label="Avg per paying subscriber" value={usd(data.avgCostPerPayingSubscriberUsd)} sub={`${num(data.payingSubscribers)} paying now · payers spent ${usd(data.payingSubscriberCostUsd)}`} />
-              <Kpi label="Avg screenshot extraction" value={usd(data.extraction.avgCostUsd)} sub={`${inr(data.extraction.avgCostUsd * (Number(data.usdToInr) || 0))} · ${num(data.extraction.operations)} uploads · ${data.extraction.avgRequestsPerOperation.toFixed(2)} calls each`} />
-              <Kpi label="Avg Coach reply" value={usd(data.coach.avgCostUsd)} sub={`${inr(data.coach.avgCostUsd * (Number(data.usdToInr) || 0))} · ${num(data.coach.operations)} replies · ${data.coach.avgRequestsPerOperation.toFixed(2)} calls each`} />
-              <Kpi label="Failed / retries / hedges" value={`${num(data.totals.failures)} / ${num(data.totals.retries)} / ${num(data.totals.hedgedAborted)}`} color={data.totals.failures ? "#D63B3B" : "#0F1923"} sub="hedges = backup requests aborted" />
-              <Kpi label="Most expensive feature" value={mostExpensive ? label(mostExpensive.feature) : "—"} sub={mostExpensive ? `${usd(mostExpensive.costUsd)} in range` : ""} />
+            <Card className="aic__hero" aria-live="polite">
+              <span className="aic__hero-amount">{hero.amount}</span>
+              <span className="aic__hero-line">{hero.line}</span>
+              <span className="aic__hero-detail">{hero.detail}</span>
+            </Card>
+
+            <div className="aic__stats">
+              <StatCard label="Today" value={rupees(data.today?.costInr)} hint={`${count(data.today?.requests)} AI calls`} />
+              <StatCard label="This month" value={rupees(data.monthToDate?.costInr)} hint={`${count(data.monthToDate?.requests)} AI calls`} />
+              <StatCard label="One coach question" value={actions.coach} hint={actions.coachCount ? `average of ${count(actions.coachCount)}` : "no questions yet"} />
+              <StatCard label="One screenshot read" value={actions.screenshot} hint={actions.screenshotCount ? `average of ${count(actions.screenshotCount)}` : "no reads yet"} />
             </div>
 
-            <div style={card}>
-              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Daily spend <span style={{ fontWeight: 500, color: "#94A3B8", fontSize: 11 }}>(light segment = estimated)</span></div>
-              <DailyBars daily={data.daily} />
-            </div>
+            <Card>
+              <h2 className="aic__section-title">Are we within budget?</h2>
+              <p className="aic__section-help">AI cost for each paying user, worked out for a full month, against the most we want to spend (half of what we keep from the plan).</p>
+              <ul className="aic__rows">
+                {plans.map((p) => (
+                  <li key={p.tier} className="aic__row">
+                    <div className="aic__row-top">
+                      <span className="aic__row-name">{p.label} · {count(p.payers)} paying</span>
+                      <Badge tone={STATUS_TONE[p.status]}>{STATUS_TEXT[p.status]}</Badge>
+                    </div>
+                    {p.payers > 0 && p.budget && <ProgressBar value={p.perMonth} max={p.budget} label={`${p.label}: ${rupees(p.perMonth)} of ${rupees(p.budget)} a month`} />}
+                    <span className="aic__row-note">{p.sentence}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
 
-            <TierCostTable rows={data.byTier} />
-            <BreakdownTable title="Cost by feature" rows={data.byFeature} keyName="feature" labelFor={label} />
-            <BreakdownTable title="Cost by model (the model Google says served the call)" rows={data.byModel} keyName="model" />
-            <BreakdownTable title="Monthly trend" rows={data.monthly} keyName="month" />
-
-            <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-              <div style={{ padding: "16px 16px 8px", fontSize: 13, fontWeight: 800 }}>Heaviest users</div>
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ background: "#F8FAFC" }}>
-                    <th style={th}>USER</th>
-                    <th style={{ ...th, textAlign: "right" }}>REQUESTS</th>
-                    <th style={{ ...th, textAlign: "right" }}>COST</th>
-                    <th style={{ ...th, textAlign: "right" }}>TOKENS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.topUsers.length === 0 && <tr><td style={td} colSpan={4}>No data.</td></tr>}
-                  {data.topUsers.map((u) => (
-                    <tr key={String(u.userId)}>
-                      <td style={td}>{u.email || String(u.userId)}</td>
-                      <td style={tdNum}>{num(u.requests)}</td>
-                      <td style={tdNum}>{usd(u.costUsd)}</td>
-                      <td style={tdNum}>{num(u.totalTokens)}</td>
-                    </tr>
+            <Card>
+              <h2 className="aic__section-title">Where the money goes</h2>
+              <p className="aic__section-help">Each AI feature, biggest cost first.</p>
+              {money.length === 0 ? <p className="aic__row-note">No AI used in this period.</p> : (
+                <ul className="aic__rows">
+                  {money.map((m) => (
+                    <li key={m.key} className="aic__row">
+                      <div className="aic__row-top">
+                        <span className="aic__row-name">{m.name}</span>
+                        <span className="aic__row-value">{rupees(m.inr)} · {m.share}%</span>
+                      </div>
+                      <ProgressBar value={m.share} max={100} label={`${m.name}: ${m.share}% of AI spend`} />
+                      <span className="aic__row-note">
+                        {count(m.calls)} AI {m.calls === 1 ? "call" : "calls"}
+                        {m.unpriced ? ` · ${count(m.unpriced)} older ${m.unpriced === 1 ? "call has" : "calls have"} no saved price` : ""}
+                      </span>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </ul>
+              )}
+            </Card>
+
+            <Card>
+              <h2 className="aic__section-title">Spend per day</h2>
+              <p className="aic__section-help">A sudden tall bar is worth a look.</p>
+              <SpendPerDay daily={data.daily} rate={rate} />
+            </Card>
+
+            <Card>
+              <h2 className="aic__section-title">Who uses the most</h2>
+              <p className="aic__section-help">Top users by AI cost. Someone far above everyone else may be misusing the app.</p>
+              {users.length === 0 ? <p className="aic__row-note">No one used AI in this period.</p> : (
+                <ul className="aic__rows">
+                  {users.map((u) => (
+                    <li key={u.id} className="aic__row">
+                      <div className="aic__row-top">
+                        <span className="aic__row-name">{u.who}</span>
+                        <span className="aic__row-value">{rupees(u.inr)}</span>
+                      </div>
+                      <span className="aic__row-note">
+                        {count(u.calls)} AI {u.calls === 1 ? "call" : "calls"}
+                        {u.unusual && <> · <Badge tone="warning">Unusually high</Badge></>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card>
+              <h2 className="aic__section-title">Good to know</h2>
+              <ul className="aic__notes">
+                {notes(data).map((n) => <li key={n}>{n}</li>)}
+              </ul>
+            </Card>
+
+            <Card>
+              <details className="aic__dev">
+                <summary>Details for developers</summary>
+                <div className="aic__dev-body">
+                  <p className="aic__row-note">Price table {data.pricingVersion} · ₹{rate} to $1. {data.note}</p>
+                  <DevTable title="By feature" rows={data.byFeature || []} keyName="feature" labelFor={featureName} rate={rate} />
+                  <DevTable title="By model (the model Google says answered)" rows={data.byModel || []} keyName="model" rate={rate} />
+                  <DevTable title="By month" rows={data.monthly || []} keyName="month" rate={rate} />
+                </div>
+              </details>
+            </Card>
           </>
         )}
       </main>

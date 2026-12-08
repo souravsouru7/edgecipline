@@ -1,0 +1,101 @@
+/* Admin › AI costs. Scoped to .aic; tokens only (works in dark and light). */
+
+.aic {
+  min-height: 100vh;
+  background: var(--ec-bg);
+  color: var(--ec-text);
+  font-family: var(--ec-font-sans);
+}
+
+.aic__bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--ec-s-3);
+  padding: var(--ec-s-3) var(--ec-s-4);
+  background: var(--ec-surface);
+  border-bottom: 1px solid var(--ec-border);
+}
+
+.aic__title { margin: 0; font-size: var(--ec-fs-5); font-weight: 700; }
+.aic__sub { margin: 0; font-size: var(--ec-fs-1); color: var(--ec-text-2); }
+
+.aic__main {
+  display: grid;
+  gap: var(--ec-s-4);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--ec-s-6) var(--ec-s-4) var(--ec-s-12);
+}
+
+.aic__filters { display: grid; gap: var(--ec-s-3); }
+.aic__dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ec-s-3); }
+
+/* One big number */
+.aic__hero { display: grid; gap: var(--ec-s-1); }
+.aic__hero-amount { font-size: var(--ec-fs-7); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.aic__hero-line { font-size: var(--ec-fs-4); color: var(--ec-text); }
+.aic__hero-detail { font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+
+.aic__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--ec-s-3); }
+
+.aic__section-title { margin: 0 0 var(--ec-s-1); font-size: var(--ec-fs-4); font-weight: 700; }
+.aic__section-help { margin: 0 0 var(--ec-s-4); font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+
+.aic__rows { display: grid; gap: var(--ec-s-4); margin: 0; padding: 0; list-style: none; }
+.aic__row { display: grid; gap: var(--ec-s-2); }
+.aic__row-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ec-s-2); }
+.aic__row-name { font-size: var(--ec-fs-3); font-weight: 600; }
+.aic__row-value { font-size: var(--ec-fs-3); font-weight: 700; font-variant-numeric: tabular-nums; }
+.aic__row-note { font-size: var(--ec-fs-1); color: var(--ec-text-2); }
+
+/* Spend per day */
+.aic__days {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 120px;
+  padding-top: var(--ec-s-2);
+}
+.aic__day {
+  flex: 1 1 0;
+  min-width: 2px;
+  background: var(--ec-accent);
+  border-radius: 2px 2px 0 0;
+}
+.aic__day--empty { background: var(--ec-surface-3); }
+.aic__days-axis { display: flex; justify-content: space-between; margin-top: var(--ec-s-2); font-size: var(--ec-fs-1); color: var(--ec-text-3); }
+
+.aic__notes { display: grid; gap: var(--ec-s-2); margin: 0; padding-left: var(--ec-s-5); font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+
+/* Details for developers */
+.aic__dev > summary {
+  min-height: var(--ec-tap);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--ec-fs-3);
+  font-weight: 600;
+  border-radius: var(--ec-r-sm);
+}
+.aic__dev > summary:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+.aic__dev-body { display: grid; gap: var(--ec-s-4); margin-top: var(--ec-s-3); }
+.aic__table-wrap { overflow-x: auto; }
+.aic__table { width: 100%; border-collapse: collapse; font-size: var(--ec-fs-1); }
+.aic__table th {
+  padding: var(--ec-s-2) var(--ec-s-3);
+  text-align: left;
+  font-weight: 600;
+  color: var(--ec-text-2);
+  border-bottom: 1px solid var(--ec-border-strong);
+  white-space: nowrap;
+}
+.aic__table td {
+  padding: var(--ec-s-2) var(--ec-s-3);
+  border-bottom: 1px solid var(--ec-border);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.aic__table .aic__num { text-align: right; }
