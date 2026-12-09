@@ -14,6 +14,8 @@ import LastFreeTradeSheet    from "@/features/trade/components/LastFreeTradeShee
 import LoggedSheet from "@/features/trade/components/LoggedSheet";
 import { Check } from "lucide-react";
 import TradeQuotaPill        from "@/features/trade/components/TradeQuotaPill";
+import ScreenshotReadsLeft   from "@/features/trade/components/ScreenshotReadsLeft";
+import { useScreenshotReads } from "@/features/trade/hooks/useScreenshotReads";
 import FileUploadZone        from "@/features/trade/components/FileUploadZone";
 import SetupChecklist        from "@/features/trade/components/SetupChecklist";
 import TradeEvidenceSection  from "@/features/trade/components/TradeEvidenceSection";
@@ -85,7 +87,13 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
   // Free screenshot reads used up (429 UPLOAD_DAILY_LIMIT), or the trade
   // limit if that switch is ever turned back on. Never a paywall: the card
   // offers to type the trade in.
-  const isSubscriptionError = isAiReadLimitError(errorDetail) || isTradeLimitError(errorDetail);
+  const readLimitHit = isAiReadLimitError(errorDetail) || isTradeLimitError(errorDetail);
+  // Free reads already used up in this market: say so before they pick a
+  // photo, not after the upload is refused.
+  const { reads: freeReads } = useScreenshotReads(isInd ? "Indian_Market" : "Forex", { enabled: !state.isDemo });
+  // Not while a read is running: that read is what just used the last one.
+  const readsUsedUp = Boolean(freeReads && freeReads.remaining <= 0 && !trade && !(state.trades?.length) && !state.saved && !loading && !processingStatus && !state.jobId);
+  const isSubscriptionError = readLimitHit || readsUsedUp;
   const isWrongScreenshotError =
     normalizedError.includes("doesn't look like a trade screenshot") ||
     normalizedError.includes("does not appear to be a trade screenshot") ||
@@ -144,6 +152,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
         ))}
       </div>
       <TradeQuotaPill marketType={isInd ? "Indian_Market" : "Forex"} />
+      <ScreenshotReadsLeft marketType={isInd ? "Indian_Market" : "Forex"} enabled={!state.isDemo} />
       </div>
 
       {/* Options / Stocks toggle — Indian market only */}
@@ -241,14 +250,14 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
       {/* ── Free screenshot reads used up: logging itself is never blocked ── */}
       {isSubscriptionError && (
         <Card className="ec-readlimit">
-          <p className="ec-readlimit__title">You&apos;ve used this month&apos;s free screenshot reads</p>
+          <p className="ec-readlimit__title">You&apos;ve used your free screenshot reads here</p>
           <p className="ec-readlimit__text">
-            {error || "You can still log this trade by typing it in. Reads reset on the 1st."}
+            {(readLimitHit && error) || `Free includes ${freeReads?.limit || 2} screenshot reads in ${isInd ? "Indian market" : "Forex"}. You can still log this trade by typing it in.`}
           </p>
           <div className="ec-readlimit__actions">
             <Button as={Link} href={manualEntryPath} block>Type it in instead</Button>
             {canShowPurchaseUI() && (
-              <Button as={Link} href="/pricing?plan=pro&from=screenshot-reads" variant="ghost" block>See plans</Button>
+              <Button as={Link} href="/pricing?plan=starter&from=screenshot-reads" variant="ghost" block>Unlock with Starter</Button>
             )}
           </div>
         </Card>

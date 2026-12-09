@@ -1,0 +1,27 @@
+/* Free plan: screenshot reads left in this market. Tokens only. */
+.ec-reads-left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ec-s-1);
+  padding: var(--ec-s-1) var(--ec-s-3);
+  border: 1px solid var(--ec-border);
+  border-radius: 999px;
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
+  font-size: var(--ec-fs-1);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.ec-reads-left[data-state="low"] {
+  border-color: var(--ec-warning);
+  color: var(--ec-text);
+}
+.ec-reads-left[data-state="empty"] {
+  border-color: var(--ec-border-strong);
+  color: var(--ec-text);
+}
+/* Inside the "Snap your trade" option of the Log menu. */
+.ec-chooser__reads {
+  align-self: flex-start;
+  margin-top: var(--ec-s-2);
+}

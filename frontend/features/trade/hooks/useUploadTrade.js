@@ -5,6 +5,7 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { cancelUploadJob, getUploadJobStatus, uploadTradeImage } from "@/services/uploadApi";
+import { SCREENSHOT_READS_KEY } from "@/features/trade/hooks/useScreenshotReads";
 import { compressImage } from "@/utils/imageCompression";
 import { readPickedImage } from "@/utils/imageUpload";
 import { createTrade, createTradesBatch, findIndianJournalDuplicates } from "@/services/tradeApi";
@@ -831,6 +832,10 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         `Correct ${isInd ? "Indian" : "Forex"} image uploaded. AI processing started...`
       );
     },
+    // Free reads left: one was just used (or the 429 says none are left).
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: [SCREENSHOT_READS_KEY] });
+    },
     onError: (err, variables) => {
       if (variables?.sessionId !== uploadSessionRef.current && pendingUploadCancelRef.current) {
         const pendingClear = pendingUploadCancelRef.current;
@@ -1246,6 +1251,10 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     // any branch below returns, or a late timer would overwrite a real result
     // with the stalled message.
     if (["COMPLETED", "FAILED", "CANCELLED", "CONFIRMED"].includes(currentStatus)) {
+      // A failed or cancelled read may have been given back.
+      if (currentStatus === "FAILED" || currentStatus === "CANCELLED") {
+        queryClient.invalidateQueries({ queryKey: [SCREENSHOT_READS_KEY] });
+      }
       stalledNotifiedRef.current = true;
       pollStartedAtRef.current = null;
       setOcrStalled(false);
