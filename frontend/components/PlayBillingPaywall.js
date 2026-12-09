@@ -17,6 +17,8 @@ import {
   getDevicePurchases,
   onPurchaseUpdated,
 } from "@/plugins/EdgeBillingPlugin";
+import { X } from "lucide-react";
+import "./playBillingPaywall.css";
 import FocusTrap from "@/features/shared/components/FocusTrap";
 import RecentTradeCards, { LockedInsightTeaser } from "@/features/trade/components/RecentTradeCards";
 import PremiumWelcome from "@/features/premium/components/PremiumWelcome";
@@ -509,38 +511,20 @@ export default function PlayBillingPaywall({ isOpen, onClose, onSuccess, variant
             fontFamily: "var(--ec-font-sans)",
           }}
         >
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            disabled={busy}
-            style={{
-              position: "absolute",
-              top: 20,
-              right: 20,
-              background: "var(--ec-surface-2)",
-              border: "none",
-              width: 34,
-              height: 34,
-              borderRadius: "50%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: busy ? "default" : "pointer",
-              opacity: busy ? 0.5 : 1,
-              color: "var(--ec-text-3)",
-              zIndex: 10,
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+          {/* Own row, not absolute: scrolled-up plans used to slide under it. */}
+          <div className="ec-paywall-topbar">
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close"
+              disabled={busy}
+              className="ec-paywall-close"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
 
-          {/* Scrolls independently of the close button above, which stays
-              pinned to the dialog's corner regardless of scroll position. */}
-          <div style={{ padding: "40px 32px 32px", overflowY: "auto", WebkitOverflowScrolling: "touch", minHeight: 0 }}>
+          <div className="ec-paywall-scroll">
             <div
               style={{
                 display: "inline-block",

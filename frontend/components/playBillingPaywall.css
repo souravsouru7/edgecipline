@@ -1,0 +1,41 @@
+/* Play paywall: the close button sits in its own row above the scrolling
+   content, so plans scrolled up never slide under it. Tokens only. */
+.ec-paywall-topbar {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  padding: var(--ec-s-3) var(--ec-s-3) 0;
+}
+.ec-paywall-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ec-surface-2);
+  color: var(--ec-text-3);
+  cursor: pointer;
+}
+.ec-paywall-close:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.ec-paywall-close:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-paywall-scroll {
+  padding: var(--ec-s-1) var(--ec-s-8) var(--ec-s-8);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
+}
+@media (max-width: 420px) {
+  .ec-paywall-scroll {
+    padding-left: var(--ec-s-6);
+    padding-right: var(--ec-s-6);
+    padding-bottom: var(--ec-s-6);
+  }
+}
