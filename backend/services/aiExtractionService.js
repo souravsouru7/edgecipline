@@ -8,6 +8,12 @@ const { maxOutputFor, modelFor, thinkingFor, withThinking } = require("../utils/
 const { recordAiUsage, readOpenAiUsage } = require("../utils/aiUsage");
 const { checkIndianExtraction } = require("../utils/indianExtractionChecks");
 const { resolveSymbol } = require("../utils/nseSymbolResolver");
+const {
+  OPTION: OPTION_KIND,
+  EQUITY: EQUITY_KIND,
+  classifyIndianRow,
+  splitIndianRows,
+} = require("../utils/indianRowKind");
 
 // Healthy Gemini extraction calls answer in ~0.3-3s, but about 1 in 4 hangs.
 // Rather than wait 45s on a hang, every extraction call is hedged: a backup
@@ -70,7 +76,8 @@ If the screenshot is clearly from a Forex/CFD broker (MetaTrader 4, MetaTrader 5
 {"error":"WRONG_MARKET_TYPE","detectedMarket":"Forex","message":"This appears to be a Forex/MT5 screenshot. Please use the Forex upload page."}
 
 CRITICAL RULES:
-1. If this is a POSITIONS / F&O / OPEN POSITIONS screen, IGNORE "TOTAL P&L", index quotes/cards, tabs, and summary widgets. Extract only the individual option rows. (The total may only go into "screenTotal", never into a row.)
+1. If this is a POSITIONS / F&O / OPEN POSITIONS screen, IGNORE "TOTAL P&L", index quotes/cards (e.g. the "NIFTY50 23,426.55 +0.42%" ticker strip), tabs, and summary widgets. Extract only the individual position rows. (The total may only go into "screenTotal", never into a row.)
+1b. MIXED SCREENS: one screen can list option rows AND plain stock rows together (e.g. "NIFTY 23500 PE" Intraday next to "Waaree Renewables" MTF). Return EVERY row and set "kind" on each: "OPTION" when the row shows a strike or CE/PE/Call/Put/FUT, "EQUITY" for a plain stock. Never drop a stock row. For an EQUITY row set pair=null, strikePrice=null, optionType=null, underlying=null, and fill displayName (stock name exactly as printed), stockSymbol (NSE ticker, or null if unsure), exchange ("NSE"/"BSE"), sharesQty (null if Qty is 0).
 2. Never invent a strike price. Use the exact strike visible in each row.
 3. Convert option names exactly:
    - "Call" => "CE"
@@ -101,7 +108,8 @@ FIELD EXTRACTION RULES:
 - entryPrice: null if Avg=0/0.00 or not shown. Otherwise the Avg/Buy Avg value. NEVER LTP.
 - exitPrice: null unless "Sell Avg" or "Exit Price" or "Close Price" is explicitly shown. NEVER LTP.
 - profit: the P&L value of THIS row only. Strip ₹, commas. Negative if red/minus. Indian lakh format "1,23,456" = 123456.
-- productType: "Overnight"/"NRML"/"CNC"/"Delivery" => "DELIVERY". "Intraday"/"Intraday-BO"/"MIS"/"BO"/"CO" => "INTRADAY". Default "INTRADAY".
+- kind: "OPTION" or "EQUITY" for every row (rule 1b).
+- productType: "MTF"/"Margin"/"Pay later" => "MTF". "Overnight"/"NRML"/"CNC"/"Delivery" => "DELIVERY". "Intraday"/"Intraday-BO"/"MIS"/"BO"/"CO" => "INTRADAY". Default "INTRADAY".
 - tradeDate: the trade's date as YYYY-MM-DD if a date is printed on the row or the page. null if not visible.
 - broker: app/platform name from logo or title bar.
 - screenTotal (top level only): the single "Total P&L" / "Realised P&L" number printed for ALL the rows you extracted, or null if none is shown. Do not add it up yourself.
@@ -120,11 +128,20 @@ Correct output for above:
   {"pair":"NIFTY 24300 CE","underlying":"NIFTY","strikePrice":24300,"optionType":"CE","quantity":0,"entryPrice":null,"exitPrice":null,"profit":-1072.50,"productType":"INTRADAY"}
 ]}
 
+MIXED POSITIONS PAGE EXAMPLE:
+Row 1: Waaree Renewables  +₹16,104.60 | NSE | Qty 0 | MTF | LTP 847.20 | Avg 0.00
+Row 2: NIFTY 23500 PE  +₹425.75 | NSE 29 Sept 2026 | Qty 0 | Intraday | LTP 143.45 | Avg 0.00
+Correct output:
+{"trades":[
+  {"kind":"EQUITY","pair":null,"displayName":"Waaree Renewables","stockSymbol":null,"exchange":"NSE","sharesQty":null,"strikePrice":null,"optionType":null,"underlying":null,"quantity":0,"entryPrice":null,"exitPrice":null,"profit":16104.60,"productType":"MTF"},
+  {"kind":"OPTION","pair":"NIFTY 23500 PE","underlying":"NIFTY","strikePrice":23500,"optionType":"PE","expiry":"2026-09-29","quantity":0,"entryPrice":null,"exitPrice":null,"profit":425.75,"productType":"INTRADAY"}
+]}
+
 Extract ALL rows into "trades" array. Set top-level fields to the first trade.
 
 JSON: {"pair":"NIFTY 24200 CE","optionType":"CE","strikePrice":24200,"underlying":"NIFTY","quantity":0,"entryPrice":null,"exitPrice":null,"profit":520.00,"productType":"DELIVERY","broker":"Fyers","trades":[{"pair":"NIFTY 24200 CE","optionType":"CE","strikePrice":24200,"underlying":"NIFTY","quantity":0,"entryPrice":null,"exitPrice":null,"profit":520.00,"productType":"DELIVERY"},{"pair":"NIFTY 24200 CE","optionType":"CE","strikePrice":24200,"underlying":"NIFTY","quantity":0,"entryPrice":null,"exitPrice":null,"profit":338.00,"productType":"INTRADAY"}]}`;
 
-const INDIAN_EQUITY_VISION_PROMPT = `You are a trading data extraction specialist analyzing an Indian broker app screenshot showing EQUITY (stock) trades — both INTRADAY and DELIVERY/CNC — NOT options/F&O.
+const INDIAN_EQUITY_VISION_PROMPT = `You are a trading data extraction specialist analyzing an Indian broker app screenshot showing EQUITY (stock) trades — INTRADAY, DELIVERY/CNC and MTF.
 Return ONLY a single valid JSON object. No markdown, no explanation, no extra text.
 
 MARKET TYPE CHECK — DO THIS FIRST:
@@ -138,8 +155,9 @@ CRITICAL RULES — READ CAREFULLY:
 4. CLOSED POSITION: If Qty shows "0" and Avg shows "0.00" or "₹0.00" — the position is fully closed. Set entryPrice=null and exitPrice=null. NEVER invent, guess, or back-calculate a buy/sell price when Avg is 0.00 — leave both null even if that means the field is empty. The P&L shown in GREEN/RED for THAT ROW is the realized profit/loss — copy that exact printed number (with its sign) into "profit". Do NOT derive profit from any price difference — always read it directly off the row.
 5. The P&L is GREEN/positive (+₹) or RED/negative (-₹). Extract the exact number with correct sign.
 6. LTP (Last Traded Price) is the CURRENT MARKET PRICE — NEVER put LTP into entryPrice or exitPrice.
-7. productType: "Delivery"/"CNC"/"DELIVERY" => "DELIVERY". "Intraday"/"MIS"/"BO"/"CO" => "INTRADAY". Default "INTRADAY".
+7. productType: "MTF"/"Margin"/"Pay later" => "MTF". "Delivery"/"CNC"/"DELIVERY" => "DELIVERY". "Intraday"/"MIS"/"BO"/"CO" => "INTRADAY". Default "INTRADAY".
 8. Ignore market index rows and header values such as NIFTY 50, NIFTY BANK, BANKNIFTY, SENSEX, market index P&L, time, battery, network, navigation, and portfolio summary widgets.
+8b. MIXED SCREENS: the same screen can also list OPTION position rows (a strike and CE/PE/Call/Put, e.g. "NIFTY 23500 PE", "BANKNIFTY 48000 CE"). These are real trades, not index quotes — never drop them. Return them in "trades" too with kind:"OPTION", pair (e.g. "NIFTY 23500 PE"), underlying, strikePrice, optionType ("CE"/"PE"), expiry (YYYY-MM-DD if a full date is shown), quantity, entryPrice, exitPrice, profit, productType. Set kind:"EQUITY" on every stock row.
 9. For each stock row, find the stock symbol first, then use the nearest P&L and nearest LTP inside that same row/card. Never assign a NIFTY/BANKNIFTY/SENSEX value to a stock.
 
 STOCK SYMBOL RULES — VERY IMPORTANT:
@@ -158,7 +176,8 @@ FIELD EXTRACTION RULES:
 - entryPrice: avg buy price per share in ₹. null if Avg=0/0.00 or not shown.
 - exitPrice: avg sell price per share in ₹. null if not explicitly shown as Sell Avg / Close price.
 - profit: net realized P&L in ₹ from THAT SPECIFIC STOCK ROW (not the summary total). Green/+ = positive. Red/- = negative. Strip ₹ and commas. Indian format: "1,23,456" = 123456. "+1,554.60" = 1554.60.
-- productType: "DELIVERY" or "INTRADAY" as per rule 7 above.
+- kind: "EQUITY" for a stock row, "OPTION" for an option row (rule 8b).
+- productType: "MTF", "DELIVERY" or "INTRADAY" as per rule 7 above.
 - tradeDate: the trade's date as YYYY-MM-DD if a date is printed on the row or the page. null if not visible.
 - broker: app/platform name visible (Zerodha/Upstox/Angel One/Groww/Dhan/Fyers/5paisa/ICICI Direct/Kotak/Paytm Money). null if not visible.
 - screenTotal (top level only): the single "Total P&L" / "Total returns" / "Realised P&L" number printed for ALL the rows you extracted, or null if none is shown. It never becomes a row. Do not add it up yourself.
@@ -207,6 +226,77 @@ function equitySymbolFields(item) {
   return {
     stockSymbol: resolveSymbol({ printedName: displayName, modelSymbol: str(item.stockSymbol) }),
     displayName,
+  };
+}
+
+// "MTF" (bought on margin) is held overnight like delivery, so it is never
+// counted as intraday. It stays "MTF" here so the review form can say so.
+function normalizeProductType(value) {
+  const v = String(value || "").trim().toUpperCase();
+  if (v === "MTF") return "MTF";
+  return v === "DELIVERY" ? "DELIVERY" : "INTRADAY";
+}
+
+function mapIndianOptionRow(item) {
+  return {
+    instrumentType: OPTION_KIND,
+    pair: item.pair ?? null,
+    type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
+    profit: toNumberOrNull(item.profit),
+    quantity: toNumberOrNull(item.quantity),
+    lots: toNumberOrNull(item.lots),
+    strikePrice: toNumberOrNull(item.strikePrice),
+    optionType: item.optionType === "PE" || item.optionType === "CE" ? item.optionType : null,
+    underlying: item.underlying ?? null,
+    expiry: toIsoDateOrNull(item.expiry),
+    entryPrice: toNumberOrNull(item.entryPrice),
+    exitPrice: toNumberOrNull(item.exitPrice),
+    broker: item.broker ?? null,
+    productType: normalizeProductType(item.productType),
+    tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
+  };
+}
+
+function mapIndianEquityRow(item) {
+  return {
+    instrumentType: EQUITY_KIND,
+    ...equitySymbolFields(item),
+    exchange: item.exchange === "BSE" ? "BSE" : "NSE",
+    sharesQty: toNumberOrNull(item.sharesQty),
+    type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
+    entryPrice: toNumberOrNull(item.entryPrice),
+    exitPrice: toNumberOrNull(item.exitPrice),
+    profit: toNumberOrNull(item.profit),
+    productType: normalizeProductType(item.productType),
+    tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
+    broker: item.broker ?? null,
+  };
+}
+
+/**
+ * Vision JSON → { ...first row, trades, otherTrades, primaryKind }.
+ * `trades` holds the kind the trader uploaded for (or the only kind on
+ * screen); `otherTrades` holds rows of the other kind from the same screen,
+ * so a mixed Positions screenshot loses nothing.
+ */
+function mapIndianVisionResult(parsed, { requestedKind, rawText = "" }) {
+  const mapRow = (item, fallbackKind) => {
+    const kind = classifyIndianRow(item) || fallbackKind;
+    return kind === EQUITY_KIND ? mapIndianEquityRow(item) : mapIndianOptionRow(item);
+  };
+  const hasRows = Array.isArray(parsed.trades) && parsed.trades.length > 0;
+  const rows = hasRows ? parsed.trades.filter((t) => t && typeof t === "object").map((t) => mapRow(t, requestedKind)) : [];
+  const { primaryKind, primary, other } = hasRows
+    ? splitIndianRows(rows, requestedKind)
+    : { primaryKind: classifyIndianRow(parsed) || requestedKind, primary: [], other: [] };
+  const main = primary[0] || mapRow(parsed, primaryKind);
+  return {
+    ...main,
+    trades: primary,
+    otherTrades: other,
+    primaryKind,
+    screenTotal: toNumberOrNull(parsed.screenTotal),
+    rawResponse: rawText,
   };
 }
 
@@ -344,44 +434,11 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
 
     logger.info("Gemini Vision extraction succeeded", { marketType, imageUrl });
 
-    if (isEquity) {
-      const mapOne = (item) => ({
-        ...equitySymbolFields(item),
-        exchange: item.exchange === "BSE" ? "BSE" : "NSE",
-        sharesQty: toNumberOrNull(item.sharesQty),
-        type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
-        entryPrice: toNumberOrNull(item.entryPrice),
-        exitPrice: toNumberOrNull(item.exitPrice),
-        profit: toNumberOrNull(item.profit),
-        productType: item.productType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
-        tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
-        broker: item.broker ?? null,
-      });
-      const main = mapOne(parsed);
-      const trades = Array.isArray(parsed.trades) ? parsed.trades.map(mapOne) : [];
-      return { ...main, trades, screenTotal: toNumberOrNull(parsed.screenTotal), rawResponse: rawText };
-    }
-
     if (isIndian) {
-      const mapOne = (item) => ({
-        pair: item.pair ?? null,
-        type: item.type === "BUY" || item.type === "SELL" ? item.type : null,
-        profit: toNumberOrNull(item.profit),
-        quantity: toNumberOrNull(item.quantity),
-        lots: toNumberOrNull(item.lots),
-        strikePrice: toNumberOrNull(item.strikePrice),
-        optionType: item.optionType === "PE" || item.optionType === "CE" ? item.optionType : null,
-        underlying: item.underlying ?? null,
-        expiry: toIsoDateOrNull(item.expiry),
-        entryPrice: toNumberOrNull(item.entryPrice),
-        exitPrice: toNumberOrNull(item.exitPrice),
-        broker: item.broker ?? null,
-        productType: item.productType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
-        tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
+      return mapIndianVisionResult(parsed, {
+        requestedKind: isEquity ? EQUITY_KIND : OPTION_KIND,
+        rawText,
       });
-      const main = mapOne(parsed);
-      const trades = Array.isArray(parsed.trades) ? parsed.trades.map(mapOne) : [];
-      return { ...main, trades, screenTotal: toNumberOrNull(parsed.screenTotal), rawResponse: rawText };
     }
 
     const mapOneForex = (item) => ({
@@ -936,7 +993,7 @@ EXTRACTION RULES:
 - entryPrice: avg buy price ₹. null if "₹0.00" or not shown.
 - exitPrice: avg sell price ₹. null if not shown as explicit sell/close price.
 - profit: realized P&L signed number in ₹ for THAT SPECIFIC STOCK ROW. Green/+ = positive, Red/- = negative. Indian lakh: "1,23,456"=123456. Strip ₹. "+1,554.60"=1554.60.
-- productType: "Delivery"/"CNC" → "DELIVERY". "Intraday"/"MIS" → "INTRADAY". Default "INTRADAY".
+- productType: "MTF"/"Margin" → "MTF". "Delivery"/"CNC" → "DELIVERY". "Intraday"/"MIS" → "INTRADAY". Default "INTRADAY".
 - broker: app name (Upstox/Zerodha/Angel One/Groww/Dhan/Fyers). null if not found.
 
 Return ALL stock rows in "trades" array (top-level = first trade). Use null for missing fields.
@@ -959,7 +1016,7 @@ JSON: {"stockSymbol":"POWERGRID","displayName":"POWERGRID","exchange":"NSE","sha
     entryPrice: toNumberOrNull(item.entryPrice),
     exitPrice: toNumberOrNull(item.exitPrice),
     profit: toNumberOrNull(item.profit),
-    productType: item.productType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
+    productType: normalizeProductType(item.productType),
     broker: item.broker ?? null,
   });
 
@@ -993,4 +1050,6 @@ module.exports = {
   extractTradeWithGeminiVision,
   extractTradeFromImage,
   toIsoDateOrNull,
+  mapIndianVisionResult,
+  normalizeProductType,
 };

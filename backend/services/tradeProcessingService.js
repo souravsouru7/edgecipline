@@ -31,6 +31,7 @@ const { appConfig } = require("../config");
 const extractionCache = require("../utils/extractionCache");
 const { recordAiUsage } = require("../utils/aiUsage");
 const { modelFor } = require("../utils/geminiConfig");
+const { looksLikeIndexOrOption } = require("../utils/indianRowKind");
 const { evaluateSmartNotifications } = require("./smartNotificationEvaluator");
 const {
   analyzeImageQuality,
@@ -268,6 +269,11 @@ function safeParseEquityTrades(text, options) {
   }
 }
 
+// MTF (bought on margin) is held overnight like delivery — never intraday.
+function isHeldProduct(productType) {
+  return productType === "DELIVERY" || productType === "MTF";
+}
+
 function mergeEquityAiData(parsedTrade, aiData) {
   if (!aiData) return parsedTrade;
   const merged = { ...parsedTrade };
@@ -305,7 +311,8 @@ function mergeEquityAiData(parsedTrade, aiData) {
   if (aiData.tradeDate) merged.tradeDate = aiData.tradeDate;
   merged.instrumentType = "EQUITY";
   merged.segment = "EQUITY";
-  merged.tradeType = aiData.productType === "DELIVERY" ? "DELIVERY" : (parsedTrade.tradeType || "INTRADAY");
+  merged.tradeType = isHeldProduct(aiData.productType) ? "DELIVERY" : (parsedTrade.tradeType || "INTRADAY");
+  if (aiData.productType === "MTF") merged.isMtf = true;
   if (merged.stockSymbol && !merged.pair) {
     merged.pair = merged.stockSymbol;
   }
@@ -528,6 +535,7 @@ function visionRowExtras(aiTrade = {}) {
     ...(aiTrade.type === "BUY" || aiTrade.type === "SELL" ? { type: aiTrade.type } : {}),
     ...(aiTrade.expiry ? { expiryDate: aiTrade.expiry } : {}),
     ...(aiTrade.tradeDate ? { tradeDate: aiTrade.tradeDate } : {}),
+    ...(aiTrade.productType === "MTF" ? { isMtf: true } : {}),
   };
 }
 
@@ -548,7 +556,7 @@ function mergeIndianAiTrades(parsedTrades = [], aiTrades = [], broker = "") {
       entryPrice: trade.entryPrice ?? null,
       pnl: trade.profit ?? null,
       broker: trade.broker || broker || "",
-      tradeType: trade.productType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
+      tradeType: isHeldProduct(trade.productType) ? "DELIVERY" : "INTRADAY",
       ...visionRowExtras(trade),
     }));
   }
@@ -572,7 +580,7 @@ function mergeIndianAiTrades(parsedTrades = [], aiTrades = [], broker = "") {
       entryPrice: (aiTrade.entryPrice != null && aiTrade.entryPrice > 0) ? aiTrade.entryPrice : trade.entryPrice ?? null,
       pnl: aiTrade.profit ?? trade.pnl ?? null,
       broker: aiTrade.broker || trade.broker || broker || "",
-      tradeType: aiTrade.productType === "DELIVERY" ? "DELIVERY" : (trade.tradeType || "INTRADAY"),
+      tradeType: isHeldProduct(aiTrade.productType) ? "DELIVERY" : (trade.tradeType || "INTRADAY"),
       ...visionRowExtras(aiTrade),
     };
   });
@@ -596,6 +604,7 @@ function buildIndianTradeFromParsedRow(row = {}, fallbackBroker = "") {
 }
 
 function inferIndianTradeSubType(data) {
+  if (data?.primaryKind === "OPTION" || data?.primaryKind === "EQUITY") return data.primaryKind;
   const rows = [data, ...(Array.isArray(data?.trades) ? data.trades : [])].filter(Boolean);
   if (rows.length === 0) return null;
 
@@ -624,6 +633,48 @@ function inferIndianTradeSubType(data) {
   if (hasEquitySignals) return "EQUITY";
 
   return null;
+}
+
+// A single option parsedTrade ({ pair, strikePrice, profit }) in the row
+// shape the review form reads ({ symbol, strike, pnl }).
+function indianOptionRowFromParsedTrade(trade = {}) {
+  return {
+    symbol: trade.underlying || String(trade.pair || "").split(" ")[0] || "",
+    pair: trade.pair || null,
+    strike: trade.strikePrice ?? null,
+    optionType: trade.optionType || null,
+    quantity: trade.quantity ?? null,
+    entryPrice: trade.entryPrice ?? null,
+    pnl: trade.profit ?? null,
+    broker: trade.broker || "",
+    tradeType: trade.tradeType || "INTRADAY",
+    ...(trade.exitPrice != null && trade.exitPrice > 0 ? { exitPrice: trade.exitPrice } : {}),
+    ...(trade.type === "BUY" || trade.type === "SELL" ? { type: trade.type } : {}),
+    ...(trade.expiryDate ? { expiryDate: trade.expiryDate } : {}),
+    ...(trade.tradeDate ? { tradeDate: trade.tradeDate } : {}),
+  };
+}
+
+/**
+ * A mixed screenshot (options + stocks) keeps every row. The primary kind's
+ * rows come first, then the other kind's, each tagged with instrumentType so
+ * the review form and the save use the right journal per row.
+ */
+function withCrossKindRows({ parsedTrade, parsedTrades, crossKindRows, primaryKind, broker = "" }) {
+  const extra = Array.isArray(crossKindRows) ? crossKindRows.filter(Boolean) : [];
+  if (extra.length === 0) return parsedTrades;
+
+  let base = Array.isArray(parsedTrades) && parsedTrades.length > 0 ? parsedTrades : [];
+  if (base.length === 0 && parsedTrade && Object.keys(parsedTrade).length > 0) {
+    base = [primaryKind === "EQUITY" ? parsedTrade : indianOptionRowFromParsedTrade(parsedTrade)];
+  }
+  const primary = base.map((row) => ({ ...row, instrumentType: primaryKind }));
+
+  const other = primaryKind === "EQUITY"
+    ? mergeIndianAiTrades([], extra, broker).map((row) => ({ ...row, instrumentType: "OPTION" }))
+    : extra.map((row) => mergeEquityAiData({}, row));
+
+  return [...primary, ...other];
 }
 
 function isIndianExtractionWeak({ parsedTrade, parsedTrades }) {
@@ -971,6 +1022,9 @@ async function processTradeUpload({
     let parsedTrade = {};
     let parsedTrades = [];
     let geminiVisionUsed = false;
+    // Rows of the other Indian kind on the same screenshot (options next to
+    // stocks). Added back after validation, which checks the primary kind only.
+    let crossKindRows = [];
     let quality = null;
 
     if (!weakOcr) {
@@ -1082,12 +1136,17 @@ async function processTradeUpload({
 
         aiData = visionData;
         aiRawResponse = visionData.rawResponse || "";
+        crossKindRows = marketType === "Indian_Market" && Array.isArray(visionData.otherTrades) ? visionData.otherTrades : [];
         geminiVisionUsed = true;
         logger.info(`Gemini Vision primary extraction succeeded | tradeId=${tradeId}`, { tradeId, marketType });
 
         if (isEquityIntraday) {
           const ocrEquityTrade = safeParseEquityTrade(cleanedText, { broker });
-          const ocrEquityTrades = safeParseEquityTrades(cleanedText, { broker });
+          // On a mixed screen OCR can read "NIFTY 23500 PE" as a stock line;
+          // drop those so OCR rows stay aligned with the Vision stock rows.
+          const ocrEquityTrades = crossKindRows.length > 0
+            ? safeParseEquityTrades(cleanedText, { broker }).filter((t) => !looksLikeIndexOrOption(t))
+            : safeParseEquityTrades(cleanedText, { broker });
           parsedTrade = mergeEquityAiData(ocrEquityTrade, aiData);
           parsedTrades = ocrEquityTrades.length > 0
             ? ocrEquityTrades.map((t, index) => mergeEquityAiData(t, aiData?.trades?.[index] || {}))
@@ -1383,6 +1442,21 @@ async function processTradeUpload({
       });
     }
 
+    if (marketType === "Indian_Market" && crossKindRows.length > 0) {
+      parsedTrades = withCrossKindRows({
+        parsedTrade,
+        parsedTrades,
+        crossKindRows,
+        primaryKind: isEquityIntraday ? "EQUITY" : "OPTION",
+        broker: broker || aiData?.broker || "",
+      });
+      logger.info(`Mixed Indian screenshot: kept rows of both kinds | tradeId=${tradeId}`, {
+        tradeId,
+        total: parsedTrades.length,
+        otherKind: crossKindRows.length,
+      });
+    }
+
     // Post-pipeline rejection: if confidence is still near-zero after both OCR + AI,
     // the image is very likely unrelated to trading (e.g. AI also couldn't find anything).
     // Distinct from needsReview (score 10–60) which is a blurry/partial trade screenshot.
@@ -1645,4 +1719,7 @@ module.exports = {
   getFriendlyProcessingError,
   processTradeUpload,
   failTradeProcessing,
+  // Pure helpers, exported for unit tests.
+  withCrossKindRows,
+  inferIndianTradeSubType,
 };

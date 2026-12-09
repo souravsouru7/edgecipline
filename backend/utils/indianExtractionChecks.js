@@ -20,10 +20,19 @@ const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
 const { isKnownSymbol } = require("./nseSymbolResolver");
 
+// A mixed screen keeps rows of the other kind in `otherTrades` (see
+// utils/indianRowKind); they are real rows and count towards the total too.
 function rowsOf(result) {
   if (!result || typeof result !== "object") return [];
-  if (Array.isArray(result.trades) && result.trades.length > 0) return result.trades;
-  return [result];
+  const other = Array.isArray(result.otherTrades) ? result.otherTrades.filter(Boolean) : [];
+  if (Array.isArray(result.trades) && result.trades.length > 0) return [...result.trades, ...other];
+  return [result, ...other];
+}
+
+function isEquityRow(row, defaultEquity) {
+  if (row.instrumentType === "EQUITY") return true;
+  if (row.instrumentType === "OPTION") return false;
+  return defaultEquity;
 }
 
 function underlyingOf(row) {
@@ -68,7 +77,7 @@ function checkIndianExtraction(result, { isEquity = false } = {}) {
     const n = i + 1;
     if (!isNum(row.profit)) problems.push(`row ${n}: P&L missing`);
 
-    if (isEquity) {
+    if (isEquityRow(row, isEquity)) {
       if (!row.stockSymbol) problems.push(`row ${n}: stock missing`);
       // A name NSE doesn't list is usually a misread. BSE-only stocks are
       // not on the NSE list, so they are left alone.
@@ -95,7 +104,7 @@ function checkIndianExtraction(result, { isEquity = false } = {}) {
 
   const seen = new Set();
   for (const row of rows) {
-    const key = rowKey(row, isEquity);
+    const key = rowKey(row, isEquityRow(row, isEquity));
     if (seen.has(key)) {
       problems.push("duplicate rows");
       break;

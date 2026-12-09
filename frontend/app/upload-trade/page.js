@@ -30,6 +30,8 @@ import OnboardingMarketGuard from "@/features/onboarding/components/OnboardingMa
 import { getOnboardingUploadPath } from "@/features/onboarding/utils/onboardingMarketRouting.mjs";
 import { isAiReadLimitError, isTradeLimitError } from "@/features/trade/lib/tradeLimit";
 import "@/features/trade/components/readLimit.css";
+import "@/features/trade/components/mixedUpload.css";
+import { indianRowKind, countIndianKinds, describeIndianKinds } from "@/features/trade/utils/indianRowKind.mjs";
 
 // ── shared form constants ─────────────────────────────────────────────────────
 import { CONFIDENCE, EMOTIONS, ENTRY_BASIS, MOODS as MOOD_LIST, mistakeOptions } from "@/features/trade/data/tradeTags.mjs";
@@ -585,7 +587,9 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
     : state.handleStrategyChange;
   const setupRules = isMulti ? (trade?.setupRules || []) : state.setupRules;
   const { isInd, tradeSubType } = state;
-  const isEquityMode = isInd && tradeSubType === "EQUITY";
+  // Per row: a mixed screenshot puts stock cards next to option cards.
+  const isEquityMode = isInd && (indianRowKind(trade) || tradeSubType) === "EQUITY";
+  const kindLabel = isInd ? (isEquityMode ? "Stock" : "Option") : "";
   const bull     = parseFloat(trade?.profit || 0) >= 0;
   const saved    = isMulti ? state.savedTrades[tradeIdx] : state.saved;
   const currency = isInd ? "₹" : "$";
@@ -676,7 +680,9 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
       {/* ── Trade Details ── */}
       <SectionCard
         accentColor={isInd ? "#1B5E20" : "var(--lg-gold, #B8860B)"}
-        title={isMulti ? `Trade #${tradeIdx + 1} — ${trade?.pair || ""}` : `${isEquityMode ? "Intraday Stock" : isInd ? "Indian Options" : "Forex"} Trade Details`}
+        title={isMulti
+          ? `Trade #${tradeIdx + 1} — ${trade?.pair || trade?.displayName || ""}${kindLabel ? ` · ${kindLabel}` : ""}`
+          : `${isEquityMode ? "Stock" : isInd ? "Indian Options" : "Forex"} Trade Details`}
         subtitle={isMulti ? `P&L: ${bull ? "+" : ""}${currency}${Math.abs(parseFloat(trade?.profit || 0)).toFixed(2)}` : "REVIEW & CORRECT EXTRACTED FIELDS"}
         delay={0.1}
         style={isMulti && saved ? { opacity: 0.6 } : {}}
@@ -685,6 +691,10 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
           <div style={{ padding: "8px 12px", background: "var(--lg-green-soft, #ECFDF5)", border: "1px solid var(--lg-green-line, #A7F3D0)", borderRadius: 6, marginBottom: 14, fontSize: 11, color: "var(--lg-green, #065F46)" }}>
             ✓ Trade saved successfully
           </div>
+        )}
+
+        {isInd && trade?.isMtf && (
+          <p className="ec-upload-mtf-note">Bought with margin (MTF). Saved as a delivery trade, not intraday.</p>
         )}
 
         <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
@@ -1091,6 +1101,9 @@ function UploadTradeContent() {
   const totalPnl = trades.length > 0
     ? trades.reduce((s, t) => s + parseProfitValue(t?.profit), 0)
     : parseProfitValue(trade?.profit);
+  // Unsaved rows only: once a row is saved it no longer needs explaining.
+  const unsavedRows = trades.length > 1 ? trades.filter((_, i) => !savedTrades[i]) : [];
+  const kindCounts = isInd ? countIndianKinds(unsavedRows, state.tradeSubType) : null;
 
   if (!mounted) {
     return (
@@ -1301,6 +1314,11 @@ function UploadTradeContent() {
                 <div style={{ fontSize: 11, color: "var(--lg-green, #6EE7B7)", ...monoStyle }}>
                   Review the details below and save to your Journal
                 </div>
+                {kindCounts?.mixed && (
+                  <p className="ec-upload-mixed-note">
+                    {describeIndianKinds(kindCounts)} on this screenshot. Each one is saved with its own type.
+                  </p>
+                )}
               </div>
               <button
                 type="button"

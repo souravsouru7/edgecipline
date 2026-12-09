@@ -19,6 +19,7 @@ import { useSetups } from "./useSetups";
 import { useToast } from "@/features/shared/components/ui/Toast";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import { getTodayInputValue, normalizeDateForInput } from "@/features/trade/lib/dateInput";
+import { indianRowKind } from "@/features/trade/utils/indianRowKind.mjs";
 import { invalidateTradeDependentQueries } from "@/utils/queryInvalidation";
 import { sanitizeNumericField } from "@/features/trade/lib/numericInput";
 import { focusTradeField, riskRewardPayload, validateTradeRules } from "@/features/trade/lib/tradeValidation";
@@ -173,7 +174,9 @@ function buildIndianTradeTemplate(imageUrl, t = {}) {
     segment: "F&O",
     instrumentType: "OPTION",
     strikePrice: strike,
-    tradeType: "INTRADAY",
+    // Overnight/NRML (and MTF) rows come back as DELIVERY; keep it.
+    tradeType: t.tradeType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
+    isMtf: t.isMtf === true,
     strategy: "", strategyCustom: "",
     tradeDate: resolvedDate || getTodayInputValue(),
     expiryDate: t.expiryDate || "",
@@ -328,6 +331,8 @@ function buildEquityTradeTemplate(imageUrl, t = {}) {
     instrumentType: "EQUITY",
     segment: "EQUITY",
     tradeType: t.tradeType || "INTRADAY",
+    // Bought on margin (MTF): saved as delivery, labelled on the review card.
+    isMtf: t.isMtf === true,
     strategy: "", strategyCustom: "",
     tradeDate: normalizeDateForInput(t.tradeDate) || getTodayInputValue(),
     brokerage: "", sttTaxes: "",
@@ -1098,11 +1103,14 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         setTradeSubType(resolvedSubType);
       }
 
-      const isEquity = resolvedSubType === "EQUITY";
-      const templateFn = isEquity ? buildEquityTradeTemplate : buildIndianTradeTemplate;
       const multiTrades = parsedTradesPayload || [];
+      // A mixed screenshot (options next to stocks) tags every row with its
+      // own kind; each row gets the form for that kind, not the page's.
+      const kindOf = (row) => indianRowKind(row) || resolvedSubType;
+      const isEquity = kindOf(multiTrades[0] || p) === "EQUITY";
+      const templateFor = (row) => (kindOf(row) === "EQUITY" ? buildEquityTradeTemplate : buildIndianTradeTemplate);
       if (multiTrades.length > 1) {
-        const tradeArr = multiTrades.map(t => ({ ...applyDefaultSetup(templateFn(imageUrl, withStatusTradeDate(t)), strategies), _rowId: genRowId() }));
+        const tradeArr = multiTrades.map(t => ({ ...applyDefaultSetup(templateFor(t)(imageUrl, withStatusTradeDate(t)), strategies), _rowId: genRowId() }));
         setTrades(tradeArr);
         setSavedTrades(new Array(tradeArr.length).fill(false));
         setTrade(tradeArr[0]);
