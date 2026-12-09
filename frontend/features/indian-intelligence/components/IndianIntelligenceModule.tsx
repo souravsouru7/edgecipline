@@ -321,7 +321,7 @@ function IntelligenceWorkspace({ module }: { module: IndianIntelligenceModuleSlu
         <PageHeader showMarketSwitcher />
         <TickerTape />
         <main className="workspace">
-          <Link href="/indian-market/intelligence" className="back-link"><ArrowLeft size={15} /> Insights</Link>
+          <Link href="/indian-market/intelligence" className="back-link"><ArrowLeft size={15} /> My edge</Link>
           <header className="module-header">
             <div className="module-title-row">
               <div className="module-icon" style={{ color: config.accent, background: `color-mix(in srgb, ${config.accent} 6%, transparent)`, borderColor: `color-mix(in srgb, ${config.accent} 16%, transparent)` }}><Icon size={24} strokeWidth={2} /></div>

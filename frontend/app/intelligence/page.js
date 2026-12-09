@@ -164,17 +164,17 @@ function InsightsContent() {
 
   return (
     <div className="ec-app ec-home">
-      <PageHeader showMarketSwitcher title="Insights" />
+      <PageHeader showMarketSwitcher title="My edge" />
       <main className="ec-page ec-inspage">
         <header className="ec-inspage__head">
           <div>
-            <h1 className="ec-edit__title">Insights</h1>
+            <h1 className="ec-edit__title">My edge</h1>
             <p className="ec-edit__sub">Your numbers, your patterns and every report, in one place.</p>
           </div>
           <AskCoachButton
             variant="ghost"
             market={market}
-            anchor={{ kind: "dashboard", label: "Insights" }}
+            anchor={{ kind: "dashboard", label: "My edge" }}
             defaultPrompt="Looking at my numbers and reports, what's the one thing I should work on this week?"
             label="Ask coach"
           />
@@ -322,7 +322,7 @@ function InsightsContent() {
 
 export default function InsightsPage() {
   return (
-    <ErrorBoundary fallback={<div className="ec-page">Insights failed to load. Please refresh.</div>}>
+    <ErrorBoundary fallback={<div className="ec-page">My edge failed to load. Please refresh.</div>}>
       <Suspense>
         <InsightsContent />
       </Suspense>

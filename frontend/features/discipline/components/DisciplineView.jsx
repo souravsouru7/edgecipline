@@ -474,7 +474,7 @@ export default function DisciplineView({ market = "Forex" }) {
               {market === "Indian_Market" ? "Indian market · " : ""}Are you following your process?
             </p>
           </div>
-          <Link href={meta.back} className="ec-psy__back ec-focusable" style={{ marginBottom: 0 }}>Insights</Link>
+          <Link href={meta.back} className="ec-psy__back ec-focusable" style={{ marginBottom: 0 }}>My edge</Link>
         </div>
         <Body market={market} />
       </main>
