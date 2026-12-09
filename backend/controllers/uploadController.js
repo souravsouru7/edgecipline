@@ -72,9 +72,11 @@ exports.cancelUploadJob = asyncHandler(async (req, res) => {
 });
 
 // Screenshot allowance for the usage indicator (Phase 3): tier, daily and
-// monthly limits with what has been used.
+// monthly limits with what has been used. Free also gets `free` — reads
+// left in the market named by ?market= (Forex | Indian_Market).
 exports.getUploadQuota = asyncHandler(async (req, res) => {
-  const quota = await uploadService.getUploadQuota(req.user);
+  const market = String(req.query?.market || "Forex");
+  const quota = await uploadService.getUploadQuota(req.user, undefined, market);
   res.json({ success: true, quota });
 });
 

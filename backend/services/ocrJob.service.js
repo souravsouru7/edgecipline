@@ -719,7 +719,13 @@ async function processOcrJob(jobId, { attempt = 1, queueJobId = "" } = {}) {
       { new: true }
     );
     // Our failure (not a rejected input): the upload slot is given back.
-    if (updated && updated.status === "FAILED" && updated.failureKind === "system") {
+    // Free also gets it back for a rejected input (not a trade, unreadable):
+    // with only 2 reads per market, a wrong photo must not cost one.
+    if (
+      updated
+      && updated.status === "FAILED"
+      && (updated.failureKind === "system" || updated.quotaReservation?.tier === "free")
+    ) {
       await refundUploadQuota(updated._id);
     }
     const latest = updated || await OCRJob.findById(jobId);

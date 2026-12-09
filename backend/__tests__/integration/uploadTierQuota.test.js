@@ -95,11 +95,33 @@ test('a job without a reservation (free user) is never refunded', async () => {
   expect(await refundUploadForJob(job._id)).toBe(false);
 });
 
-test('Free users are not reserved here (their Step 2 allowance applies)', async () => {
+test('Free: 2 screenshot reads per market, lifetime, atomic, refundable', async () => {
   const free = { _id: new mongoose.Types.ObjectId() };
-  expect(await reserveUpload(free)).toBeNull();
-  expect(await UsageCounter.countDocuments({ user: free._id })).toBe(0);
-  const quota = await getUploadQuota(free);
-  expect(quota).toEqual(expect.objectContaining({ tier: 'free', monthly: null }));
-  expect(quota.daily.limit).toBe(10);
+  try {
+    // Two at once with 2 left: both pass. A third racing pair: both refused.
+    const [a, b] = await Promise.all([reserveUpload(free, undefined, 'Indian_Market'), reserveUpload(free, undefined, 'Indian_Market')]);
+    expect(a).toEqual({ dayKey: 'ocr:free:Indian_Market', monthKey: null, tier: 'free' });
+    expect(b.tier).toBe('free');
+    const third = await Promise.allSettled([reserveUpload(free, undefined, 'Indian_Market'), reserveUpload(free, undefined, 'Indian_Market')]);
+    expect(third.every((r) => r.status === 'rejected' && r.reason.details.reason === 'free_market')).toBe(true);
+
+    // Forex has its own 2.
+    let forex = await getUploadQuota(free, undefined, 'Forex');
+    expect(forex.free).toEqual({ market: 'Forex', limit: 2, used: 0, remaining: 2 });
+
+    // A refunded job gives exactly one read back.
+    const job = await OCRJob.create({
+      user: free._id, marketType: 'Indian_Market', status: 'FAILED', failureKind: 'user',
+      uploadedImage: { imageUrl: 'x' }, expiresAt: new Date(Date.now() + 864e5), quotaReservation: a,
+    });
+    expect(await refundUploadForJob(job._id)).toBe(true);
+    expect(await refundUploadForJob(job._id)).toBe(false);
+    const indian = await getUploadQuota(free, undefined, 'Indian_Market');
+    expect(indian.free).toEqual({ market: 'Indian_Market', limit: 2, used: 1, remaining: 1 });
+    await OCRJob.deleteOne({ _id: job._id });
+    forex = await getUploadQuota(free, undefined, 'Forex');
+    expect(forex.free.remaining).toBe(2);
+  } finally {
+    await UsageCounter.deleteMany({ user: free._id });
+  }
 });

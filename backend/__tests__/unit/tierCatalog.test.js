@@ -103,14 +103,32 @@ describe('feature items', () => {
 });
 
 describe('Free card (shown, never sold)', () => {
+  test('says "Unlimited journal" when the trade switch is off', () => {
+    const { appConfig } = require('../../config');
+    const before = appConfig.trades.freeLimitEnforced;
+    appConfig.trades.freeLimitEnforced = false;
+    try {
+      const text = JSON.stringify(buildFreeCard('free').features);
+      expect(text).toContain('Unlimited journal — type in every trade');
+      expect(text).not.toContain('trades in each market');
+      const journalRow = buildComparison().groups[0].rows.find((r) => r.label === 'Trades you can log');
+      expect(journalRow.values.free).toBe('Unlimited');
+    } finally {
+      appConfig.trades.freeLimitEnforced = before;
+    }
+  });
+
   test('lists what Free gets, from the matrix', () => {
     const free = buildFreeCard('free');
     const m = ENTITLEMENT_MATRIX.free.limits;
     expect(free).toMatchObject({ tier: 'free', tierLabel: 'Free', perMonth: 0, sellable: false, planType: null, current: true });
     const text = JSON.stringify(free.features);
-    expect(text).toContain(`Journal ${m.tradesLifetimePerMarket} trades in each market`);
+    // The trade cap only shows when the switch is on (off on the live server).
+    expect(text).toContain(require('../../config').appConfig.trades.freeLimitEnforced
+      ? `Journal ${m.tradesLifetimePerMarket} trades in each market`
+      : 'Unlimited journal — type in every trade');
     expect(text).toContain(`${m.coach.weekly} questions a week`);
-    expect(text).toContain(`${m.ocr.daily} imports a day`);
+    expect(text).toContain(`Screenshot auto-fill — ${m.ocr.perMarket} in each market`);
     expect(text).toContain('CSV export');
   });
 

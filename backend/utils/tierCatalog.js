@@ -11,6 +11,18 @@
 // entitlement matrix or the code that enforces it — never typed in.
 
 const { ENTITLEMENT_MATRIX, LEAK_SCAN } = require("../config/entitlements");
+const { appConfig } = require("../config");
+
+// Logging trades is only capped for Free when the trade switch is on (off on
+// the live server: a journal that stops at trade 3 can't build the habit).
+const freeTradesCapped = () => appConfig.trades?.freeLimitEnforced === true;
+
+// Trades a tier can log: null = unlimited.
+function tradeCapFor(tier) {
+  const cap = ENTITLEMENT_MATRIX[tier].limits.tradesLifetimePerMarket;
+  if (cap === null || cap === undefined) return null;
+  return tier === TIERS.FREE && !freeTradesCapped() ? null : cap;
+}
 const { TIER_LABELS, TIERS, tierRank } = require("../constants/plans");
 const { MISSION_TEMPLATES } = require("../data/missionTemplates");
 const { canUseLevel, templateLevel } = require("./missionTiers");
@@ -73,6 +85,7 @@ function coachLine(tier) {
 
 function screenshotLine(tier) {
   const { ocr } = ENTITLEMENT_MATRIX[tier].limits;
+  if (ocr.perMarket) return `${ocr.perMarket} in each market`;
   return ocr.monthly ? `${ocr.daily}/day (${inr(ocr.monthly)}/month)` : `${ocr.daily}/day`;
 }
 
@@ -88,8 +101,10 @@ const TIER_CARD_COPY = Object.freeze({
     features: () => {
       const { limits } = ENTITLEMENT_MATRIX.free;
       return [
-        `Journal ${limits.tradesLifetimePerMarket} trades in each market — enough to try every screen`,
-        `Screenshot auto-fill — ${limits.ocr.daily} imports a day`,
+        tradeCapFor(TIERS.FREE) === null
+          ? "Unlimited journal — type in every trade"
+          : `Journal ${limits.tradesLifetimePerMarket} trades in each market — enough to try every screen`,
+        `Screenshot auto-fill — ${limits.ocr.perMarket} in each market`,
         "P&L analytics, Mind Score, streaks and pre-trade checklist",
         `AI Coach — ${limits.coach.weekly} questions a week`,
         `Free AI Leak Scan — once every ${LEAK_SCAN.windowDays} days`,
@@ -218,7 +233,7 @@ const COMPARISON_SPEC = [
   {
     group: "Journal & import",
     rows: [
-      ["Trades you can log", (t) => (lim(t).tradesLifetimePerMarket === null ? "Unlimited" : `${lim(t).tradesLifetimePerMarket} per market`)],
+      ["Trades you can log", (t) => (tradeCapFor(t) === null ? "Unlimited" : `${tradeCapFor(t)} per market`)],
       ["Screenshot auto-fill", (t) => screenshotLine(t)],
       ["CSV export", always],
     ],
