@@ -693,6 +693,13 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
           </div>
         )}
 
+        {isInd && trade?._alreadyInJournal && !saved && (
+          <p className="ec-upload-dup-note" role="status">
+            Looks like this is already in your journal: same day, same {isEquityMode ? "stock" : "option"}, same P&amp;L.
+            {isMulti ? " Remove it here, or save it if it's a new trade." : " Save only if it's a new trade."}
+          </p>
+        )}
+
         {isInd && trade?.isMtf && (
           <p className="ec-upload-mtf-note">Bought with margin (MTF). Saved as a delivery trade, not intraday.</p>
         )}
@@ -1104,6 +1111,7 @@ function UploadTradeContent() {
   // Unsaved rows only: once a row is saved it no longer needs explaining.
   const unsavedRows = trades.length > 1 ? trades.filter((_, i) => !savedTrades[i]) : [];
   const kindCounts = isInd ? countIndianKinds(unsavedRows, state.tradeSubType) : null;
+  const alreadySavedCount = isInd ? unsavedRows.filter((t) => t?._alreadyInJournal).length : 0;
 
   if (!mounted) {
     return (
@@ -1317,6 +1325,11 @@ function UploadTradeContent() {
                 {kindCounts?.mixed && (
                   <p className="ec-upload-mixed-note">
                     {describeIndianKinds(kindCounts)} on this screenshot. Each one is saved with its own type.
+                  </p>
+                )}
+                {alreadySavedCount > 0 && (
+                  <p className="ec-upload-mixed-note">
+                    {alreadySavedCount === 1 ? "1 trade looks" : `${alreadySavedCount} trades look`} already saved in your journal. Check the marked ones before saving.
                   </p>
                 )}
               </div>
