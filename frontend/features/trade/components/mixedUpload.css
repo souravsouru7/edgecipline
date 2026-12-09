@@ -1,0 +1,23 @@
+/* Upload review: a screenshot with option rows and stock rows together. Tokens only. */
+.ec-upload-mtf-note {
+  margin: 0 0 var(--ec-s-3);
+  font-size: var(--ec-fs-3);
+  color: var(--ec-text-2);
+  line-height: 1.5;
+}
+.ec-upload-dup-note {
+  margin: 0 0 var(--ec-s-3);
+  padding: var(--ec-s-2) var(--ec-s-3);
+  border: 1px solid var(--ec-border-strong);
+  border-radius: var(--ec-r-md);
+  background: var(--ec-surface-2);
+  font-size: var(--ec-fs-3);
+  color: var(--ec-text);
+  line-height: 1.5;
+}
+.ec-upload-mixed-note {
+  margin: var(--ec-s-1) 0 0;
+  font-size: var(--ec-fs-3);
+  color: var(--ec-text-2);
+  line-height: 1.5;
+}

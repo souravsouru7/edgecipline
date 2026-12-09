@@ -52,7 +52,7 @@ export function primaryNav(market) {
   return [
     { key: "home", href: r.home, label: "Home", Icon: Home, hint: "Today's next step and how you're doing" },
     { key: "journal", href: r.journal, label: "Journal", Icon: BookOpen, hint: "Every trade you've logged" },
-    { key: "insights", href: r.insights, label: "Insights", Icon: Sparkles, hint: "Analytics and all your reports", match: INSIGHTS_PAGES },
+    { key: "insights", href: r.insights, label: "My edge", Icon: Sparkles, hint: "What makes you money, and what costs you", match: INSIGHTS_PAGES },
     { key: "you", href: r.you, label: "You", Icon: UserRound, hint: "Mind Score, streaks, reflections, missions", match: YOU_PAGES },
   ];
 }

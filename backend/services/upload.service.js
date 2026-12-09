@@ -45,24 +45,10 @@ async function assertPremiumDailyUploadCap(user) {
 // receive for the premium cap.
 const OUTSTANDING_STATUSES = ["PENDING", "PROCESSING", "COMPLETED"];
 
-// The Free allowance: AI screenshot reads per calendar month (UTC). Unlike
-// the daily caps above this is always enforced — logging itself is free and
-// unlimited, so this is the one Free limit. Same 429 UPLOAD_DAILY_LIMIT shape
-// shipped apps already handle ("you can still add trades manually").
-async function assertFreeMonthlyReads(user, now = new Date()) {
-  const limit = Number(appConfig.ai.freeAiReadsPerMonth) || 0;
-  if (limit <= 0) return null;
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const used = await OCRJob.countDocuments({ user: user._id, createdAt: { $gte: monthStart }, failureKind: { $ne: "system" } });
-  if (used < limit) return { limit, used, remaining: limit - used };
-  throw new ApiError(
-    429,
-    `You've used this month's ${limit} free screenshot reads. You can still log trades by typing them in, and reads reset on the 1st.`,
-    "UPLOAD_DAILY_LIMIT",
-    { limit, used, reason: "monthly" },
-    true
-  );
-}
+// The Free screenshot allowance (2 reads per market, lifetime) is reserved
+// atomically in uploadQuotaService.reserveUpload, like the paid caps. The
+// old "10 reads a month" check counted OCRJob rows, which expire after 24h,
+// so it really allowed 10 a day.
 
 async function assertFreeUploadAllowance(user) {
   if (isPremium(user)) return null;
@@ -77,7 +63,6 @@ async function assertFreeUploadAllowance(user) {
       true
     );
   }
-  await assertFreeMonthlyReads(user);
   const mode = String(appConfig.ai.freeUploadCapMode || "observe").toLowerCase();
   if (mode === "off") return null;
   const dailyLimit = Number(appConfig.ai.freeUploadDailyLimit) || 0;
@@ -268,7 +253,7 @@ async function submitTradeUpload({ user, body, query, uploadedImage, file }) {
       userId: user._id,
     });
 
-    quotaReservation = await reserveUpload(user);
+    quotaReservation = await reserveUpload(user, undefined, marketType);
     const job = await createOcrJob({
       user,
       uploadedImage,
@@ -343,7 +328,6 @@ async function getUploadQueueHealth() {
 
 module.exports = {
   assertFreeUploadAllowance,
-  assertFreeMonthlyReads,
   getUploadQuota,
   cancelUploadJob,
   getUploadQueueHealth,

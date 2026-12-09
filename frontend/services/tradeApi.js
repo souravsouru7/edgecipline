@@ -47,6 +47,12 @@ export const createTradesBatch = async (
   ));
 };
 
+// Screenshot review (Indian market): which rows are already in the journal.
+// → { duplicates: [{ index, tradeId }] }. Only warns; never blocks a save.
+export const findIndianJournalDuplicates = async (trades) => {
+  return await apiClient.post(`/indian/trades/duplicates`, { trades }, { skipRateLimitRetry: true });
+};
+
 // Remaining free-tier allowance for this market. Lets the form warn before a
 // user fills it in, rather than rejecting them on submit.
 export const getTradeQuota = async (marketType = 'Forex') => {

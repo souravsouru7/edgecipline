@@ -15,6 +15,13 @@ export const uploadTradeImage = async ({ file, marketType, broker, tradeSubType,
   return await apiClient.post(`/upload?marketType=${marketType}`, formData, { timeout: 120000, signal, skipRateLimitRetry: true });
 };
 
+// Screenshot allowance. Free gets `quota.free` = { market, limit, used,
+// remaining } for the market asked about (2 per market, lifetime).
+export const getUploadQuota = async (marketType = "Forex") => {
+  const market = marketType === "Indian_Market" ? "Indian_Market" : "Forex";
+  return await apiClient.get(`/upload/quota?market=${market}`);
+};
+
 export const getUploadJobStatus = async (jobId) => {
   return await apiClient.get(`/upload/job-status/${jobId}`);
 };

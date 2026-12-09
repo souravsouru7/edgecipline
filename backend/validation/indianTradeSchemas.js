@@ -79,6 +79,23 @@ const indianTradeSchemas = {
     params: passQuery,
   }),
   update: z.object({ body: indianTradeUpdateBody, query: passQuery, params: passQuery }),
+  // Review rows to check against the journal; only the compared fields matter.
+  duplicates: z.object({
+    body: z.object({
+      trades: z.array(z.object({
+        instrumentType: text(10),
+        pair: text(80),
+        underlying: text(40),
+        stockSymbol: text(40),
+        optionType: text(4),
+        strikePrice: numberLike.optional(),
+        profit: numberLike.optional(),
+        tradeDate: dateLike,
+      }).passthrough()).max(100),
+    }).passthrough(),
+    query: passQuery,
+    params: passQuery,
+  }),
 };
 
 module.exports = { indianTradeSchemas, indianTradeBody };

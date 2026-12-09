@@ -5,9 +5,10 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { cancelUploadJob, getUploadJobStatus, uploadTradeImage } from "@/services/uploadApi";
+import { SCREENSHOT_READS_KEY } from "@/features/trade/hooks/useScreenshotReads";
 import { compressImage } from "@/utils/imageCompression";
 import { readPickedImage } from "@/utils/imageUpload";
-import { createTrade, createTradesBatch } from "@/services/tradeApi";
+import { createTrade, createTradesBatch, findIndianJournalDuplicates } from "@/services/tradeApi";
 import { isTradeLimitError, tradeLimitQuota, tradeLimitRequested } from "@/features/trade/lib/tradeLimit";
 import {
   SAVE_UNCONFIRMED_MESSAGE,
@@ -19,6 +20,7 @@ import { useSetups } from "./useSetups";
 import { useToast } from "@/features/shared/components/ui/Toast";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import { getTodayInputValue, normalizeDateForInput } from "@/features/trade/lib/dateInput";
+import { indianRowKind } from "@/features/trade/utils/indianRowKind.mjs";
 import { invalidateTradeDependentQueries } from "@/utils/queryInvalidation";
 import { sanitizeNumericField } from "@/features/trade/lib/numericInput";
 import { focusTradeField, riskRewardPayload, validateTradeRules } from "@/features/trade/lib/tradeValidation";
@@ -173,7 +175,9 @@ function buildIndianTradeTemplate(imageUrl, t = {}) {
     segment: "F&O",
     instrumentType: "OPTION",
     strikePrice: strike,
-    tradeType: "INTRADAY",
+    // Overnight/NRML (and MTF) rows come back as DELIVERY; keep it.
+    tradeType: t.tradeType === "DELIVERY" ? "DELIVERY" : "INTRADAY",
+    isMtf: t.isMtf === true,
     strategy: "", strategyCustom: "",
     tradeDate: resolvedDate || getTodayInputValue(),
     expiryDate: t.expiryDate || "",
@@ -328,6 +332,8 @@ function buildEquityTradeTemplate(imageUrl, t = {}) {
     instrumentType: "EQUITY",
     segment: "EQUITY",
     tradeType: t.tradeType || "INTRADAY",
+    // Bought on margin (MTF): saved as delivery, labelled on the review card.
+    isMtf: t.isMtf === true,
     strategy: "", strategyCustom: "",
     tradeDate: normalizeDateForInput(t.tradeDate) || getTodayInputValue(),
     brokerage: "", sttTaxes: "",
@@ -384,6 +390,22 @@ const REVIEW_FIELDS = {
 function reviewFieldsFor(isInd, trade) {
   if (!isInd) return REVIEW_FIELDS.Forex;
   return String(trade?.instrumentType || "").toUpperCase() === "EQUITY" ? REVIEW_FIELDS.EQUITY : REVIEW_FIELDS.OPTION;
+}
+
+// Only the fields the server compares on (services/journalDuplicateService).
+// Editing any of them makes an "already in your journal" note stale.
+const DUPLICATE_KEY_FIELDS = new Set(["tradeDate", "profit", "pair", "stockSymbol", "strikePrice", "optionType"]);
+function toDuplicateCheckRow(trade = {}) {
+  return {
+    instrumentType: trade.instrumentType || "",
+    pair: trade.pair || "",
+    underlying: trade.underlying || "",
+    stockSymbol: trade.stockSymbol || "",
+    optionType: trade.optionType || "",
+    strikePrice: trade.strikePrice ?? "",
+    profit: trade.profit ?? "",
+    tradeDate: trade.tradeDate || "",
+  };
 }
 
 function buildTradePayload(trade, isInd, setupRules, tradeDateOverride) {
@@ -810,6 +832,10 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         `Correct ${isInd ? "Indian" : "Forex"} image uploaded. AI processing started...`
       );
     },
+    // Free reads left: one was just used (or the 429 says none are left).
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: [SCREENSHOT_READS_KEY] });
+    },
     onError: (err, variables) => {
       if (variables?.sessionId !== uploadSessionRef.current && pendingUploadCancelRef.current) {
         const pendingClear = pendingUploadCancelRef.current;
@@ -1054,6 +1080,26 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     return { ...tradeObj, strategy: first.name, setupRules: rules };
   };
 
+  // Rows already in the journal (same day, instrument and P&L) get a calm
+  // note on their card; the trader decides. A failed check shows nothing.
+  // Results are matched back by _rowId, so a row removed or a new upload in
+  // the meantime is never flagged by a stale answer.
+  const flagJournalDuplicates = (rows, { single = false } = {}) => {
+    if (isDemo || !Array.isArray(rows) || rows.length === 0) return;
+    findIndianJournalDuplicates(rows.map(toDuplicateCheckRow))
+      .then((res) => {
+        const hit = new Set((res?.duplicates || []).map((d) => d.index));
+        const ids = new Set(rows.filter((_, i) => hit.has(i)).map((r) => r._rowId));
+        if (ids.size === 0) return;
+        if (single) {
+          setTrade((prev) => (prev && ids.has(prev._rowId) ? { ...prev, _alreadyInJournal: true } : prev));
+        } else {
+          setTrades((prev) => prev.map((t) => (ids.has(t._rowId) ? { ...t, _alreadyInJournal: true } : t)));
+        }
+      })
+      .catch(() => {});
+  };
+
   // ─ apply parsed data helper ─
   const applyProcessedTradeData = (payload) => {
     if (userEditedFormRef.current) return;
@@ -1098,17 +1144,21 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         setTradeSubType(resolvedSubType);
       }
 
-      const isEquity = resolvedSubType === "EQUITY";
-      const templateFn = isEquity ? buildEquityTradeTemplate : buildIndianTradeTemplate;
       const multiTrades = parsedTradesPayload || [];
+      // A mixed screenshot (options next to stocks) tags every row with its
+      // own kind; each row gets the form for that kind, not the page's.
+      const kindOf = (row) => indianRowKind(row) || resolvedSubType;
+      const isEquity = kindOf(multiTrades[0] || p) === "EQUITY";
+      const templateFor = (row) => (kindOf(row) === "EQUITY" ? buildEquityTradeTemplate : buildIndianTradeTemplate);
       if (multiTrades.length > 1) {
-        const tradeArr = multiTrades.map(t => ({ ...applyDefaultSetup(templateFn(imageUrl, withStatusTradeDate(t)), strategies), _rowId: genRowId() }));
+        const tradeArr = multiTrades.map(t => ({ ...applyDefaultSetup(templateFor(t)(imageUrl, withStatusTradeDate(t)), strategies), _rowId: genRowId() }));
         setTrades(tradeArr);
         setSavedTrades(new Array(tradeArr.length).fill(false));
         setTrade(tradeArr[0]);
         if (strategies?.[0]?.rules?.length) {
           setSetupRules(strategies[0].rules.map((r, i) => ({ id: r.id ?? i + 1, label: r.label, followed: false })));
         }
+        flagJournalDuplicates(tradeArr);
       } else {
         setTrades([]);
         setSavedTrades([]);
@@ -1123,15 +1173,18 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
           profit: row.pnl ?? row.profit ?? p.profit ?? null,
           entryPrice: row.entryPrice ?? p.entryPrice ?? null,
         });
+        let singleTrade;
         if (isEquity) {
           const base = buildEquityTradeTemplate(imageUrl, single);
-          setTrade(applyDefaultSetup(base, strategies));
+          singleTrade = { ...applyDefaultSetup(base, strategies), _rowId: genRowId() };
         } else {
           const pairStr = (single.pair || "").trim().toUpperCase();
           const ot = pairStr.endsWith(" PE") ? "PE" : pairStr.endsWith(" CE") ? "CE" : (single.optionType || "CE");
           const base = { ...buildIndianTradeTemplate(imageUrl, single), optionType: ot.toUpperCase() };
-          setTrade(applyDefaultSetup(base, strategies));
+          singleTrade = { ...applyDefaultSetup(base, strategies), _rowId: genRowId() };
         }
+        setTrade(singleTrade);
+        flagJournalDuplicates([singleTrade], { single: true });
         if (strategies?.[0]?.rules?.length) {
           setSetupRules(strategies[0].rules.map((r, i) => ({ id: r.id ?? i + 1, label: r.label, followed: false })));
         }
@@ -1198,6 +1251,10 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     // any branch below returns, or a late timer would overwrite a real result
     // with the stalled message.
     if (["COMPLETED", "FAILED", "CANCELLED", "CONFIRMED"].includes(currentStatus)) {
+      // A failed or cancelled read may have been given back.
+      if (currentStatus === "FAILED" || currentStatus === "CANCELLED") {
+        queryClient.invalidateQueries({ queryKey: [SCREENSHOT_READS_KEY] });
+      }
       stalledNotifiedRef.current = true;
       pollStartedAtRef.current = null;
       setOcrStalled(false);
@@ -1554,6 +1611,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     // Number boxes drop letters as they're typed or pasted.
     const update = { [e.target.name]: sanitizeNumericField(e.target.name, e.target.value) };
     if (e.target.name === "tradeDate") update._dateAutoFilled = false;
+    if (DUPLICATE_KEY_FIELDS.has(e.target.name)) update._alreadyInJournal = false;
     setTrade(prev => ({ ...prev, ...update }));
   };
   const handleStrategyChange = (e) => {
@@ -1567,6 +1625,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     userEditedFormRef.current = true;
     const fieldUpdate = { [e.target.name]: sanitizeNumericField(e.target.name, e.target.value) };
     if (e.target.name === "tradeDate") fieldUpdate._dateAutoFilled = false;
+    if (DUPLICATE_KEY_FIELDS.has(e.target.name)) fieldUpdate._alreadyInJournal = false;
     setTrades(prev => {
       const copy = [...prev];
       copy[idx] = { ...copy[idx], ...fieldUpdate };

@@ -1,7 +1,13 @@
 import axios from 'axios';
 import { captureApiFailure } from '@/utils/monitoring';
-import { API_URL } from '@/config/api';
-import { createOfflineError, isOnline } from '@/utils/networkStatus';
+import { API_BASE_URL, API_URL } from '@/config/api';
+import {
+  createOfflineError,
+  isOnline,
+  reportServerReached,
+  reportServerUnreachable,
+  setReachabilityProbe,
+} from '@/utils/networkStatus';
 import {
   clearAuthToken,
   getAuthDiagnostics,
@@ -175,13 +181,35 @@ function applyNativeClientHeaders(config = {}) {
   return config;
 }
 
-apiClient.interceptors.request.use((config) => {
-  // Offline: fail fast with a typed error instead of holding the caller for
-  // the 10s timeout. React Query keeps showing cached data and pauses
-  // refetches via onlineManager until connectivity returns.
-  if (!isOnline() && config?.allowOffline !== true) {
-    return Promise.reject(createOfflineError());
+// "Is our server reachable?" for utils/networkStatus. Any answer counts, even
+// an error status; only a failed fetch means no connection. no-cors so the
+// check never depends on CORS headers.
+const PROBE_TIMEOUT_MS = 6000;
+setReachabilityProbe(async () => {
+  if (!API_BASE_URL || typeof fetch === 'undefined') return true;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS) : null;
+  try {
+    await fetch(`${API_BASE_URL}/health`, {
+      method: 'GET',
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: controller?.signal,
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
+});
+
+apiClient.interceptors.request.use((config) => {
+  // No offline block here on purpose. The phone's "offline" signal can be
+  // wrong (Android reports unvalidated networks as offline while the internet
+  // works), and blocking every request left the app stuck. A truly offline
+  // request fails fast on its own, and React Query already pauses refetches
+  // via onlineManager while networkStatus says we're offline.
   const withHeaders = applyNativeClientHeaders(config);
   // Per-path timeout override — see SLOW_AUTH_PATHS. Only widens the budget for
   // sign-in; every other endpoint keeps the REQUEST_TIMEOUT_MS default.
@@ -452,10 +480,16 @@ apiClient.interceptors.response.use(
   // Unwrap response.data so callers receive the payload directly. A request
   // may opt out with `{ rawEnvelope: true }` when it needs the envelope's
   // `pagination` block alongside `data` (paged lists).
-  (response) => (response.config?.rawEnvelope ? response.data : unwrapApiEnvelope(response.data)),
+  (response) => {
+    reportServerReached();
+    return response.config?.rawEnvelope ? response.data : unwrapApiEnvelope(response.data);
+  },
 
   async (error) => {
     const config = error.config;
+
+    // Any status code means the server answered: we're online.
+    if (error.response) reportServerReached();
 
     if (!error.response) {
       if (error?.isOffline) return Promise.reject(error);
@@ -463,6 +497,8 @@ apiClient.interceptors.response.use(
       if (axios.isCancel(error)) return Promise.reject(error);
       captureApiFailure(error);
       const isTimeout = error.code === 'ECONNABORTED' || error.message?.includes('timeout');
+      // No answer at all: check the connection (it decides the offline pill).
+      if (!isTimeout) reportServerUnreachable();
       if (!isTimeout && !isOnline()) return Promise.reject(createOfflineError());
       // Typed so callers can tell "no answer" (the write may still have
       // landed) apart from a real refusal without matching on message text.

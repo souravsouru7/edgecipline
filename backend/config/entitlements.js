@@ -92,6 +92,8 @@ function buildMatrix() {
         ocr: Object.freeze({
           daily: Number(ai.freeUploadDailyLimit ?? 10),
           monthly: null,
+          // Lifetime AI screenshot reads in each market (the real Free cap).
+          perMarket: Number(ai.freeScreenshotReadsPerMarket ?? 2),
           unsaved: Number(ai.freeUnsavedExtractionLimit ?? 5),
           mode: String(ai.freeUploadCapMode || "observe"),
         }),

@@ -48,26 +48,26 @@ export default function OfflineBanner() {
       <style>{`
         .offline-banner {
           position: fixed;
-          top: calc(env(safe-area-inset-top, 0px) + 10px);
+          top: calc(env(safe-area-inset-top, 0px) + 8px);
           left: 50%;
           transform: translateX(-50%);
           z-index: 1200;
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          padding: 7px 14px;
+          padding: 8px 12px;
           border-radius: 999px;
-          font-size: var(--fs-xs, 12px);
-          font-weight: 700;
-          letter-spacing: 0.02em;
-          color: #fff;
-          background: #334155;
-          box-shadow: 0 6px 18px rgba(15, 25, 35, 0.18);
+          font-size: 12px;
+          font-weight: 600;
+          color: var(--ec-text);
+          background: var(--ec-surface-3);
+          border: 1px solid var(--ec-border-strong);
+          box-shadow: var(--ec-shadow-2);
           pointer-events: none;
           white-space: nowrap;
           animation: offlineBannerIn 220ms cubic-bezier(0.2, 0, 0, 1);
         }
-        .offline-banner[data-state="reconnected"] { background: #0D9E6E; }
+        .offline-banner[data-state="reconnected"] { background: var(--ec-accent); color: var(--ec-on-accent); border-color: var(--ec-accent); }
         .offline-banner::before {
           content: "";
           width: 7px; height: 7px; border-radius: 50%;
@@ -79,7 +79,7 @@ export default function OfflineBanner() {
         }
         @media (prefers-reduced-motion: reduce) { .offline-banner { animation: none; } }
       `}</style>
-      {state === "reconnected" ? "Back online — refreshing" : "You're offline · showing saved data"}
+      {state === "reconnected" ? "Back online · refreshing" : "You're offline · showing saved data"}
     </div>
   );
 }

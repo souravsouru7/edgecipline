@@ -112,7 +112,7 @@ export function heroAction(i) {
     if (due) return weekly;
     return {
       key: "closed", title: "Market's closed. Review your week.",
-      body: "A calm day is a good day to look back. Your reports are in Insights.",
+      body: "A calm day is a good day to look back. Your reports are in My edge.",
       cta: "Open reports", action: { kind: "link", href: routes.reportsHub },
     };
   }

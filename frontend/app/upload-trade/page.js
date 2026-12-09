@@ -14,6 +14,8 @@ import LastFreeTradeSheet    from "@/features/trade/components/LastFreeTradeShee
 import LoggedSheet from "@/features/trade/components/LoggedSheet";
 import { Check } from "lucide-react";
 import TradeQuotaPill        from "@/features/trade/components/TradeQuotaPill";
+import ScreenshotReadsLeft   from "@/features/trade/components/ScreenshotReadsLeft";
+import { useScreenshotReads } from "@/features/trade/hooks/useScreenshotReads";
 import FileUploadZone        from "@/features/trade/components/FileUploadZone";
 import SetupChecklist        from "@/features/trade/components/SetupChecklist";
 import TradeEvidenceSection  from "@/features/trade/components/TradeEvidenceSection";
@@ -30,6 +32,8 @@ import OnboardingMarketGuard from "@/features/onboarding/components/OnboardingMa
 import { getOnboardingUploadPath } from "@/features/onboarding/utils/onboardingMarketRouting.mjs";
 import { isAiReadLimitError, isTradeLimitError } from "@/features/trade/lib/tradeLimit";
 import "@/features/trade/components/readLimit.css";
+import "@/features/trade/components/mixedUpload.css";
+import { indianRowKind, countIndianKinds, describeIndianKinds } from "@/features/trade/utils/indianRowKind.mjs";
 
 // ── shared form constants ─────────────────────────────────────────────────────
 import { CONFIDENCE, EMOTIONS, ENTRY_BASIS, MOODS as MOOD_LIST, mistakeOptions } from "@/features/trade/data/tradeTags.mjs";
@@ -83,7 +87,13 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
   // Free screenshot reads used up (429 UPLOAD_DAILY_LIMIT), or the trade
   // limit if that switch is ever turned back on. Never a paywall: the card
   // offers to type the trade in.
-  const isSubscriptionError = isAiReadLimitError(errorDetail) || isTradeLimitError(errorDetail);
+  const readLimitHit = isAiReadLimitError(errorDetail) || isTradeLimitError(errorDetail);
+  // Free reads already used up in this market: say so before they pick a
+  // photo, not after the upload is refused.
+  const { reads: freeReads } = useScreenshotReads(isInd ? "Indian_Market" : "Forex", { enabled: !state.isDemo });
+  // Not while a read is running: that read is what just used the last one.
+  const readsUsedUp = Boolean(freeReads && freeReads.remaining <= 0 && !trade && !(state.trades?.length) && !state.saved && !loading && !processingStatus && !state.jobId);
+  const isSubscriptionError = readLimitHit || readsUsedUp;
   const isWrongScreenshotError =
     normalizedError.includes("doesn't look like a trade screenshot") ||
     normalizedError.includes("does not appear to be a trade screenshot") ||
@@ -142,6 +152,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
         ))}
       </div>
       <TradeQuotaPill marketType={isInd ? "Indian_Market" : "Forex"} />
+      <ScreenshotReadsLeft marketType={isInd ? "Indian_Market" : "Forex"} enabled={!state.isDemo} />
       </div>
 
       {/* Options / Stocks toggle — Indian market only */}
@@ -239,14 +250,14 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
       {/* ── Free screenshot reads used up: logging itself is never blocked ── */}
       {isSubscriptionError && (
         <Card className="ec-readlimit">
-          <p className="ec-readlimit__title">You&apos;ve used this month&apos;s free screenshot reads</p>
+          <p className="ec-readlimit__title">You&apos;ve used your free screenshot reads here</p>
           <p className="ec-readlimit__text">
-            {error || "You can still log this trade by typing it in. Reads reset on the 1st."}
+            {(readLimitHit && error) || `Free includes ${freeReads?.limit || 2} screenshot reads in ${isInd ? "Indian market" : "Forex"}. You can still log this trade by typing it in.`}
           </p>
           <div className="ec-readlimit__actions">
             <Button as={Link} href={manualEntryPath} block>Type it in instead</Button>
             {canShowPurchaseUI() && (
-              <Button as={Link} href="/pricing?plan=pro&from=screenshot-reads" variant="ghost" block>See plans</Button>
+              <Button as={Link} href="/pricing?plan=starter&from=screenshot-reads" variant="ghost" block>Unlock with Starter</Button>
             )}
           </div>
         </Card>
@@ -585,7 +596,9 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
     : state.handleStrategyChange;
   const setupRules = isMulti ? (trade?.setupRules || []) : state.setupRules;
   const { isInd, tradeSubType } = state;
-  const isEquityMode = isInd && tradeSubType === "EQUITY";
+  // Per row: a mixed screenshot puts stock cards next to option cards.
+  const isEquityMode = isInd && (indianRowKind(trade) || tradeSubType) === "EQUITY";
+  const kindLabel = isInd ? (isEquityMode ? "Stock" : "Option") : "";
   const bull     = parseFloat(trade?.profit || 0) >= 0;
   const saved    = isMulti ? state.savedTrades[tradeIdx] : state.saved;
   const currency = isInd ? "₹" : "$";
@@ -676,7 +689,9 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
       {/* ── Trade Details ── */}
       <SectionCard
         accentColor={isInd ? "#1B5E20" : "var(--lg-gold, #B8860B)"}
-        title={isMulti ? `Trade #${tradeIdx + 1} — ${trade?.pair || ""}` : `${isEquityMode ? "Intraday Stock" : isInd ? "Indian Options" : "Forex"} Trade Details`}
+        title={isMulti
+          ? `Trade #${tradeIdx + 1} — ${trade?.pair || trade?.displayName || ""}${kindLabel ? ` · ${kindLabel}` : ""}`
+          : `${isEquityMode ? "Stock" : isInd ? "Indian Options" : "Forex"} Trade Details`}
         subtitle={isMulti ? `P&L: ${bull ? "+" : ""}${currency}${Math.abs(parseFloat(trade?.profit || 0)).toFixed(2)}` : "REVIEW & CORRECT EXTRACTED FIELDS"}
         delay={0.1}
         style={isMulti && saved ? { opacity: 0.6 } : {}}
@@ -685,6 +700,17 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
           <div style={{ padding: "8px 12px", background: "var(--lg-green-soft, #ECFDF5)", border: "1px solid var(--lg-green-line, #A7F3D0)", borderRadius: 6, marginBottom: 14, fontSize: 11, color: "var(--lg-green, #065F46)" }}>
             ✓ Trade saved successfully
           </div>
+        )}
+
+        {isInd && trade?._alreadyInJournal && !saved && (
+          <p className="ec-upload-dup-note" role="status">
+            Looks like this is already in your journal: same day, same {isEquityMode ? "stock" : "option"}, same P&amp;L.
+            {isMulti ? " Remove it here, or save it if it's a new trade." : " Save only if it's a new trade."}
+          </p>
+        )}
+
+        {isInd && trade?.isMtf && (
+          <p className="ec-upload-mtf-note">Bought with margin (MTF). Saved as a delivery trade, not intraday.</p>
         )}
 
         <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
@@ -1091,6 +1117,10 @@ function UploadTradeContent() {
   const totalPnl = trades.length > 0
     ? trades.reduce((s, t) => s + parseProfitValue(t?.profit), 0)
     : parseProfitValue(trade?.profit);
+  // Unsaved rows only: once a row is saved it no longer needs explaining.
+  const unsavedRows = trades.length > 1 ? trades.filter((_, i) => !savedTrades[i]) : [];
+  const kindCounts = isInd ? countIndianKinds(unsavedRows, state.tradeSubType) : null;
+  const alreadySavedCount = isInd ? unsavedRows.filter((t) => t?._alreadyInJournal).length : 0;
 
   if (!mounted) {
     return (
@@ -1301,6 +1331,16 @@ function UploadTradeContent() {
                 <div style={{ fontSize: 11, color: "var(--lg-green, #6EE7B7)", ...monoStyle }}>
                   Review the details below and save to your Journal
                 </div>
+                {kindCounts?.mixed && (
+                  <p className="ec-upload-mixed-note">
+                    {describeIndianKinds(kindCounts)} on this screenshot. Each one is saved with its own type.
+                  </p>
+                )}
+                {alreadySavedCount > 0 && (
+                  <p className="ec-upload-mixed-note">
+                    {alreadySavedCount === 1 ? "1 trade looks" : `${alreadySavedCount} trades look`} already saved in your journal. Check the marked ones before saving.
+                  </p>
+                )}
               </div>
               <button
                 type="button"

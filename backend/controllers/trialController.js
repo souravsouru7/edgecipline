@@ -247,8 +247,18 @@ exports.getPaywallContext = asyncHandler(async (req, res) => {
     subheadline = freeTierContext?.teaserInsight?.text
       || "Upgrade to keep logging and unlock the full picture.";
   } else if (tradesLogged > 0) {
-    headline = "You've used your free trades";
-    subheadline = `You've logged ${tradesLogged} trades. Upgrade to keep logging and unlock the full picture.`;
+    // Logging is never blocked, so never say "you've used your free trades".
+    // What Free runs out of is screenshot reads (2 per market).
+    const readQuotas = await Promise.all(
+      [tradeQuotaService.FOREX, tradeQuotaService.INDIAN].map((market) =>
+        require("../services/uploadQuotaService").getUploadQuota(req.user, undefined, market).catch(() => null)
+      )
+    );
+    const readsUsedUp = readQuotas.some((q) => q?.free && q.free.remaining === 0);
+    headline = readsUsedUp ? "You've used your free screenshot reads" : "Unlock your full edge";
+    subheadline = readsUsedUp
+      ? `You've logged ${tradesLogged} trades. You can keep typing trades in for free, or upgrade to read more screenshots.`
+      : `You've logged ${tradesLogged} trades. Upgrade to unlock the full picture.`;
   } else {
     headline = "Unlock your full edge";
     subheadline = `Log up to ${freeTradeLimit} trades in each market for free, then upgrade to keep going.`;

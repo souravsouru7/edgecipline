@@ -141,3 +141,31 @@ test("offline errors are typed so screens can keep cached data", () => {
 test("network status defaults to online and notifies subscribers", () => {
   assert.equal(net.isOnline(), true);
 });
+
+test("a lost request only goes offline if the server really can't be reached", async () => {
+  const seen = [];
+  const off = net.subscribeNetworkStatus((v) => seen.push(v));
+  // Android said offline, but the server answers (WhatsApp works): stay online.
+  net.setReachabilityProbe(async () => true);
+  net.reportServerUnreachable();
+  assert.equal(await net.checkConnection(), true);
+  assert.equal(net.isOnline(), true);
+  assert.deepEqual(seen, []);
+
+  // Server really unreachable: offline.
+  net.setReachabilityProbe(async () => false);
+  assert.equal(await net.checkConnection(), false);
+  assert.equal(net.isOnline(), false);
+
+  // Any answer from the server brings us back at once.
+  net.reportServerReached();
+  assert.equal(net.isOnline(), true);
+  assert.deepEqual(seen, [false, true]);
+
+  // A throwing probe counts as unreachable, never crashes.
+  net.setReachabilityProbe(async () => { throw new Error("boom"); });
+  assert.equal(await net.checkConnection(), false);
+  net.reportServerReached();
+  off();
+  net.setReachabilityProbe(null);
+});

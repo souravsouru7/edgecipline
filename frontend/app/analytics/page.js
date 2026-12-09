@@ -678,10 +678,10 @@ function AnalyticsContent({ section = "overview" }) {
           {!isOverview && (
             <div style={{ marginBottom: 20, border: "1px solid var(--lg-line, #E2E8F0)", background: "var(--lg-card, #FFFFFF)", borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
               <div style={{ fontSize: 12, color: "var(--lg-sub, #475569)", lineHeight: 1.6 }}>
-                The full detail for this section. Insights shows everything in one place.
+                The full detail for this section. My edge shows everything in one place.
               </div>
               <Link href="/intelligence" style={{ fontSize: 11, fontWeight: 900, color: C.purple, textDecoration: "none", whiteSpace: "nowrap" }}>
-                Insights →
+                My edge →
               </Link>
             </div>
           )}

@@ -13,6 +13,7 @@ const {
 } = require("../controllers/indianTradeController");
 
 const { getIndianLossDebrief } = require("../controllers/lossDebriefController");
+const { findDuplicates } = require("../controllers/journalDuplicateController");
 const { protect } = require("../middleware/authMiddleware");
 const cacheMiddleware = require("../middleware/cacheMiddleware");
 const { validateNumbers } = require("../middleware/validateNumbers");
@@ -26,6 +27,8 @@ router.get("/quota", protect, getTradeQuota);
 // See tradeRoutes.js — same ordering rationale.
 router.post("/", protect, validateNumbers, validateRequest(indianTradeSchemas.create), idempotency, createTrade);
 router.post("/batch", protect, validateRequest(indianTradeSchemas.batchCreate), idempotency, createTradesBatch);
+// Screenshot review: which rows are already in the journal (warns only).
+router.post("/duplicates", protect, validateRequest(indianTradeSchemas.duplicates), findDuplicates);
 router.get(
   "/",
   protect,

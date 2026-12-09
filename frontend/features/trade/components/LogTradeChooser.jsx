@@ -10,6 +10,7 @@ import { tapLight } from "@/utils/haptics";
 import QuickLogSheet from "./QuickLogSheet";
 import LoggedSheet from "./LoggedSheet";
 import LastFreeTradeSheet from "./LastFreeTradeSheet";
+import ScreenshotReadsLeft from "./ScreenshotReadsLeft";
 import "./logTradeChooser.css";
 
 // "Log a trade" — one chooser (snap a screenshot, quick log, full log) opened from the
@@ -48,6 +49,7 @@ export function LogTradeProvider({ children }) {
             <span className="ec-chooser__text">
               <span className="ec-chooser__title">Snap your trade</span>
               <span className="ec-chooser__sub">Upload a broker screenshot. AI fills in the trade for you to check.</span>
+              <ScreenshotReadsLeft marketType={currentMarket} enabled={isOpen} className="ec-chooser__reads" />
             </span>
           </button>
           <div className="ec-chooser__or" aria-hidden="true">or</div>

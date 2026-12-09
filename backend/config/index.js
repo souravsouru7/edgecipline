@@ -348,6 +348,11 @@ const appConfig = {
     // Free AI screenshot reads per calendar month (UTC). Always enforced for
     // Free (the paid-for part of logging); typing a trade in is unlimited.
     freeAiReadsPerMonth: readNumber("FREE_AI_READS_PER_MONTH", 10),
+    // The Free screenshot allowance: this many AI screenshot reads in EACH
+    // market (Forex, Indian) for the life of the account. Then a plan. Typing
+    // a trade in stays unlimited. Counted in UsageCounter (uploadQuotaService),
+    // not from OCRJob rows, which expire after 24h.
+    freeScreenshotReadsPerMarket: readNumber("FREE_SCREENSHOT_READS_PER_MARKET", 2),
     freeUnsavedExtractionLimit: readNumber("FREE_UNSAVED_EXTRACTION_LIMIT", 5),
     // Tokens a day across all users. Over it, Free-plan AI pauses (coach,
     // reflection, mind progress, screenshot reads, Leak Scan, Trading DNA)
