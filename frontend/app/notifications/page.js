@@ -19,6 +19,8 @@ import {
 } from "@/services/notificationApi";
 import { markOnboardingStep } from "@/services/api";
 import { getNotificationTarget } from "@/services/notificationRoutes";
+import { useQueryClient } from "@tanstack/react-query";
+import { UNREAD_COUNT_KEY } from "@/features/shared/components/NotificationBell";
 
 // deepLink wins; otherwise a `screen` in the payload resolves through the same
 // map push taps use. Mind Score notifications deliberately carry no deepLink
@@ -198,12 +200,16 @@ function NotificationsContent() {
     return () => clearInterval(id);
   }, []);
 
+  const queryClient = useQueryClient();
+
   const handleOpen = (n) => {
     if (!n.isRead) {
       // Optimistic and never blocking: a failed read receipt must not stop
       // the link from opening.
       setNotifications((prev) => prev.map((item) => (item._id === n._id ? { ...item, isRead: true } : item)));
-      markNotificationAsRead(n._id).catch(() => {});
+      markNotificationAsRead(n._id)
+        .then(() => queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY }))
+        .catch(() => {});
     }
     const target = targetOf(n);
     if (target) router.push(target);
@@ -216,6 +222,7 @@ function NotificationsContent() {
     setNotifications((prev) => prev.map((item) => (item.isRead ? item : { ...item, isRead: true })));
     try {
       await markAllNotificationsAsRead();
+      queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY });
     } catch {
       setNotifications(before);
       addToast("Couldn't mark them as read. Please try again.", "error");

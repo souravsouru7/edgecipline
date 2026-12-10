@@ -12,6 +12,7 @@ import RescueBanner from "@/components/RescueBanner";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import MobileUserDrawer from "./MobileUserDrawer";
+import NotificationBell from "./NotificationBell";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { isItemActive, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 import { canShowPurchaseUI } from "@/config/payments";
@@ -225,7 +226,10 @@ export default function PageHeader({
           </button>
         </div>
 
-        {/* Mobile avatar */}
+        {/* Mobile bell + avatar. Grouped so space-between keeps them together
+            on the right. */}
+        <div className="hdr-mobile-actions">
+        {profile && <NotificationBell />}
         <button
           type="button"
           className="hdr-mobile"
@@ -235,6 +239,7 @@ export default function PageHeader({
         >
           {getInitials(profile?.name)}
         </button>
+        </div>
       </header>
 
       <MobileUserDrawer
@@ -299,12 +304,13 @@ export default function PageHeader({
           border-color: var(--color-error-border) !important;
           background: var(--color-error-bg) !important;
         }
+        .hdr-mobile-actions { display: flex; align-items: center; gap: 8px; }
         @media (max-width: 1439px) {
           .hdr-desktop { display: none !important; }
           .hdr-mobile  { display: flex !important; }
         }
         @media (min-width: 1440px) {
-          .hdr-mobile  { display: none !important; }
+          .hdr-mobile, .hdr-mobile-actions  { display: none !important; }
         }
       `}</style>
       <style jsx global>{`
@@ -336,7 +342,8 @@ export default function PageHeader({
           body.has-app-sidebar .hdr-sep,
           body.has-app-sidebar .hdr-upgrade,
           body.has-app-sidebar .hdr-logout,
-          body.has-app-sidebar .hdr-mobile { display: none !important; }
+          body.has-app-sidebar .hdr-mobile,
+          body.has-app-sidebar .hdr-mobile-actions { display: none !important; }
           body.has-app-sidebar .hdr-desktop { display: flex !important; margin-left: auto; }
           body.has-app-sidebar .hdr-title { display: block; color: var(--color-dark); }
           body.has-app-sidebar .hdr-themed .hdr-title { color: var(--ec-text); }
