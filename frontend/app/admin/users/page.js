@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
 import { 
   getAdminUsers,
   getAdminTierSummary,
@@ -72,6 +73,10 @@ export default function UserManagementPage() {
   const [extensionDays, setExtensionDays] = useState(30);
   const [extensionTier, setExtensionTier] = useState("pro");
   const [tierFilter, setTierFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [totalUsers, setTotalUsers] = useState(0);
+  const requestIdRef = useRef(0);
   const [tierSummary, setTierSummary] = useState(null);
   const [selectedUserIds, setSelectedUserIds] = useState([]);
   const [sendToAll, setSendToAll] = useState(false);
@@ -80,28 +85,39 @@ export default function UserManagementPage() {
   const [customDeepLink, setCustomDeepLink] = useState("/notifications");
   const [sendingNotification, setSendingNotification] = useState(false);
 
+  // Search the server a moment after typing stops.
   useEffect(() => {
+    const id = setTimeout(() => setSearchQuery(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
+
+  useEffect(() => {
+    setSelectedUserIds([]);
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tierFilter]);
+  }, [tierFilter, searchQuery]);
 
   const fetchUsers = async () => {
     // The summary is informational; a failure must not block the user list.
     getAdminTierSummary().then(setTierSummary).catch(() => setTierSummary(null));
+    const requestId = ++requestIdRef.current;
     try {
       setLoading(true);
-      const data = await getAdminUsers({ tier: tierFilter });
+      const data = await getAdminUsers({ tier: tierFilter, q: searchQuery });
+      // A slower, older search must not replace a newer one.
+      if (requestId !== requestIdRef.current) return;
       const fetchedUsers = Array.isArray(data) ? data : data?.users;
       if (Array.isArray(fetchedUsers)) {
         setUsers(fetchedUsers);
+        setTotalUsers(Number.isFinite(data?.total) ? data.total : fetchedUsers.length);
         setError("");
       } else {
         setError("Failed to fetch users");
       }
     } catch (err) {
-      setError(err.message || "An error occurred");
+      if (requestId === requestIdRef.current) setError(err.message || "An error occurred");
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   };
 
@@ -349,12 +365,34 @@ export default function UserManagementPage() {
           background: "white", borderRadius: 16, border: "1px solid #E2E8F0",
           boxShadow: "0 1px 6px rgba(0,0,0,0.05)", overflow: "hidden"
         }}>
-          <div style={{ padding: "24px", borderBottom: "1px solid #F1F5F9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ padding: "24px", borderBottom: "1px solid #F1F5F9", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <h2 style={{ fontSize: 18, fontWeight: 800, color: "#0F1923", margin: 0 }}>Registered Users</h2>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ position: "relative", flex: "1 1 240px", minWidth: 200 }}>
+                <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#94A3B8", pointerEvents: "none" }} />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name or email"
+                  aria-label="Search users by name or email"
+                  maxLength={100}
+                  style={{ width: "100%", minHeight: 40, padding: "8px 36px 8px 36px", border: "1px solid #CBD5E1", borderRadius: 8, fontSize: 14, color: "#0F1923", background: "white" }}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", borderRadius: 6, cursor: "pointer", color: "#64748B" }}
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
               <select
                 value={tierFilter}
-                onChange={(e) => { setSelectedUserIds([]); setTierFilter(e.target.value); }}
+                onChange={(e) => setTierFilter(e.target.value)}
                 aria-label="Filter by tier"
                 style={{ border: "1px solid #CBD5E1", background: "white", borderRadius: 8, padding: "7px 10px", fontSize: 11, fontWeight: 800, color: "#334155" }}
               >
@@ -369,7 +407,7 @@ export default function UserManagementPage() {
               >
                 {selectedUserIds.length === users.length && users.length > 0 ? "CLEAR SELECTION" : "SELECT ALL"}
               </button>
-              <div style={{ color: "#94A3B8", fontSize: 12, fontFamily: "'JetBrains Mono',monospace" }}>{users.length} TOTAL USERS</div>
+              <div style={{ color: "#94A3B8", fontSize: 12, fontFamily: "'JetBrains Mono',monospace" }}>{searchQuery || users.length < totalUsers ? `${users.length} OF ${totalUsers} USERS` : `${totalUsers} TOTAL USERS`}</div>
             </div>
           </div>
 
@@ -393,7 +431,7 @@ export default function UserManagementPage() {
                   </tr>
                 ) : users.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={{ padding: "40px", textAlign: "center", color: "#94A3B8", fontSize: 13 }}>No users found.</td>
+                    <td colSpan="7" style={{ padding: "40px", textAlign: "center", color: "#94A3B8", fontSize: 13 }}>{searchQuery ? `No users match "${searchQuery}".` : "No users found."}</td>
                   </tr>
                 ) : (
                   users.map((user) => (

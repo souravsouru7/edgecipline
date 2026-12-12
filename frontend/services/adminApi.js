@@ -322,9 +322,12 @@ export const getAllAdminUsers = async (options) => request("/admin/users", optio
 
 // Users filtered by effective tier (free | starter | pro | elite). Each row
 // carries tier, tierLabel, tierSource, provider and effectiveExpiry.
-export const getAdminUsers = async ({ tier } = {}, options) => {
-  const qs = tier ? `?tier=${encodeURIComponent(tier)}` : "";
-  return request(`/admin/users${qs}`, options);
+export const getAdminUsers = async ({ tier, q } = {}, options) => {
+  const params = new URLSearchParams();
+  if (tier) params.set("tier", tier);
+  if (q && q.trim()) params.set("q", q.trim());
+  const qs = params.toString();
+  return request(`/admin/users${qs ? `?${qs}` : ""}`, options);
 };
 
 // Users per tier and paying source (razorpay / google_play / app_store / trial).

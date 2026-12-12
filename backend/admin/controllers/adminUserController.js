@@ -34,6 +34,12 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
   }
   const now = new Date();
   const filter = { role: "user", ...(tierQuery ? await userIdFilterForTier(tierQuery, now) : {}) };
+  // Optional ?q= : part of a name or email, any case.
+  const search = String(req.query.q || "").trim().slice(0, 100);
+  if (search) {
+    const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    filter.$or = [{ name: pattern }, { email: pattern }];
+  }
   const [users, total] = await Promise.all([
     User.find(filter).select("-password").sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     User.countDocuments(filter),
@@ -56,7 +62,7 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
     ...adminTierFields(user, now.getTime()),
   }));
 
-  res.json({ users: enrichedUsers, total, page, limit, tier: tierQuery });
+  res.json({ users: enrichedUsers, total, page, limit, tier: tierQuery, q: search });
 });
 
 /**
