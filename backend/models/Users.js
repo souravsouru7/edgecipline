@@ -442,6 +442,10 @@ userSchema.index(
 // Trial expiry cron + day-5/6 warning queries — sparse so legacy users
 // without trial data don't bloat the index.
 userSchema.index({ "trial.endsAt": 1 }, { sparse: true });
+// Local-time crons (every 15 min): distinct timezones + users per timezone.
+userSchema.index({ "streaks.timezone": 1, role: 1, accountStatus: 1, pendingDeletion: 1 });
+// Evening streak-protector push.
+userSchema.index({ "streaks.journal.current": 1 });
 // Free-tier nudge cron window scans. Partial so only accounts that have
 // actually run out of free trades are in the index.
 userSchema.index(

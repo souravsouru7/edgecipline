@@ -29,4 +29,14 @@ function toObjectId(value) {
   return OBJECT_ID_RE.test(raw) ? new mongoose.Types.ObjectId(raw) : value;
 }
 
-module.exports = { toObjectId };
+/**
+ * The smallest ObjectId created at or after `date`. An _id starts with its
+ * creation second, so `{ _id: { $gte: idFromDate(since) } }` finds documents
+ * created since `since` using the built-in _id index — no extra createdAt
+ * index needed on write-heavy collections like trades.
+ */
+function idFromDate(date) {
+  return mongoose.Types.ObjectId.createFromTime(Math.floor(new Date(date).getTime() / 1000));
+}
+
+module.exports = { idFromDate, toObjectId };

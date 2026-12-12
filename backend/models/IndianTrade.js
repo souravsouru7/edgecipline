@@ -281,6 +281,9 @@ indianTradeSchema.index({ user: 1, instrumentType: 1, deletedAt: 1, effectiveTra
 indianTradeSchema.index({ user: 1, instrumentType: 1, deletedAt: 1, createdAt: -1, _id: -1 });
 indianTradeSchema.index({ user: 1, instrumentType: 1, deletedAt: 1, tradeDate: -1, _id: -1 });
 indianTradeSchema.index({ deletedAt: 1 }, { sparse: true });
+// Lookups that don't start from a user (crons, image clean-up).
+indianTradeSchema.index({ "tradeImages.publicId": 1 }); // utils/assetOwnership stillReferenced
+indianTradeSchema.index({ screenshot: 1 });             // OCR retention cron
 indianTradeSchema.index({ user: 1, instrumentType: 1, setupScore: 1, tradeDate: 1 });
 // Covers checkSetupDisciplineDrop countDocuments — deletedAt filter without instrumentType partition
 indianTradeSchema.index({ user: 1, deletedAt: 1, setupScore: 1, tradeDate: 1 });

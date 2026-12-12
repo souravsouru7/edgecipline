@@ -25,6 +25,7 @@ const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const SetupStrategy = require("../models/SetupStrategy");
 const { MARKETS } = require("../utils/marketCalendar");
+const { idFromDate } = require("../utils/objectId");
 
 const FOREX_TRADE_FILTER = {
   deletedAt: null,
@@ -46,8 +47,10 @@ function toIdString(value) {
 async function collectUserIdsByMarket(now = new Date()) {
   const since = recentSince(now);
   const [forexTraders, indianTraders, forexSetups, indianSetups] = await Promise.all([
-    Trade.distinct("user", { ...FOREX_TRADE_FILTER, createdAt: { $gte: since } }),
-    IndianTrade.distinct("user", { ...INDIAN_TRADE_FILTER, createdAt: { $gte: since } }),
+    // _id range uses the _id index; createdAt alone has no index (on purpose,
+    // to keep trade writes cheap) and would read the whole collection.
+    Trade.distinct("user", { ...FOREX_TRADE_FILTER, _id: { $gte: idFromDate(since) }, createdAt: { $gte: since } }),
+    IndianTrade.distinct("user", { ...INDIAN_TRADE_FILTER, _id: { $gte: idFromDate(since) }, createdAt: { $gte: since } }),
     SetupStrategy.distinct("user", { marketType: MARKETS.FOREX, updatedAt: { $gte: since } }),
     SetupStrategy.distinct("user", { marketType: MARKETS.INDIAN, updatedAt: { $gte: since } }),
   ]);

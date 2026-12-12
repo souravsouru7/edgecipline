@@ -415,5 +415,11 @@ tradeSchema.index({ user: 1, deletedAt: 1, "setupRules.followed": 1, "setupRules
 tradeSchema.index({ user: 1, status: 1, createdAt: -1 });
 tradeSchema.index({ user: 1, marketType: 1, status: 1, createdAt: -1 });
 tradeSchema.index({ deletedAt: 1 }, { sparse: true });
+// Lookups that don't start from a user (crons, image clean-up). Without these
+// each one reads the whole collection.
+tradeSchema.index({ "tradeImages.publicId": 1 }); // utils/assetOwnership stillReferenced
+tradeSchema.index({ imageUrl: 1 });               // OCR retention + data clean-up crons
+tradeSchema.index({ screenshot: 1 });             // OCR retention cron
+tradeSchema.index({ status: 1, processingStartedAt: 1 }); // stuck-processing sweep
 
 module.exports = mongoose.model("Trade", tradeSchema);

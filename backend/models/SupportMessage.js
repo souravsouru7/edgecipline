@@ -150,5 +150,7 @@ supportMessageSchema.index(
 // Agent-side message search. Partial on public+internal is pointless — agents
 // may search both — but scoping the text index to bodies keeps it small.
 supportMessageSchema.index({ body: "text" }, { name: "message_search" });
+// Account deletion: deleteMany({ ticketUser }).
+supportMessageSchema.index({ ticketUser: 1 });
 
 module.exports = mongoose.model("SupportMessage", supportMessageSchema);

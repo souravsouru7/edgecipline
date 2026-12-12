@@ -171,6 +171,10 @@ const supportTicketSchema = new mongoose.Schema(
 supportTicketSchema.index({ user: 1, createdAt: -1 });
 // Duplicate detection on create + the "you already have an open ticket" prompt.
 supportTicketSchema.index({ user: 1, status: 1, createdAt: -1 });
+// Customer ticket list: { user[, status] } sorted by { lastActivityAt, _id }.
+supportTicketSchema.index({ user: 1, lastActivityAt: -1, _id: -1 });
+// Staff filter by customer email.
+supportTicketSchema.index({ userEmail: 1, lastActivityAt: -1 });
 // Agent queue default sort (All / Waiting on User / Resolved tabs).
 supportTicketSchema.index({ status: 1, lastActivityAt: -1 });
 // "My Tickets" tab for an agent.

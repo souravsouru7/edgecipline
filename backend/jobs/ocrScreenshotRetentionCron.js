@@ -30,10 +30,10 @@ const BATCH_LIMIT = Math.min(500, Number(process.env.OCR_IMAGE_SWEEP_BATCH || 20
 
 async function isReferencedByTrade(imageUrl) {
   if (!imageUrl) return false;
-  const query = { $or: [{ imageUrl }, { screenshot: imageUrl }] };
+  // Each $or branch has its own index. IndianTrade has no imageUrl field.
   const [forex, indian] = await Promise.all([
-    Trade.exists(query),
-    IndianTrade.exists(query),
+    Trade.exists({ $or: [{ imageUrl }, { screenshot: imageUrl }] }),
+    IndianTrade.exists({ screenshot: imageUrl }),
   ]);
   return Boolean(forex || indian);
 }

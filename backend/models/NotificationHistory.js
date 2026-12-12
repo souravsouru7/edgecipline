@@ -196,8 +196,10 @@ const NotificationHistorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-NotificationHistorySchema.index({ user: 1, createdAt: -1 });
-NotificationHistorySchema.index({ user: 1, isRead: 1, createdAt: -1 });
+// _id last: the list sorts { createdAt: -1, _id: -1 }, so the index covers
+// the sort instead of sorting in memory.
+NotificationHistorySchema.index({ user: 1, createdAt: -1, _id: -1 });
+NotificationHistorySchema.index({ user: 1, isRead: 1, createdAt: -1, _id: -1 });
 NotificationHistorySchema.index({ user: 1, dedupeKey: 1 }, { unique: true });
 // Analytics aggregation index — status + type scans for funnel metrics
 NotificationHistorySchema.index({ type: 1, status: 1, createdAt: -1 });
