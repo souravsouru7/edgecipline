@@ -276,9 +276,40 @@ describe('loginUser — success and failure paths', () => {
     expect(next.mock.calls[0][0].errorCode).toBe('AUTH_PROVIDER_MISMATCH');
   });
 
-  test('disabled account with correct password is rejected without issuing tokens', async () => {
-    const disabled = userDoc({ accountStatus: 'disabled' });
-    User.findOne.mockReturnValueOnce(chainQuery(disabled));
+  test('admin-blocked account with correct password → 403 ACCOUNT_BLOCKED, no tokens, not a failed attempt', async () => {
+    const blocked = userDoc({ accountStatus: 'disabled', loginAttempts: 1 });
+    User.findOne.mockReturnValueOnce(chainQuery(blocked));
+    bcrypt.compare.mockResolvedValueOnce(true);
+
+    const req = mockReq({ email: 'test@example.com', password: 'TestPass1!' });
+    const res = mockRes();
+    const next = jest.fn();
+
+    await loginUser(req, res, next);
+
+    expect(next.mock.calls[0][0].statusCode).toBe(403);
+    expect(next.mock.calls[0][0].errorCode).toBe('ACCOUNT_BLOCKED');
+    expect(blocked.loginAttempts).toBe(1);
+    expect(blocked.save).not.toHaveBeenCalled();
+    expect(tokenService.createRefreshToken).not.toHaveBeenCalled();
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+
+  test('admin-blocked account with a wrong password → the usual 401 (block is not revealed)', async () => {
+    const blocked = userDoc({ accountStatus: 'disabled' });
+    User.findOne.mockReturnValueOnce(chainQuery(blocked));
+    bcrypt.compare.mockResolvedValueOnce(false);
+
+    const next = jest.fn();
+    await loginUser(mockReq({ email: 'test@example.com', password: 'nope' }), mockRes(), next);
+
+    expect(next.mock.calls[0][0].statusCode).toBe(401);
+    expect(next.mock.calls[0][0].errorCode).toBe('INVALID_CREDENTIALS');
+  });
+
+  test('account mid-deletion with correct password is rejected without issuing tokens', async () => {
+    const deleting = userDoc({ accountStatus: 'disabled', pendingDeletion: true });
+    User.findOne.mockReturnValueOnce(chainQuery(deleting));
     bcrypt.compare.mockResolvedValueOnce(true);
 
     const req = mockReq({ email: 'test@example.com', password: 'TestPass1!' });
