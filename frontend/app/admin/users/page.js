@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Ban, LockOpen, Search, X } from "lucide-react";
+import { Button, Field, ResponsiveModal, Textarea } from "@/features/shared/components/ui";
 import { 
   getAdminUsers,
   getAdminTierSummary,
   deleteAdminUser,
   toggleAdminUserStatus,
   extendAdminUserPlanAtTier,
-  sendAdminCustomNotification
+  sendAdminCustomNotification,
+  blockAdminUser,
+  unblockAdminUser,
 } from "@/services/adminApi";
 
 import AdminHeader from "@/components/AdminHeader";
@@ -21,6 +24,11 @@ const TIER_STYLE = {
 };
 const PAID_TIER_KEYS = ["starter", "pro", "elite"];
 const PROVIDER_LABEL = { razorpay: "Web", google_play: "Play", app_store: "App Store", trial: "Trial" };
+// Sources that bill the user. Blocking does not cancel any of them.
+const BILLING_PROVIDER_NAME = { razorpay: "Razorpay", google_play: "Google Play", app_store: "the App Store" };
+const BLOCK_REASON_MAX = 300;
+// Blocked by an admin (a deleting account is also disabled, but isn't "blocked").
+const isBlocked = (user) => user?.accountStatus === "disabled" && !user?.pendingDeletion;
 
 const notificationTemplates = [
   {
@@ -73,6 +81,10 @@ export default function UserManagementPage() {
   const [extensionDays, setExtensionDays] = useState(30);
   const [extensionTier, setExtensionTier] = useState("pro");
   const [tierFilter, setTierFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [blockTarget, setBlockTarget] = useState(null);
+  const [blockReason, setBlockReason] = useState("");
+  const [blockBusy, setBlockBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [totalUsers, setTotalUsers] = useState(0);
@@ -95,7 +107,7 @@ export default function UserManagementPage() {
     setSelectedUserIds([]);
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tierFilter, searchQuery]);
+  }, [tierFilter, statusFilter, searchQuery]);
 
   const fetchUsers = async () => {
     // The summary is informational; a failure must not block the user list.
@@ -103,7 +115,7 @@ export default function UserManagementPage() {
     const requestId = ++requestIdRef.current;
     try {
       setLoading(true);
-      const data = await getAdminUsers({ tier: tierFilter, q: searchQuery });
+      const data = await getAdminUsers({ tier: tierFilter, q: searchQuery, status: statusFilter });
       // A slower, older search must not replace a newer one.
       if (requestId !== requestIdRef.current) return;
       const fetchedUsers = Array.isArray(data) ? data : data?.users;
@@ -139,6 +151,52 @@ export default function UserManagementPage() {
       fetchUsers();
     } catch (err) {
       setError(err.message || "Update failed");
+    }
+  };
+
+  const openBlock = (user) => {
+    setError("");
+    setSuccess("");
+    setBlockReason("");
+    setBlockTarget(user);
+  };
+
+  const closeBlock = () => {
+    if (blockBusy) return;
+    setBlockTarget(null);
+  };
+
+  const handleBlock = async () => {
+    if (!blockTarget || blockBusy) return;
+    setBlockBusy(true);
+    try {
+      const out = await blockAdminUser(blockTarget._id, blockReason.trim());
+      const billing = out?.user?.hasPaidPlan ? BILLING_PROVIDER_NAME[out.user.billingProvider] : null;
+      setSuccess(
+        out?.changed === false
+          ? `${blockTarget.email} was already blocked.`
+          : `${blockTarget.email} is blocked and signed out everywhere.${billing ? ` Their billing in ${billing} is still active.` : ""}`
+      );
+      setBlockTarget(null);
+      fetchUsers();
+    } catch (err) {
+      setError(err.message || "Could not block this user");
+      setBlockTarget(null);
+    } finally {
+      setBlockBusy(false);
+    }
+  };
+
+  const handleUnblock = async (user) => {
+    if (!confirm(`Unblock ${user.email}? They will be able to sign in again.`)) return;
+    setError("");
+    setSuccess("");
+    try {
+      const out = await unblockAdminUser(user._id);
+      setSuccess(out?.changed === false ? `${user.email} was not blocked.` : `${user.email} is unblocked. They can sign in again.`);
+      fetchUsers();
+    } catch (err) {
+      setError(err.message || "Could not unblock this user");
     }
   };
 
@@ -391,6 +449,16 @@ export default function UserManagementPage() {
                 )}
               </div>
               <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter by account status"
+                style={{ border: "1px solid #CBD5E1", background: "white", borderRadius: 8, padding: "7px 10px", fontSize: 11, fontWeight: 800, color: "#334155", minHeight: 40 }}
+              >
+                <option value="">ALL ACCOUNTS</option>
+                <option value="active">ACTIVE</option>
+                <option value="blocked">BLOCKED</option>
+              </select>
+              <select
                 value={tierFilter}
                 onChange={(e) => setTierFilter(e.target.value)}
                 aria-label="Filter by tier"
@@ -448,6 +516,19 @@ export default function UserManagementPage() {
                       <td style={{ padding: "16px 24px" }}>
                         <div style={{ fontWeight: 700, color: "#0F1923" }}>{user.name}</div>
                         <div style={{ fontSize: 11, color: "#94A3B8", fontFamily: "'JetBrains Mono',monospace" }}>{user.email}</div>
+                        {isBlocked(user) && (
+                          <div style={{ marginTop: 6 }}>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 20, background: "#FEF2F2", color: "#B91C1C", fontSize: 12, fontWeight: 800 }}>
+                              <Ban size={12} aria-hidden="true" /> Blocked{user.blockedAt ? ` · ${new Date(user.blockedAt).toLocaleDateString()}` : ""}
+                            </span>
+                            {user.blockedReason && (
+                              <div style={{ marginTop: 4, fontSize: 12, color: "#64748B", maxWidth: 260, overflowWrap: "anywhere" }}>{user.blockedReason}</div>
+                            )}
+                          </div>
+                        )}
+                        {user.pendingDeletion && (
+                          <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#64748B" }}>Deleting account…</div>
+                        )}
                       </td>
                       <td style={{ padding: "16px 24px" }}>
                         <div style={{
@@ -516,11 +597,35 @@ export default function UserManagementPage() {
                             )}
                           </div>
 
-                          {/* Deactivate/Activate Action */}
+                          {/* Block / unblock the account (not the plan) */}
+                          {!user.pendingDeletion && (isBlocked(user) ? (
+                            <button
+                              type="button"
+                              onClick={() => handleUnblock(user)}
+                              aria-label={`Unblock ${user.email}`}
+                              title="Unblock account"
+                              style={{ padding: "6px", background: "#F0FDF4", border: "1px solid #86EFAC", borderRadius: 6, cursor: "pointer", color: "#15803D", display: "flex" }}
+                            >
+                              <LockOpen size={14} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openBlock(user)}
+                              aria-label={`Block ${user.email}`}
+                              title="Block account"
+                              style={{ padding: "6px", background: "white", border: "1px solid #FCA5A5", borderRadius: 6, cursor: "pointer", color: "#B91C1C", display: "flex" }}
+                            >
+                              <Ban size={14} />
+                            </button>
+                          ))}
+
+                          {/* Plan on/off (subscription, not the account) */}
                           <button 
                             onClick={() => handleToggleStatus(user._id)}
                             style={{ padding: "6px", background: user.subscriptionStatus === "active" ? "#FEF2F2" : "#F0FDF4", border: `1px solid ${user.subscriptionStatus === "active" ? "#FCA5A5" : "#86EFAC"}`, borderRadius: 6, cursor: "pointer", color: user.subscriptionStatus === "active" ? "#B91C1C" : "#15803D" }}
-                            title={user.subscriptionStatus === "active" ? "Deactivate" : "Activate"}
+                            title={user.subscriptionStatus === "active" ? "Turn plan off" : "Turn plan on"}
+                            aria-label={user.subscriptionStatus === "active" ? `Turn plan off for ${user.email}` : `Turn plan on for ${user.email}`}
                           >
                             {user.subscriptionStatus === "active" ? (
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" /></svg>
@@ -547,6 +652,45 @@ export default function UserManagementPage() {
           </div>
         </div>
       </main>
+
+      <ResponsiveModal open={Boolean(blockTarget)} onClose={closeBlock} title="Block this user?" width={480}>
+        {blockTarget && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>{blockTarget.name}</div>
+              <div style={{ fontSize: 14, opacity: 0.75, overflowWrap: "anywhere" }}>{blockTarget.email}</div>
+            </div>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+              They&apos;ll be signed out on every device and can&apos;t sign in with password, Google or Apple until you unblock them. Their trades and data stay as they are.
+            </p>
+            {BILLING_PROVIDER_NAME[blockTarget.tierSource || blockTarget.provider] && (
+              <p role="note" style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 700 }}>
+                They have a paid plan through {BILLING_PROVIDER_NAME[blockTarget.tierSource || blockTarget.provider]}. Blocking doesn&apos;t stop their billing — cancel or refund it there if needed.
+              </p>
+            )}
+            <Field label="Reason (optional, only admins see it)" hint={`${blockReason.length}/${BLOCK_REASON_MAX}`}>
+              <Textarea
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value.slice(0, BLOCK_REASON_MAX))}
+                maxLength={BLOCK_REASON_MAX}
+                rows={3}
+                placeholder="e.g. abusive messages in support"
+              />
+            </Field>
+            <div className="admin-block-actions">
+              <Button variant="secondary" onClick={closeBlock} disabled={blockBusy}>Cancel</Button>
+              <Button variant="danger" icon={<Ban size={16} />} onClick={handleBlock} loading={blockBusy}>Block user</Button>
+            </div>
+          </div>
+        )}
+      </ResponsiveModal>
+      <style>{`
+        .admin-block-actions { display: flex; gap: 8px; justify-content: flex-end; }
+        @media (max-width: 768px) {
+          .admin-block-actions { flex-direction: column-reverse; padding-bottom: env(safe-area-inset-bottom, 0px); }
+          .admin-block-actions .ec-btn { width: 100%; min-height: 44px; }
+        }
+      `}</style>
     </div>
   );
 }

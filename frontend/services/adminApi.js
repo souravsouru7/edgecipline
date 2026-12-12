@@ -322,9 +322,10 @@ export const getAllAdminUsers = async (options) => request("/admin/users", optio
 
 // Users filtered by effective tier (free | starter | pro | elite). Each row
 // carries tier, tierLabel, tierSource, provider and effectiveExpiry.
-export const getAdminUsers = async ({ tier, q } = {}, options) => {
+export const getAdminUsers = async ({ tier, q, status } = {}, options) => {
   const params = new URLSearchParams();
   if (tier) params.set("tier", tier);
+  if (status) params.set("status", status);
   if (q && q.trim()) params.set("q", q.trim());
   const qs = params.toString();
   return request(`/admin/users${qs ? `?${qs}` : ""}`, options);
@@ -338,6 +339,17 @@ export const deleteAdminUser = async (id, options) =>
 
 export const toggleAdminUserStatus = async (id, options) =>
   request(`/admin/users/${pathParam(id, "user id")}/status`, { ...options, method: "PATCH" });
+
+// Block: signs the user out everywhere and stops every login. Reason optional.
+export const blockAdminUser = async (id, reason, options) =>
+  request(`/admin/users/${pathParam(id, "user id")}/block`, {
+    ...options,
+    method: "POST",
+    body: JSON.stringify(reason ? { reason } : {}),
+  });
+
+export const unblockAdminUser = async (id, options) =>
+  request(`/admin/users/${pathParam(id, "user id")}/unblock`, { ...options, method: "POST" });
 
 export const extendAdminUserPlan = async (id, days, options) =>
   request(`/admin/users/${pathParam(id, "user id")}/extend`, {
