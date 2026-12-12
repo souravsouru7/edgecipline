@@ -2,38 +2,50 @@ const dns = require("dns");
 const mongoose = require("mongoose");
 const { appConfig, maskSecret } = require("./index");
 
-// Commands whose bodies are not useful (or are noisy) in a slow-query log.
-const IGNORED_COMMANDS = new Set(["hello", "isMaster", "ping", "getMore", "killCursors", "endSessions", "saslStart", "saslContinue"]);
+const SLOW_QUERY_PATCHED = Symbol.for("edgecipline.slowQueryPatched");
 
 /**
- * Log database commands slower than `thresholdMs`: collection, command and
- * duration only — never the filter values (they can hold emails or ids).
- * Uses the driver's command monitoring, so it sees every model and raw
- * collection call.
+ * Log Mongoose queries and aggregations slower than `thresholdMs`: operation,
+ * collection and duration only — never the filter values (they can hold
+ * emails or ids). Wraps Query/Aggregate exec, so it works for every model
+ * whenever it was compiled. (Driver command monitoring was tried first: it
+ * re-parses every reply and made large reads ~50% slower.)
+ *
+ * Returns a function that removes the wrapper (used by tests).
  */
-function watchSlowQueries(connection, thresholdMs) {
-  if (!(thresholdMs > 0)) return;
-  const client = connection.getClient();
-  const started = new Map(); // requestId -> { name, collection }
-  client.on("commandStarted", (event) => {
-    if (IGNORED_COMMANDS.has(event.commandName)) return;
-    started.set(event.requestId, { name: event.commandName, collection: event.command?.[event.commandName] });
-  });
-  const finish = (event, failed) => {
-    const info = started.get(event.requestId);
-    if (!info) return;
-    started.delete(event.requestId);
-    if (event.duration < thresholdMs) return;
-    const { logger } = require("../utils/logger");
-    logger.warn("MONGO_SLOW_QUERY", {
-      command: info.name,
-      collection: typeof info.collection === "string" ? info.collection : undefined,
-      durationMs: Math.round(event.duration),
-      failed,
+function watchSlowQueries(thresholdMs, { m = mongoose } = {}) {
+  if (!(thresholdMs > 0)) return () => {};
+  const targets = [
+    [m.Query.prototype, (q) => ({ command: q.op, collection: q.mongooseCollection?.name || q.model?.collection?.name })],
+    [m.Aggregate.prototype, (a) => ({ command: "aggregate", collection: a._model?.collection?.name })],
+  ];
+  const restore = [];
+  for (const [proto, describe] of targets) {
+    if (proto[SLOW_QUERY_PATCHED]) continue;
+    const original = proto.exec;
+    proto.exec = async function timedExec(...args) {
+      const startedAt = performance.now();
+      let failed = false;
+      try {
+        return await original.apply(this, args);
+      } catch (error) {
+        failed = true;
+        throw error;
+      } finally {
+        const durationMs = performance.now() - startedAt;
+        if (durationMs >= thresholdMs) {
+          const { logger } = require("../utils/logger");
+          logger.warn("MONGO_SLOW_QUERY", { ...describe(this), durationMs: Math.round(durationMs), failed });
+        }
+      }
+    };
+    proto[SLOW_QUERY_PATCHED] = true;
+    restore.push(() => {
+      proto.exec = original;
+      delete proto[SLOW_QUERY_PATCHED];
     });
-  };
-  client.on("commandSucceeded", (event) => finish(event, false));
-  client.on("commandFailed", (event) => finish(event, true));
+  }
+  return () => restore.forEach((fn) => fn());
 }
 
 const MAX_RETRIES = 5;
@@ -57,9 +69,8 @@ const connectDB = async () => {
         maxPoolSize: appConfig.mongodb.maxPoolSize,
         minPoolSize: appConfig.mongodb.minPoolSize,
         socketTimeoutMS: 30000,
-        monitorCommands: appConfig.mongodb.slowQueryMs > 0,
       });
-      watchSlowQueries(conn.connection, appConfig.mongodb.slowQueryMs);
+      watchSlowQueries(appConfig.mongodb.slowQueryMs);
 
       console.log(`MongoDB Connected: ${conn.connection.host}`);
       return;
