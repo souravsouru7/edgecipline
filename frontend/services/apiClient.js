@@ -423,6 +423,7 @@ function isTerminalAccessFailure(payload) {
     'TOKEN_INVALIDATED',
     'AUTH_FAILED',
     'ACCOUNT_DISABLED',
+    'ACCOUNT_BLOCKED',
   ].includes(errorCode);
 }
 
@@ -566,7 +567,9 @@ apiClient.interceptors.response.use(
 
       if (isTerminalAccessFailure(error.response.data)) {
         await clearAuthToken();
-        handleUnauthenticated('access_terminal_failure');
+        // An admin blocked the account: the login page explains why.
+        const code = getApiErrorCode(error.response.data);
+        handleUnauthenticated(code === 'ACCOUNT_DISABLED' || code === 'ACCOUNT_BLOCKED' ? 'account_blocked' : 'access_terminal_failure');
         return Promise.reject(buildError(error));
       }
 
@@ -663,7 +666,8 @@ function handleUnauthenticated(reason = 'auth_required') {
   // push registration and local reminders itself (the API can't be called) —
   // otherwise this phone keeps showing the previous user's alerts. Navigate
   // once that is done, capped so a slow plugin never blocks the redirect.
-  const goToLogin = () => { window.location.href = '/login'; };
+  const loginUrl = reason === 'account_blocked' ? '/login?reason=blocked' : '/login';
+  const goToLogin = () => { window.location.href = loginUrl; };
   import('@/services/pushNotifications')
     .then((push) => Promise.race([
       push.onSessionEnded(reason),

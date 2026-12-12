@@ -313,8 +313,18 @@ export const isAuthCancellation = (err) => {
   return false;
 };
 
+// The API refused the sign-in because an admin blocked the account. Its
+// message is written for users (and names the support address).
+const blockedMessage = (err) => {
+  const data = err?.data || err?.response?.data;
+  if (data?.errorCode !== "ACCOUNT_BLOCKED") return null;
+  return data.message || "Your account has been blocked. If you think this is a mistake, contact support.";
+};
+
 /** A sentence to show a user whose Apple sign-in failed. Never a raw error. */
 export const getAppleAuthErrorMessage = (err) => {
+  const blocked = blockedMessage(err);
+  if (blocked) return blocked;
   const text = getFirebaseErrorText(err);
   if (/network-request-failed|network error/i.test(text)) {
     return "Sign in with Apple could not reach Apple. Check your internet connection and try again.";
@@ -344,6 +354,8 @@ export const getAppleAuthErrorMessage = (err) => {
  * fallback is written copy rather than whatever the SDK threw.
  */
 export const getGoogleAuthErrorMessage = (err) => {
+  const blocked = blockedMessage(err);
+  if (blocked) return blocked;
   const text = getFirebaseErrorText(err);
   const inBrowser = !isCapacitorApp();
 
