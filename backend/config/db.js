@@ -2,6 +2,40 @@ const dns = require("dns");
 const mongoose = require("mongoose");
 const { appConfig, maskSecret } = require("./index");
 
+// Commands whose bodies are not useful (or are noisy) in a slow-query log.
+const IGNORED_COMMANDS = new Set(["hello", "isMaster", "ping", "getMore", "killCursors", "endSessions", "saslStart", "saslContinue"]);
+
+/**
+ * Log database commands slower than `thresholdMs`: collection, command and
+ * duration only — never the filter values (they can hold emails or ids).
+ * Uses the driver's command monitoring, so it sees every model and raw
+ * collection call.
+ */
+function watchSlowQueries(connection, thresholdMs) {
+  if (!(thresholdMs > 0)) return;
+  const client = connection.getClient();
+  const started = new Map(); // requestId -> { name, collection }
+  client.on("commandStarted", (event) => {
+    if (IGNORED_COMMANDS.has(event.commandName)) return;
+    started.set(event.requestId, { name: event.commandName, collection: event.command?.[event.commandName] });
+  });
+  const finish = (event, failed) => {
+    const info = started.get(event.requestId);
+    if (!info) return;
+    started.delete(event.requestId);
+    if (event.duration < thresholdMs) return;
+    const { logger } = require("../utils/logger");
+    logger.warn("MONGO_SLOW_QUERY", {
+      command: info.name,
+      collection: typeof info.collection === "string" ? info.collection : undefined,
+      durationMs: Math.round(event.duration),
+      failed,
+    });
+  };
+  client.on("commandSucceeded", (event) => finish(event, false));
+  client.on("commandFailed", (event) => finish(event, true));
+}
+
 const MAX_RETRIES = 5;
 const BASE_DELAY_MS = 2000; // 2s → 4s → 8s → 16s → 32s
 
@@ -23,7 +57,9 @@ const connectDB = async () => {
         maxPoolSize: appConfig.mongodb.maxPoolSize,
         minPoolSize: appConfig.mongodb.minPoolSize,
         socketTimeoutMS: 30000,
+        monitorCommands: appConfig.mongodb.slowQueryMs > 0,
       });
+      watchSlowQueries(conn.connection, appConfig.mongodb.slowQueryMs);
 
       console.log(`MongoDB Connected: ${conn.connection.host}`);
       return;
@@ -54,3 +90,4 @@ const connectDB = async () => {
 };
 
 module.exports = connectDB;
+module.exports.watchSlowQueries = watchSlowQueries;
