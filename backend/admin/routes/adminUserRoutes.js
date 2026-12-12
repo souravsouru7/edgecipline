@@ -7,7 +7,9 @@ const {
   extendUserPlan,
   getExpiredUsers,
   getUserTierSummary,
-  sendRenewalReminderAction
+  sendRenewalReminderAction,
+  blockUser,
+  unblockUser,
 } = require("../controllers/adminUserController");
 const { adminAuth } = require("../../middleware/adminAuth");
 const { validateObjectId } = require("../../middleware/validateObjectId");
@@ -23,6 +25,8 @@ router.get("/tier-summary", adminAuth, getUserTierSummary);
 router.post("/:id/remind", adminAuth, validateObjectId("id"), sendRenewalReminderAction);
 router.delete("/:id", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), deleteUser);
 router.patch("/:id/status", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), toggleUserStatus);
+router.post("/:id/block", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), blockUser);
+router.post("/:id/unblock", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), unblockUser);
 router.patch("/:id/extend", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), extendUserPlan);
 router.post("/:id/trial/extend", adminAuth, adminDestructiveRateLimiter, validateObjectId("id"), (req, res, next) => {
   req.params.userId = req.params.id;

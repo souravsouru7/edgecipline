@@ -15,6 +15,7 @@ const {
   parseTierQuery,
   userIdFilterForTier,
 } = require("../../services/adminTierService");
+const accountBlockService = require("../../services/accountBlockService");
 
 /**
  * @desc    Get all users with their statistics
@@ -34,6 +35,18 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
   }
   const now = new Date();
   const filter = { role: "user", ...(tierQuery ? await userIdFilterForTier(tierQuery, now) : {}) };
+  // Optional ?status=blocked|active (blocked = disabled by an admin, not a
+  // deletion in progress).
+  const status = String(req.query.status || "").trim().toLowerCase();
+  if (status && !["blocked", "active"].includes(status)) {
+    throw new ApiError(400, "status must be blocked or active", "VALIDATION_ERROR");
+  }
+  if (status === "blocked") {
+    filter.accountStatus = "disabled";
+    filter.pendingDeletion = { $ne: true };
+  } else if (status === "active") {
+    filter.accountStatus = { $ne: "disabled" };
+  }
   // Optional ?q= : part of a name or email, any case.
   const search = String(req.query.q || "").trim().slice(0, 100);
   if (search) {
@@ -62,7 +75,7 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
     ...adminTierFields(user, now.getTime()),
   }));
 
-  res.json({ users: enrichedUsers, total, page, limit, tier: tierQuery, q: search });
+  res.json({ users: enrichedUsers, total, page, limit, tier: tierQuery, q: search, status: status || null });
 });
 
 /**
@@ -338,3 +351,23 @@ exports.sendRenewalReminderAction = async (req, res) => {
 
 exports.sendRenewalReminderAction = asyncHandler(exports.sendRenewalReminderAction);
 
+
+/**
+ * @desc    Block a user: signs them out everywhere and stops every login.
+ * @route   POST /api/admin/users/:id/block   body { reason? }
+ * @access  Private/Admin
+ */
+exports.blockUser = asyncHandler(async (req, res) => {
+  const out = await accountBlockService.blockUser({ adminId: req.user?._id, userId: req.params.id, reason: req.body?.reason });
+  res.json({ message: out.changed ? "User blocked" : "User was already blocked", ...out });
+});
+
+/**
+ * @desc    Unblock a user. They sign in again (block revoked their sessions).
+ * @route   POST /api/admin/users/:id/unblock
+ * @access  Private/Admin
+ */
+exports.unblockUser = asyncHandler(async (req, res) => {
+  const out = await accountBlockService.unblockUser({ adminId: req.user?._id, userId: req.params.id });
+  res.json({ message: out.changed ? "User unblocked" : "User was not blocked", ...out });
+});

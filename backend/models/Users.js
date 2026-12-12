@@ -75,6 +75,11 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Set when an admin blocks the account (accountStatus "disabled" without
+    // pendingDeletion); cleared on unblock. See services/accountBlockService.
+    blockedAt: { type: Date, default: null },
+    blockedReason: { type: String, default: null, maxlength: 300 },
+    blockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     avatar: {
       type: String
     },
