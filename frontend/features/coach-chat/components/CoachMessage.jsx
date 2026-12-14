@@ -1,7 +1,7 @@
 "use client";
 
-import { memo } from "react";
-import { Sparkles, User, CloudOff, RotateCw } from "lucide-react";
+import { memo, useEffect, useState } from "react";
+import { Sparkles, User, CloudOff, RotateCw, Copy, Check } from "lucide-react";
 import { Button, Spinner } from "@/features/shared/components/ui";
 import { plainWords } from "@/features/coach-chat/lib/plainWords.mjs";
 
@@ -33,6 +33,62 @@ function renderContent(text) {
         </p>
       );
     });
+}
+
+// Seconds since this component mounted, ticking once a second while `active`.
+function useElapsed(active) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!active) return undefined;
+    const started = Date.now();
+    const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return seconds;
+}
+
+// What the coach is doing while no text has arrived yet. The last line is
+// honest about the real limit: the server gives up after 150s.
+function thinkingLine(seconds) {
+  if (seconds < 4) return "Thinking…";
+  if (seconds < 12) return "Reading your trades and reflections…";
+  return "Still working. This can take up to 2 minutes. You can leave and come back.";
+}
+
+function Thinking() {
+  const seconds = useElapsed(true);
+  return (
+    <div className="cm-thinking" role="status" aria-live="polite">
+      <span className="cm-typing" aria-hidden="true"><i /><i /><i /></span>
+      <span className="cm-thinking-text">{thinkingLine(seconds)}</span>
+    </div>
+  );
+}
+
+function CopyButton({ text }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const id = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(id);
+  }, [copied]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch { /* clipboard blocked: nothing to show */ }
+  };
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
+      className="cm-copy"
+      aria-label={copied ? "Copied" : "Copy reply"}
+      icon={copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+      onClick={copy}
+    />
+  );
 }
 
 // Layout lives in classes, not inline styles, so phones can restyle it: on a
@@ -76,8 +132,9 @@ function CoachMessage({ message, streaming, onRetry }) {
   } else {
     // Coach answers never show internal field names; the trader's own text is left as typed.
     body = renderContent(isAssistant ? plainWords(message.content) : message.content)
-      || <span className="cm-typing" aria-label="Coach is typing"><i /><i /><i /></span>;
+      || (isAssistant ? <Thinking /> : null);
   }
+  const canCopy = isAssistant && !isError && !isStreaming && message.status !== "streaming" && Boolean(message.content);
 
   return (
     <article className={`cm cm-${isAssistant ? "assistant" : "user"}`}>
@@ -107,6 +164,11 @@ function CoachMessage({ message, streaming, onRetry }) {
           </Button>
         )}
         {isStreaming && message.content && <span aria-hidden className="cm-caret" />}
+        {canCopy && (
+          <div className="cm-actions">
+            <CopyButton text={plainWords(message.content)} />
+          </div>
+        )}
       </div>
 
       <style jsx>{`
@@ -114,6 +176,11 @@ function CoachMessage({ message, streaming, onRetry }) {
           display: flex;
           gap: var(--ec-s-3);
           align-items: flex-start;
+          animation: cmin 150ms ease-out;
+        }
+        @keyframes cmin {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: none; }
         }
         .cm-user { flex-direction: row-reverse; }
 
@@ -180,14 +247,31 @@ function CoachMessage({ message, streaming, onRetry }) {
 
         .cm-caret {
           display: inline-block;
-          width: 6px;
-          height: 13px;
-          margin-left: var(--ec-s-1);
+          width: 2px;
+          height: 1em;
+          margin-left: 2px;
+          border-radius: 1px;
           background: var(--ec-accent);
           vertical-align: -2px;
-          animation: coachblink 0.9s infinite;
+          animation: coachblink 1s ease-in-out infinite;
         }
-        .cm-typing { display: inline-flex; gap: var(--ec-s-1); padding: var(--ec-s-2) 0; }
+        .cm-thinking {
+          display: flex;
+          align-items: center;
+          gap: var(--ec-s-3);
+          min-height: 24px;
+          color: var(--ec-text-3);
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        .cm-thinking-text { min-width: 0; }
+        .cm-actions {
+          display: flex;
+          margin: var(--ec-s-1) 0 calc(-1 * var(--ec-s-2)) calc(-1 * var(--ec-s-2));
+        }
+        .cm-actions :global(.cm-copy) { color: var(--ec-text-3); min-width: 40px; min-height: 40px; }
+        .cm-actions :global(.cm-copy:hover) { color: var(--ec-text); }
+        .cm-typing { display: inline-flex; flex-shrink: 0; gap: var(--ec-s-1); padding: var(--ec-s-2) 0; }
         .cm-typing i {
           width: 6px;
           height: 6px;
@@ -199,15 +283,15 @@ function CoachMessage({ message, streaming, onRetry }) {
         .cm-typing i:nth-child(3) { animation-delay: 0.3s; }
 
         @keyframes coachblink {
-          0%, 60% { opacity: 1; }
-          61%, 100% { opacity: 0.15; }
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.2; }
         }
         @keyframes coachdot {
           0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
           40% { opacity: 1; transform: translateY(-3px); }
         }
         @media (prefers-reduced-motion: reduce) {
-          .cm-caret, .cm-typing i { animation: none; }
+          .cm, .cm-caret, .cm-typing i { animation: none; }
         }
 
         @media (max-width: 600px) {
@@ -233,9 +317,11 @@ function CoachMessage({ message, streaming, onRetry }) {
           }
           .cm-bubble-user {
             max-width: 85%;
+            padding: var(--ec-s-2) var(--ec-s-3);
             border-radius: var(--ec-r-lg);
             border-bottom-right-radius: var(--ec-r-sm);
           }
+          .cm-bubble :global(.cm-p + .cm-p) { margin-top: var(--ec-s-3); }
           .cm-bubble-error { max-width: 100%; width: 100%; }
         }
       `}</style>
