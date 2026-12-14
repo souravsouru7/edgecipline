@@ -7,7 +7,7 @@ import { Sparkles, Plus, Trash2, MessageSquare } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { useToast } from "@/features/shared/components/ui/Toast";
-import { Button, FeatureGuide, FeatureHint, ResponsiveModal } from "@/features/shared/components/ui";
+import { Button, ErrorState, FeatureGuide, FeatureHint, ResponsiveModal } from "@/features/shared/components/ui";
 import { reportUserError } from "@/utils/userMessage";
 import { registerDismissable } from "@/utils/backNavigation";
 import CoachChat from "@/features/coach-chat/components/CoachChat";
@@ -229,14 +229,15 @@ function Page() {
             <CoachQuotaPill quota={quotaQuery.data?.quota} />
           </div>
 
-          <button
-            type="button"
+          <Button
+            block
             onClick={handleNew}
-            disabled={createConversation.isPending}
+            loading={createConversation.isPending}
             className="coach-new"
+            icon={<Plus size={16} strokeWidth={2.6} aria-hidden />}
           >
-            <Plus size={16} strokeWidth={2.6} /> New conversation
-          </button>
+            New conversation
+          </Button>
 
           {conversationsQuery.isLoading && (
             <div className="coach-skeletons" aria-hidden>
@@ -315,9 +316,9 @@ function Page() {
                 Every reply is grounded in your recent trades, your reflections, your discipline streak, and your most recent weekly report.
                 Nothing generic.
               </p>
-              <button type="button" onClick={handleNew} disabled={createConversation.isPending} className="coach-new coach-welcome-cta">
+              <Button onClick={handleNew} loading={createConversation.isPending} className="coach-welcome-cta">
                 Start a conversation
-              </button>
+              </Button>
               <Link href="/intelligence" className="coach-welcome-link">
                 Or browse insights first →
               </Link>
@@ -350,8 +351,8 @@ function Page() {
         }
 
         .coach-list {
-          background: var(--lg-card, #FFFFFF);
-          border: 1px solid var(--lg-line, #E2E8F0);
+          background: var(--ec-surface);
+          border: 1px solid var(--ec-border);
           border-radius: 14px;
           padding: 14px;
           height: fit-content;
@@ -366,41 +367,19 @@ function Page() {
           margin-bottom: 12px;
         }
         .coach-eyebrow {
-          font-size: 11px;
-          color: var(--lg-muted, #94A3B8);
+          font-size: 12px;
+          color: var(--ec-text-3);
           font-weight: 700;
         }
-        .coach-list-heading h1 { margin: 2px 0 0; font-size: 16px; font-weight: 800; color: var(--lg-ink, #0F1923); }
+        .coach-list-heading h1 { margin: 2px 0 0; font-size: 16px; font-weight: 800; color: var(--ec-text); }
 
-        .coach-new {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          width: 100%;
-          min-height: 44px;
-          padding: 0 16px;
-          margin-bottom: 12px;
-          border: none;
-          border-radius: 12px;
-          background: var(--lg-green, #0D9E6E);
-          color: #FFFFFF;
-          font: inherit;
-          font-size: 14px;
-          font-weight: 800;
-          cursor: pointer;
-          touch-action: manipulation;
-          box-shadow: 0 6px 16px rgba(13, 158, 110, 0.22);
-          transition: transform 0.1s ease, opacity 0.15s ease;
-        }
-        .coach-new:active:not(:disabled) { transform: scale(0.98); }
-        .coach-new:disabled { opacity: 0.65; cursor: default; }
+        .coach-new { margin-bottom: 12px; min-height: 44px; }
 
         .coach-skeletons { display: grid; gap: 8px; }
         .coach-skeletons div {
           height: 64px;
           border-radius: 12px;
-          background: var(--lg-line, #F1F5F9);
+          background: var(--ec-border);
           animation: coachpulse 1.2s ease-in-out infinite;
         }
         @keyframes coachpulse { 50% { opacity: 0.55; } }
@@ -412,13 +391,13 @@ function Page() {
           gap: 6px;
           padding: 22px 14px;
           text-align: center;
-          border: 1px dashed var(--lg-line-strong, #CBD5E1);
+          border: 1px dashed var(--ec-border-strong);
           border-radius: 12px;
-          color: var(--lg-sub, #64748B);
-          font-size: 12.5px;
+          color: var(--ec-text-2);
+          font-size: 14px;
           line-height: 1.55;
         }
-        .coach-empty-list strong { color: var(--lg-ink, #0F1923); font-size: 14px; }
+        .coach-empty-list strong { color: var(--ec-text); font-size: 14px; }
 
         .coach-rows { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
         .coach-item {
@@ -426,9 +405,9 @@ function Page() {
           align-items: stretch;
           min-width: 0;
           overflow: hidden;
-          border: 1px solid var(--lg-line, #E2E8F0);
+          border: 1px solid var(--ec-border);
           border-radius: 12px;
-          background: var(--lg-card, #FFFFFF);
+          background: var(--ec-surface);
         }
         .coach-item.is-active {
           border-color: var(--ec-accent-soft);
@@ -454,7 +433,7 @@ function Page() {
           touch-action: manipulation;
           -webkit-tap-highlight-color: transparent;
         }
-        .coach-row:active { background: rgba(15, 25, 35, 0.04); }
+        .coach-row:active { background: var(--ec-surface-2); }
         .coach-row-icon {
           width: 36px;
           height: 36px;
@@ -462,8 +441,8 @@ function Page() {
           display: grid;
           place-items: center;
           flex-shrink: 0;
-          background: var(--lg-soft, #F1F5F9);
-          color: var(--lg-muted, #94A3B8);
+          background: var(--ec-surface-2);
+          color: var(--ec-text-3);
         }
         .coach-item.is-active .coach-row-icon { background: var(--ec-accent-soft); color: var(--ec-accent-text); }
         .coach-row-text { min-width: 0; flex: 1; display: block; }
@@ -474,19 +453,19 @@ function Page() {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-          font-size: 13.5px;
+          font-size: 14px;
           font-weight: 800;
-          color: var(--lg-ink, #0F1923);
+          color: var(--ec-text);
           line-height: 1.35;
         }
-        .coach-time { flex-shrink: 0; font-size: 11px; color: var(--lg-muted, #94A3B8); font-weight: 600; }
+        .coach-time { flex-shrink: 0; font-size: 12px; color: var(--ec-text-3); font-weight: 600; }
         .coach-preview {
           display: block;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
           font-size: 12px;
-          color: var(--lg-sub, #64748B);
+          color: var(--ec-text-2);
           margin-top: 3px;
           line-height: 1.45;
         }
@@ -501,14 +480,14 @@ function Page() {
           flex-shrink: 0;
           background: none;
           border: none;
-          color: var(--lg-muted, #94A3B8);
+          color: var(--ec-text-3);
           opacity: 0.7;
           cursor: pointer;
           touch-action: manipulation;
           -webkit-tap-highlight-color: transparent;
         }
         .coach-del:hover { opacity: 1; }
-        .coach-del:active { background: rgba(214, 59, 59, 0.09); color: var(--lg-red, #D63B3B); opacity: 1; }
+        .coach-del:active { background: var(--ec-surface-2); color: var(--ec-loss); opacity: 1; }
 
         .coach-detail {
           min-height: 540px;
@@ -525,10 +504,10 @@ function Page() {
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          border: 1px dashed var(--lg-line-strong, #CBD5E1);
+          border: 1px dashed var(--ec-border-strong);
           border-radius: 14px;
-          background: var(--lg-soft, #F8F9FB);
-          color: var(--lg-sub, #64748B);
+          background: var(--ec-surface-2);
+          color: var(--ec-text-2);
           padding: 24px;
           text-align: center;
         }
@@ -541,14 +520,14 @@ function Page() {
           background: var(--ec-accent-soft);
           color: var(--ec-accent-text);
         }
-        .coach-welcome h2 { margin: 14px 0 6px; font-size: 18px; font-weight: 800; color: var(--lg-ink, #0F1923); }
-        .coach-welcome p { margin: 0; font-size: 13.5px; line-height: 1.6; max-width: 440px; }
-        .coach-welcome-cta { width: auto; margin: 18px 0 0; }
+        .coach-welcome h2 { margin: 14px 0 6px; font-size: 20px; font-weight: 700; color: var(--ec-text); }
+        .coach-welcome p { margin: 0; font-size: 14px; line-height: 1.6; max-width: 440px; }
+        .coach-welcome-cta { margin-top: 16px; }
         .coach-welcome-link {
           display: inline-flex;
           align-items: center;
           min-height: 44px;
-          font-size: 12.5px;
+          font-size: 14px;
           color: var(--ec-accent-text);
           font-weight: 700;
           text-decoration: none;
@@ -568,11 +547,11 @@ function Page() {
           /* The page header already says "Coach". */
           .coach-eyebrow { display: none; }
           .coach-list { padding: 14px 12px; border-radius: 16px; }
-          .coach-list-heading h1 { font-size: 18px; margin: 0; }
-          .coach-new { min-height: 48px; font-size: 15px; border-radius: 14px; }
+          .coach-list-heading h1 { font-size: 20px; margin: 0; }
+          .coach-new { min-height: 48px; }
           .coach-row { min-height: 68px; }
-          .coach-title { font-size: 14.5px; }
-          .coach-preview { font-size: 13px; }
+          .coach-title { font-size: 16px; }
+          .coach-preview { font-size: 14px; }
 
           .coach-detail {
             height: auto;
@@ -590,7 +569,7 @@ function Page() {
             height: 100dvh;
             min-height: 0;
             z-index: 1050;
-            background: var(--lg-card, #FFFFFF);
+            background: var(--ec-surface);
             animation: coachslide 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
           }
           .coach-detail.is-fullscreen .coach-inline-shell {
@@ -620,7 +599,7 @@ function Page() {
 
 export default function CoachPage() {
   return (
-    <ErrorBoundary fallback={<div style={{ padding: "2rem", textAlign: "center" }}>Coach failed to load. Please refresh.</div>}>
+    <ErrorBoundary fallback={<ErrorState title="Coach didn't load" body="Please refresh the page to try again." />}>
       <Suspense><Page /></Suspense>
     </ErrorBoundary>
   );
