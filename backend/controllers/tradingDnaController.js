@@ -40,6 +40,15 @@ exports.getLatest = asyncHandler(async (req, res) => {
   res.json(report || null);
 });
 
+// Settled trade count per window ({ "30d", "90d", "365d", lastTradeDate }).
+exports.getCoverage = asyncHandler(async (req, res) => {
+  const coverage = await tradingDnaService.getCoverage(
+    req.user._id,
+    resolveMarket(req)
+  );
+  res.json(coverage);
+});
+
 exports.listReports = asyncHandler(async (req, res) => {
   const marketType = resolveMarket(req);
   const reports = await tradingDnaService.listReports(

@@ -128,6 +128,31 @@ function getTradeModel(marketLabel) {
   return marketLabel === "Indian_Market" ? IndianTrade : Trade;
 }
 
+// Settled trades only, same rule as filterCompletedTrades: a Forex row still
+// pending OCR has no result yet; IndianTrade has no status (null matches
+// a missing field).
+const SETTLED_STATUS = { status: { $in: [null, "completed"] } };
+
+// How many settled trades fall in each window, plus the latest trade date.
+// `windows` is { key: { from, to } }. Counts only; no trades are loaded.
+async function getTradeCoverage({ userId, market = "Forex", windows = {} } = {}) {
+  const marketLabel = resolveMarketLabel(market);
+  const Model = getTradeModel(marketLabel);
+  const entries = Object.entries(windows);
+  const [counts, latest] = await Promise.all([
+    Promise.all(entries.map(([, dateRange]) =>
+      Model.countDocuments({ ...buildMatchQuery({ userId, market: marketLabel, dateRange }), ...SETTLED_STATUS })
+    )),
+    Model.findOne({ ...buildMatchQuery({ userId, market: marketLabel }), ...SETTLED_STATUS })
+      .sort({ effectiveTradeDate: -1, _id: -1 })
+      .select("effectiveTradeDate")
+      .lean(),
+  ]);
+  const result = { lastTradeDate: latest?.effectiveTradeDate || null };
+  entries.forEach(([key], i) => { result[key] = counts[i]; });
+  return result;
+}
+
 function getFeeExpression(marketLabel) {
   return marketLabel === "Indian_Market"
     ? { $add: [{ $ifNull: ["$brokerage", 0] }, { $ifNull: ["$sttTaxes", 0] }] }
@@ -1063,6 +1088,7 @@ module.exports = {
   getSnapshot,
   getTimelineSnapshot,
   getTradeDistributionSnapshot,
+  getTradeCoverage,
   getTradeQualitySnapshot,
   loadTrades,
 };
