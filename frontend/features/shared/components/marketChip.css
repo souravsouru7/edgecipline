@@ -1,0 +1,53 @@
+/* Phone header market chip + its picker sheet (MarketChip). Tokens only;
+   works in dark and light. */
+.ec-btn.ec-market-chip {
+  display: inline-flex; align-items: center; gap: var(--ec-s-1);
+  height: 40px; min-height: 40px; padding: 0 var(--ec-s-3) 0 var(--ec-s-1);
+  border-radius: var(--ec-r-full); border: 1px solid var(--ec-border-strong);
+  background: var(--ec-surface-2); color: var(--ec-text);
+  font: 600 0.875rem / 1 var(--ec-font-sans);
+  cursor: pointer; flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color var(--ec-dur-1), transform 90ms ease;
+}
+.ec-btn.ec-market-chip:hover:not(:disabled) { border-color: var(--ec-accent); background: var(--ec-surface-2); color: var(--ec-text); }
+.ec-btn.ec-market-chip:active { transform: scale(0.97); }
+.ec-btn.ec-market-chip:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+.ec-market-chip__icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: var(--ec-r-full);
+  background: var(--ec-accent-soft); color: var(--ec-accent-text);
+  box-shadow: inset 0 0 0 1px var(--ec-accent);
+}
+.ec-market-chip__label { padding-left: var(--ec-s-1); }
+.ec-market-chip__chev { color: var(--ec-text-3); }
+
+/* Phones with the drawer only; the sidebar layout has its own switcher. */
+@media (min-width: 1024px) {
+  body.has-app-sidebar .ec-btn.ec-market-chip { display: none; }
+}
+
+.ec-market-list { display: flex; flex-direction: column; gap: var(--ec-s-2); padding-bottom: var(--ec-s-2); }
+.ec-btn.ec-market-option {
+  display: flex; align-items: center; gap: var(--ec-s-3);
+  justify-content: flex-start; white-space: normal;
+  width: 100%; height: auto; min-height: 64px; padding: var(--ec-s-3) var(--ec-s-4);
+  border-radius: var(--ec-r-lg); border: 1px solid var(--ec-border);
+  background: var(--ec-surface); color: var(--ec-text);
+  text-align: left; cursor: pointer;
+  transition: border-color var(--ec-dur-1), background var(--ec-dur-1);
+}
+.ec-btn.ec-market-option:hover:not(:disabled) { border-color: var(--ec-border-strong); background: var(--ec-surface); color: var(--ec-text); }
+.ec-btn.ec-market-option:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+.ec-btn.ec-market-option.is-on,
+.ec-btn.ec-market-option.is-on:hover:not(:disabled) { border-color: var(--ec-accent); background: var(--ec-accent-soft); }
+.ec-market-option__icon {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 40px; height: 40px; border-radius: var(--ec-r-full);
+  background: var(--ec-surface-2); color: var(--ec-text-2);
+}
+.ec-btn.ec-market-option.is-on .ec-market-option__icon { background: var(--ec-accent); color: var(--ec-on-accent); }
+.ec-market-option__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.ec-market-option__label { font: 600 1rem / 1.3 var(--ec-font-sans); }
+.ec-market-option__hint { font: 400 0.875rem / 1.3 var(--ec-font-sans); color: var(--ec-text-2); }
+.ec-market-option__check { color: var(--ec-accent-text); flex-shrink: 0; }

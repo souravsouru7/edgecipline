@@ -12,6 +12,7 @@ import RescueBanner from "@/components/RescueBanner";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import MobileUserDrawer from "./MobileUserDrawer";
+import MarketChip from "./MarketChip";
 import NotificationBell from "./NotificationBell";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { isItemActive, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
@@ -146,7 +147,7 @@ export default function PageHeader({
           {themed ? (
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <img src="/logo.png" alt="" width={28} height={28} style={{ display: "block" }} />
-              <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ec-text)" }}>
+              <span className="hdr-wordmark" style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ec-text)" }}>
                 Edgecipline
               </span>
             </span>
@@ -229,6 +230,8 @@ export default function PageHeader({
         {/* Mobile bell + avatar. Grouped so space-between keeps them together
             on the right. */}
         <div className="hdr-mobile-actions">
+        {/* Which market you're in, always visible on phones. */}
+        {showMarketSwitcher && themed && <MarketChip />}
         {profile && <NotificationBell />}
         <button
           type="button"
@@ -323,7 +326,7 @@ export default function PageHeader({
         @media (max-width: 1023px) {
           .hdr-themed .hdr-title {
             display: block; position: absolute;
-            left: calc(20px + env(safe-area-inset-left, 0px)); right: 132px;
+            left: calc(20px + env(safe-area-inset-left, 0px)); right: 236px;
             font-size: 17px; font-weight: 600; color: var(--ec-text);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             opacity: 0; transform: translateY(6px); pointer-events: none;
@@ -332,6 +335,10 @@ export default function PageHeader({
           .hdr-themed .hdr-logo { transition: opacity .18s ease; }
           .hdr-themed.is-compact .hdr-title { opacity: 1; transform: none; }
           .hdr-themed.is-compact .hdr-logo { opacity: 0; pointer-events: none; }
+        }
+        /* Small phones: the market chip needs the room; keep the logo mark. */
+        @media (max-width: 379px) {
+          .hdr-themed .hdr-wordmark { display: none; }
         }
         @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
           .hdr-themed .hdr-title, .hdr-themed .hdr-logo { transition: none; }
