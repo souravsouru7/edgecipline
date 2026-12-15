@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   generateTradingDna,
   getLatestTradingDna,
+  getTradingDnaCoverage,
   normalizeMarket,
   normalizePeriod,
 } from "../api/tradingDnaApi";
@@ -50,6 +51,16 @@ export function useTradingDna({
     retry: 1,
   });
 
+  // Trade count per window, for the empty state. Cheap counts on the server.
+  const coverageQuery = useQuery({
+    queryKey: ["tradingDna", "coverage", marketType],
+    queryFn: ({ signal }) => getTradingDnaCoverage({ marketType }, signal),
+    enabled,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+
   const regenerate = useMutation({
     // The market/period travel with the call: if the user switches period
     // while the model is still running (it can take a minute), the fresh
@@ -59,6 +70,7 @@ export function useTradingDna({
       generateTradingDna({ marketType: market, period: win, force }),
     onSuccess: (fresh, vars) => {
       queryClient.setQueryData(getQueryKey(vars.market, vars.window), fresh);
+      queryClient.invalidateQueries({ queryKey: ["tradingDna", "coverage", vars.market] });
     },
   });
   const resetRegenerate = regenerate.reset;
@@ -118,6 +130,9 @@ export function useTradingDna({
     ai,
     bundle,
     isStale,
+    // null while loading or if the count call failed: callers fall back to
+    // the plain "Build" empty state.
+    coverage: coverageQuery.data || null,
     error: query.error || regenerate.error || null,
     loadError: query.error || null,
     generateError: regenerate.error || null,
