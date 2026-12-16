@@ -25,7 +25,7 @@ const TIER_STYLE = {
 const PAID_TIER_KEYS = ["starter", "pro", "elite"];
 const PROVIDER_LABEL = { razorpay: "Web", google_play: "Play", app_store: "App Store", trial: "Trial" };
 // Sources that bill the user. Blocking does not cancel any of them.
-const BILLING_PROVIDER_NAME = { razorpay: "Razorpay", google_play: "Google Play", app_store: "the App Store" };
+const BILLING_PROVIDER_NAME = { razorpay: "web checkout", google_play: "Google Play", app_store: "the App Store" };
 const BLOCK_REASON_MAX = 300;
 // Blocked by an admin (a deleting account is also disabled, but isn't "blocked").
 const isBlocked = (user) => user?.accountStatus === "disabled" && !user?.pendingDeletion;
