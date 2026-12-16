@@ -6,14 +6,14 @@
 // the per-leak amounts are never sent, so they show as a blurred mask
 // with "Unlock with Pro".
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, FeatureGuide, FeatureHint, Placeholder as Skeleton } from "@/features/shared/components/ui";
+import { Button, FeatureGuide, FeatureHint, Placeholder as Skeleton, ResponsiveModal } from "@/features/shared/components/ui";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getLeakScan, runLeakScan } from "@/services/reportsApi";
 import {
@@ -83,6 +83,42 @@ function ResultCard({ scan }) {
   );
 }
 
+// "Are these the right screenshots?" before the free scan is used — same
+// idea as the confirm step on Upload trade.
+function ConfirmScanDialog({ open, files, market, onCancel, onConfirm }) {
+  const previews = useMemo(
+    () => (open ? files.map((f) => ({ name: f.name, url: URL.createObjectURL(f) })) : []),
+    [open, files]
+  );
+  useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p.url)), [previews]);
+  const [failed, setFailed] = useState({});
+  const marketName = market === "Indian_Market" ? "Indian market" : "Forex";
+
+  return (
+    <ResponsiveModal open={open} onClose={onCancel} title="Check your screenshots" width={520}>
+      <p className="ls-confirm-text">
+        Are these your broker&apos;s P&amp;L or order-history screenshots for {marketName}? Your free scan is used once we read them.
+      </p>
+      <ul className="ls-thumbs" aria-label={`${files.length} screenshot${files.length === 1 ? "" : "s"}`}>
+        {previews.map((p, i) => (
+          <li key={`${p.name}-${i}`} className="ls-thumb">
+            {failed[p.url] ? (
+              <span className="ls-thumb-name">{p.name}</span>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- local blob preview
+              <img src={p.url} alt={p.name} onError={() => setFailed((f) => ({ ...f, [p.url]: true }))} />
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="ls-confirm-actions">
+        <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" onClick={onConfirm}>Yes, scan</Button>
+      </div>
+    </ResponsiveModal>
+  );
+}
+
 export default function LeakScanPage() {
   // useSearchParams needs a Suspense boundary in a static export.
   return <Suspense><LeakScanContent /></Suspense>;
@@ -98,6 +134,8 @@ function LeakScanContent() {
   const [files, setFiles] = useState([]);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirmedRef = useRef(false);
   const inputRef = useRef(null);
 
   const market = marketType || (currentMarket === MARKETS.INDIAN_MARKET ? "Indian_Market" : "Forex");
@@ -113,6 +151,20 @@ function LeakScanContent() {
     setFiles(next);
     setError(pickError);
     event.target.value = "";
+  };
+
+  const openConfirm = () => {
+    if (!files.length || busy) return;
+    confirmedRef.current = false;
+    setConfirmOpen(true);
+  };
+
+  const onConfirmScan = () => {
+    // A double tap must not start two scans.
+    if (confirmedRef.current) return;
+    confirmedRef.current = true;
+    setConfirmOpen(false);
+    onScan();
   };
 
   const onScan = async () => {
@@ -171,6 +223,17 @@ function LeakScanContent() {
         .ls-actions { display: flex; gap: 10px; flex-wrap: wrap; }
         .ls-error { margin: 12px 0 0; font-size: 13px; color: var(--ec-danger, #D63B3B); }
         .ls-used { font-size: 14px; color: var(--ec-text-2); margin: 0; }
+        .ls-confirm-text { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(--ec-text-2); }
+        .ls-thumbs { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; max-height: 50vh; overflow-y: auto; }
+        .ls-thumb { aspect-ratio: 1; min-width: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--ec-border); background: var(--ec-bg); display: flex; align-items: center; justify-content: center; }
+        .ls-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .ls-thumb-name { padding: 4px; font-size: 12px; color: var(--ec-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+        .ls-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
+        @media (min-width: 769px) { .ls-thumbs { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+        @media (max-width: 768px) {
+          .ls-confirm-actions { flex-direction: column-reverse; padding-bottom: env(safe-area-inset-bottom, 0px); }
+          .ls-confirm-actions .ec-btn { width: 100%; min-height: 44px; }
+        }
         .ls-onb { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); font-size: 14px; color: var(--ec-text-2); }
       `}</style>
 
@@ -220,7 +283,7 @@ function LeakScanContent() {
                     <button type="button" className="ls-btn" onClick={() => inputRef.current?.click()} disabled={busy || files.length >= LEAK_SCAN_MAX_IMAGES}>
                       <ImagePlus size={18} /> Add screenshots
                     </button>
-                    <button type="button" className="ls-btn ls-btn--primary" onClick={onScan} disabled={busy || files.length === 0}>
+                    <button type="button" className="ls-btn ls-btn--primary" onClick={openConfirm} disabled={busy || files.length === 0}>
                       {busy ? "Scanning… up to 3 minutes. You can leave this page." : "Scan my trades"}
                     </button>
                   </div>
@@ -233,6 +296,14 @@ function LeakScanContent() {
           </>
         )}
       </main>
+
+      <ConfirmScanDialog
+        open={confirmOpen}
+        files={files}
+        market={market}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={onConfirmScan}
+      />
     </div>
   );
 }

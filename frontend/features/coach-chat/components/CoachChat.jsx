@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { X, ArrowUp, Sparkles, Loader2, RefreshCw, ChevronLeft, ArrowDown, CloudOff, WifiOff } from "lucide-react";
+import { X, ArrowUp, Sparkles, Square, RefreshCw, ChevronLeft, ArrowDown, CloudOff, WifiOff } from "lucide-react";
+import { tapLight } from "@/utils/haptics";
 import { RETRYABLE_CODES } from "@/features/coach-chat/lib/coachRetry.mjs";
 import CoachMessage from "./CoachMessage";
 import CoachQuickPrompts from "./CoachQuickPrompts";
@@ -188,6 +189,7 @@ export default function CoachChat({
     if (!value || stream.streaming || exhausted) return;
     if (textOverride === undefined) setDraft("");
     stickRef.current = true;
+    tapLight();
     const sent = await stream.send({
       conversationId: stream.conversation?.conversation?._id || conversationId,
       content: value,
@@ -342,21 +344,35 @@ export default function CoachChat({
                     handleSend();
                   }
                 }}
-                placeholder={stream.streaming ? "Coach is replying…" : "Ask your coach…"}
+                placeholder="Ask your coach…"
                 aria-label="Message your coach"
                 rows={1}
                 enterKeyHint={coarse ? "enter" : "send"}
-                disabled={stream.streaming}
+                // Stays enabled while the coach replies: disabling it closed
+                // the phone keyboard and blocked typing the next question.
+                // handleSend already refuses to send mid-reply.
                 className="cc-input"
               />
-              <button
-                type="submit"
-                aria-label="Send"
-                disabled={!draft.trim() || stream.streaming}
-                className="cc-send"
-              >
-                {stream.streaming ? <Loader2 size={18} className="spin" /> : <ArrowUp size={18} strokeWidth={2.6} />}
-              </button>
+              {stream.streaming ? (
+                <button
+                  type="button"
+                  aria-label="Stop reply"
+                  title="Stop reply"
+                  onClick={stream.stop}
+                  className="cc-send cc-stop"
+                >
+                  <Square size={14} fill="currentColor" strokeWidth={0} aria-hidden />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  aria-label="Send"
+                  disabled={!draft.trim()}
+                  className="cc-send"
+                >
+                  <ArrowUp size={18} strokeWidth={2.6} aria-hidden />
+                </button>
+              )}
             </div>
             {!coarse && draft.length < COUNTER_FROM && (
               <div className="cc-hint" aria-hidden="true">Enter to send · Shift + Enter for a new line</div>
@@ -519,10 +535,10 @@ export default function CoachChat({
           display: flex;
           align-items: flex-end;
           gap: 6px;
-          border: 1px solid var(--ec-border-strong);
-          border-radius: 22px;
-          background: var(--ec-surface);
-          padding: 4px 4px 4px 14px;
+          border: 1px solid var(--ec-border);
+          border-radius: 24px;
+          background: var(--ec-surface-2);
+          padding: 4px 4px 4px 16px;
           transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
         .cc-field:focus-within {
@@ -565,10 +581,12 @@ export default function CoachChat({
         }
         .cc-send:active:not(:disabled) { transform: scale(0.94); }
         .cc-send:disabled { background: var(--ec-surface-3); color: var(--ec-text-3); cursor: default; }
+        .cc-send:focus-visible { outline: 2px solid var(--ec-accent); outline-offset: 2px; }
+        .cc-stop { background: var(--ec-text); color: var(--ec-surface); }
 
         @media (pointer: coarse) {
           .cc-icon { width: 44px; height: 44px; }
-          .cc-send { width: 42px; height: 42px; }
+          .cc-send { width: 44px; height: 44px; }
         }
 
         .cc-quota-pill { display: inline-flex; flex-shrink: 0; }
@@ -579,7 +597,13 @@ export default function CoachChat({
           .cc-quota-pill { display: none; }
           .cc-sub-quota { display: inline; }
           .has-quota .cc-sub-default { display: none; }
-          .cc-scroller { padding: 16px 14px 12px; gap: 18px; }
+          .cc-scroller { padding: 16px 16px 12px; gap: 24px; }
+          .cc-header { gap: 8px; padding: 8px 8px 8px 16px; min-height: 56px; }
+          .cc-badge { width: 28px; height: 28px; border-radius: 8px; }
+          .cc-title { font-weight: 600; }
+          /* A hairline reads lighter than a hard rule above the keyboard. */
+          .cc-footer { border-top-color: transparent; box-shadow: 0 -1px 0 var(--ec-border); }
+          .cc-composer { padding: 8px 12px 12px; }
           /* Suggestions start a conversation; once the thread has messages
              they only push the composer up. */
           .cc-prompts-used { display: none; }
@@ -596,7 +620,7 @@ export default function CoachChat({
           border: 1px solid var(--ec-border);
           border-radius: 14px;
           overflow: hidden;
-          box-shadow: 0 2px 12px rgba(15, 25, 35, 0.05);
+          box-shadow: var(--ec-shadow-1);
         }
       `}</style>
     </Container>

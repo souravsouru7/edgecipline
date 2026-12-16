@@ -12,6 +12,8 @@ import RescueBanner from "@/components/RescueBanner";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import MobileUserDrawer from "./MobileUserDrawer";
+import MarketChip from "./MarketChip";
+import NotificationBell from "./NotificationBell";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { isItemActive, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 import { canShowPurchaseUI } from "@/config/payments";
@@ -145,7 +147,7 @@ export default function PageHeader({
           {themed ? (
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <img src="/logo.png" alt="" width={28} height={28} style={{ display: "block" }} />
-              <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ec-text)" }}>
+              <span className="hdr-wordmark" style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ec-text)" }}>
                 Edgecipline
               </span>
             </span>
@@ -225,7 +227,12 @@ export default function PageHeader({
           </button>
         </div>
 
-        {/* Mobile avatar */}
+        {/* Mobile bell + avatar. Grouped so space-between keeps them together
+            on the right. */}
+        <div className="hdr-mobile-actions">
+        {/* Which market you're in, always visible on phones. */}
+        {showMarketSwitcher && themed && <MarketChip />}
+        {profile && <NotificationBell />}
         <button
           type="button"
           className="hdr-mobile"
@@ -235,6 +242,7 @@ export default function PageHeader({
         >
           {getInitials(profile?.name)}
         </button>
+        </div>
       </header>
 
       <MobileUserDrawer
@@ -299,12 +307,13 @@ export default function PageHeader({
           border-color: var(--color-error-border) !important;
           background: var(--color-error-bg) !important;
         }
+        .hdr-mobile-actions { display: flex; align-items: center; gap: 8px; }
         @media (max-width: 1439px) {
           .hdr-desktop { display: none !important; }
           .hdr-mobile  { display: flex !important; }
         }
         @media (min-width: 1440px) {
-          .hdr-mobile  { display: none !important; }
+          .hdr-mobile, .hdr-mobile-actions  { display: none !important; }
         }
       `}</style>
       <style jsx global>{`
@@ -317,7 +326,7 @@ export default function PageHeader({
         @media (max-width: 1023px) {
           .hdr-themed .hdr-title {
             display: block; position: absolute;
-            left: calc(20px + env(safe-area-inset-left, 0px)); right: 132px;
+            left: calc(20px + env(safe-area-inset-left, 0px)); right: 236px;
             font-size: 17px; font-weight: 600; color: var(--ec-text);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             opacity: 0; transform: translateY(6px); pointer-events: none;
@@ -326,6 +335,10 @@ export default function PageHeader({
           .hdr-themed .hdr-logo { transition: opacity .18s ease; }
           .hdr-themed.is-compact .hdr-title { opacity: 1; transform: none; }
           .hdr-themed.is-compact .hdr-logo { opacity: 0; pointer-events: none; }
+        }
+        /* Small phones: the market chip needs the room; keep the logo mark. */
+        @media (max-width: 379px) {
+          .hdr-themed .hdr-wordmark { display: none; }
         }
         @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
           .hdr-themed .hdr-title, .hdr-themed .hdr-logo { transition: none; }
@@ -336,7 +349,8 @@ export default function PageHeader({
           body.has-app-sidebar .hdr-sep,
           body.has-app-sidebar .hdr-upgrade,
           body.has-app-sidebar .hdr-logout,
-          body.has-app-sidebar .hdr-mobile { display: none !important; }
+          body.has-app-sidebar .hdr-mobile,
+          body.has-app-sidebar .hdr-mobile-actions { display: none !important; }
           body.has-app-sidebar .hdr-desktop { display: flex !important; margin-left: auto; }
           body.has-app-sidebar .hdr-title { display: block; color: var(--color-dark); }
           body.has-app-sidebar .hdr-themed .hdr-title { color: var(--ec-text); }

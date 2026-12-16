@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { Sparkles, ArrowRight } from "lucide-react";
 
 // Suggested questions.
 //   layout="grid": cards in the empty chat (2 columns, 1 on very narrow).
@@ -20,8 +20,9 @@ export default function CoachQuickPrompts({ prompts = [], onSelect, disabled, la
           onClick={() => onSelect?.(p)}
           disabled={disabled}
         >
-          <Sparkles size={grid ? 16 : 12} color="var(--ec-accent)" aria-hidden />
-          <span>{p.label}</span>
+          <Sparkles size={grid ? 16 : 12} className="cqp-icon" aria-hidden />
+          <span className="cqp-label">{p.label}</span>
+          {grid && <ArrowRight size={16} className="cqp-arrow" aria-hidden />}
         </button>
       ))}
       <style jsx>{`
@@ -32,12 +33,12 @@ export default function CoachQuickPrompts({ prompts = [], onSelect, disabled, la
           scroll-snap-type: x proximity;
           /* Without this, snapping to the first chip ignores the padding
              and parks it against the card edge. */
-          scroll-padding-inline: 14px;
+          scroll-padding-inline: 16px;
           scrollbar-width: none;
           -webkit-overflow-scrolling: touch;
           /* Let chips run to the screen edge instead of clipping at the padding. */
-          margin: 0 -14px;
-          padding: 2px 14px;
+          margin: 0 -16px;
+          padding: 4px 16px;
           mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
           -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
         }
@@ -45,12 +46,12 @@ export default function CoachQuickPrompts({ prompts = [], onSelect, disabled, la
         .cqp-chip {
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: 8px;
           flex-shrink: 0;
           white-space: nowrap;
           scroll-snap-align: start;
           min-height: 40px;
-          padding: 0 14px;
+          padding: 0 16px;
           border-radius: 999px;
           border: 1px solid var(--ec-border);
           background: var(--ec-surface);
@@ -70,7 +71,17 @@ export default function CoachQuickPrompts({ prompts = [], onSelect, disabled, la
           width: 100%;
           text-align: left;
         }
-        @media (max-width: 359px) { .cqp-grid { grid-template-columns: minmax(0, 1fr); } }
+        .cqp :global(.cqp-icon), .cqp-grid :global(.cqp-icon) { color: var(--ec-accent); flex-shrink: 0; }
+        .cqp-label { min-width: 0; }
+        .cqp-grid :global(.cqp-arrow) { display: none; }
+        /* Phones: one tappable row per question, easier to scan than two
+           cramped columns. */
+        @media (max-width: 419px) {
+          .cqp-grid { grid-template-columns: minmax(0, 1fr); }
+          .cqp-card { flex-direction: row; align-items: center; min-height: 56px; }
+          .cqp-card .cqp-label { flex: 1; }
+          .cqp-grid :global(.cqp-arrow) { display: inline; color: var(--ec-text-3); flex-shrink: 0; }
+        }
         .cqp-card {
           display: flex;
           flex-direction: column;

@@ -13,7 +13,18 @@ const asyncHandler = require("../utils/asyncHandler");
 const { entitlementPayload } = require("../services/entitlementService");
 const { logger } = require("../utils/logger");
 const { CURRENT_TERMS_VERSION, needsTermsAcceptance } = require("../constants/terms");
-const { isAccountActive } = require("../utils/accountStatus");
+const { isAccountActive, isAccountBlocked } = require("../utils/accountStatus");
+
+// An admin blocked this account. Only said after proof of identity (correct
+// password, verified Google/Apple token), so it never reveals that an email
+// is registered.
+function blockedAccountError() {
+  return new ApiError(
+    403,
+    `Your account has been blocked. If you think this is a mistake, contact ${appConfig.support?.email || "support"}.`,
+    "ACCOUNT_BLOCKED"
+  );
+}
 const {
   generateAccessToken,
   createRefreshToken,
@@ -310,6 +321,12 @@ exports.loginUser = asyncHandler(async (req, res) => {
   const candidateHash = user?.password || DUMMY_BCRYPT_HASH;
   const isPasswordValid = await bcrypt.compare(password, candidateHash);
 
+  // Correct password on a blocked account: say so, and don't count it as a
+  // failed attempt (it isn't one).
+  if (user && isPasswordValid && isAccountBlocked(user)) {
+    throw blockedAccountError();
+  }
+
   if (!user || !isPasswordValid || !isAccountActive(user)) {
     if (user) {
       // Policy is chosen by the account's role, not by this endpoint, so an
@@ -331,6 +348,9 @@ exports.loginUser = asyncHandler(async (req, res) => {
   user.lastLogin = new Date();
   await user.save();
 
+  // Re-check on the row we are about to sign in (a block can land between
+  // the first read and here).
+  if (isAccountBlocked(user)) throw blockedAccountError();
   const needsTerms = needsTermsAcceptance(user);
   const token = await issueTokenPair(user, req, res);
   bindAttribution(req, user._id);
@@ -392,6 +412,8 @@ exports.googleLogin = asyncHandler(async (req, res) => {
   // Without this check, Google login silently overwrites authProvider to "google"
   // and permanently locks the user out of their password login.
   const existingUser = await User.findOne({ email: normalizeEmail(email) });
+  // Before any write: a blocked user's sign-in must not touch the account.
+  if (isAccountBlocked(existingUser)) throw blockedAccountError();
   if (existingUser && existingUser.authProvider === "local") {
     throw new ApiError(
       409,
@@ -440,6 +462,9 @@ exports.googleLogin = asyncHandler(async (req, res) => {
     );
   }
 
+  // Re-check on the row we are about to sign in (a block can land between
+  // the first read and here).
+  if (isAccountBlocked(user)) throw blockedAccountError();
   const needsTerms = needsTermsAcceptance(user);
   const token = await issueTokenPair(user, req, res);
   bindAttribution(req, user._id);
@@ -518,12 +543,14 @@ exports.appleLogin = asyncHandler(async (req, res) => {
 
   // 1. The account this Apple identity is already attached to.
   let user = await User.findOne({ appleId });
+  if (isAccountBlocked(user)) throw blockedAccountError();
 
   // 2. Otherwise an existing account with the same email, which this Apple
   //    identity should be linked onto rather than duplicated.
   if (!user && email) {
     const existingUser = await User.findOne({ email });
     if (existingUser) {
+      if (isAccountBlocked(existingUser)) throw blockedAccountError();
       if (existingUser.authProvider === "local") {
         throw new ApiError(
           409,
@@ -594,6 +621,9 @@ exports.appleLogin = asyncHandler(async (req, res) => {
     }
   }
 
+  // Re-check on the row we are about to sign in (a block can land between
+  // the first read and here).
+  if (isAccountBlocked(user)) throw blockedAccountError();
   const needsTerms = needsTermsAcceptance(user);
   const token = await issueTokenPair(user, req, res);
   bindAttribution(req, user._id);

@@ -1119,6 +1119,10 @@ async function changeStatus({ staffUser, actorRole, ticketId, status, resolution
 
   if (status === "closed") {
     set.closedAt = now;
+    // Closing straight from an active state is also a resolution. Without a
+    // resolvedAt the ticket would vanish from "Resolved (24h)" and the
+    // resolution-time average. A ticket resolved earlier keeps its date.
+    if (!ticket.resolvedAt) set.resolvedAt = now;
   }
 
   // Reopening must clear resolvedAt, or the nightly auto-close sweep finds the
@@ -1290,14 +1294,32 @@ async function getMetrics(staffUser) {
     ]),
     SupportTicket.countDocuments({ assignedTo: null, status: { $in: UNRESOLVED_STATUSES } }),
     SupportTicket.countDocuments({ assignedTo: staffId, status: { $in: UNRESOLVED_STATUSES } }),
-    SupportTicket.countDocuments({ status: "resolved", resolvedAt: { $gte: dayAgo } }),
+    // Closed tickets count too. Tickets closed before resolvedAt was set on
+    // close fall back to closedAt.
+    SupportTicket.countDocuments({
+      status: { $in: ["resolved", "closed"] },
+      $or: [
+        { resolvedAt: { $gte: dayAgo } },
+        { resolvedAt: null, closedAt: { $gte: dayAgo } },
+      ],
+    }),
     SupportTicket.countDocuments({ reopenCount: { $gt: 0 } }),
     SupportTicket.aggregate([
       {
         // Only tickets that actually reached each milestone contribute. A
         // still-open ticket has no resolution time, and averaging it in as
         // zero would make the dashboard flatter the team.
-        $match: { $or: [{ firstResponseAt: { $ne: null } }, { resolvedAt: { $ne: null } }] },
+        $match: {
+          $or: [
+            { firstResponseAt: { $ne: null } },
+            { resolvedAt: { $ne: null } },
+            { closedAt: { $ne: null } },
+          ],
+        },
+      },
+      {
+        // Older tickets closed directly have no resolvedAt; use closedAt.
+        $addFields: { resolvedEnd: { $ifNull: ["$resolvedAt", "$closedAt"] } },
       },
       {
         $project: {
@@ -1310,8 +1332,8 @@ async function getMetrics(staffUser) {
           },
           resolutionMs: {
             $cond: [
-              { $ne: ["$resolvedAt", null] },
-              { $subtract: ["$resolvedAt", "$createdAt"] },
+              { $ne: ["$resolvedEnd", null] },
+              { $subtract: ["$resolvedEnd", "$createdAt"] },
               null,
             ],
           },

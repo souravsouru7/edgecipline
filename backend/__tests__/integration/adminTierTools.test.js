@@ -152,6 +152,22 @@ describe('admin user list', () => {
   test('an unknown tier is a 400', async () => {
     await expect(listUsers({ tier: 'platinum' })).rejects.toMatchObject({ statusCode: 400, errorCode: 'VALIDATION_ERROR' });
   });
+
+  test('?q= finds a user by part of the email, any case', async () => {
+    const body = await listUsers({ q: ids.proPlay.slice(-10).toUpperCase() });
+    expect(body.users.map((u) => String(u._id))).toEqual([ids.proPlay]);
+    expect(body.total).toBe(1);
+  });
+
+  test('?q= works with ?tier=', async () => {
+    expect((await listUsers({ q: ids.proPlay, tier: 'pro' })).total).toBe(1);
+    expect((await listUsers({ q: ids.proPlay, tier: 'free' })).total).toBe(0);
+  });
+
+  test('?q= treats regex characters as plain text', async () => {
+    const body = await listUsers({ q: '.*(' });
+    expect(body.total).toBe(0);
+  });
 });
 
 describe('expired users list', () => {

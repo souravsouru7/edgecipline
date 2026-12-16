@@ -1143,7 +1143,13 @@ exports.getAdvancedAnalytics = asyncHandler(async (req, res) => {
 exports.getPsychologyAnalytics = asyncHandler(async (req, res) => {
   try {
     const query = forexQuery(req);
-    const trades = await Trade.find(query).lean().sort({ createdAt: 1 });
+    // Only the fields used below, newest 10K (same cap as the other
+    // analytics), returned oldest-first for the revenge check.
+    const trades = (await Trade.find(query)
+      .select("profit mood confidence emotionalTags wouldRetake entryBasis entryPrice stopLoss createdAt")
+      .sort({ createdAt: -1 })
+      .limit(10000)
+      .lean()).reverse();
 
     if (trades.length === 0) {
       return res.json({

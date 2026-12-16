@@ -484,6 +484,22 @@ async function getLatest(userId, marketType = "Forex", periodType = DEFAULT_PERI
   return attachStaleness(report);
 }
 
+// Settled trades per window, so the page can say "no trades in the last
+// 30 days" instead of offering to build an empty report. No AI call.
+async function getCoverage(userId, marketType = "Forex") {
+  const windows = {};
+  for (const periodType of Object.keys(PERIOD_DAYS)) {
+    const { from, to } = resolvePeriod(periodType);
+    windows[periodType] = { from, to };
+  }
+  const coverage = await analyticsSnapshotService.getTradeCoverage({
+    userId,
+    market: normalizeMarket(marketType),
+    windows,
+  });
+  return { marketType: normalizeMarket(marketType), ...coverage };
+}
+
 async function getReportById(userId, reportId) {
   const report = await tradingDnaReportRepository.findByIdAndUser(
     reportId,
@@ -720,6 +736,7 @@ module.exports = {
   enqueueGeneration,
   generateNowOnce,
   generateReport,
+  getCoverage,
   getJobStatus,
   getLatest,
   getReportById,

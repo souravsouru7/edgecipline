@@ -60,6 +60,7 @@ function TradingDnaContent() {
     ai,
     bundle,
     isStale,
+    coverage,
     loadError,
     generateError,
     isLoading,
@@ -102,6 +103,12 @@ function TradingDnaContent() {
   const hasReport = Boolean(report);
   const back = marketRoutes(marketType).analytics;
   const marketLabel = marketType === "Indian_Market" ? "Indian market" : "Forex";
+  // Trades in this window (null until the count loads), and the shortest
+  // longer window that has some, for the "no trades here" empty state.
+  const windowCount = coverage && Number.isFinite(coverage[period]) ? coverage[period] : null;
+  const suggestedPeriod = windowCount === 0
+    ? DNA_PERIODS.find((p) => p.value !== period && coverage[p.value] > 0) || null
+    : null;
 
   let body;
   if (showSkeleton) {
@@ -121,6 +128,10 @@ function TradingDnaContent() {
         isGenerating={isRegenerating}
         market={marketType}
         periodLabel={periodMeta.long}
+        tradeCount={windowCount}
+        suggested={suggestedPeriod}
+        lastTradeDate={coverage?.lastTradeDate}
+        onUsePeriod={setPeriod}
       />
     );
   } else {

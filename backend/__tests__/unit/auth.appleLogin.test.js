@@ -260,3 +260,39 @@ describe('appleLogin — response shape matches googleLogin', () => {
     expect(res.cookie).toHaveBeenCalledWith('sid', 'mock-refresh-token', expect.any(Object));
   });
 });
+
+describe('appleLogin — blocked accounts', () => {
+  it('a blocked account found by appleId gets 403 ACCOUNT_BLOCKED, no write, no tokens', async () => {
+    givenAppleToken({ email: null });
+    User.findOne.mockImplementation(async (query) => (query.appleId ? storedUser({ accountStatus: 'disabled' }) : null));
+
+    const { res, error } = await callAppleLogin();
+
+    expect(error.statusCode).toBe(403);
+    expect(error.errorCode).toBe('ACCOUNT_BLOCKED');
+    expect(User.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+
+  it('a blocked account found by email gets 403 ACCOUNT_BLOCKED', async () => {
+    givenAppleToken({ email: 'real@example.com' });
+    User.findOne.mockImplementation(async (query) => (query.appleId ? null : storedUser({ accountStatus: 'disabled' })));
+
+    const { res, error } = await callAppleLogin();
+
+    expect(error.errorCode).toBe('ACCOUNT_BLOCKED');
+    expect(User.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+
+  it('a block that lands mid-sign-in still stops the tokens', async () => {
+    givenAppleToken({ email: null });
+    User.findOne.mockImplementation(async (query) => (query.appleId ? storedUser() : null));
+    User.findOneAndUpdate.mockResolvedValue(storedUser({ accountStatus: 'disabled' }));
+
+    const { res, error } = await callAppleLogin();
+
+    expect(error.errorCode).toBe('ACCOUNT_BLOCKED');
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+});

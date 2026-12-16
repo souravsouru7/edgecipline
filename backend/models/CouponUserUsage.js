@@ -18,5 +18,7 @@ const couponUserUsageSchema = new mongoose.Schema(
 );
 
 couponUserUsageSchema.index({ coupon: 1, user: 1 }, { unique: true });
+// Account deletion: deleteMany({ user }).
+couponUserUsageSchema.index({ user: 1 });
 
 module.exports = mongoose.model("CouponUserUsage", couponUserUsageSchema);

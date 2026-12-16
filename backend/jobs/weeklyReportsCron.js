@@ -8,6 +8,7 @@ const { runCronWithMetrics } = require("../utils/cronMetrics");
 const { withCronLock, isoWeekKey } = require("../utils/distributedLock");
 const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
+const { idFromDate } = require("../utils/objectId");
 
 const CRON_NAME = "weeklyReportsCron";
 const LOCK_NAME = "weekly-report";
@@ -87,7 +88,13 @@ async function sendRemindersForUser(user, weekKey, activeMarkets = new Set(MARKE
 
 async function usersWhoTradedLastWeek(now = new Date()) {
   const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const recent = { $or: [{ tradeDate: { $gte: since } }, { tradeDate: null, createdAt: { $gte: since } }] };
+  // Only trades saved in the last week (the _id range uses the _id index
+  // instead of reading every trade). A trade saved earlier but dated inside
+  // the week would be one logged ahead of time — not "traded last week".
+  const recent = {
+    _id: { $gte: idFromDate(since) },
+    $or: [{ tradeDate: { $gte: since } }, { tradeDate: null, createdAt: { $gte: since } }],
+  };
   const [forex, indian] = await Promise.all([
     Trade.distinct("user", { deletedAt: null, "parsedData.multiTradeGhost": { $ne: true }, ...recent }),
     IndianTrade.distinct("user", { deletedAt: null, ...recent }),

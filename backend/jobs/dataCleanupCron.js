@@ -2,6 +2,7 @@ const Trade = require("../models/Trade");
 const { filterDestroyable } = require("../utils/assetOwnership");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
+const { idFromDate } = require("../utils/objectId");
 const cloudinary = require("../config/cloudinary");
 
 /**
@@ -86,16 +87,24 @@ async function cleanOldTradeData(stats) {
     batchSize,
   });
 
-  let skip = 0;
+  // Only trades old enough for at least one rule can need cleaning. Page by
+  // _id (creation order, built-in index) instead of skip + createdAt sort,
+  // which read and sorted the whole collection on every batch.
+  const enabledDays = [rawOCRTextDays, aiRawResponseDays].filter((d) => d > 0);
+  if (enabledDays.length === 0) return;
+  const newestId = idFromDate(Date.now() - Math.min(...enabledDays) * 24 * 60 * 60 * 1000);
+  let lastId = null;
   let hasMore = true;
 
   while (hasMore) {
     try {
-      // Get batch of old trades
-      const trades = await Trade.find({})
-        .select("_id user rawOCRText aiRawResponse extractedText createdAt")
-        .sort({ createdAt: 1 }) // Oldest first
-        .skip(skip)
+      // Get batch of old trades, oldest first
+      const trades = await Trade.find({
+        _id: lastId ? { $gt: lastId, $lt: newestId } : { $lt: newestId },
+        $or: [{ rawOCRText: { $nin: ["", null] } }, { aiRawResponse: { $nin: ["", null] } }],
+      })
+        .select("_id user rawOCRText aiRawResponse createdAt")
+        .sort({ _id: 1 })
         .limit(batchSize)
         .lean();
 
@@ -162,14 +171,14 @@ async function cleanOldTradeData(stats) {
         });
       }
 
-      skip += batchSize;
+      lastId = trades[trades.length - 1]._id;
       
       // Small delay to prevent DB overload
       await new Promise(resolve => setTimeout(resolve, 100));
       
     } catch (error) {
-      const errorMsg = `Batch processing failed at skip=${skip}: ${error.message}`;
-      logger.error(errorMsg, { skip, error: error.message, stack: error.stack });
+      const errorMsg = `Batch processing failed after id=${lastId}: ${error.message}`;
+      logger.error(errorMsg, { lastId: String(lastId), error: error.message, stack: error.stack });
       stats.errors.push(errorMsg);
       hasMore = false; // Stop on error to prevent data corruption
     }
@@ -200,18 +209,20 @@ async function cleanOldImages(stats) {
     warning: "This action is IRREVERSIBLE!",
   });
 
-  let skip = 0;
+  // Only trades older than the threshold; page by _id (see cleanOldTradeData).
+  const newestId = idFromDate(Date.now() - imageCleanupDays * 24 * 60 * 60 * 1000);
+  let lastId = null;
   let hasMore = true;
 
   while (hasMore) {
     try {
-      // Get batch of old trades with images
+      // Get batch of old trades with images, oldest first
       const trades = await Trade.find({
+        _id: lastId ? { $gt: lastId, $lt: newestId } : { $lt: newestId },
         imageUrl: { $ne: "", $exists: true },
       })
         .select("_id user imageUrl createdAt")
-        .sort({ createdAt: 1 })
-        .skip(skip)
+        .sort({ _id: 1 })
         .limit(batchSize)
         .lean();
 
@@ -263,14 +274,14 @@ async function cleanOldImages(stats) {
         }
       }
 
-      skip += batchSize;
+      lastId = trades[trades.length - 1]._id;
       
       // Small delay between batches
       await new Promise(resolve => setTimeout(resolve, 200));
       
     } catch (error) {
-      const errorMsg = `Image batch processing failed at skip=${skip}: ${error.message}`;
-      logger.error(errorMsg, { skip, error: error.message, stack: error.stack });
+      const errorMsg = `Image batch processing failed after id=${lastId}: ${error.message}`;
+      logger.error(errorMsg, { lastId: String(lastId), error: error.message, stack: error.stack });
       stats.errors.push(errorMsg);
       hasMore = false;
     }

@@ -438,6 +438,29 @@ describe("changeStatus", () => {
     expect(update.$set.closedAt).toBeNull();
   });
 
+  it("sets resolvedAt when an active ticket is closed directly", async () => {
+    SupportTicket.findById.mockReturnValue(query(ticketDoc({ status: "open", resolvedAt: null })));
+    SupportTicket.findOneAndUpdate.mockReturnValue(query(ticketDoc({ status: "closed" })));
+
+    await service.changeStatus({ staffUser, ticketId: TICKET_ID, status: "closed" });
+
+    const update = SupportTicket.findOneAndUpdate.mock.calls[0][1];
+    expect(update.$set.closedAt).toBeInstanceOf(Date);
+    expect(update.$set.resolvedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps the original resolvedAt when closing a resolved ticket", async () => {
+    const resolvedAt = new Date(Date.now() - 3 * 86400000);
+    SupportTicket.findById.mockReturnValue(query(ticketDoc({ status: "resolved", resolvedAt })));
+    SupportTicket.findOneAndUpdate.mockReturnValue(query(ticketDoc({ status: "closed" })));
+
+    await service.changeStatus({ staffUser, ticketId: TICKET_ID, status: "closed" });
+
+    const update = SupportTicket.findOneAndUpdate.mock.calls[0][1];
+    expect(update.$set.closedAt).toBeInstanceOf(Date);
+    expect(update.$set).not.toHaveProperty("resolvedAt");
+  });
+
   it("treats a no-op as a no-op instead of writing", async () => {
     SupportTicket.findById.mockReturnValue(query(ticketDoc({ status: "open" })));
 

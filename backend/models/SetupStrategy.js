@@ -49,6 +49,8 @@ const setupStrategySchema = new mongoose.Schema(
 setupStrategySchema.index({ user: 1, marketType: 1, createdAt: 1 });
 // M15: Prevent duplicate strategy names per user+market
 setupStrategySchema.index({ user: 1, marketType: 1, name: 1 }, { unique: true });
+// utils/assetOwnership stillReferenced (image delete) — no user in the filter.
+setupStrategySchema.index({ "referenceImages.publicId": 1 });
 
 module.exports = mongoose.model("SetupStrategy", setupStrategySchema);
 

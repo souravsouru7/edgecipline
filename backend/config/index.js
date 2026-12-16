@@ -159,6 +159,8 @@ const appConfig = {
   mongodb: {
     maxPoolSize: readNumber("MONGO_MAX_POOL_SIZE", 50),
     minPoolSize: readNumber("MONGO_MIN_POOL_SIZE", 5),
+    // Log any database command slower than this (ms). 0 turns it off.
+    slowQueryMs: readNumber("MONGO_SLOW_QUERY_MS", 500),
   },
   cleanup: {
     enabled: readBoolean("ENABLE_DATA_CLEANUP_CRON", true),

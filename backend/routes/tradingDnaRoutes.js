@@ -8,6 +8,7 @@ const {
   enqueueGenerate,
   generate,
   comparePeriods,
+  getCoverage,
   getJobStatus,
   getLatest,
   getReportById,
@@ -56,6 +57,8 @@ router.get("/share/:token", shareReadLimiter, getSharedReport);
 
 router.get("/", protect, getLatest);
 router.get("/list", protect, listReports);
+// Trade count per window. Must sit before `/:id`.
+router.get("/coverage", protect, getCoverage);
 // Elite: latest 30d/90d/365d side by side (403 TIER_REQUIRED below Elite).
 router.get("/compare", protect, comparePeriods);
 // Likewise, /jobs/:jobId must beat /:id. `jobs` is reserved.

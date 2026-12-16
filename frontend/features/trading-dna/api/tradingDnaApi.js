@@ -33,6 +33,17 @@ export async function getLatestTradingDna({ marketType, period } = {}, signal) {
 }
 
 /**
+ * Settled trades in each window: { "30d", "90d", "365d", lastTradeDate }.
+ * Lets the empty state say "no trades here" instead of offering a build.
+ */
+export async function getTradingDnaCoverage({ marketType } = {}, signal) {
+  return apiClient.get(`${BASE}/coverage`, {
+    params: { marketType: normalizeMarket(marketType) },
+    signal,
+  });
+}
+
+/**
  * Elite: the latest 30d / 90d / 365d reports side by side
  * ({ marketType, periods: [{ periodType, reportId, sample, performance, … }] }).
  */
