@@ -1,0 +1,36 @@
+/* Phone header bell (NotificationBell). Plain CSS, not styled-jsx: the root
+   is a Next <Link>, which styled-jsx cannot scope, so scoped rules never
+   reached it and the badge floated to the header's corner. Tokens only;
+   matches the market chip and avatar (40px, same border and surface). */
+.ec-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--ec-r-full);
+  background: var(--ec-surface-2);
+  border: 1px solid var(--ec-border-strong);
+  color: var(--ec-text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color var(--ec-dur-1), transform 90ms ease;
+}
+.ec-bell:hover { border-color: var(--ec-accent); }
+.ec-bell:active { transform: scale(0.97); }
+.ec-bell:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+
+/* Unread: a quiet dot on the bell, not a number. The count is in aria-label. */
+.ec-bell__dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ec-r-full);
+  background: var(--ec-accent);
+  box-shadow: 0 0 0 2px var(--ec-surface-2);
+  pointer-events: none;
+}
