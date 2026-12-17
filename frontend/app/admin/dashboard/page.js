@@ -126,10 +126,18 @@ export default function AdminDashboardPage() {
 
   const statCards = [
     { label: "Total Users", value: stats.totalUsers, color: "#0D9E6E", icon: "👥" },
-    { label: "Active Paid", value: stats.activePaidUsers, color: "#3B82F6", icon: "💎" },
+    {
+      label: "Paying users",
+      value: stats.activePaidUsers,
+      color: "#3B82F6",
+      icon: "💎",
+      hint: stats.paidByTier
+        ? `Starter ${stats.paidByTier.starter || 0} · Pro ${stats.paidByTier.pro || 0} · Elite ${stats.paidByTier.elite || 0}`
+        : null,
+    },
     { label: "Expired Users", value: stats.expiredUsers, color: "#D63B3B", icon: "⏳", onClick: () => router.push("/admin/expired-users") },
     { label: "Total Trades", value: stats.totalTrades, color: "#B8860B", icon: "📊" },
-    { label: "Revenue", value: `$${stats.totalRevenue}`, color: "#0D9E6E", icon: "💰" },
+    { label: "Revenue", value: `₹${Number(stats.totalRevenue || 0).toLocaleString("en-IN")}`, color: "#0D9E6E", icon: "💰" },
   ];
 
   return (
@@ -200,6 +208,9 @@ export default function AdminDashboardPage() {
                 <div style={{ fontSize: 20, fontWeight: 700, color: i === 4 ? "#0D9E6E" : "#0F1923", fontFamily: "'JetBrains Mono',monospace" }}>
                   {loading ? "..." : stat.value}
                 </div>
+                {!loading && stat.hint && (
+                  <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>{stat.hint}</div>
+                )}
               </div>
             </div>
           ))}

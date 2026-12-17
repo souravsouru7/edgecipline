@@ -293,6 +293,16 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
  * @route   GET /api/admin/users/expired
  * @access  Private/Admin
  */
+// The tier of the user's most recent web (Razorpay) plan. Records from before
+// tiers have no window; they were the single paid level that is Pro now.
+function lastWebTier(user) {
+  const windows = (Array.isArray(user?.entitlements) ? user.entitlements : [])
+    .filter((w) => w && w.source === "razorpay" && ["starter", "pro", "elite"].includes(normalizeTier(w.tier)))
+    .sort((a, b) => new Date(b.expiresAt || 0) - new Date(a.expiresAt || 0));
+  if (windows.length) return normalizeTier(windows[0].tier);
+  return user?.subscriptionPlan && user.subscriptionPlan !== "free" ? LEGACY_PAID_TIER : null;
+}
+
 exports.getExpiredUsers = asyncHandler(async (req, res) => {
   // Hard cap. Response stays a flat array (frontend depends on Array.isArray)
   // but no longer pulls every expired user in one query. Optional ?page=&limit=
@@ -316,7 +326,13 @@ exports.getExpiredUsers = asyncHandler(async (req, res) => {
 
   // Additive tier fields (T15): a lapsed web plan can still sit beside a live
   // Play or App Store subscription, which these rows now make visible.
-  res.json(expiredUsers.map((user) => ({ ...user, ...adminTierFields(user, now.getTime()) })));
+  res.json(
+    expiredUsers.map((user) => ({
+      ...user,
+      ...adminTierFields(user, now.getTime()),
+      lastPaidTier: lastWebTier(user),
+    }))
+  );
 });
 
 /**
