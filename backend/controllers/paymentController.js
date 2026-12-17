@@ -301,7 +301,7 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
       success: true,
       message: idempotent
         ? "Sandbox: subscription already activated"
-        : "Sandbox: subscription activated for 90 days",
+        : `Sandbox: subscription activated for ${plan.days} days`,
       sandbox: true,
       idempotent,
       expiryDate,

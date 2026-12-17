@@ -1,228 +1,277 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { 
-  getExpiredAdminUsers, 
+import { ArrowLeft, Send, X } from "lucide-react";
+import {
+  getExpiredAdminUsers,
   sendAdminRenewalReminder,
-  extendAdminUserPlan,
-  getAdminSessionName,
+  extendAdminUserPlanAtTier,
 } from "@/services/adminApi";
+import {
+  Badge, Button, Card, EmptyState, ErrorState, Field, Input, ResponsiveModal, SegmentedControl, Select, Spinner,
+} from "@/features/shared/components/ui";
+import "./expiredUsers.css";
 
-/* ─────────────────────────────────────────
-   EXPIRED USERS PAGE – Light theme
-───────────────────────────────────────── */
+/* Admin › Expired users: people whose web plan has run out. Give more days at
+   a chosen plan, or send a renewal reminder. */
+
+const TIERS = [
+  { value: "starter", label: "Starter" },
+  { value: "pro", label: "Pro" },
+  { value: "elite", label: "Elite" },
+];
+const TIER_LABEL = { free: "Free", starter: "Starter", pro: "Pro", elite: "Elite" };
+const SOURCE_LABEL = { google_play: "Google Play", app_store: "App Store", trial: "a trial", razorpay: "the web" };
+const DAY_PRESETS = [
+  { value: "7", label: "7 days" },
+  { value: "30", label: "30 days" },
+  { value: "90", label: "90 days" },
+];
+const MAX_DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const fmtDate = (v) => (v ? new Date(v).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—");
+
+function daysOverdue(expiry) {
+  const ms = Date.now() - new Date(expiry).getTime();
+  return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / DAY_MS)) : null;
+}
+
 export default function ExpiredUsersPage() {
   const router = useRouter();
-  const [adminName, setAdminName] = useState("");
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [mounted, setMounted] = useState(false);
-  
-  const [extendingId, setExtendingId] = useState(null);
-  const [extensionDays, setExtensionDays] = useState(30);
   const [remindingId, setRemindingId] = useState(null);
 
-  useEffect(() => {
-    setMounted(true);
-    setAdminName(getAdminSessionName());
-    fetchExpiredUsers();
-  }, []);
+  const [extending, setExtending] = useState(null); // the user row
+  const [days, setDays] = useState("30");
+  const [tier, setTier] = useState("pro");
+  const [daysError, setDaysError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const daysRef = useRef(null);
 
-  const fetchExpiredUsers = async () => {
+  const load = useCallback(async () => {
     try {
-      setLoading(true);
       const data = await getExpiredAdminUsers();
-      if (Array.isArray(data)) {
-        setUsers(data);
-      } else {
-        setError("Failed to fetch expired users");
-      }
+      if (!Array.isArray(data)) throw new Error("The server sent an unexpected answer.");
+      setUsers(data);
+      setLoadError("");
     } catch (err) {
-      setError(err.message || "An error occurred");
+      setLoadError(err.message || "Couldn't load expired users");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleSendReminder = async (id) => {
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const remind = async (user) => {
+    setRemindingId(user._id);
+    setError("");
     try {
-      setRemindingId(id);
-      await sendAdminRenewalReminder(id);
-      setSuccess("Renewal reminder sent successfully");
-      setTimeout(() => setSuccess(""), 3000);
+      await sendAdminRenewalReminder(user._id);
+      setSuccess(`Reminder sent to ${user.email}`);
     } catch (err) {
-      setError(err.message || "Failed to send reminder");
+      setError(err.message || "The reminder didn't send. Try again.");
     } finally {
       setRemindingId(null);
     }
   };
 
-  const handleExtend = async (id) => {
+  const openExtend = (user) => {
+    setExtending(user);
+    setDays("30");
+    // Default to the plan they last paid for on the web; else Pro.
+    setTier(TIERS.some((t) => t.value === user.lastPaidTier) ? user.lastPaidTier : "pro");
+    setDaysError("");
+  };
+
+  const onExtend = async (e) => {
+    e.preventDefault();
+    const n = Number(days);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_DAYS) {
+      setDaysError(`Use a whole number from 1 to ${MAX_DAYS}`);
+      daysRef.current?.focus();
+      return;
+    }
+    setSaving(true);
+    setError("");
     try {
-      await extendAdminUserPlan(id, extensionDays);
-      setSuccess(`Plan extended by ${extensionDays} days`);
-      setExtendingId(null);
-      fetchExpiredUsers(); // Refresh list (user should disappear from expired list)
+      await extendAdminUserPlanAtTier(extending._id, n, tier);
+      setSuccess(`${extending.name || extending.email} now has ${n} days of ${TIER_LABEL[tier]}`);
+      setExtending(null);
+      await load(); // they drop off this list once the web plan runs again
     } catch (err) {
-      setError(err.message || "Extension failed");
+      setDaysError(err.message || "That didn't save. Try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <div style={{
-      minHeight: "100vh", background: "#F0EEE9",
-      fontFamily: "var(--ec-font-sans)",
-      color: "#0F1923",
-    }}>
-
-      {/* ── HEADER ── */}
-      <header style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "0 28px", height: 60,
-        background: "rgba(255,255,255,0.92)", backdropFilter: "blur(20px)",
-        borderBottom: "1px solid #E2E8F0",
-        boxShadow: "0 1px 12px rgba(15,25,35,0.06)",
-        position: "sticky", top: 0, zIndex: 100,
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={() => router.push("/admin/dashboard")} style={{ background: "none", border: "none", cursor: "pointer", color: "#0F1923" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-          </button>
-          <div style={{ width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <img src="/mainlogo1.webp" alt="Edgecipline" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-          </div>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: "0.04em", color: "#0F1923", lineHeight: 1 }}>EXPIRED USERS</div>
-            <div style={{ fontSize: 8, letterSpacing: "0.18em", color: "#B8860B", marginTop: 1, fontFamily: "'JetBrains Mono',monospace", fontWeight: 600 }}>RETENTION PORTAL</div>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-           <span style={{ fontSize: 11, fontWeight: 600, color: "#B8860B", fontFamily: "'JetBrains Mono',monospace" }}>{adminName}</span>
+    <div className="xu">
+      <header className="xu__bar">
+        <Button
+          variant="ghost"
+          iconOnly
+          aria-label="Back to dashboard"
+          icon={<ArrowLeft size={20} />}
+          onClick={() => router.push("/admin/dashboard")}
+        />
+        <div>
+          <h1 className="xu__title">Expired users</h1>
+          <p className="xu__sub">Web plans that have run out</p>
         </div>
       </header>
 
-      {/* Accent bar */}
-      <div style={{ height: 3, background: "linear-gradient(90deg,#B8860B 0%,#D63B3B 50%,#B8860B 100%)" }} />
-
-      <main style={{ padding: "32px 28px", maxWidth: 1400, margin: "0 auto" }}>
-        
-        {/* Alerts */}
+      <main className="xu__main">
         {error && (
-          <div style={{ background: "#FEF2F2", border: "1px solid #FCA5A5", color: "#B91C1C", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 13, display: "flex", justifyContent: "space-between" }}>
-            {error} <button onClick={() => setError("")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}>×</button>
-          </div>
+          <p className="xu__alert" role="alert">
+            {error}
+            <Button variant="ghost" size="sm" iconOnly aria-label="Dismiss" icon={<X size={16} />} onClick={() => setError("")} />
+          </p>
         )}
         {success && (
-          <div style={{ background: "#F0FDF4", border: "1px solid #86EFAC", color: "#15803D", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 13, display: "flex", justifyContent: "space-between" }}>
-            {success} <button onClick={() => setSuccess("")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}>×</button>
-          </div>
+          <p className="xu__ok" role="status">
+            {success}
+            <Button variant="ghost" size="sm" iconOnly aria-label="Dismiss" icon={<X size={16} />} onClick={() => setSuccess("")} />
+          </p>
         )}
 
-        <div style={{
-          background: "white", borderRadius: 16, border: "1px solid #E2E8F0",
-          boxShadow: "0 1px 6px rgba(0,0,0,0.05)", overflow: "hidden"
-        }}>
-          <div style={{ padding: "24px", borderBottom: "1px solid #F1F5F9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, color: "#0F1923", margin: 0 }}>Lapsed Subscriptions</h2>
-            <div style={{ color: "#D63B3B", fontSize: 12, fontWeight: 700, fontFamily: "'JetBrains Mono',monospace" }}>{users.length} EXPIRED USERS</div>
-          </div>
-
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid #F1F5F9", background: "#F8FAFC" }}>
-                  <th style={{ padding: "16px 24px", fontSize: 11, fontWeight: 700, color: "#64748B", letterSpacing: "0.05em" }}>USER</th>
-                  <th style={{ padding: "16px 24px", fontSize: 11, fontWeight: 700, color: "#64748B", letterSpacing: "0.05em" }}>EXPIRY DATE</th>
-                  <th style={{ padding: "16px 24px", fontSize: 11, fontWeight: 700, color: "#64748B", letterSpacing: "0.05em" }}>LAST ACTIVITY</th>
-                  <th style={{ padding: "16px 24px", fontSize: 11, fontWeight: 700, color: "#64748B", letterSpacing: "0.05em" }}>PLAN HELD</th>
-                  <th style={{ padding: "16px 24px", fontSize: 11, fontWeight: 700, color: "#64748B", letterSpacing: "0.05em", textAlign: "right" }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="5" style={{ padding: "40px", textAlign: "center", color: "#94A3B8", fontSize: 13 }}>Scanning for expired accounts...</td>
-                  </tr>
-                ) : users.length === 0 ? (
-                  <tr>
-                    <td colSpan="5" style={{ padding: "40px", textAlign: "center", color: "#94A3B8", fontSize: 13 }}>Great news! No users are currently expired.</td>
-                  </tr>
-                ) : (
-                  users.map((user) => (
-                    <tr key={user._id} style={{ borderBottom: "1px solid #F1F5F9", fontSize: 13 }} onMouseEnter={e => e.currentTarget.style.background = "#FBFBFA"} onMouseLeave={e => e.currentTarget.style.background = "none"}>
-                      <td style={{ padding: "16px 24px" }}>
-                        <div style={{ fontWeight: 700, color: "#0F1923" }}>{user.name}</div>
-                        <div style={{ fontSize: 11, color: "#94A3B8", fontFamily: "'JetBrains Mono',monospace" }}>{user.email}</div>
-                      </td>
-                      <td style={{ padding: "16px 24px" }}>
-                         <div style={{ color: "#D63B3B", fontWeight: 700, fontFamily: "'JetBrains Mono',monospace" }}>
-                           {new Date(user.subscriptionExpiry).toLocaleDateString()}
-                         </div>
-                         <div style={{ fontSize: 10, color: "#94A3B8" }}>
-                           {Math.ceil((new Date() - new Date(user.subscriptionExpiry)) / (1000 * 60 * 60 * 24))} days overdue
-                         </div>
-                      </td>
-                      <td style={{ padding: "16px 24px", color: "#4A5568", fontFamily: "'JetBrains Mono',monospace", fontSize: 12 }}>
-                        {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString() : "Never logged in"}
-                      </td>
-                      <td style={{ padding: "16px 24px" }}>
-                        <div style={{
-                          display: "inline-block", padding: "2px 8px", borderRadius: 4,
-                          background: "#F1F5F9", fontSize: 10, fontWeight: 700, color: "#475569"
-                        }}>
-                          {user.subscriptionPlan?.toUpperCase() || "FREE"}
-                        </div>
-                      </td>
-                      <td style={{ padding: "16px 24px", textAlign: "right" }}>
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                          
-                          {/* Extension */}
-                          <div style={{ position: "relative" }}>
-                            <button 
-                              onClick={() => setExtendingId(extendingId === user._id ? null : user._id)}
-                              style={{ padding: "8px 12px", background: "#F0FDF4", border: "1px solid #86EFAC", borderRadius: 8, cursor: "pointer", color: "#15803D", fontSize: 11, fontWeight: 700 }}
-                            >
-                              EXTEND ACCESS
-                            </button>
-                            
-                            {extendingId === user._id && (
-                              <div style={{ position: "absolute", right: 0, top: "100%", marginTop: 8, background: "white", padding: "12px", borderRadius: 12, border: "1px solid #E2E8F0", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", zIndex: 10, width: 150, textAlign: "left" }}>
-                                <div style={{ fontSize: 10, fontWeight: 800, color: "#64748B", marginBottom: 8, letterSpacing: "0.05em" }}>ADD DAYS</div>
-                                <input type="number" value={extensionDays} onChange={e => setExtensionDays(e.target.value)} style={{ width: "100%", padding: "8px", border: "1px solid #E2E8F0", borderRadius: 8, fontSize: 12, marginBottom: 8 }} />
-                                <button onClick={() => handleExtend(user._id)} style={{ width: "100%", background: "#15803D", color: "white", border: "none", borderRadius: 8, padding: "8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>ACTIVATE</button>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Reminder */}
-                          <button 
-                            onClick={() => handleSendReminder(user._id)}
-                            disabled={remindingId === user._id}
-                            style={{ 
-                              padding: "8px 12px", background: "#FFF7ED", border: "1px solid #FDE68A", borderRadius: 8, 
-                              cursor: remindingId === user._id ? "default" : "pointer", 
-                              color: "#B8860B", fontSize: 11, fontWeight: 700,
-                              display: "flex", alignItems: "center", gap: 6
-                            }}
-                          >
-                            {remindingId === user._id ? "SENDING..." : "SEND REMINDER"}
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" /></svg>
-                          </button>
-
-                        </div>
-                      </td>
+        <Card>
+          {loading ? (
+            <Spinner />
+          ) : loadError ? (
+            <ErrorState title="Couldn't load expired users" body={loadError} onRetry={() => { setLoading(true); load(); }} />
+          ) : users.length === 0 ? (
+            <EmptyState title="No expired plans" body="Everyone with a web plan is still active." />
+          ) : (
+            <>
+              <div className="xu__head">
+                <h2>Lapsed web plans</h2>
+                <span className="xu__count">{users.length} {users.length === 1 ? "person" : "people"}</span>
+              </div>
+              <div className="xu__table-wrap">
+                <table className="xu__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">User</th>
+                      <th scope="col">Expired</th>
+                      <th scope="col">Last seen</th>
+                      <th scope="col">Last plan</th>
+                      <th scope="col">Now on</th>
+                      <th scope="col"><span className="ec-sr-only">Actions</span></th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                  </thead>
+                  <tbody>
+                    {users.map((user) => {
+                      const overdue = daysOverdue(user.subscriptionExpiry);
+                      // A lapsed web plan can sit beside a live store plan or trial.
+                      const stillPaid = user.tier && user.tier !== "free";
+                      return (
+                        <tr key={user._id}>
+                          <td>
+                            <span className="xu__name">{user.name || "—"}</span>
+                            <span className="xu__muted">{user.email}</span>
+                          </td>
+                          <td className="xu__nowrap">
+                            {fmtDate(user.subscriptionExpiry)}
+                            {overdue !== null && (
+                              <span className="xu__muted">{overdue === 0 ? "Today" : `${overdue} ${overdue === 1 ? "day" : "days"} ago`}</span>
+                            )}
+                          </td>
+                          <td className="xu__nowrap">{user.lastLogin ? fmtDate(user.lastLogin) : "Never"}</td>
+                          <td>{user.lastPaidTier ? TIER_LABEL[user.lastPaidTier] : "—"}</td>
+                          <td>
+                            {stillPaid ? (
+                              <>
+                                <Badge tone="accent">{user.tierLabel || TIER_LABEL[user.tier]}</Badge>
+                                {SOURCE_LABEL[user.tierSource] && (
+                                  <span className="xu__muted">via {SOURCE_LABEL[user.tierSource]}</span>
+                                )}
+                              </>
+                            ) : (
+                              <Badge>Free</Badge>
+                            )}
+                          </td>
+                          <td>
+                            <div className="xu__actions">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                aria-label={`Give more days to ${user.email}`}
+                                onClick={() => openExtend(user)}
+                              >
+                                Extend access
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<Send size={14} />}
+                                loading={remindingId === user._id}
+                                aria-label={`Send renewal reminder to ${user.email}`}
+                                onClick={() => remind(user)}
+                              >
+                                Send reminder
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </Card>
       </main>
+
+      <ResponsiveModal
+        open={Boolean(extending)}
+        onClose={() => !saving && setExtending(null)}
+        title={extending ? `Extend access for ${extending.name || extending.email}` : "Extend access"}
+      >
+        {extending && (
+          <form className="xu__form" onSubmit={onExtend} noValidate>
+            {extending.tier && extending.tier !== "free" && (
+              <p className="xu__note">
+                They already have {extending.tierLabel || TIER_LABEL[extending.tier]}
+                {SOURCE_LABEL[extending.tierSource] ? ` via ${SOURCE_LABEL[extending.tierSource]}` : ""}. Days you add here are on the web plan.
+              </p>
+            )}
+            <Field label="Plan" required hint="Same plan adds on; a higher plan starts now; a lower one waits until the current one ends.">
+              <Select value={tier} onChange={(e) => setTier(e.target.value)}>
+                {TIERS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </Select>
+            </Field>
+            <SegmentedControl label="Quick pick" options={DAY_PRESETS} value={days} onChange={(v) => { setDays(v); setDaysError(""); }} />
+            <Field label="Days" required error={daysError} hint={`1 to ${MAX_DAYS}`}>
+              <Input
+                ref={daysRef}
+                mono
+                type="number"
+                inputMode="decimal"
+                min="1"
+                max={MAX_DAYS}
+                step="1"
+                value={days}
+                onChange={(e) => { setDays(e.target.value); setDaysError(""); }}
+              />
+            </Field>
+            <div className="xu__form-actions">
+              <Button type="submit" loading={saving}>Give {TIER_LABEL[tier]} access</Button>
+              <Button variant="secondary" disabled={saving} onClick={() => setExtending(null)}>Cancel</Button>
+            </div>
+          </form>
+        )}
+      </ResponsiveModal>
     </div>
   );
 }

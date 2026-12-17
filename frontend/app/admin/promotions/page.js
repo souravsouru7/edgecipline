@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import AdminHeader from "@/components/AdminHeader";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Plus } from "lucide-react";
 import {
   getPromotionOverview,
   getPromotionCampaigns,
@@ -15,132 +16,67 @@ import {
   updatePromotionInfluencer,
   getPromotionRedemptions,
 } from "@/services/adminApi";
+import {
+  Badge, Button, Card, Chip, ChipGroup, EmptyState, ErrorState, Field, Input, ResponsiveModal,
+  SegmentedControl, Select, Spinner, Switch,
+} from "@/features/shared/components/ui";
+import { useUnsavedChangesGuard } from "@/features/trade/form/useUnsavedChangesGuard";
+import {
+  CAMPAIGN_STATUSES, CAMPAIGN_TYPES, EMPTY_CAMPAIGN, EMPTY_COUPON, PLANS,
+  couponPayload, couponToForm, describeDiscount, describeRules, fieldErrorsFrom, formatWindow,
+  fromLocalInput, isDirty, labelFor, planLabel, validateCoupon,
+} from "./couponForm.mjs";
+import "./promotions.css";
 
-const inputStyle = {
-  width: "100%",
-  padding: "8px 10px",
-  border: "1px solid #E2E8F0",
-  borderRadius: 8,
-  fontSize: 13,
-};
+/* Admin › Promotions: campaigns, coupons, influencer links and who used them.
+   Coupons can be limited to Starter, Pro or Elite (monthly). */
 
-const labelStyle = { display: "flex", flexDirection: "column", gap: 4, fontSize: 11, fontWeight: 700, color: "#64748B" };
+const TABS = [
+  { value: "overview", label: "Overview" },
+  { value: "campaigns", label: "Campaigns" },
+  { value: "coupons", label: "Coupons" },
+  { value: "influencers", label: "Influencers" },
+  { value: "redemptions", label: "Redemptions" },
+];
 
-const PLAN_TYPES = ["monthly", "3_months", "6_months"];
+const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-const EMPTY_CAMPAIGN = { name: "", type: "general", status: "active", startsAt: "", endsAt: "", influencerId: "" };
-const EMPTY_COUPON = {
-  code: "",
-  campaignId: "",
-  discountType: "percent",
-  discountValue: 20,
-  startsAt: "",
-  expiresAt: "",
-  maxRedemptions: "",
-  maxPerUser: 1,
-  minAmount: "",
-  applicablePlanTypes: [],
-  firstTimePayerOnly: false,
-  excludeActiveSubscribers: false,
-};
-
-// <input type="datetime-local"> works in the admin's local time; the API
-// stores UTC, so convert on the way out and back.
-function toLocalInput(value) {
-  if (!value) return "";
-  const d = new Date(value);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-function fromLocalInput(value) {
-  return value ? new Date(value).toISOString() : undefined;
-}
-function formatWhen(value) {
-  return value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
-}
-function couponToForm(c) {
-  return {
-    code: c.codeDisplay || c.codeNormalized,
-    campaignId: c.campaign?._id || c.campaign || "",
-    discountType: c.discountType,
-    discountValue: c.discountValue,
-    startsAt: toLocalInput(c.startsAt),
-    expiresAt: toLocalInput(c.expiresAt),
-    maxRedemptions: c.maxRedemptions ?? "",
-    maxPerUser: c.maxPerUser ?? 1,
-    minAmount: c.minAmount || "",
-    applicablePlanTypes: c.applicablePlanTypes || [],
-    firstTimePayerOnly: Boolean(c.firstTimePayerOnly),
-    excludeActiveSubscribers: Boolean(c.excludeActiveSubscribers),
-  };
-}
-// What the API accepts. Empty numeric fields are sent as "" (create: ignored;
-// update: maxRedemptions "" clears the cap), everything else as real numbers.
-function couponPayload(form, { forUpdate = false } = {}) {
-  const num = (v) => (v === "" || v == null ? "" : Number(v));
-  const body = {
-    code: form.code.trim(),
-    campaignId: form.campaignId,
-    discountType: form.discountType,
-    discountValue: Number(form.discountValue),
-    startsAt: fromLocalInput(form.startsAt),
-    expiresAt: fromLocalInput(form.expiresAt),
-    maxRedemptions: num(form.maxRedemptions),
-    maxPerUser: num(form.maxPerUser),
-    minAmount: num(form.minAmount),
-    applicablePlanTypes: form.applicablePlanTypes,
-    firstTimePayerOnly: form.firstTimePayerOnly,
-    excludeActiveSubscribers: form.excludeActiveSubscribers,
-  };
-  if (!forUpdate) {
-    for (const k of ["maxRedemptions", "maxPerUser", "minAmount"]) if (body[k] === "") delete body[k];
-  } else {
-    if (body.maxPerUser === "") delete body.maxPerUser;
-    if (body.minAmount === "") body.minAmount = 0;
-    // Clearing a date must reach the API as "" (not undefined) to unset it.
-    body.startsAt = form.startsAt ? body.startsAt : "";
-    body.expiresAt = form.expiresAt ? body.expiresAt : "";
-  }
-  return body;
-}
-function describeRules(c) {
-  const parts = [];
-  if (c.applicablePlanTypes?.length) parts.push(c.applicablePlanTypes.join("/"));
-  if (c.minAmount > 0) parts.push(`min ₹${c.minAmount}`);
-  if (c.maxPerUser && c.maxPerUser !== 1) parts.push(`${c.maxPerUser}/user`);
-  if (c.firstTimePayerOnly) parts.push("first payment only");
-  if (c.excludeActiveSubscribers || c.newPurchaseOnly) parts.push("not for active subscribers");
-  return parts.length ? parts.join(" · ") : "—";
+// Move to the first field with an error so the admin sees why nothing saved.
+function focusFirstError(container) {
+  const el = container?.querySelector('[aria-invalid="true"]');
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.focus({ preventScroll: true });
 }
 
 export default function AdminPromotionsPage() {
+  const router = useRouter();
   const [overview, setOverview] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [coupons, setCoupons] = useState([]);
   const [influencers, setInfluencers] = useState([]);
   const [redemptions, setRedemptions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [tab, setTab] = useState("overview");
 
   const [campaignForm, setCampaignForm] = useState(EMPTY_CAMPAIGN);
+  const [campaignErrors, setCampaignErrors] = useState({});
   const [couponForm, setCouponForm] = useState(EMPTY_COUPON);
-  const [editingCouponId, setEditingCouponId] = useState(null);
-  const [editForm, setEditForm] = useState(null);
+  const [couponErrors, setCouponErrors] = useState({});
+  const [editing, setEditing] = useState(null); // { coupon, form, initial, hadOldPlans }
+  const [editErrors, setEditErrors] = useState({});
   const [influencerForm, setInfluencerForm] = useState({ name: "", slug: "" });
+  const [influencerErrors, setInfluencerErrors] = useState({});
+  const [saving, setSaving] = useState("");
 
-  // Toggles used to swallow failures (a 429 or 400 left the old value on
-  // screen with nothing said). Every mutation now reports through `error`.
-  const mutate = async (fn) => {
-    try {
-      setError("");
-      await fn();
-      await reload();
-    } catch (err) {
-      setError(err.message || "Request failed");
-    }
-  };
+  const campaignRef = useRef(null);
+  const couponRef = useRef(null);
+  const editRef = useRef(null);
+  const influencerRef = useRef(null);
 
-  const reload = async () => {
+  const reload = useCallback(async () => {
     try {
       const [ov, camps, coups, infs, reds] = await Promise.all([
         getPromotionOverview(),
@@ -154,388 +90,578 @@ export default function AdminPromotionsPage() {
       setCoupons(coups?.coupons || []);
       setInfluencers(infs?.influencers || []);
       setRedemptions(reds?.redemptions || []);
+      setLoadError("");
     } catch (err) {
-      setError(err.message || "Failed to load promotions");
+      setLoadError(err.message || "Couldn't load promotions");
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     reload();
-  }, []);
+  }, [reload]);
 
-  const kpis = [
-    ["Campaigns", overview?.totalCampaigns],
-    ["Active", overview?.activeCampaigns],
-    ["Paid redemptions", overview?.totalCouponUsage],
-    ["Paid users", overview?.paidConversions],
-    ["Promo revenue", overview?.revenue != null ? `₹${overview.revenue}` : "—"],
-    ["Discount given", overview?.discountAmount != null ? `₹${overview.discountAmount}` : "—"],
-  ];
+  // Unsaved-changes guard across every form on the page.
+  const dirty =
+    isDirty(campaignForm, EMPTY_CAMPAIGN) ||
+    isDirty({ ...couponForm, campaignId: "" }, EMPTY_COUPON) ||
+    Boolean(editing && isDirty(editing.form, editing.initial)) ||
+    Boolean(influencerForm.name || influencerForm.slug);
+  const confirmLeave = useUnsavedChangesGuard(dirty);
+
+  // Status toggles and other one-click changes report through `error`.
+  const mutate = async (fn) => {
+    try {
+      setError("");
+      await fn();
+      await reload();
+    } catch (err) {
+      setError(err.message || "That didn't save. Try again.");
+    }
+  };
+
+  // A form save: inline field errors from the API, else the banner.
+  const submit = async ({ key, run, setErrors, ref }) => {
+    setSaving(key);
+    setError("");
+    try {
+      await run();
+      setErrors({});
+      await reload();
+      return true;
+    } catch (err) {
+      const fields = fieldErrorsFrom(err);
+      if (Object.keys(fields).length) {
+        setErrors(fields);
+        requestAnimationFrame(() => focusFirstError(ref.current));
+      } else {
+        setError(err.message || "That didn't save. Try again.");
+      }
+      return false;
+    } finally {
+      setSaving("");
+    }
+  };
+
+  const onCreateCampaign = async (e) => {
+    e.preventDefault();
+    const errors = {};
+    if (!campaignForm.name.trim()) errors.name = "Enter a campaign name";
+    const start = fromLocalInput(campaignForm.startsAt);
+    const end = fromLocalInput(campaignForm.endsAt);
+    if (start && end && new Date(start) >= new Date(end)) errors.endsAt = "End must be after the start";
+    setCampaignErrors(errors);
+    if (Object.keys(errors).length) {
+      requestAnimationFrame(() => focusFirstError(campaignRef.current));
+      return;
+    }
+    const ok = await submit({
+      key: "campaign",
+      ref: campaignRef,
+      setErrors: setCampaignErrors,
+      run: () =>
+        createPromotionCampaign({
+          name: campaignForm.name.trim(),
+          type: campaignForm.type,
+          status: campaignForm.status,
+          startsAt: start,
+          endsAt: end,
+          influencerId: campaignForm.influencerId || undefined,
+        }),
+    });
+    if (ok) setCampaignForm(EMPTY_CAMPAIGN);
+  };
+
+  const onCreateCoupon = async (e) => {
+    e.preventDefault();
+    const errors = validateCoupon(couponForm);
+    setCouponErrors(errors);
+    if (Object.keys(errors).length) {
+      requestAnimationFrame(() => focusFirstError(couponRef.current));
+      return;
+    }
+    const ok = await submit({
+      key: "coupon",
+      ref: couponRef,
+      setErrors: setCouponErrors,
+      run: () => createPromotionCoupon(couponPayload(couponForm)),
+    });
+    // Keep the campaign: coupons are usually made in batches for one campaign.
+    if (ok) setCouponForm({ ...EMPTY_COUPON, campaignId: couponForm.campaignId });
+  };
+
+  const openEdit = (coupon) => {
+    const { form, hadOldPlans } = couponToForm(coupon);
+    setEditErrors({});
+    setEditing({ coupon, form, initial: form, hadOldPlans });
+  };
+
+  const closeEdit = () => {
+    if (editing && isDirty(editing.form, editing.initial) && !confirmLeave()) return;
+    setEditing(null);
+    setEditErrors({});
+  };
+
+  const onSaveEdit = async (e) => {
+    e.preventDefault();
+    const { coupon, form } = editing;
+    const errors = validateCoupon(form, { existing: coupon });
+    setEditErrors(errors);
+    if (Object.keys(errors).length) {
+      requestAnimationFrame(() => focusFirstError(editRef.current));
+      return;
+    }
+    const body = couponPayload(form, { forUpdate: true });
+    // A used coupon can't be renamed; don't send an unchanged code.
+    if (body.code === (coupon.codeDisplay || coupon.codeNormalized)) delete body.code;
+    const ok = await submit({
+      key: "edit",
+      ref: editRef,
+      setErrors: setEditErrors,
+      run: () => updatePromotionCoupon(coupon._id, body),
+    });
+    if (ok) setEditing(null);
+  };
+
+  const onCreateInfluencer = async (e) => {
+    e.preventDefault();
+    if (!influencerForm.name.trim()) {
+      setInfluencerErrors({ name: "Enter a name" });
+      requestAnimationFrame(() => focusFirstError(influencerRef.current));
+      return;
+    }
+    const ok = await submit({
+      key: "influencer",
+      ref: influencerRef,
+      setErrors: setInfluencerErrors,
+      run: () =>
+        createPromotionInfluencer({
+          name: influencerForm.name.trim(),
+          slug: influencerForm.slug.trim() || undefined,
+        }),
+    });
+    if (ok) setInfluencerForm({ name: "", slug: "" });
+  };
+
+  const byPlan = useMemo(() => (Array.isArray(overview?.byPlan) ? overview.byPlan : []), [overview]);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#F0EEE9", fontFamily: "var(--ec-font-sans)" }}>
-      <AdminHeader title="Promotions" subtitle="Campaigns, coupons, and influencer attribution" />
-      <div style={{ padding: 28, maxWidth: 1200, margin: "0 auto" }}>
-        {error && (
-          <div style={{ background: "#FEF2F2", color: "#D63B3B", padding: 12, borderRadius: 10, marginBottom: 16, fontWeight: 600 }}>
-            {error}
-          </div>
-        )}
+    <div className="promo">
+      <header className="promo__bar">
+        <Button
+          variant="ghost"
+          iconOnly
+          aria-label="Back to dashboard"
+          icon={<ArrowLeft size={20} />}
+          onClick={() => confirmLeave() && router.push("/admin/dashboard")}
+        />
+        <div>
+          <h1 className="promo__title">Promotions</h1>
+          <p className="promo__sub">Campaigns, coupons and influencer links</p>
+        </div>
+      </header>
 
-        <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-          {["overview", "campaigns", "coupons", "influencers", "redemptions"].map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              style={{
-                padding: "8px 14px",
-                borderRadius: 999,
-                border: tab === t ? "none" : "1px solid #E2E8F0",
-                background: tab === t ? "#0F1923" : "#fff",
-                color: tab === t ? "#fff" : "#475569",
-                fontWeight: 700,
-                fontSize: 12,
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
-                cursor: "pointer",
-              }}
-            >
-              {t}
-            </button>
-          ))}
+      <main className="promo__main">
+        <div className="promo__tabs">
+          <SegmentedControl mode="tabs" label="Promotions sections" options={TABS} value={tab} onChange={setTab} />
         </div>
 
-        {tab === "overview" && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 }}>
-            {kpis.map(([label, value]) => (
-              <div key={label} style={{ background: "#fff", border: "1px solid #E2E8F0", borderRadius: 14, padding: 16 }}>
-                <div style={{ fontSize: 11, color: "#94A3B8", fontWeight: 700 }}>{label}</div>
-                <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{value ?? "—"}</div>
-              </div>
-            ))}
-          </div>
-        )}
+        {error && <p className="promo__alert" role="alert">{error}</p>}
 
-        {tab === "campaigns" && (
-          <section>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const name = campaignForm.name.trim();
-                if (!name) {
-                  setError("Campaign name is required");
-                  return;
-                }
-                try {
-                  setError("");
-                  await createPromotionCampaign({
-                    name,
-                    type: campaignForm.type,
-                    status: campaignForm.status,
-                    startsAt: fromLocalInput(campaignForm.startsAt),
-                    endsAt: fromLocalInput(campaignForm.endsAt),
-                    influencerId: campaignForm.influencerId || undefined,
-                  });
-                  setCampaignForm(EMPTY_CAMPAIGN);
-                  await reload();
-                } catch (err) {
-                  setError(err.message || "Could not create campaign");
-                }
-              }}
-              style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginBottom: 16 }}
-            >
-              <input style={inputStyle} required placeholder="Campaign name" value={campaignForm.name} onChange={(e) => setCampaignForm({ ...campaignForm, name: e.target.value })} />
-              <select style={inputStyle} value={campaignForm.type} onChange={(e) => setCampaignForm({ ...campaignForm, type: e.target.value })}>
-                <option value="general">general</option>
-                <option value="festival">festival</option>
-                <option value="influencer">influencer</option>
-                <option value="new_user">new_user</option>
-                <option value="other">other</option>
-              </select>
-              <select style={inputStyle} value={campaignForm.status} onChange={(e) => setCampaignForm({ ...campaignForm, status: e.target.value })}>
-                <option value="draft">draft</option>
-                <option value="active">active</option>
-                <option value="paused">paused</option>
-                <option value="ended">ended</option>
-              </select>
-              <select style={inputStyle} value={campaignForm.influencerId} onChange={(e) => setCampaignForm({ ...campaignForm, influencerId: e.target.value })}>
-                <option value="">No influencer</option>
-                {influencers.map((i) => (
-                  <option key={i._id} value={i._id}>{i.name}</option>
-                ))}
-              </select>
-              <label style={labelStyle}>Starts<input style={inputStyle} type="datetime-local" value={campaignForm.startsAt} onChange={(e) => setCampaignForm({ ...campaignForm, startsAt: e.target.value })} /></label>
-              <label style={labelStyle}>Ends<input style={inputStyle} type="datetime-local" value={campaignForm.endsAt} onChange={(e) => setCampaignForm({ ...campaignForm, endsAt: e.target.value })} /></label>
-              <button type="submit" style={{ ...inputStyle, background: "#0F1923", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Create</button>
-            </form>
-            <Table
-              headers={["Name", "Type", "Status", "Window", "Influencer"]}
-              rows={campaigns.map((c) => [
-                c.name,
-                c.type,
-                <StatusToggle key={c._id} status={c.status} onChange={(status) => mutate(() => updatePromotionCampaign(c._id, { status }))} />,
-                c.startsAt || c.endsAt ? `${formatWhen(c.startsAt)} → ${formatWhen(c.endsAt)}` : "always",
-                c.influencer?.name || "—",
-              ])}
-            />
-          </section>
-        )}
+        {loading ? (
+          <Card><Spinner /></Card>
+        ) : loadError ? (
+          <Card>
+            <ErrorState title="Couldn't load promotions" body={loadError} onRetry={() => { setLoading(true); reload(); }} />
+          </Card>
+        ) : (
+          <>
+            {tab === "overview" && (
+              <section className="promo__section" aria-label="Overview">
+                <Card>
+                  <div className="promo__hero">
+                    <span className="promo__hero-label">Revenue from coupon sales</span>
+                    <span className="promo__hero-amount">{rupees(overview?.revenue)}</span>
+                    <span className="promo__hero-line">{rupees(overview?.discountAmount)} given as discount</span>
+                  </div>
+                  <dl className="promo__stats">
+                    <Stat label="Campaigns" value={overview?.totalCampaigns} />
+                    <Stat label="Active campaigns" value={overview?.activeCampaigns} />
+                    <Stat label="Coupon uses" value={overview?.totalCouponUsage} />
+                    <Stat label="Paying users" value={overview?.paidConversions} />
+                    <Stat label="Referral visits" value={overview?.referralTouches} />
+                    <Stat
+                      label="Visit → paid"
+                      value={overview?.conversionRate != null ? `${(overview.conversionRate * 100).toFixed(1)}%` : "—"}
+                    />
+                  </dl>
+                </Card>
+                <Card>
+                  <h2 className="promo__section-title">By plan</h2>
+                  <Table
+                    headers={["Plan", "Uses", "Revenue", "Discount"]}
+                    numeric={[1, 2, 3]}
+                    empty="No coupon sales yet."
+                    rows={byPlan.map((row) => [
+                      planLabel(row.planType),
+                      row.redemptions,
+                      rupees(row.revenue),
+                      rupees(row.discount),
+                    ])}
+                  />
+                </Card>
+              </section>
+            )}
 
-        {tab === "coupons" && (
-          <section>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!couponForm.campaignId) {
-                  setError("Pick a campaign before creating a coupon");
-                  return;
-                }
-                await mutate(async () => {
-                  await createPromotionCoupon(couponPayload(couponForm));
-                  setCouponForm({ ...EMPTY_COUPON, campaignId: couponForm.campaignId });
-                });
-              }}
-              style={{ background: "#fff", border: "1px solid #E2E8F0", borderRadius: 14, padding: 16, marginBottom: 16 }}
-            >
-              <CouponFields form={couponForm} onChange={setCouponForm} campaigns={campaigns} />
-              <button type="submit" style={{ ...inputStyle, width: "auto", marginTop: 12, background: "#0F1923", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Create coupon</button>
-            </form>
-            <Table
-              headers={["Code", "Campaign", "Discount", "Valid", "Uses", "Rules", "Status", ""]}
-              rows={coupons.flatMap((c) => {
-                const row = [
-                  c.codeDisplay || c.codeNormalized,
-                  c.campaign?.name || "—",
-                  c.discountType === "percent" ? `${c.discountValue}%` : `₹${c.discountValue}`,
-                  c.startsAt || c.expiresAt ? `${formatWhen(c.startsAt)} → ${formatWhen(c.expiresAt)}` : "always",
-                  <span key={`${c._id}-uses`} style={{ fontVariantNumeric: "tabular-nums" }}>
-                    {c.redemptionCount || 0}{c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}
-                    {c.reservedCount > 0 && <span style={{ color: "#94A3B8" }}> (+{c.reservedCount} in checkout)</span>}
-                  </span>,
-                  describeRules(c),
-                  <button
-                    key={`${c._id}-status`}
-                    type="button"
-                    onClick={() => mutate(() => updatePromotionCoupon(c._id, { status: c.status === "active" ? "disabled" : "active" }))}
-                    style={{ border: "none", background: "none", color: c.status === "active" ? "#0D9E6E" : "#B8860B", fontWeight: 700, cursor: "pointer" }}
-                  >
-                    {c.status}
-                  </button>,
-                  <button
-                    key={`${c._id}-edit`}
-                    type="button"
-                    onClick={() => {
-                      if (editingCouponId === c._id) { setEditingCouponId(null); setEditForm(null); return; }
-                      setEditingCouponId(c._id);
-                      setEditForm(couponToForm(c));
-                    }}
-                    style={{ border: "1px solid #E2E8F0", background: "#fff", borderRadius: 8, padding: "4px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-                  >
-                    {editingCouponId === c._id ? "Close" : "Edit"}
-                  </button>,
-                ];
-                if (editingCouponId !== c._id || !editForm) return [row];
-                const editor = (
-                  <form
-                    key={`${c._id}-editor`}
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const body = couponPayload(editForm, { forUpdate: true });
-                      // A redeemed coupon cannot be renamed; don't send an unchanged code.
-                      if (body.code === (c.codeDisplay || c.codeNormalized)) delete body.code;
-                      await mutate(async () => {
-                        await updatePromotionCoupon(c._id, body);
-                        setEditingCouponId(null);
-                        setEditForm(null);
-                      });
-                    }}
-                    style={{ padding: "4px 0 8px" }}
-                  >
-                    <CouponFields form={editForm} onChange={setEditForm} campaigns={campaigns} lockCode={(c.redemptionCount || 0) > 0} />
-                    <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                      <button type="submit" style={{ ...inputStyle, width: "auto", background: "#0F1923", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Save changes</button>
-                      <button type="button" onClick={() => { setEditingCouponId(null); setEditForm(null); }} style={{ ...inputStyle, width: "auto", cursor: "pointer" }}>Cancel</button>
+            {tab === "campaigns" && (
+              <section className="promo__section" aria-label="Campaigns">
+                <Card>
+                  <h2 className="promo__section-title">New campaign</h2>
+                  <form ref={campaignRef} onSubmit={onCreateCampaign} noValidate>
+                    <div className="promo__grid">
+                      <Field label="Name" required error={campaignErrors.name}>
+                        <Input value={campaignForm.name} onChange={(e) => setCampaignForm({ ...campaignForm, name: e.target.value })} />
+                      </Field>
+                      <Field label="Type" required>
+                        <Select value={campaignForm.type} onChange={(e) => setCampaignForm({ ...campaignForm, type: e.target.value })}>
+                          {CAMPAIGN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                        </Select>
+                      </Field>
+                      <Field label="Status" required>
+                        <Select value={campaignForm.status} onChange={(e) => setCampaignForm({ ...campaignForm, status: e.target.value })}>
+                          {CAMPAIGN_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                        </Select>
+                      </Field>
+                      <Field label="Influencer">
+                        <Select value={campaignForm.influencerId} onChange={(e) => setCampaignForm({ ...campaignForm, influencerId: e.target.value })}>
+                          <option value="">None</option>
+                          {influencers.map((i) => <option key={i._id} value={i._id}>{i.name}</option>)}
+                        </Select>
+                      </Field>
+                      <Field label="Starts" hint="Blank = now" error={campaignErrors.startsAt}>
+                        <Input type="datetime-local" value={campaignForm.startsAt} onChange={(e) => setCampaignForm({ ...campaignForm, startsAt: e.target.value })} />
+                      </Field>
+                      <Field label="Ends" hint="Blank = never" error={campaignErrors.endsAt}>
+                        <Input type="datetime-local" value={campaignForm.endsAt} onChange={(e) => setCampaignForm({ ...campaignForm, endsAt: e.target.value })} />
+                      </Field>
+                    </div>
+                    <div className="promo__actions">
+                      <Button type="submit" icon={<Plus size={16} />} loading={saving === "campaign"}>Create campaign</Button>
                     </div>
                   </form>
-                );
-                return [row, { span: true, cell: editor }];
-              })}
-            />
-          </section>
-        )}
+                </Card>
+                <Card>
+                  <Table
+                    headers={["Name", "Type", "Status", "Runs", "Influencer"]}
+                    empty="No campaigns yet. Create one above, then add coupons to it."
+                    rows={campaigns.map((c) => [
+                      c.name,
+                      labelFor(CAMPAIGN_TYPES, c.type),
+                      <Select
+                        key={`${c._id}-status`}
+                        className="promo__inline-select"
+                        aria-label={`Status of ${c.name}`}
+                        value={c.status}
+                        onChange={(e) => mutate(() => updatePromotionCampaign(c._id, { status: e.target.value }))}
+                      >
+                        {CAMPAIGN_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                      </Select>,
+                      <span key={`${c._id}-window`} className="promo__nowrap">{formatWindow(c.startsAt, c.endsAt)}</span>,
+                      c.influencer?.name || <span key={`${c._id}-inf`} className="promo__muted">None</span>,
+                    ])}
+                  />
+                </Card>
+              </section>
+            )}
 
-        {tab === "influencers" && (
-          <section>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const name = influencerForm.name.trim();
-                if (!name) {
-                  setError("Influencer name is required");
-                  return;
-                }
-                try {
-                  setError("");
-                  await createPromotionInfluencer({
-                    name,
-                    slug: influencerForm.slug.trim() || undefined,
-                  });
-                  setInfluencerForm({ name: "", slug: "" });
-                  await reload();
-                } catch (err) {
-                  setError(err.message || "Could not create influencer");
-                }
-              }}
-              style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, marginBottom: 16 }}
-            >
-              <input style={inputStyle} placeholder="Name" value={influencerForm.name} onChange={(e) => setInfluencerForm({ ...influencerForm, name: e.target.value })} />
-              <input style={inputStyle} placeholder="slug (for ?ref=)" value={influencerForm.slug} onChange={(e) => setInfluencerForm({ ...influencerForm, slug: e.target.value })} />
-              <button type="submit" style={{ ...inputStyle, background: "#0F1923", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Create</button>
-            </form>
-            <Table
-              headers={["Name", "Slug", "Status"]}
-              rows={influencers.map((i) => [
-                i.name,
-                i.slug,
-                <button
-                  key={i._id}
-                  type="button"
-                  onClick={() => mutate(() => updatePromotionInfluencer(i._id, { status: i.status === "active" ? "inactive" : "active" }))}
-                  style={{ border: "none", background: "none", color: i.status === "active" ? "#0D9E6E" : "#B8860B", fontWeight: 700, cursor: "pointer" }}
-                >
-                  {i.status}
-                </button>,
-              ])}
-            />
-          </section>
-        )}
+            {tab === "coupons" && (
+              <section className="promo__section" aria-label="Coupons">
+                <Card>
+                  <h2 className="promo__section-title">New coupon</h2>
+                  {campaigns.length === 0 ? (
+                    <EmptyState
+                      title="Create a campaign first"
+                      body="Every coupon belongs to a campaign, so its sales show up together."
+                      action={<Button variant="secondary" onClick={() => setTab("campaigns")}>Go to campaigns</Button>}
+                    />
+                  ) : (
+                    <form ref={couponRef} onSubmit={onCreateCoupon} noValidate>
+                      <CouponFields form={couponForm} onChange={setCouponForm} errors={couponErrors} campaigns={campaigns} />
+                      <div className="promo__actions">
+                        <Button type="submit" icon={<Plus size={16} />} loading={saving === "coupon"}>Create coupon</Button>
+                      </div>
+                    </form>
+                  )}
+                </Card>
+                <Card>
+                  <Table
+                    headers={["Code", "Campaign", "Discount", "Valid", "Uses", "Rules", "Status", ""]}
+                    empty="No coupons yet."
+                    rows={coupons.map((c) => [
+                      <span key={`${c._id}-code`} className="promo__code">{c.codeDisplay || c.codeNormalized}</span>,
+                      c.campaign?.name || "—",
+                      <span key={`${c._id}-disc`} className="promo__nowrap">{describeDiscount(c)}</span>,
+                      <span key={`${c._id}-win`} className="promo__nowrap">{formatWindow(c.startsAt, c.expiresAt)}</span>,
+                      <span key={`${c._id}-uses`} className="promo__nowrap">
+                        {c.redemptionCount || 0}
+                        {c.maxRedemptions ? ` of ${c.maxRedemptions}` : ""}
+                        {c.reservedCount > 0 && <span className="promo__muted"> (+{c.reservedCount} paying now)</span>}
+                      </span>,
+                      describeRules(c),
+                      <Badge key={`${c._id}-st`} tone={c.status === "active" ? "accent" : "neutral"}>
+                        {c.status === "active" ? "Active" : "Off"}
+                      </Badge>,
+                      <div key={`${c._id}-act`} className="promo__row-actions">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`${c.status === "active" ? "Turn off" : "Turn on"} ${c.codeDisplay || c.codeNormalized}`}
+                          onClick={() =>
+                            mutate(() => updatePromotionCoupon(c._id, { status: c.status === "active" ? "disabled" : "active" }))
+                          }
+                        >
+                          {c.status === "active" ? "Turn off" : "Turn on"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={`Edit ${c.codeDisplay || c.codeNormalized}`}
+                          onClick={() => openEdit(c)}
+                        >
+                          Edit
+                        </Button>
+                      </div>,
+                    ])}
+                  />
+                </Card>
+              </section>
+            )}
 
-        {tab === "redemptions" && (
-          <Table
-            headers={["When", "User", "Code", "Plan", "Charged", "Discount"]}
-            rows={redemptions.map((r) => [
-              r.createdAt ? new Date(r.createdAt).toLocaleString() : "—",
-              r.user?.email || "—",
-              r.codeUsed || r.coupon?.codeDisplay,
-              r.planType,
-              `₹${r.chargedAmount}`,
-              `₹${r.discountAmount}`,
-            ])}
-          />
+            {tab === "influencers" && (
+              <section className="promo__section" aria-label="Influencers">
+                <Card>
+                  <h2 className="promo__section-title">New influencer</h2>
+                  <form ref={influencerRef} onSubmit={onCreateInfluencer} noValidate>
+                    <div className="promo__grid">
+                      <Field label="Name" required error={influencerErrors.name}>
+                        <Input value={influencerForm.name} onChange={(e) => setInfluencerForm({ ...influencerForm, name: e.target.value })} />
+                      </Field>
+                      <Field label="Link name" hint="Used in ?ref= links. Blank = made from the name." error={influencerErrors.slug}>
+                        <Input value={influencerForm.slug} onChange={(e) => setInfluencerForm({ ...influencerForm, slug: e.target.value })} />
+                      </Field>
+                    </div>
+                    <div className="promo__actions">
+                      <Button type="submit" icon={<Plus size={16} />} loading={saving === "influencer"}>Add influencer</Button>
+                    </div>
+                  </form>
+                </Card>
+                <Card>
+                  <Table
+                    headers={["Name", "Link name", "Status", ""]}
+                    empty="No influencers yet."
+                    rows={influencers.map((i) => [
+                      i.name,
+                      <span key={`${i._id}-slug`} className="promo__code">{i.slug}</span>,
+                      <Badge key={`${i._id}-st`} tone={i.status === "active" ? "accent" : "neutral"}>
+                        {i.status === "active" ? "Active" : "Off"}
+                      </Badge>,
+                      <div key={`${i._id}-act`} className="promo__row-actions">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`${i.status === "active" ? "Turn off" : "Turn on"} ${i.name}`}
+                          onClick={() =>
+                            mutate(() => updatePromotionInfluencer(i._id, { status: i.status === "active" ? "inactive" : "active" }))
+                          }
+                        >
+                          {i.status === "active" ? "Turn off" : "Turn on"}
+                        </Button>
+                      </div>,
+                    ])}
+                  />
+                </Card>
+              </section>
+            )}
+
+            {tab === "redemptions" && (
+              <section className="promo__section" aria-label="Redemptions">
+                <Card>
+                  <Table
+                    headers={["When", "User", "Code", "Plan", "Paid", "Discount"]}
+                    numeric={[4, 5]}
+                    empty="No one has used a coupon yet."
+                    rows={redemptions.map((r) => [
+                      <span key={`${r._id}-when`} className="promo__nowrap">
+                        {r.createdAt ? new Date(r.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—"}
+                      </span>,
+                      r.user?.email || "—",
+                      <span key={`${r._id}-code`} className="promo__code">{r.codeUsed || r.coupon?.codeDisplay || "—"}</span>,
+                      planLabel(r.planType),
+                      rupees(r.chargedAmount),
+                      rupees(r.discountAmount),
+                    ])}
+                  />
+                </Card>
+              </section>
+            )}
+          </>
         )}
-      </div>
+      </main>
+
+      <ResponsiveModal
+        open={Boolean(editing)}
+        onClose={closeEdit}
+        title={editing ? `Edit ${editing.coupon.codeDisplay || editing.coupon.codeNormalized}` : "Edit coupon"}
+        width={720}
+      >
+        {editing && (
+          <form ref={editRef} onSubmit={onSaveEdit} noValidate>
+            {editing.hadOldPlans && (
+              <p className="promo__note">
+                This coupon was limited to old plans. Those now count as Pro. Check the plans before saving.
+              </p>
+            )}
+            <CouponFields
+              form={editing.form}
+              onChange={(form) => setEditing((prev) => ({ ...prev, form }))}
+              errors={editErrors}
+              campaigns={campaigns}
+              lockCode={(editing.coupon.redemptionCount || 0) > 0}
+            />
+            <div className="promo__actions">
+              <Button type="submit" loading={saving === "edit"}>Save changes</Button>
+              <Button variant="secondary" onClick={closeEdit}>Cancel</Button>
+            </div>
+          </form>
+        )}
+      </ResponsiveModal>
     </div>
   );
 }
 
-// Every rule the API enforces, so a campaign no longer needs an engineer with
-// an API client to get an expiry or a usage cap.
-function CouponFields({ form, onChange, campaigns, lockCode = false }) {
+function Stat({ label, value }) {
+  return (
+    <div className="promo__stat">
+      <dt>{label}</dt>
+      <dd>{value ?? "—"}</dd>
+    </div>
+  );
+}
+
+// Every rule the API enforces, with the same messages under each field.
+function CouponFields({ form, onChange, errors, campaigns, lockCode = false }) {
   const set = (patch) => onChange({ ...form, ...patch });
-  const togglePlan = (plan) =>
+  const togglePlan = (key) =>
     set({
-      applicablePlanTypes: form.applicablePlanTypes.includes(plan)
-        ? form.applicablePlanTypes.filter((p) => p !== plan)
-        : [...form.applicablePlanTypes, plan],
+      applicablePlanTypes: form.applicablePlanTypes.includes(key)
+        ? form.applicablePlanTypes.filter((p) => p !== key)
+        : [...form.applicablePlanTypes, key],
     });
+  const percent = form.discountType === "percent";
+
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
-      <label style={labelStyle}>Code
-        <input style={inputStyle} required placeholder="CODE" value={form.code} disabled={lockCode} title={lockCode ? "A redeemed coupon cannot be renamed" : undefined} onChange={(e) => set({ code: e.target.value })} />
-      </label>
-      <label style={labelStyle}>Campaign
-        <select style={inputStyle} required value={form.campaignId} onChange={(e) => set({ campaignId: e.target.value })}>
-          <option value="">Campaign…</option>
-          {campaigns.map((c) => (
-            <option key={c._id} value={c._id}>{c.name}</option>
-          ))}
-        </select>
-      </label>
-      <label style={labelStyle}>Discount type
-        <select style={inputStyle} value={form.discountType} onChange={(e) => set({ discountType: e.target.value })}>
-          <option value="percent">percent</option>
-          <option value="fixed">fixed ₹</option>
-        </select>
-      </label>
-      <label style={labelStyle}>{form.discountType === "percent" ? "Percent off (1–99)" : "Rupees off (whole)"}
-        <input style={inputStyle} type="number" required min="1" max={form.discountType === "percent" ? 99 : undefined} step={form.discountType === "percent" ? "0.01" : "1"} value={form.discountValue} onChange={(e) => set({ discountValue: e.target.value })} />
-      </label>
-      <label style={labelStyle}>Starts (blank = now)
-        <input style={inputStyle} type="datetime-local" value={form.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
-      </label>
-      <label style={labelStyle}>Expires (blank = never)
-        <input style={inputStyle} type="datetime-local" value={form.expiresAt} onChange={(e) => set({ expiresAt: e.target.value })} />
-      </label>
-      <label style={labelStyle}>Total uses (blank = unlimited)
-        <input style={inputStyle} type="number" min="1" step="1" value={form.maxRedemptions} onChange={(e) => set({ maxRedemptions: e.target.value })} />
-      </label>
-      <label style={labelStyle}>Uses per user
-        <input style={inputStyle} type="number" min="1" step="1" value={form.maxPerUser} onChange={(e) => set({ maxPerUser: e.target.value })} />
-      </label>
-      <label style={labelStyle}>Minimum plan price ₹
-        <input style={inputStyle} type="number" min="0" step="1" placeholder="0" value={form.minAmount} onChange={(e) => set({ minAmount: e.target.value })} />
-      </label>
-      <div style={labelStyle}>Plans (none = all)
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontWeight: 500, fontSize: 12, color: "#0F1923" }}>
-          {PLAN_TYPES.map((plan) => (
-            <label key={plan} style={{ display: "flex", gap: 4, alignItems: "center" }}>
-              <input type="checkbox" checked={form.applicablePlanTypes.includes(plan)} onChange={() => togglePlan(plan)} />
-              {plan.replace("_", " ")}
-            </label>
-          ))}
-        </div>
+    <div className="promo__grid">
+      <Field
+        label="Code"
+        required
+        error={errors.code}
+        hint={lockCode ? "Already used, so the code can't change" : "Letters and numbers. Saved in capitals."}
+      >
+        <Input mono value={form.code} disabled={lockCode} maxLength={32} autoCapitalize="characters" onChange={(e) => set({ code: e.target.value })} />
+      </Field>
+      <Field label="Campaign" required error={errors.campaignId}>
+        <Select value={form.campaignId} onChange={(e) => set({ campaignId: e.target.value })}>
+          <option value="">Pick a campaign</option>
+          {campaigns.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+        </Select>
+      </Field>
+      <Field label="Discount type" required error={errors.discountType}>
+        <Select value={form.discountType} onChange={(e) => set({ discountType: e.target.value })}>
+          <option value="percent">Percent off</option>
+          <option value="fixed">Rupees off</option>
+        </Select>
+      </Field>
+      <Field
+        label={percent ? "Percent off" : "Rupees off"}
+        required
+        error={errors.discountValue}
+        hint={percent ? "1 to 99" : "Whole rupees, less than the cheapest plan"}
+      >
+        <Input mono type="number" inputMode="decimal" min="1" max={percent ? 99 : undefined} step={percent ? "0.01" : "1"} value={form.discountValue} onChange={(e) => set({ discountValue: e.target.value })} />
+      </Field>
+      <Field label="Starts" hint="Blank = now" error={errors.startsAt}>
+        <Input type="datetime-local" value={form.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
+      </Field>
+      <Field label="Expires" hint="Blank = never" error={errors.expiresAt}>
+        <Input type="datetime-local" value={form.expiresAt} onChange={(e) => set({ expiresAt: e.target.value })} />
+      </Field>
+      <Field label="Total uses" hint="Blank = no limit" error={errors.maxRedemptions}>
+        <Input mono type="number" inputMode="decimal" min="1" step="1" value={form.maxRedemptions} onChange={(e) => set({ maxRedemptions: e.target.value })} />
+      </Field>
+      <Field label="Uses per user" hint="Usually 1" error={errors.maxPerUser}>
+        <Input mono type="number" inputMode="decimal" min="1" step="1" value={form.maxPerUser} onChange={(e) => set({ maxPerUser: e.target.value })} />
+      </Field>
+      <Field label="Lowest plan price ₹" hint="Only plans at this price or above" error={errors.minAmount}>
+        <Input mono type="number" inputMode="decimal" min="0" step="1" value={form.minAmount} onChange={(e) => set({ minAmount: e.target.value })} />
+      </Field>
+      <div className="promo__wide">
+        <Field label="Plans" hint="None picked = all plans" error={errors.applicablePlanTypes}>
+          <ChipGroup label="Plans this coupon works on">
+            {PLANS.map((p) => (
+              <Chip key={p.key} pressed={form.applicablePlanTypes.includes(p.key)} onClick={() => togglePlan(p.key)}>
+                {p.label} <span className="promo__plan-price">· ₹{p.price}/mo</span>
+              </Chip>
+            ))}
+          </ChipGroup>
+        </Field>
       </div>
-      <label style={{ ...labelStyle, flexDirection: "row", alignItems: "center", alignSelf: "end" }}>
-        <input type="checkbox" checked={form.firstTimePayerOnly} onChange={(e) => set({ firstTimePayerOnly: e.target.checked })} />
-        First-time payers only
-      </label>
-      <label style={{ ...labelStyle, flexDirection: "row", alignItems: "center", alignSelf: "end" }}>
-        <input type="checkbox" checked={form.excludeActiveSubscribers} onChange={(e) => set({ excludeActiveSubscribers: e.target.checked })} />
-        Not for active subscribers
-      </label>
+      <div className="promo__wide promo__switches">
+        <Switch
+          label="First-time payers only"
+          hint="Only people who have never paid before"
+          checked={form.firstTimePayerOnly}
+          onChange={(v) => set({ firstTimePayerOnly: v })}
+        />
+        <Switch
+          label="Not for anyone on a paid plan"
+          hint="Blocks current Starter, Pro and Elite payers, from the web or the app stores"
+          checked={form.excludeActiveSubscribers}
+          onChange={(v) => set({ excludeActiveSubscribers: v })}
+        />
+        <Switch
+          label="New buyers and upgrades only"
+          hint="Blocks renewing the same plan; moving up a plan still works"
+          checked={form.newPurchaseOnly}
+          disabled={form.excludeActiveSubscribers}
+          onChange={(v) => set({ newPurchaseOnly: v })}
+        />
+      </div>
     </div>
   );
 }
 
-function StatusToggle({ status, onChange }) {
+function Table({ headers, rows, empty, numeric = [] }) {
+  if (!rows.length) return <EmptyState title={empty} />;
   return (
-    <select value={status} onChange={(e) => onChange(e.target.value)} style={{ ...inputStyle, width: "auto" }}>
-      <option value="draft">draft</option>
-      <option value="active">active</option>
-      <option value="paused">paused</option>
-      <option value="ended">ended</option>
-    </select>
-  );
-}
-
-function Table({ headers, rows }) {
-  return (
-    <div style={{ background: "#fff", border: "1px solid #E2E8F0", borderRadius: 14, overflow: "hidden" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+    <div className="promo__table-wrap">
+      <table className="promo__table">
         <thead>
-          <tr style={{ background: "#F8FAFC", textAlign: "left" }}>
-            {headers.map((h) => (
-              <th key={h} style={{ padding: "12px 14px", color: "#64748B", fontSize: 11, letterSpacing: "0.06em" }}>{h}</th>
+          <tr>
+            {headers.map((h, i) => (
+              <th key={h || `col-${i}`} scope="col" className={numeric.includes(i) ? "promo__num" : undefined}>
+                {h || <span className="ec-sr-only">Actions</span>}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 ? (
-            <tr><td colSpan={headers.length} style={{ padding: 24, color: "#94A3B8" }}>Nothing here yet.</td></tr>
-          ) : rows.map((row, i) => (
-            // A row may be a full-width panel (the inline coupon editor).
-            row?.span ? (
-              <tr key={i} style={{ background: "#F8FAFC" }}>
-                <td colSpan={headers.length} style={{ padding: "8px 14px 14px" }}>{row.cell}</td>
-              </tr>
-            ) : (
-              <tr key={i} style={{ borderTop: "1px solid #F1F5F9" }}>
-                {row.map((cell, j) => (
-                  <td key={j} style={{ padding: "12px 14px" }}>{cell}</td>
-                ))}
-              </tr>
-            )
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => (
+                <td key={j} className={numeric.includes(j) ? "promo__num" : undefined}>{cell}</td>
+              ))}
+            </tr>
           ))}
         </tbody>
       </table>

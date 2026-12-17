@@ -184,7 +184,7 @@ function getRazorpayClient() {
 }
 
 function getPlanConfig(planType, options = {}) {
-  const normalizedPlanType = String(planType || "3_months").trim();
+  const normalizedPlanType = String(planType || "pro_monthly").trim();
   const configured = PLAN_CONFIG[normalizedPlanType];
   if (configured) {
     return {
@@ -623,7 +623,7 @@ async function activateRazorpaySubscriptionPayment({
   razorpayOrderId,
   razorpayPaymentId,
   razorpaySignature,
-  planType = "3_months",
+  planType = "pro_monthly",
   customDays,
   source = "manual_verify",
   amount,

@@ -13,10 +13,13 @@ const {
   COUPON_STATUSES,
   DISCOUNT_TYPES,
   ORDERABLE_PLAN_TYPES,
+  KNOWN_PLAN_TYPES,
+  LEGACY_PLAN_TYPES,
   INFLUENCER_STATUSES,
   normalizeCouponCode,
   normalizeSlug,
 } = require("../constants/promotions");
+const { TIER_LABELS, TIER_PRICES_INR } = require("../constants/plans");
 
 function objectIdOrNull(value) {
   if (!value) return null;
@@ -118,26 +121,93 @@ function assertWindowOrdered(startsAt, endsAt, endLabel) {
   }
 }
 
-function assertCouponRules(body) {
-  if (!DISCOUNT_TYPES.includes(body.discountType)) {
-    throw new ApiError(400, "Invalid discount type", "VALIDATION_ERROR");
+// One field-level error, in the same shape the request validator uses, so the
+// admin form can show it under the right input.
+function fieldError(field, message) {
+  return new ApiError(400, message, "VALIDATION_ERROR", [{ field: `body.${field}`, code: "custom", message }]);
+}
+
+// Old plan keys -> pro_monthly (the old paid level is Pro), duplicates removed.
+function mapLegacyPlanTypes(plans) {
+  const mapped = (Array.isArray(plans) ? plans : []).map((p) =>
+    LEGACY_PLAN_TYPES.includes(p) ? "pro_monthly" : p
+  );
+  return [...new Set(mapped)].filter((p) => ORDERABLE_PLAN_TYPES.includes(p));
+}
+
+// "starter_monthly" -> { key, tier, label, price }
+function planInfo(planType) {
+  const tier = String(planType).split("_")[0];
+  return { key: planType, tier, label: TIER_LABELS[tier] || tier, price: TIER_PRICES_INR[tier] };
+}
+
+/**
+ * Rules that need the whole coupon, not just one field. `coupon` is the
+ * merged result (stored values overlaid with the update), `existing` the
+ * stored document on update (null on create).
+ */
+function assertCouponRules(coupon, existing = null, now = new Date()) {
+  if (!DISCOUNT_TYPES.includes(coupon.discountType)) {
+    throw fieldError("discountType", "Pick a discount type");
   }
-  const value = Number(body.discountValue);
+  const value = Number(coupon.discountValue);
   if (!Number.isFinite(value) || value <= 0) {
-    throw new ApiError(400, "Discount value must be a positive number", "VALIDATION_ERROR");
+    throw fieldError("discountValue", "Discount must be more than 0");
   }
-  if (body.discountType === "percent" && (value > 99 || value < 1)) {
-    throw new ApiError(400, "Percent discount must be between 1 and 99", "VALIDATION_ERROR");
+  if (coupon.discountType === "percent" && (value > 99 || value < 1)) {
+    throw fieldError("discountValue", "Percent off must be between 1 and 99");
   }
-  const plans = Array.isArray(body.applicablePlanTypes) ? body.applicablePlanTypes : [];
+
+  const plans = Array.isArray(coupon.applicablePlanTypes) ? coupon.applicablePlanTypes : [];
   if (plans.some((p) => !ORDERABLE_PLAN_TYPES.includes(p))) {
-    throw new ApiError(400, "Invalid applicable plan", "VALIDATION_ERROR");
+    throw fieldError("applicablePlanTypes", "Pick Starter, Pro or Elite");
+  }
+  // No plans ticked = every plan the coupon can be used on.
+  const usable = (plans.length ? plans : ORDERABLE_PLAN_TYPES).map(planInfo).sort((a, b) => a.price - b.price);
+  const cheapest = usable[0];
+  const dearest = usable[usable.length - 1];
+
+  // A fixed discount at or above the plan price would make the plan free (the
+  // quote then refuses it), so it must stay below the cheapest plan it covers.
+  if (coupon.discountType === "fixed" && value >= cheapest.price) {
+    throw fieldError("discountValue", `Discount must be less than ₹${cheapest.price} (${cheapest.label})`);
+  }
+
+  const minAmount = Number(coupon.minAmount) || 0;
+  if (minAmount > dearest.price) {
+    throw fieldError(
+      "minAmount",
+      `Lowest plan price is above every chosen plan. Use ₹${dearest.price} or less.`
+    );
+  }
+
+  const maxRedemptions = coupon.maxRedemptions ? Number(coupon.maxRedemptions) : null;
+  const maxPerUser = coupon.maxPerUser ? Number(coupon.maxPerUser) : 1;
+  if (maxRedemptions && maxPerUser > maxRedemptions) {
+    throw fieldError("maxPerUser", "Uses per user can't be more than total uses");
+  }
+  if (existing && maxRedemptions) {
+    const used = (Number(existing.redemptionCount) || 0) + (Number(existing.reservedCount) || 0);
+    if (maxRedemptions < used) {
+      throw fieldError("maxRedemptions", `Already used ${used} times. Total uses must be ${used} or more.`);
+    }
+  }
+
+  if (coupon.startsAt && coupon.expiresAt && new Date(coupon.startsAt) >= new Date(coupon.expiresAt)) {
+    throw fieldError("expiresAt", "Expiry must be after the start date");
+  }
+  // Only a changed expiry has to be in the future; an old coupon that has
+  // already expired can still be edited (e.g. to disable it).
+  const expiryChanged =
+    !existing || String(existing.expiresAt || "") !== String(coupon.expiresAt || "");
+  if (expiryChanged && coupon.expiresAt && new Date(coupon.expiresAt) <= now) {
+    throw fieldError("expiresAt", "Expiry must be in the future");
   }
 }
 
 async function createCoupon(body, adminId) {
   const codeNormalized = normalizeCouponCode(body.code);
-  if (!codeNormalized) throw new ApiError(400, "Coupon code is required", "VALIDATION_ERROR");
+  if (!codeNormalized) throw fieldError("code", "Coupon code is required");
   assertCouponRules(body);
   const campaign = await Campaign.findById(body.campaignId);
   if (!campaign) throw new ApiError(404, "Campaign not found", "NOT_FOUND");
@@ -179,18 +249,15 @@ async function updateCoupon(id, body) {
     coupon.codeNormalized = normalizeCouponCode(body.code);
     coupon.codeDisplay = displayCode(body.code);
   }
-  if (body.discountType || body.discountValue != null) {
-    assertCouponRules({
-      discountType: body.discountType || coupon.discountType,
-      discountValue: body.discountValue != null ? body.discountValue : coupon.discountValue,
-      applicablePlanTypes: body.applicablePlanTypes,
-    });
-  }
+  const before = {
+    expiresAt: coupon.expiresAt,
+    redemptionCount: coupon.redemptionCount,
+    reservedCount: coupon.reservedCount,
+  };
   if (DISCOUNT_TYPES.includes(body.discountType)) coupon.discountType = body.discountType;
   if (body.discountValue != null) coupon.discountValue = Number(body.discountValue);
   if (body.startsAt !== undefined) coupon.startsAt = body.startsAt || null;
   if (body.expiresAt !== undefined) coupon.expiresAt = body.expiresAt || null;
-  assertWindowOrdered(coupon.startsAt, coupon.expiresAt, "Expiry");
   if (COUPON_STATUSES.includes(body.status)) coupon.status = body.status;
   if (body.maxRedemptions !== undefined) coupon.maxRedemptions = body.maxRedemptions || null;
   if (body.maxPerUser != null) coupon.maxPerUser = body.maxPerUser;
@@ -201,6 +268,11 @@ async function updateCoupon(id, body) {
     coupon.excludeActiveSubscribers = Boolean(body.excludeActiveSubscribers);
   }
   if (body.newPurchaseOnly != null) coupon.newPurchaseOnly = Boolean(body.newPurchaseOnly);
+  // Retired plan keys (monthly / 3_months / 6_months) can no longer match a
+  // checkout. They were all the old single paid level, which is Pro now, so a
+  // re-saved coupon keeps its meaning instead of opening up to every plan.
+  coupon.applicablePlanTypes = mapLegacyPlanTypes(coupon.applicablePlanTypes);
+  assertCouponRules(coupon, before);
   if (body.campaignId) {
     const campaign = await Campaign.findById(body.campaignId);
     if (!campaign) throw new ApiError(404, "Campaign not found", "NOT_FOUND");
@@ -220,13 +292,13 @@ function redemptionMatch(query) {
   if (query.campaignId) match.campaign = objectIdOrNull(query.campaignId);
   if (query.influencerId) match.influencer = objectIdOrNull(query.influencerId);
   if (query.couponId) match.coupon = objectIdOrNull(query.couponId);
-  if (query.planType && ORDERABLE_PLAN_TYPES.includes(query.planType)) match.planType = query.planType;
+  if (query.planType && KNOWN_PLAN_TYPES.includes(query.planType)) match.planType = query.planType;
   return match;
 }
 
 async function overview(query = {}) {
   const match = redemptionMatch(query);
-  const [campaigns, activeCampaigns, redemptionAgg, touches] = await Promise.all([
+  const [campaigns, activeCampaigns, redemptionAgg, touches, byPlanAgg] = await Promise.all([
     Campaign.countDocuments(),
     Campaign.countDocuments({ status: "active" }),
     CouponRedemption.aggregate([
@@ -245,6 +317,18 @@ async function overview(query = {}) {
       source: "ref",
       ...dateFilter(query.from, query.to),
     }),
+    CouponRedemption.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: "$planType",
+          redemptions: { $sum: 1 },
+          revenue: { $sum: "$chargedAmount" },
+          discount: { $sum: "$discountAmount" },
+        },
+      },
+      { $sort: { revenue: -1 } },
+    ]),
   ]);
 
   const stats = redemptionAgg[0] || { redemptions: 0, paidUsers: [], revenue: 0, discount: 0 };
@@ -258,6 +342,12 @@ async function overview(query = {}) {
     revenue: stats.revenue,
     discountAmount: stats.discount,
     conversionRate: touches > 0 ? paidUsers / touches : null,
+    byPlan: (Array.isArray(byPlanAgg) ? byPlanAgg : []).map((row) => ({
+      planType: row._id,
+      redemptions: row.redemptions,
+      revenue: row.revenue,
+      discount: row.discount,
+    })),
   };
 }
 
@@ -380,4 +470,5 @@ module.exports = {
   campaignMetrics,
   influencerMetrics,
   listRedemptions,
+  mapLegacyPlanTypes,
 };

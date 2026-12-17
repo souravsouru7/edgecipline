@@ -541,11 +541,10 @@ export default function UserManagementPage() {
                           <div style={{ width: 5, height: 5, borderRadius: "50%", background: getStatusColor(user.subscriptionStatus) }} />
                           {user.subscriptionStatus || "inactive"}
                         </div>
-                        <div style={{ fontSize: 10, color: "#94A3B8", marginTop: 4 }}>{user.subscriptionPlan?.toUpperCase() || "FREE"}</div>
                         {user.tier && (
                           <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
                             <span style={{ fontSize: 10, fontWeight: 800, color: (TIER_STYLE[user.tier] || TIER_STYLE.free).color }}>
-                              {(user.tierLabel || user.tier).toUpperCase()}
+                              {user.tierLabel || (TIER_STYLE[user.tier] || TIER_STYLE.free).label}
                             </span>
                             {PROVIDER_LABEL[user.tierSource || user.provider] && (
                               <span style={{ fontSize: 9, color: "#94A3B8" }}>via {PROVIDER_LABEL[user.tierSource || user.provider]}</span>

@@ -11,6 +11,7 @@ const CouponUserUsage = require("../models/CouponUserUsage");
 const CheckoutSession = require("../models/CheckoutSession");
 const { sweepExpiredReservations } = require("./promotionFulfillment.service");
 const { lockedPriceFor } = require("../utils/foundingMember");
+const { activePaidTier } = require("./entitlementService");
 const {
   PUBLIC_COUPON_ERROR,
   MIN_PAYABLE_RUPEES,
@@ -181,11 +182,16 @@ async function quoteCheckout({ user, plan, couponCode, now = new Date() }) {
 
   if (coupon.firstTimePayerOnly && !(await isFirstTimePayer(user))) throw couponInvalid();
 
-  if (coupon.excludeActiveSubscribers && user?.subscriptionStatus === "active") {
-    throw couponInvalid();
-  }
+  // Paying subscribers on any source (Razorpay, Play, App Store). A trial or
+  // the Pro taste is not a paid plan, so those users still qualify.
+  const paidTier = coupon.excludeActiveSubscribers || coupon.newPurchaseOnly ? activePaidTier(user, now.getTime()) : null;
 
-  if (coupon.newPurchaseOnly && user?.subscriptionStatus === "active") {
+  // "Not for anyone on a paid plan": any active paid tier blocks it.
+  if (coupon.excludeActiveSubscribers && paidTier) throw couponInvalid();
+
+  // "New buyers and upgrades only": renewing the tier you already pay for is
+  // blocked; moving up to a higher tier is allowed.
+  if (coupon.newPurchaseOnly && paidTier && plan.tier && paidTier === plan.tier) {
     throw couponInvalid();
   }
 

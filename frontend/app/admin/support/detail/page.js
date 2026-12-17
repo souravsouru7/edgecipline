@@ -409,7 +409,7 @@ function ContextPanel({ context, canSeeBilling }) {
           <h2 className="cx-h">Plan</h2>
           <div className="cx-plan">
             <span className={plan.premium ? "cx-badge cx-badge-on" : "cx-badge"}>
-              {plan.premium ? "Premium" : "Free"}
+              {plan.tierLabel || (plan.premium ? "Paid" : "Free")}
             </span>
             <span className="cx-plan-detail">
               {plan.plan} · {plan.status} · via {plan.source}

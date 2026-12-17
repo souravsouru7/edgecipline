@@ -1,0 +1,77 @@
+/* Admin › Expired users. Scoped to .xu; tokens only (works in dark and light). */
+
+.xu {
+  min-height: 100vh;
+  background: var(--ec-bg);
+  color: var(--ec-text);
+  font-family: var(--ec-font-sans);
+}
+
+.xu__bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--ec-s-3);
+  padding: var(--ec-s-3) var(--ec-s-4);
+  background: var(--ec-surface);
+  border-bottom: 1px solid var(--ec-border);
+}
+
+.xu__title { margin: 0; font-size: var(--ec-fs-5); font-weight: 700; }
+.xu__sub { margin: 0; font-size: var(--ec-fs-1); color: var(--ec-text-2); }
+
+.xu__main {
+  display: grid;
+  gap: var(--ec-s-4);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--ec-s-6) var(--ec-s-4) var(--ec-s-12);
+  min-width: 0;
+}
+
+.xu__alert,
+.xu__ok {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ec-s-3);
+  margin: 0;
+  padding: var(--ec-s-2) var(--ec-s-2) var(--ec-s-2) var(--ec-s-4);
+  border-radius: var(--ec-r-md);
+  font-size: var(--ec-fs-2);
+  font-weight: 600;
+}
+.xu__alert { border: 1px solid var(--ec-loss); background: var(--ec-loss-soft); color: var(--ec-loss); }
+.xu__ok { border: 1px solid var(--ec-accent); background: var(--ec-accent-soft); color: var(--ec-text); }
+
+.xu__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ec-s-3); margin-bottom: var(--ec-s-3); }
+.xu__head h2 { margin: 0; font-size: var(--ec-fs-4); font-weight: 700; }
+.xu__count { font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+
+.xu__table-wrap { overflow-x: auto; }
+.xu__table { width: 100%; border-collapse: collapse; font-size: var(--ec-fs-2); color: var(--ec-text); }
+.xu__table th {
+  padding: var(--ec-s-2) var(--ec-s-3);
+  text-align: left;
+  font-size: var(--ec-fs-1);
+  font-weight: 600;
+  color: var(--ec-text-2);
+  border-bottom: 1px solid var(--ec-border-strong);
+  white-space: nowrap;
+}
+.xu__table td {
+  padding: var(--ec-s-3);
+  border-bottom: 1px solid var(--ec-border);
+  vertical-align: middle;
+}
+.xu__table tr:last-child td { border-bottom: none; }
+.xu__name { font-weight: 600; }
+.xu__muted { display: block; font-size: var(--ec-fs-1); color: var(--ec-text-3); }
+.xu__nowrap { white-space: nowrap; }
+.xu__actions { display: flex; flex-wrap: wrap; gap: var(--ec-s-2); justify-content: flex-end; }
+
+.xu__form { display: grid; gap: var(--ec-s-4); }
+.xu__form-actions { display: flex; flex-wrap: wrap; gap: var(--ec-s-2); }
+.xu__note { margin: 0; font-size: var(--ec-fs-2); color: var(--ec-text-2); }

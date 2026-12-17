@@ -111,4 +111,71 @@ describe('quoteCheckout', () => {
       errorCode: 'COUPON_INVALID',
     });
   });
+
+  describe('tier plans and subscriber rules', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const now = new Date();
+    const proPlan = { ...PLAN_CONFIG.pro_monthly, planType: 'pro_monthly', orderable: true };
+    const elitePlan = { ...PLAN_CONFIG.elite_monthly, planType: 'elite_monthly', orderable: true };
+    const payingPro = {
+      _id: '507f1f77bcf86cd799439012',
+      totalPaid: 699,
+      subscriptionStatus: 'active',
+      subscriptionPlan: 'monthly',
+      subscriptionExpiry: new Date(now.getTime() + 10 * DAY),
+      entitlements: [
+        { source: 'razorpay', tier: 'pro', startsAt: new Date(now.getTime() - DAY), expiresAt: new Date(now.getTime() + 10 * DAY) },
+      ],
+    };
+    const playStarter = {
+      _id: '507f1f77bcf86cd799439013',
+      totalPaid: 0,
+      subscriptionStatus: 'inactive',
+      playEntitlementExpiry: new Date(now.getTime() + 10 * DAY),
+      entitlements: [
+        { source: 'google_play', tier: 'starter', startsAt: new Date(now.getTime() - DAY), expiresAt: new Date(now.getTime() + 10 * DAY) },
+      ],
+    };
+    const trialUser = {
+      _id: '507f1f77bcf86cd799439014',
+      totalPaid: 0,
+      subscriptionStatus: 'inactive',
+      trial: { endsAt: new Date(now.getTime() + 5 * DAY) },
+    };
+
+    test('coupon limited to Elite is refused on Pro and works on Elite', async () => {
+      mockHappyPath({ applicablePlanTypes: ['elite_monthly'] });
+      await expect(quoteCheckout({ user, plan: proPlan, couponCode: 'X', now })).rejects.toMatchObject({
+        errorCode: 'COUPON_INVALID',
+      });
+      const quote = await quoteCheckout({ user, plan: elitePlan, couponCode: 'X', now });
+      expect(quote.payableAmount).toBe(999 - Math.round(999 * 0.3));
+    });
+
+    test('"not for anyone on a paid plan" blocks a Play Store subscriber', async () => {
+      mockHappyPath({ excludeActiveSubscribers: true });
+      await expect(quoteCheckout({ user: playStarter, plan: proPlan, couponCode: 'X', now })).rejects.toMatchObject({
+        errorCode: 'COUPON_INVALID',
+      });
+    });
+
+    test('a trial is not a paid plan', async () => {
+      mockHappyPath({ excludeActiveSubscribers: true, newPurchaseOnly: true });
+      const quote = await quoteCheckout({ user: trialUser, plan: proPlan, couponCode: 'X', now });
+      expect(quote.discountAmount).toBeGreaterThan(0);
+    });
+
+    test('"new buyers and upgrades only" lets Pro upgrade to Elite', async () => {
+      mockHappyPath({ newPurchaseOnly: true });
+      const quote = await quoteCheckout({ user: payingPro, plan: elitePlan, couponCode: 'X', now });
+      expect(quote.discountAmount).toBeGreaterThan(0);
+    });
+
+    test('"new buyers and upgrades only" refuses renewing the same tier', async () => {
+      mockHappyPath({ newPurchaseOnly: true });
+      await expect(quoteCheckout({ user: payingPro, plan: proPlan, couponCode: 'X', now })).rejects.toMatchObject({
+        errorCode: 'COUPON_INVALID',
+      });
+    });
+  });
 });
