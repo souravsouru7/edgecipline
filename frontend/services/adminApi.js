@@ -50,12 +50,19 @@ export const setAdminSessionName = (name) => {
 
 /** Carries the HTTP status and API error code so callers can branch on them. */
 export class AdminApiError extends Error {
-  constructor(message, { status = 0, code = "UNKNOWN", retryAfterSeconds = null, cause } = {}) {
+  constructor(message, { status = 0, code = "UNKNOWN", retryAfterSeconds = null, cause, details = [] } = {}) {
     super(message);
     this.name = "AdminApiError";
     this.status = status;
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    // Field errors from the API: [{ field: "body.discountValue", message }].
+    // Strings only, so a form can show each one under its input.
+    this.details = Array.isArray(details)
+      ? details
+          .filter((d) => d && typeof d.field === "string" && typeof d.message === "string")
+          .map((d) => ({ field: d.field, message: d.message }))
+      : [];
     // Keep the original error reachable — the friendly message above
     // deliberately hides the detail a developer still needs in the console.
     if (cause) this.cause = cause;
@@ -183,6 +190,7 @@ const handleResponse = async (res) => {
       code,
       retryAfterSeconds: parseRetryAfter(res.headers),
       cause,
+      details,
     });
   }
 

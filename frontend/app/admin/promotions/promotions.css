@@ -1,0 +1,109 @@
+/* Admin › Promotions. Scoped to .promo; tokens only (works in dark and light). */
+
+.promo {
+  min-height: 100vh;
+  background: var(--ec-bg);
+  color: var(--ec-text);
+  font-family: var(--ec-font-sans);
+}
+
+.promo__bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--ec-s-3);
+  padding: var(--ec-s-3) var(--ec-s-4);
+  background: var(--ec-surface);
+  border-bottom: 1px solid var(--ec-border);
+}
+
+.promo__title { margin: 0; font-size: var(--ec-fs-5); font-weight: 700; }
+.promo__sub { margin: 0; font-size: var(--ec-fs-1); color: var(--ec-text-2); }
+
+.promo__main {
+  display: grid;
+  gap: var(--ec-s-4);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--ec-s-6) var(--ec-s-4) var(--ec-s-12);
+  min-width: 0;
+}
+
+.promo__tabs { overflow-x: auto; }
+
+.promo__alert {
+  margin: 0;
+  padding: var(--ec-s-3) var(--ec-s-4);
+  border: 1px solid var(--ec-loss);
+  border-radius: var(--ec-r-md);
+  background: var(--ec-loss-soft);
+  color: var(--ec-loss);
+  font-size: var(--ec-fs-2);
+  font-weight: 600;
+}
+
+.promo__section { display: grid; gap: var(--ec-s-4); min-width: 0; }
+.promo__section-title { margin: 0 0 var(--ec-s-3); font-size: var(--ec-fs-4); font-weight: 700; }
+
+/* Forms */
+.promo__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--ec-s-4);
+  align-items: start;
+}
+.promo__wide { grid-column: 1 / -1; }
+.promo__switches { display: grid; gap: var(--ec-s-2); }
+.promo__actions { display: flex; flex-wrap: wrap; gap: var(--ec-s-2); margin-top: var(--ec-s-4); }
+.promo__note {
+  margin: 0 0 var(--ec-s-3);
+  padding: var(--ec-s-2) var(--ec-s-3);
+  border-radius: var(--ec-r-sm);
+  background: var(--ec-warning-soft);
+  color: var(--ec-text);
+  font-size: var(--ec-fs-2);
+}
+.promo__plan-price { color: var(--ec-text-3); font-weight: 400; }
+
+/* Overview */
+.promo__hero { display: grid; gap: var(--ec-s-1); }
+.promo__hero-label { font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+.promo__hero-amount { font-size: var(--ec-fs-6); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.promo__hero-line { font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+.promo__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--ec-s-3);
+  margin: var(--ec-s-4) 0 0;
+}
+.promo__stat { display: grid; gap: var(--ec-s-1); }
+.promo__stat dt { font-size: var(--ec-fs-1); color: var(--ec-text-3); }
+.promo__stat dd { margin: 0; font-size: var(--ec-fs-4); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Tables: scroll inside the card on phones, never the page. */
+.promo__table-wrap { overflow-x: auto; }
+.promo__table { width: 100%; border-collapse: collapse; font-size: var(--ec-fs-2); color: var(--ec-text); }
+.promo__table th {
+  padding: var(--ec-s-2) var(--ec-s-3);
+  text-align: left;
+  font-size: var(--ec-fs-1);
+  font-weight: 600;
+  color: var(--ec-text-2);
+  border-bottom: 1px solid var(--ec-border-strong);
+  white-space: nowrap;
+}
+.promo__table td {
+  padding: var(--ec-s-3);
+  border-bottom: 1px solid var(--ec-border);
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.promo__table tr:last-child td { border-bottom: none; }
+.promo__nowrap { white-space: nowrap; }
+.promo__code { font-family: var(--ec-font-mono); font-weight: 600; white-space: nowrap; }
+.promo__muted { color: var(--ec-text-3); }
+.promo__num { text-align: right; }
+.promo__row-actions { display: flex; gap: var(--ec-s-2); justify-content: flex-end; }
+.promo__inline-select { min-width: 120px; }
