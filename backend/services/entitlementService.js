@@ -128,6 +128,24 @@ function getPaidTier(user, now = Date.now()) {
   return resolveTier(user, now, { withTaste: false }).tier;
 }
 
+// Highest tier the user is PAYING for right now (Razorpay, Play or App Store),
+// or null. Trials, the Pro taste and the admin role don't count: coupons use
+// this to tell a paying subscriber from everyone else.
+function activePaidTier(user, now = Date.now()) {
+  if (!user) return null;
+  let best = null;
+  if (hasActiveSubscription(user, now)) best = activeSourceTier(user, "razorpay", now);
+  if (hasActivePlaySubscription(user, now)) {
+    const tier = activeSourceTier(user, "google_play", now);
+    best = best ? maxTier(best, tier) : tier;
+  }
+  if (hasActiveAppStoreSubscription(user, now)) {
+    const tier = activeSourceTier(user, "app_store", now);
+    best = best ? maxTier(best, tier) : tier;
+  }
+  return best;
+}
+
 function getUserTier(user, now = Date.now()) {
   return resolveTier(user, now).tier;
 }
@@ -271,6 +289,7 @@ function isPremiumConsistent(user, now = Date.now()) {
 
 module.exports = {
   SOURCES,
+  activePaidTier,
   assertFeatureLevel,
   entitlementPayload,
   featureLevel,
