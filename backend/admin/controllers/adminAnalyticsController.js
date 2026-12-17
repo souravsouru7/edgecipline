@@ -1,6 +1,7 @@
 const User = require("../../models/Users");
 const Trade = require("../../models/Trade");
 const IndianTrade = require("../../models/IndianTrade");
+const { getTierSummary } = require("../../services/adminTierService");
 
 /**
  * @desc    Get key metrics for admin dashboard
@@ -11,10 +12,13 @@ exports.getDashboardStats = async (req, res) => {
   try {
     // 1. User Stats
     const totalUsers = await User.countDocuments({ role: { $ne: "admin" } });
-    const activePaidUsers = await User.countDocuments({ 
-      role: { $ne: "admin" }, 
-      subscriptionStatus: "active" 
-    });
+    // Paying users by tier, from every source (web, Google Play, App Store).
+    // The old subscriptionStatus count missed app-store subscribers.
+    const tierSummary = await getTierSummary(new Date());
+    const activePaidUsers = tierSummary.paid;
+    const paidByTier = Object.fromEntries(
+      Object.entries(tierSummary.byTier).map(([tier, row]) => [tier, row.total])
+    );
     const expiredUsers = await User.countDocuments({ 
       role: { $ne: "admin" }, 
       subscriptionStatus: "expired" 
@@ -35,6 +39,7 @@ exports.getDashboardStats = async (req, res) => {
     res.json({
       totalUsers,
       activePaidUsers,
+      paidByTier,
       expiredUsers,
       totalTrades,
       totalRevenue: totalRevenue.toFixed(2),
