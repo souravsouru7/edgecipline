@@ -568,54 +568,11 @@ async function ensureExistingPaymentApplied(existingPayment, session) {
 //
 // In production we NEVER degrade. A transaction failure there is a real fault
 // and must surface rather than silently writing without atomicity.
-function transactionsUnsupported(error) {
-  const message = String(error?.message || "");
-  return (
-    error?.code === 20 ||
-    /Transaction numbers are only allowed on a replica set member or mongos/i.test(message) ||
-    /Transactions are not supported/i.test(message)
-  );
-}
-
-const NO_TRANSACTION = {
-  session: undefined,   // Mongoose ignores .session(undefined)
-  degraded: true,
-  commit: async () => {},
-  abort: async () => {},
-  end: async () => {},
-};
-
-async function beginTransaction() {
-  const session = await mongoose.startSession();
-  session.startTransaction();
-  return {
-    session,
-    degraded: false,
-    commit: () => session.commitTransaction(),
-    abort: () => session.abortTransaction().catch(() => {}),
-    end: () => session.endSession(),
-  };
-}
-
-// startTransaction() itself succeeds on a standalone — the server only
-// rejects when the first operation carries the transaction number. So the
-// capability can't be probed up front; we attempt the real transaction and
-// fall back if that specific failure comes back. Nothing has been written at
-// that point, so replaying the body is safe.
-async function runWithOptionalTransaction(run) {
-  try {
-    return await run(await beginTransaction());
-  } catch (error) {
-    if (appConfig.env === "production" || !transactionsUnsupported(error)) throw error;
-    logger.warn("PAYMENT_TRANSACTION_UNAVAILABLE", {
-      message:
-        "MongoDB is not a replica set, so this write is not atomic. Acceptable "
-        + "outside production only; run mongod with --replSet to restore atomicity.",
-      error: error?.message,
-    });
-    return run(NO_TRANSACTION);
-  }
-}
+// The fallback itself lives in utils/optionalTransaction (shared with admin
+// tools); payments keep their own log event name.
+const optionalTransaction = require("../utils/optionalTransaction");
+const runWithOptionalTransaction = (run) =>
+  optionalTransaction.runWithOptionalTransaction(run, { logEvent: "PAYMENT_TRANSACTION_UNAVAILABLE" });
 
 async function activateRazorpaySubscriptionPayment({
   userId,
