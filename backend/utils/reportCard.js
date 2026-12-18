@@ -74,9 +74,15 @@ function buildReportCard({ month, marketType, trades = [], mindScore = null, pre
     topEmotion: worstEmotion
       ? { tag: worstEmotion.tag, cost: Math.round(Math.abs(worstEmotion.netPnL)), trades: worstEmotion.count }
       : null,
+    // "Didn't cost you money" is a claim; with too few trades there is
+    // nothing behind it, so say so instead.
     headline: emotionsCost > 0
       ? `Emotions cost you ${formatMoney(emotionsCost, currency)}`
-      : "Your emotions didn't cost you money",
+      : list.length === 0
+        ? "No trades logged this month"
+        : insufficient
+          ? "Log a few more trades to see what emotions cost you"
+          : "Your emotions didn't cost you money",
   };
 }
 
