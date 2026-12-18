@@ -125,9 +125,12 @@ export default function ReportCardPage() {
         <h1 className="rc-title">Report Card<FeatureGuide id="reportCard" /></h1>
         <FeatureHint id="reportCard" />
         <p className="rc-sub">Your month in one image — Mind Score, discipline and what emotions cost you. Share it on Instagram.</p>
-        <p style={{ margin: "-8px 0 16px" }}>
-          <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>
-        </p>
+        {/* Elite only: no upsell link for a feature the user can't open. */}
+        {hasFeature(trialStatus.entitlements, "coachLetter") && (
+          <p style={{ margin: "-8px 0 16px" }}>
+            <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>
+          </p>
+        )}
 
         <div className="rc-bar">
           <select className="rc-select" aria-label="Month" value={month} onChange={(e) => { setStatus({ kind: null, message: "" }); setMonth(e.target.value); }} disabled={locked}>
