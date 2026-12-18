@@ -298,7 +298,7 @@ async function resolveWeeklyLevel(userId, user = null) {
   const { featureLevel } = require("./entitlementService");
   const doc = user || await require("../models/Users")
     .findById(userId)
-    .select("role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements")
+    .select("role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements proTaste")
     .lean();
   return normalizeLevel(featureLevel(doc, "weeklyReport"));
 }
