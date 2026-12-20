@@ -451,6 +451,7 @@ app.use(globalRateLimiter);
 // Applying a single strict limiter at the router level caused 429s on frequent /me calls.
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/trades", require("./routes/tradeRoutes"));
+app.use("/api/search", require("./routes/searchRoutes"));
 app.use("/api/setups", require("./routes/setupRoutes"));
 app.use("/api/checklists", require("./routes/checklistRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));

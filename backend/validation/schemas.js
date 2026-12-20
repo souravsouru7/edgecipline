@@ -196,8 +196,23 @@ const issueSchemas = {
   }),
 };
 
+// In-app search. The app only asks from 2 characters; one letter matches
+// almost every trade and tells the trader nothing.
+const searchSchemas = {
+  trades: z.object({
+    body: emptyBody,
+    query: z.object({
+      q: z.string().trim().min(2).max(64),
+      market: z.enum(["Forex", "Indian_Market"]).default("Forex"),
+      limit: z.coerce.number().int().min(1).max(10).default(5),
+    }),
+    params: emptyQuery,
+  }),
+};
+
 module.exports = {
   issueSchemas,
   notificationSchemas,
+  searchSchemas,
   tradeSchemas,
 };
