@@ -66,6 +66,14 @@ test('plan cards mark Starter as current and Pro as an upgrade', async () => {
   expect(status.config.plans.find((p) => p.tier === 'starter').current).toBe(true);
 });
 
+test('/trial/status names the paid plan (Starter) while the taste lifts the tier to Pro', async () => {
+  const user = await starterWithTaste();
+  const status = await call(trial.getStatus, { user });
+  expect(status.tier).toBe('pro');
+  expect(status.paidTier).toBe('starter');
+  expect(status.paidTierLabel).toBe('Starter');
+});
+
 test('no taste: proTaste is null and nothing else changes', async () => {
   const user = await makeUser({
     subscriptionStatus: 'active', subscriptionPlan: 'monthly', subscriptionExpiry: new Date(Date.now() + 25 * DAY),
@@ -73,5 +81,6 @@ test('no taste: proTaste is null and nothing else changes', async () => {
   });
   const status = await call(trial.getStatus, { user });
   expect(status.tier).toBe('starter');
+  expect(status.paidTier).toBe('starter');
   expect(status.proTaste).toBeNull();
 });

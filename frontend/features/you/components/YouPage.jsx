@@ -14,7 +14,7 @@ import { useLogout } from "@/features/auth/hooks/useLogout";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { useMindCard } from "@/features/mind-progress/hooks/useMindProgress";
 import { useStreaks } from "@/features/streaks/hooks/useStreaks";
-import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+import { planLabel } from "@/features/premium/utils/planLabel.mjs";
 import { marketRoutes, secondaryNav, toolsNav } from "@/features/shared/navigation";
 import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
@@ -39,13 +39,17 @@ export default function YouPage() {
   const { ready } = useRequireAuth();
   const { currentMarket } = useMarket();
   const { profile } = useUserProfile();
-  const { entitlements } = useTrialStatus();
+  const trialStatus = useTrialStatus();
   const logout = useLogout();
   const mind = useMindCard({ enabled: ready });
   const streaks = useStreaks();
   const r = marketRoutes(currentMarket);
 
-  const plan = TIER_LABELS[entitlements?.tier] || (profile?.isPremium ? "Paid plan" : "Free");
+  // The plan they pay for, not the 7-day Pro taste ("Starter plan · Pro free · 5 days left").
+  const plan = planLabel(trialStatus, profile);
+  const planText = plan
+    ? [/plan|trial/i.test(plan.label) ? plan.label : `${plan.label} plan`, plan.note].filter(Boolean).join(" · ")
+    : null;
   const mindData = mind.data;
   const score = mindData && (mindData.status === "active" || mindData.status === "stale") ? Math.round(mindData.score) : null;
   const streak = Number(streaks.data?.journal?.current) || 0;
@@ -56,7 +60,7 @@ export default function YouPage() {
       <main className="ec-page ec-you">
         <header className="ec-you__head">
           <h1 className="ec-edit__title">{profile?.name || "You"}</h1>
-          <p className="ec-edit__sub">{plan} plan · <Link href={pricingHref(null, "you")} className="ec-you__link">See plans</Link></p>
+          <p className="ec-edit__sub">{planText && <>{planText} · </>}<Link href={pricingHref(null, "you")} className="ec-you__link">See plans</Link></p>
         </header>
 
         <div className="ec-you__glance">

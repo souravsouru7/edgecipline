@@ -96,6 +96,7 @@ export default function BottomSheet({
       role="dialog"
       aria-modal="true"
       aria-label={label}
+      className="ec-sheet-overlay"
       style={{
         position: "fixed",
         left: 0, right: 0,
@@ -110,7 +111,7 @@ export default function BottomSheet({
       }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
     >
-      <div style={{
+      <div className="ec-sheet" style={{
         width: "100%", maxWidth,
         height,
         maxHeight,

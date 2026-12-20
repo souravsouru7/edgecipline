@@ -12,12 +12,20 @@
   gap: var(--ec-s-2);
   min-height: 48px;
   padding: 0 var(--ec-s-2) 0 var(--ec-s-3);
-  border: 1px solid var(--ec-border-strong);
+  border: 1px solid var(--ec-border);
   border-radius: var(--ec-r-md);
   background: var(--ec-surface-2);
+  transition: border-color var(--ec-dur-1) var(--ec-ease), background var(--ec-dur-1) var(--ec-ease),
+    box-shadow var(--ec-dur-1) var(--ec-ease);
 }
-.ec-search__field:focus-within { border-color: var(--ec-accent); }
-.ec-search__field-icon { flex: none; color: var(--ec-text-3); }
+/* One calm, neutral ring on the whole field. It is the focus indicator for the input below. */
+.ec-search__field:focus-within {
+  border-color: var(--ec-border-strong);
+  background: var(--ec-surface);
+  box-shadow: 0 0 0 3px var(--ec-surface-3);
+}
+.ec-search__field-icon { flex: none; color: var(--ec-text-3); transition: color var(--ec-dur-1); }
+.ec-search__field:focus-within .ec-search__field-icon { color: var(--ec-text-2); }
 .ec-search__input {
   flex: 1;
   min-width: 0;
@@ -29,7 +37,10 @@
   font-size: 16px; /* 16px stops iOS zooming into the field */
 }
 .ec-search__input::placeholder { color: var(--ec-text-3); }
-.ec-search__input:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; border-radius: var(--ec-r-sm); }
+/* The field's :focus-within ring above is the visible focus ring. The input keeps a
+   transparent outline so high-contrast (forced colours) mode still draws one. */
+.ec-search__input:focus,
+.ec-search__input:focus-visible { outline: 2px solid transparent; outline-offset: 2px; }
 .ec-search__input::-webkit-search-cancel-button { display: none; }
 
 .ec-search__offline {
@@ -78,9 +89,12 @@
   width: 32px;
   height: 32px;
   border-radius: var(--ec-r-sm);
-  background: var(--ec-accent-soft);
-  color: var(--ec-accent-text);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
+  transition: background var(--ec-dur-1);
 }
+.ec-search__row:hover .ec-search__icon,
+.ec-search__row.is-active .ec-search__icon { background: var(--ec-surface-3); }
 .ec-search__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .ec-search__title {
   display: flex;

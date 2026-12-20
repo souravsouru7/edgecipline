@@ -368,9 +368,14 @@ select.ec-input {
 @keyframes ec-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ec-rise { from { opacity: 0; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: none; } }
 @keyframes ec-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes ec-sheet-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+/* Bottom sheets (features/shared/components/BottomSheet.jsx): backdrop fades, panel slides up. */
+.ec-sheet-overlay { animation: ec-fade var(--ec-dur-2) var(--ec-ease); }
+.ec-sheet { animation: ec-sheet-up var(--ec-dur-2) var(--ec-ease); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ec-modal-overlay, .ec-modal, .ec-skeleton { animation: none; }
+  .ec-modal-overlay, .ec-modal, .ec-skeleton, .ec-sheet-overlay, .ec-sheet { animation: none; }
   .ec-btn, .ec-card--interactive { transition: none; }
 }
 
@@ -571,7 +576,11 @@ select.ec-input {
     padding: var(--ec-s-4) var(--ec-s-3); box-sizing: border-box; overflow-y: auto;
     background: var(--ec-surface); border-right: 1px solid var(--ec-border);
     color: var(--ec-text); font-family: var(--ec-font-sans); color-scheme: var(--ec-scheme);
+    scrollbar-width: thin; scrollbar-color: var(--ec-border-strong) transparent;
   }
+  /* On short screens the sidebar scrolls; nothing in it may be squashed
+     (the "Log trade" button used to shrink to a thin line). */
+  .app-sidebar > * { flex-shrink: 0; }
   /* Every page shifts right by the sidebar width, so no page needs edits.
      `has-app-sidebar` is set on <body> by AppSidebar (not :has(), which
      older browsers lack and would leave the sidebar over the page). */

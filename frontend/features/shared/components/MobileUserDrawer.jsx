@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronRight, LifeBuoy, LogOut, X } from "lucide-react";
 import { isNavActive } from "@/features/shared/navigation";
 import { registerDismissable } from "@/utils/backNavigation";
-import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+import { planLabel } from "@/features/premium/utils/planLabel.mjs";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 
 // Phone menu sheet opened from the header avatar.
@@ -38,9 +38,9 @@ export default function MobileUserDrawer({
   paymentSlot,
 }) {
   const pathname = usePathname();
-  // Real plan name (Starter / Pro / Elite), same as the sidebar.
-  const { entitlements } = useTrialStatus();
-  const planName = TIER_LABELS[entitlements?.tier] || (profile?.isPremium ? "Paid plan" : "Free");
+  // The plan they pay for (Starter / Pro / Elite), same as the sidebar. During
+  // the 7-day Pro taste a Starter buyer still sees "Starter".
+  const plan = planLabel(useTrialStatus(), profile);
   const [visible, setVisible] = useState(false);
   const [animate, setAnimate] = useState(false);
   const onCloseRef = useRef(onClose);
@@ -112,9 +112,9 @@ export default function MobileUserDrawer({
             <div className="ec-drawer__who">
               <div className="ec-drawer__name-row">
                 <span className="ec-drawer__name">{profile?.name || "Trader"}</span>
-                {profile && (
+                {profile && plan && (
                   <span className={`ec-drawer__plan${profile.isPremium ? " is-pro" : ""}`}>
-                    {planName}
+                    {plan.label}
                   </span>
                 )}
               </div>
