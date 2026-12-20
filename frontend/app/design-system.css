@@ -368,9 +368,14 @@ select.ec-input {
 @keyframes ec-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ec-rise { from { opacity: 0; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: none; } }
 @keyframes ec-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes ec-sheet-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+/* Bottom sheets (features/shared/components/BottomSheet.jsx): backdrop fades, panel slides up. */
+.ec-sheet-overlay { animation: ec-fade var(--ec-dur-2) var(--ec-ease); }
+.ec-sheet { animation: ec-sheet-up var(--ec-dur-2) var(--ec-ease); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ec-modal-overlay, .ec-modal, .ec-skeleton { animation: none; }
+  .ec-modal-overlay, .ec-modal, .ec-skeleton, .ec-sheet-overlay, .ec-sheet { animation: none; }
   .ec-btn, .ec-card--interactive { transition: none; }
 }
 
