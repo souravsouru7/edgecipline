@@ -16,6 +16,12 @@ exports.getTemplates = asyncHandler(async (req, res) => {
   success(res, templates);
 });
 
+// Start a mission picked from Browse (assign + accept).
+exports.startFromTemplate = asyncHandler(async (req, res) => {
+  const mission = await missionService.startFromTemplate(req.user._id, req.params.id, { user: req.user });
+  success(res, mission, { message: "Mission started", statusCode: 201 });
+});
+
 // Elite: create a custom mission (403 TIER_REQUIRED below Elite).
 exports.createCustomMission = asyncHandler(async (req, res) => {
   const mission = await missionService.createCustomMission(req.user._id, req.body || {}, { user: req.user });

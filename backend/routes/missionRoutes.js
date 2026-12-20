@@ -12,6 +12,7 @@ const {
   getRecommendations,
   getBehaviorProfile,
   createCustomMission,
+  startFromTemplate,
 } = require("../controllers/missionController");
 const { getProgramme, leaveProgramme, startProgramme } = require("../controllers/disciplineProgrammeController");
 const { createRedisRateLimiter } = require("../middleware/rateLimiter");
@@ -25,6 +26,7 @@ const customMissionLimiter = createRedisRateLimiter({
 
 // Templates (browsable by user)
 router.get("/templates", protect, getTemplates);
+router.post("/templates/:id/start", protect, customMissionLimiter, startFromTemplate);
 
 // Active missions + stats
 router.get("/", protect, getActiveMissions);

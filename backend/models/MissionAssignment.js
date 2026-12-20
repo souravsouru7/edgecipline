@@ -5,7 +5,8 @@ const mongoose = require("mongoose");
 //                      ↘ archived (user gives up or mission expires)
 const STATUSES = ["available", "accepted", "active", "completed", "archived", "expired"];
 // "programme": a week of the 30-Day Discipline Programme (Elite).
-const RECOMMENDED_BY = ["ai", "system", "admin", "programme"];
+// "user": picked by the trader from Browse.
+const RECOMMENDED_BY = ["ai", "system", "admin", "programme", "user"];
 
 // ─── Progress event schema (embedded, capped at 200 events) ──────────────────
 // Used for audit trail and rollback when a trade is deleted or modified.

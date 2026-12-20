@@ -32,6 +32,10 @@ export const getBehaviorProfile = ({ lookback = 30 } = {}, signal) =>
 export const acceptMission = (id) =>
   apiClient.post(`/missions/${id}/accept`, {});
 
+// Start a mission picked from Browse (assign + accept in one step).
+export const startMissionFromTemplate = (templateId) =>
+  apiClient.post(`/missions/templates/${templateId}/start`, {});
+
 export const archiveMission = (id) =>
   apiClient.post(`/missions/${id}/archive`, {});
 

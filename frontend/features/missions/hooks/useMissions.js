@@ -9,6 +9,7 @@ import {
   getMissionTemplates,
   getBehaviorProfile,
   acceptMission,
+  startMissionFromTemplate,
   archiveMission,
   getRecommendations,
   createCustomMission,
@@ -81,6 +82,17 @@ export function useAcceptMission() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id) => acceptMission(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: MISSIONS_KEY });
+      qc.invalidateQueries({ queryKey: ["dashboard", "snapshot"] });
+    },
+  });
+}
+
+export function useStartMission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (templateId) => startMissionFromTemplate(templateId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: MISSIONS_KEY });
       qc.invalidateQueries({ queryKey: ["dashboard", "snapshot"] });
