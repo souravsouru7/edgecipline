@@ -8,6 +8,8 @@ import { TrendingUp, TrendingDown, ArrowRight, ClipboardList } from "lucide-reac
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Card, CardHeader, SegmentedControl, EmptyState, ErrorState, Placeholder, Button } from "@/features/shared/components/ui";
 import LazyRecharts from "@/features/shared/components/charts/LazyRecharts";
+import LockedFeature from "@/features/premium/components/LockedFeature";
+import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
 import { getDisciplineAnalytics } from "@/services/analyticsApi";
 import { hasValidAuthToken } from "@/utils/auth";
 import { TRADE_QUERY_FRESHNESS_OPTIONS } from "@/utils/queryInvalidation";
@@ -207,7 +209,11 @@ function Body({ market }) {
   const stats = data.stats || {};
   const strongestRule = pickStrongestRule(rules);
   const weakestRule = pickWeakestRule(rules);
-  const interpretation = buildInterpretation({ rules, topByCost, compliance, cur });
+  // Set by the server when the plan doesn't include rule-by-rule results; the
+  // per-rule money figures are then not sent at all.
+  const ruleLock = data.ruleResultsLocked || null;
+  const interpretation = buildInterpretation({ rules, topByCost, compliance, cur })
+    .filter((item) => !(ruleLock && item.label === "Most expensive slip"));
 
   const score = compliance.compliancePct;
   const grade = scoreGrade(score);
@@ -255,6 +261,14 @@ function Body({ market }) {
             ))}
           </div>
         </Card>
+
+        {ruleLock && (
+          <LockedFeature
+            tierLabel={TIER_LABELS[ruleLock.upgradeTier] || "Pro"}
+            title="Rule-by-rule results"
+            text="See what each rule earns you when you follow it, and what skipping it costs."
+          />
+        )}
 
         {topByCost.length > 0 && (
           <Card>

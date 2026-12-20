@@ -3,6 +3,7 @@
 const asyncHandler = require("../utils/asyncHandler");
 const ApiError = require("../utils/ApiError");
 const analyticsSnapshotService = require("../services/analyticsSnapshotService");
+const { shapeDisciplineFor } = require("../utils/tierShaping");
 
 const ALLOWED_FOREX   = new Set(["Forex", "Crypto", "Commodities", "Indices", "Stocks"]);
 const VALID_PERIODS   = new Set(["daily", "weekly", "monthly"]);
@@ -47,11 +48,11 @@ exports.getDisciplineAnalytics = asyncHandler(async (req, res) => {
       includeTrades: true,
     });
     const trades = snapshot.trades.filter(t => (t.strategy || "").trim() === setupFilter);
-    return res.json(analyticsSnapshotService.generateSnapshotFromTrades({
+    return res.json(shapeDisciplineFor(req.user, analyticsSnapshotService.generateSnapshotFromTrades({
       trades,
       marketLabel: snapshot.marketType,
       period,
-    }).discipline);
+    }).discipline));
   }
 
   const snapshot = await analyticsSnapshotService.getSnapshot({
@@ -61,5 +62,5 @@ exports.getDisciplineAnalytics = asyncHandler(async (req, res) => {
     dateRange,
     period,
   });
-  res.json(snapshot.discipline);
+  res.json(shapeDisciplineFor(req.user, snapshot.discipline));
 });

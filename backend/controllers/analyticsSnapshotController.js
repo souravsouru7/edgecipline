@@ -1,7 +1,7 @@
 
 "use strict";
 
-const { shapePatternsFor, shapePsychologyCostFor } = require("../utils/tierShaping");
+const { shapeDisciplineFor, shapePatternsFor, shapePsychologyCostFor } = require("../utils/tierShaping");
 const asyncHandler = require("../utils/asyncHandler");
 const { toNum, fixed } = require("../utils/numbers");
 const ApiError = require("../utils/ApiError");
@@ -538,7 +538,7 @@ exports.getAnalyticsSnapshot = asyncHandler(async (req, res) => {
     drawdown: computeDrawdown(pnlReadyTrades),
     aiInsights,
     psychology: computePsychologyAnalytics(pnlReadyTrades),
-    discipline: snapshot.discipline,
+    discipline: shapeDisciplineFor(req.user, snapshot.discipline),
     disciplineSummary: disciplineSummary.disciplineSummary,
     tradingDNA: snapshot.tradingDNA,
     selfAwareness: snapshot.selfAwareness,
