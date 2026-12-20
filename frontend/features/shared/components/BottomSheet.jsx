@@ -58,8 +58,15 @@ export default function BottomSheet({
     // scroll moves the document and the sheet jumps under the status bar.
     html.style.overflow = "hidden";
 
+    // Android app (adjustResize): the layout viewport itself shrinks with the
+    // keyboard, so a plain inset: 0 positioner is already right, in the same
+    // frame. Tracking visualViewport through React state there lagged a frame
+    // behind the native resize and made the sheet jump while the keyboard
+    // animated. iOS and the browser still need the tracking.
+    const isAndroidApp = window.Capacitor?.getPlatform?.() === "android";
+
     const sync = () => {
-      if (!vv) return;
+      if (!vv || isAndroidApp) return;
       setViewport({ height: Math.round(vv.height), top: Math.round(vv.offsetTop) });
     };
     // Some WebViews do not shrink the viewport back on their own when the
@@ -122,7 +129,9 @@ export default function BottomSheet({
           position: "absolute",
           left: 0, right: 0,
           top: viewport ? viewport.top : 0,
-          height: viewport ? viewport.height : "100%",
+          // No tracked size (Android app, or before the first sync): fill the
+          // overlay, which follows the layout viewport.
+          ...(viewport ? { height: viewport.height } : { bottom: 0 }),
           display: "flex", alignItems: "flex-end", justifyContent: "center",
           paddingTop: "env(safe-area-inset-top, 0px)",
           boxSizing: "border-box",
