@@ -51,6 +51,8 @@ export async function renderNodePng(node, { pixelRatio = 2, backgroundColor = "#
       // Non-fatal.
     }
   }
+  // Same for images (the logo): wait until they're decoded.
+  await Promise.all(Array.from(node.querySelectorAll?.("img") || []).map((img) => img.decode?.().catch(() => {})));
   return toPng(node, { pixelRatio, cacheBust: true, backgroundColor });
 }
 
