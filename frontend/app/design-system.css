@@ -576,7 +576,11 @@ select.ec-input {
     padding: var(--ec-s-4) var(--ec-s-3); box-sizing: border-box; overflow-y: auto;
     background: var(--ec-surface); border-right: 1px solid var(--ec-border);
     color: var(--ec-text); font-family: var(--ec-font-sans); color-scheme: var(--ec-scheme);
+    scrollbar-width: thin; scrollbar-color: var(--ec-border-strong) transparent;
   }
+  /* On short screens the sidebar scrolls; nothing in it may be squashed
+     (the "Log trade" button used to shrink to a thin line). */
+  .app-sidebar > * { flex-shrink: 0; }
   /* Every page shifts right by the sidebar width, so no page needs edits.
      `has-app-sidebar` is set on <body> by AppSidebar (not :has(), which
      older browsers lack and would leave the sidebar over the page). */
