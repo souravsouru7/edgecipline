@@ -7,7 +7,7 @@ const weeklyReportRepository = require("../repositories/weeklyReport.repository"
 const analyticsSnapshotService = require("./analyticsSnapshotService");
 const { notifyWeeklyInsight } = require("./smartNotificationEvaluator");
 const { getTradeCacheVersion } = require("../utils/cacheUtils");
-const { calculateCostBreakdown, calculatePsychologyScore } = require("../utils/metricEngine");
+const { calculateCostBreakdown, calculatePsychologyScore, getTradeCosts } = require("../utils/metricEngine");
 const usageCounterService = require("./usageCounterService");
 const {
   WEEKLY_REPORT_VERSION,
@@ -222,7 +222,7 @@ function computePsychologySnapshot(trades) {
  * Validates that the snapshot is internally consistent before we hand it to AI.
  * Returns null on success, or an object describing the first mismatch found.
  */
-function validateSnapshot(snapshot, trades) {
+function validateSnapshot(snapshot, trades, marketType = "Forex") {
   const { totalTrades, wins, losses, breakEven } = snapshot.counts || {};
 
   // 1. Trade count must match the raw array length
@@ -246,10 +246,14 @@ function validateSnapshot(snapshot, trades) {
     };
   }
 
-  // 3. Net P&L must equal gross minus costs (within floating-point tolerance)
-  const { gross, costs, net } = snapshot.pnl || {};
-  if (gross !== undefined && net !== undefined && costs) {
-    const totalCosts = (costs.commission || 0) + (costs.swap || 0) + (costs.brokerage || 0) + (costs.sttTaxes || 0);
+  // 3. Net P&L must equal gross minus costs (within floating-point tolerance).
+  // Costs use the same per-trade rule as the P&L maths (getTradeCosts): Forex
+  // commission is always a charge whatever its stored sign, and swap keeps its
+  // sign (positive = credit). Summing the signed totals instead made every
+  // Forex week with commission or swap fail this check.
+  const { gross, net } = snapshot.pnl || {};
+  if (gross !== undefined && net !== undefined) {
+    const totalCosts = trades.reduce((sum, trade) => sum + getTradeCosts(trade, marketType), 0);
     const expectedNet = Number((gross - totalCosts).toFixed(2));
     if (Math.abs(expectedNet - net) > 0.01) {
       return {
@@ -451,7 +455,7 @@ async function generateRolling7dReportForUser({ userId, marketType, level = null
     return weeklyReportRepository.upsertRollingWeeklyReport(userId, marketType, weekStartDay, weekEndDay, previousReport.snapshot);
   }
 
-  const inconsistency = trades.length > 0 ? validateSnapshot(snapshot, trades) : null;
+  const inconsistency = trades.length > 0 ? validateSnapshot(snapshot, trades, marketType) : null;
   // Reserve before any write so a refused attempt leaves the report untouched.
   const attempt = trades.length > 0 && !inconsistency ? await reserveAiAttempt(userId, marketType) : null;
 
@@ -609,4 +613,5 @@ module.exports = {
   generateRolling7dReportForUser,
   getWeeklyReport,
   listWeeklyReports,
+  validateSnapshot,
 };
