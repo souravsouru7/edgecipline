@@ -18,6 +18,7 @@ import { Badge, Button, EmptyState, Money, ResponsiveModal, Spinner } from "@/fe
 import { MARKETS, useMarket } from "@/context/MarketContext";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { useNetworkStatus } from "@/features/shared/hooks/useNetworkStatus";
+import useIsNarrow from "@/features/shared/hooks/useIsNarrow";
 import { getTradeDetailUrl, getTradesUrl } from "@/utils/marketNavigation";
 import { searchTrades } from "@/services/searchApi";
 import { searchArticles } from "@/features/support/api/supportApi";
@@ -89,6 +90,7 @@ export default function GlobalSearch({ open, onClose }) {
   const market = currentMarket === MARKETS.INDIAN_MARKET ? "Indian_Market" : "Forex";
   const { entitlements } = useTrialStatus();
   const online = useNetworkStatus();
+  const isNarrow = useIsNarrow(768);
 
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
@@ -106,12 +108,13 @@ export default function GlobalSearch({ open, onClose }) {
   }
 
   // Focus the field once the panel is on screen; the modal's focus trap
-  // would otherwise land on Close.
+  // would otherwise land on Close. On phones, wait for the sheet's 250ms
+  // slide-in to finish so the keyboard rises once, not mid-animation.
   useEffect(() => {
     if (!open) return undefined;
-    const t = setTimeout(() => inputRef.current?.focus(), 60);
+    const t = setTimeout(() => inputRef.current?.focus(), isNarrow ? 280 : 60);
     return () => clearTimeout(t);
-  }, [open]);
+  }, [open, isNarrow]);
 
   const trimmed = query.trim();
   const debounced = useDebounced(trimmed.slice(0, MAX_QUERY), DEBOUNCE_MS);
