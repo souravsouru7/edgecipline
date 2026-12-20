@@ -81,7 +81,7 @@ export default function MindScoreNudge() {
       </button>
       <Link
         href={pricingHref("pro", "mind-score")}
-        style={{ minHeight: 36, display: "inline-flex", alignItems: "center", padding: "0 14px", borderRadius: 10, background: "var(--ec-accent)", color: "#FFFFFF", fontWeight: 800, fontSize: 13, textDecoration: "none" }}
+        style={{ minHeight: 36, display: "inline-flex", alignItems: "center", padding: "0 14px", borderRadius: 10, background: "var(--ec-accent)", color: "var(--ec-on-accent)", fontWeight: 800, fontSize: 13, textDecoration: "none" }}
       >
         {MIND_NUDGE_COPY.cta}
       </Link>

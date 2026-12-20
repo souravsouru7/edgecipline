@@ -210,7 +210,7 @@ function LeakScanContent() {
         .ls-offer { margin: 16px 0 0; font-size: 14px; color: var(--ec-text-2); }
         .ls-note { margin: 12px 0 0; font-size: 12px; color: var(--ec-text-2); }
         .ls-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
-        .ls-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
+        .ls-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: var(--ec-on-accent); }
         .ls-btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .ls-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
         .ls-seg { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text-2); font-weight: 700; font-size: 14px; cursor: pointer; }

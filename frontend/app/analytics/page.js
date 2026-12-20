@@ -596,8 +596,8 @@ function AnalyticsContent({ section = "overview" }) {
         <button
           onClick={() => queryClient.invalidateQueries({ queryKey: ["analytics"] })}
           style={{
-            background: C.bull,
-            color: "white",
+            background: "var(--ec-accent)",
+            color: "var(--ec-on-accent)",
             border: "none",
             padding: "12px 32px",
             borderRadius: 12,

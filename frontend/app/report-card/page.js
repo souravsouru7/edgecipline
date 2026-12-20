@@ -108,7 +108,7 @@ export default function ReportCardPage() {
         .rc-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
         .rc-select { min-height: 40px; border-radius: 10px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); padding: 0 10px; font-size: 14px; }
         .rc-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; }
-        .rc-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
+        .rc-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: var(--ec-on-accent); }
         .rc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .rc-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
         .rc-status { text-align: center; margin-top: 10px; font-size: 13px; color: var(--ec-text-2); }

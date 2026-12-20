@@ -80,7 +80,7 @@ export default function UpgradePromptHost() {
         <button
           type="button"
           onClick={goPro}
-          style={{ minHeight: 40, padding: "0 16px", borderRadius: 10, border: "none", background: "var(--ec-accent, #0D9E6E)", color: "#FFFFFF", fontWeight: 800, cursor: "pointer" }}
+          style={{ minHeight: 40, padding: "0 16px", borderRadius: 10, border: "none", background: "var(--ec-accent)", color: "var(--ec-on-accent)", fontWeight: 800, cursor: "pointer" }}
         >
           {prompt.upgradeTier ? `Unlock with ${prompt.upgradeTier.charAt(0).toUpperCase()}${prompt.upgradeTier.slice(1)}` : "See plans"}
         </button>
