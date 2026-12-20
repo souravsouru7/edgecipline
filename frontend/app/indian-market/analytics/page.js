@@ -14,6 +14,7 @@ import CalendarPnL from "@/features/analytics/components/CalendarPnL";
 import PatternInsightsCard from "@/features/analytics/components/PatternInsightsCard";
 import WithoutMistakesCard from "@/features/analytics/components/WithoutMistakesCard";
 import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
+import PsychologyCostSummary from "@/features/analytics/components/PsychologyCostSummary";
 import LazyRecharts from "@/features/shared/components/charts/LazyRecharts";
 
 const theme = {
@@ -1247,7 +1248,11 @@ export default function IndianAnalyticsPage() {
               )}
             </div>
 
-            {/* FULL PSYCHOLOGY COST (Pro) + DRILL-DOWN (Elite) — same card as Forex */}
+            {/* PSYCHOLOGY COST: total + top 3 (every plan), then the full
+                breakdown (Pro) and drill-down (Elite) — same cards as Forex */}
+            {hasAnyTrades && data.snapshot?.psychologyCost && (
+              <PsychologyCostSummary psychologyCost={data.snapshot.psychologyCost} market="Indian_Market" />
+            )}
             {hasAnyTrades && data.snapshot?.psychologyCost && (
               <PsychologyBreakdownCard psychologyCost={data.snapshot.psychologyCost} currency={currency} style={{ marginBottom: 8 }} />
             )}

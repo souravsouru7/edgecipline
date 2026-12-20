@@ -22,6 +22,7 @@ import { Button, EmptyState, FeatureGuide, FeatureHint, NeedsMoreData, formatVal
 import { sessionCardRows } from "@/features/analytics/utils/sessionCard.mjs";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
 import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
+import PsychologyCostSummary from "@/features/analytics/components/PsychologyCostSummary";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
@@ -1083,29 +1084,7 @@ function AnalyticsContent({ section = "overview" }) {
                           Based on {psychologyCost.trackedTrades || 0} trades with enough behavioral data.
                         </div>
                       </div>
-                      {psychologyCost.topLeaks?.length > 0 && (
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 8, marginBottom: 10 }}>
-                          {psychologyCost.topLeaks.slice(0, 3).map((leak) => (
-                            /* Kind and sample size shown: an emotional state and
-                               a broken rule need different fixes, and the list
-                               previously rendered them identically. */
-                            <div key={leak.name} style={{ borderRadius: 10, border: "1px solid var(--lg-red-soft, #FED7D7)", background: "var(--lg-red-soft, #FFF8F8)", padding: "10px 12px" }}>
-                              <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, color: "var(--lg-red, #B45B5B)", marginBottom: 3 }}>
-                                {LEAK_KIND_LABEL[leak.type] || "Behavior"}
-                              </div>
-                              <div style={{ fontSize: 12, fontWeight: 800, color: C.primary }}>{leak.name}</div>
-                              <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
-                                <span style={{ fontSize: 14, fontWeight: 900, color: C.bear, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>{moneyText(leak.cost)}</span>
-                                {leak.count != null && (
-                                  <span style={{ fontSize: "var(--fs-2xs)", color: C.muted }}>
-                                    {leak.count} trade{leak.count === 1 ? "" : "s"}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <PsychologyCostSummary psychologyCost={psychologyCost} market="Forex" />
                       <PsychologyBreakdownCard psychologyCost={psychologyCost} currency="$" />
                       <WithoutMistakesCard data={psychologyCost.withoutMistakes} topLeaks={psychologyCost.topLeaks} currency="$" />
                       <Link href="/report-card" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10 }}>
