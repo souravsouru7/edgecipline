@@ -261,7 +261,12 @@ const COMPARISON_SPEC = [
   {
     group: "AI coaching",
     rows: [
-      ["AI Coach", (t) => (lim(t).coach.weekly ? `${lim(t).coach.weekly}/week` : `${lim(t).coach.daily}/day`)],
+      ["AI Coach", (t) => {
+        const { weekly, daily, monthly } = lim(t).coach;
+        if (weekly) return `${weekly}/week`;
+        // Same wording as the plan card, so the two never disagree.
+        return monthly ? `${daily}/day (${inr(monthly)}/month)` : `${daily}/day`;
+      }],
       ["AI Loss Debrief", (t) => (feat(t).lossDebrief && lim(t).lossDebrief ? `${lim(t).lossDebrief.daily}/day` : false)],
       ["AI Pre-market Plan", flag("premarketPlan")],
       ["Morning Mentor", level("morningMentor")],
