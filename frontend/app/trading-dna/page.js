@@ -27,6 +27,7 @@ import {
 } from "@/features/trading-dna";
 import { DNA_PERIODS } from "@/features/trading-dna/components/ControlsBar";
 import PeriodCompareCard from "@/features/trading-dna/components/PeriodCompareCard";
+import { useEntitlement } from "@/features/premium/hooks/useEntitlement";
 
 function Notice({ tone = "warn", icon, children, action }) {
   return (
@@ -98,6 +99,9 @@ function TradingDnaContent() {
 
   const periodMeta = DNA_PERIODS.find((p) => p.value === period) || DNA_PERIODS[1];
   const conflict = generateError?.status === 409;
+  // Free/Starter (DNA overview) can rebuild every 7 days, Pro and up every 24 hours.
+  const { allowed: fullDna } = useEntitlement("tradingDna", "full");
+  const rebuildWindow = fullDna ? "24 hours" : "7 days";
   const rateLimited = generateError?.status === 429;
   const showSkeleton = !mounted || (isLoading && !report);
   const hasReport = Boolean(report);
@@ -193,7 +197,7 @@ function TradingDnaContent() {
               </Button>
             }
           >
-            This report was built in the last 24 hours. Rebuild it now only if you&apos;ve logged or edited trades since.
+            This report was built in the last {rebuildWindow}. Rebuild it now only if you&apos;ve logged or edited trades since.
           </Notice>
         ) : null}
 
