@@ -16,6 +16,7 @@ import { Check } from "lucide-react";
 import TradeQuotaPill        from "@/features/trade/components/TradeQuotaPill";
 import ScreenshotReadsLeft   from "@/features/trade/components/ScreenshotReadsLeft";
 import { useScreenshotReads } from "@/features/trade/hooks/useScreenshotReads";
+import { readLimitCopy } from "@/features/trade/lib/screenshotReads.mjs";
 import FileUploadZone        from "@/features/trade/components/FileUploadZone";
 import SetupChecklist        from "@/features/trade/components/SetupChecklist";
 import TradeEvidenceSection  from "@/features/trade/components/TradeEvidenceSection";
@@ -94,6 +95,7 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
   // Not while a read is running: that read is what just used the last one.
   const readsUsedUp = Boolean(freeReads && freeReads.remaining <= 0 && !trade && !(state.trades?.length) && !state.saved && !loading && !processingStatus && !state.jobId);
   const isSubscriptionError = readLimitHit || readsUsedUp;
+  const readLimit = readLimitCopy(freeReads, isInd ? "Indian market" : "Forex");
   const isWrongScreenshotError =
     normalizedError.includes("doesn't look like a trade screenshot") ||
     normalizedError.includes("does not appear to be a trade screenshot") ||
@@ -247,17 +249,17 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
         )}
       </div>
 
-      {/* ── Free screenshot reads used up: logging itself is never blocked ── */}
+      {/* ── Screenshot reads used up: logging itself is never blocked ── */}
       {isSubscriptionError && (
         <Card className="ec-readlimit">
-          <p className="ec-readlimit__title">You&apos;ve used your free screenshot reads here</p>
-          <p className="ec-readlimit__text">
-            {(readLimitHit && error) || `Free includes ${freeReads?.limit || 2} screenshot reads in ${isInd ? "Indian market" : "Forex"}. You can still log this trade by typing it in.`}
-          </p>
+          <p className="ec-readlimit__title">{readLimit.title}</p>
+          <p className="ec-readlimit__text">{(readLimitHit && error) || readLimit.text}</p>
           <div className="ec-readlimit__actions">
             <Button as={Link} href={manualEntryPath} block>Type it in instead</Button>
-            {canShowPurchaseUI() && (
-              <Button as={Link} href="/pricing?plan=starter&from=screenshot-reads" variant="ghost" block>Unlock with Starter</Button>
+            {canShowPurchaseUI() && readLimit.upgrade && (
+              <Button as={Link} href={`/pricing?plan=${readLimit.upgrade.tier}&from=screenshot-reads`} variant="ghost" block>
+                {readLimit.upgrade.label}
+              </Button>
             )}
           </div>
         </Card>
