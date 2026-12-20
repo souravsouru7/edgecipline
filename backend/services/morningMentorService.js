@@ -250,6 +250,9 @@ const MENTOR_USER_PROJECTION = Object.freeze({
   appStoreEntitlementExpiry: 1,
   trial: 1,
   entitlements: 1,
+  // A new Starter buyer's 7-day Pro taste: without it they'd get the basic
+  // nudge while every other Pro feature is unlocked for them.
+  proTaste: 1,
   "streaks.journal": 1,
 });
 

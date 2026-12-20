@@ -15,6 +15,7 @@ import { hasValidAuthToken } from "@/utils/auth";
 import { useTheme } from "@/utils/theme";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
 import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+import SearchButton from "@/features/search/components/SearchButton";
 import { isChromeless, isItemActive, marketRoutes, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 
 // Desktop/laptop navigation (≥1024px). Full 248px at ≥1280px, a 72px icon
@@ -71,6 +72,8 @@ function SidebarPanel({ pathname }) {
         <img src="/logo.png" alt="" width={28} height={28} />
         <span className="app-sidebar__label app-sidebar__wordmark">Edgecipline</span>
       </Link>
+
+      <SearchButton variant="sidebar" />
 
       <button type="button" className="ec-btn ec-btn--primary app-sidebar__cta" onClick={openLogTrade} title="Log a trade">
         <Plus size={18} aria-hidden="true" />

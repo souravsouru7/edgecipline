@@ -127,7 +127,7 @@ export default function TiltGuardHost() {
           <button type="button" onClick={dismiss} style={{ ...btn, border: "1px solid var(--ec-border, #E2E8F0)", background: "transparent", color: "var(--ec-text-2, #475569)" }}>
             I&apos;m okay
           </button>
-          <button type="button" onClick={startBreak} style={{ ...btn, border: "none", background: "var(--ec-accent, #0D9E6E)", color: "#FFFFFF", fontWeight: 800 }}>
+          <button type="button" onClick={startBreak} style={{ ...btn, border: "none", background: "var(--ec-accent)", color: "var(--ec-on-accent)", fontWeight: 800 }}>
             Take a 15-min break
           </button>
         </div>

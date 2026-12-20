@@ -51,9 +51,9 @@ export default function MarketStep({ value, onChange }) {
             </div>
             <span style={{
               width: 22, height: 22, borderRadius: "50%",
-              border: `2px solid ${selected ? "var(--ec-accent-text)" : "var(--ec-text-3)"}`,
-              background: selected ? "var(--ec-accent-text)" : "transparent",
-              color: "var(--ec-text)", fontSize: 12, fontWeight: 900,
+              border: `2px solid ${selected ? "var(--ec-accent)" : "var(--ec-text-3)"}`,
+              background: selected ? "var(--ec-accent)" : "transparent",
+              color: "var(--ec-on-accent)", fontSize: 12, fontWeight: 900,
               display: "inline-flex", alignItems: "center", justifyContent: "center",
               flexShrink: 0,
             }}>

@@ -43,6 +43,9 @@ const CACHE_PROJECTION = [
   // omitting them would resolve every paying user to the legacy PRO tier on
   // each cache hit — Elite users silently capped at Pro limits.
   "entitlements",
+  // 7-day Pro taste. Required by entitlementService.resolveTier(): omitting
+  // it left every Starter buyer on Starter through the trial they were given.
+  "proTaste",
   // Trial subdoc — required by utils/premium.isPremium() to keep trial users
   // premium after the first request. Omitting this silently flips trial
   // users back to free on every cache hit.

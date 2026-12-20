@@ -103,7 +103,7 @@ export default function TradeEvidenceGallery({
         .teg-thumb:hover img { transform: scale(1.04); }
         .teg-thumb-idx {
           position: absolute; bottom: 4px; right: 4px;
-          background: rgba(15,25,35,0.75); color: var(--lg-card, #FFFFFF);
+          background: rgba(15,25,35,0.75); color: var(--ec-on-media);
           font-size: var(--fs-2xs); font-weight: 700;
           padding: 2px 6px; border-radius: 4px;
           font-family: var(--lg-mono, 'JetBrains Mono', monospace);
@@ -123,21 +123,21 @@ export default function TradeEvidenceGallery({
           position: absolute; top: 16px; right: 16px;
           width: 40px; height: 40px; border-radius: 50%;
           border: none; background: rgba(255,255,255,0.12);
-          color: var(--lg-card, #FFFFFF); cursor: pointer;
+          color: var(--ec-on-media); cursor: pointer;
           display: flex; align-items: center; justify-content: center;
         }
         .teg-viewer-nav {
           position: absolute; top: 50%; transform: translateY(-50%);
           width: 44px; height: 44px; border-radius: 50%;
           border: none; background: rgba(255,255,255,0.12);
-          color: var(--lg-card, #FFFFFF); cursor: pointer;
+          color: var(--ec-on-media); cursor: pointer;
           display: flex; align-items: center; justify-content: center;
         }
         .teg-viewer-nav.prev { left: 16px; }
         .teg-viewer-nav.next { right: 16px; }
         .teg-viewer-counter {
           position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-          background: rgba(255,255,255,0.12); color: var(--lg-card, #FFFFFF);
+          background: rgba(255,255,255,0.12); color: var(--ec-on-media);
           padding: 6px 14px; border-radius: 999px;
           font-size: 13px; font-weight: 600;
           font-family: var(--lg-mono, 'JetBrains Mono', monospace);

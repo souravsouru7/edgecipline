@@ -92,7 +92,7 @@ export default function MentorSharePage() {
         .ms-chip.on { border-color: var(--ec-accent); background: var(--ec-accent-soft); color: var(--ec-accent-text); }
         .ms-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 8px 0 14px; }
         .ms-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; }
-        .ms-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
+        .ms-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: var(--ec-on-accent); }
         .ms-btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .ms-created { border: 2px solid var(--ec-accent); }
         .ms-url { word-break: break-all; font-family: var(--lg-mono, monospace); font-size: 13px; background: var(--ec-bg); border: 1px solid var(--ec-border); border-radius: 10px; padding: 10px; margin: 8px 0 12px; user-select: all; }

@@ -1,5 +1,8 @@
 "use client";
 
+import LockedFeature from "@/features/premium/components/LockedFeature";
+import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const C = {
@@ -518,6 +521,17 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
             )}
           </div>
         </Card>
+      )}
+
+      {/* The server hides the detailed modules below Pro; say so instead of
+          letting them vanish. */}
+      {patterns.tierLimits?.upgradeTier && (
+        <LockedFeature
+          compact
+          tierLabel={TIER_LABELS[patterns.tierLimits.upgradeTier] || "Pro"}
+          title="All pattern modules"
+          text="Streaks, confidence, mood, emotions, sessions, days, setup score, broken rules and combinations."
+        />
       )}
 
     </div>

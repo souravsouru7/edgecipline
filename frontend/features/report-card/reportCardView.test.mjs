@@ -37,9 +37,20 @@ test("current month says so far; missing numbers show a dash", () => {
   assert.equal(reportCardView(null), null);
 });
 
+test("zero trades: no money claim, quiet subline, dashes marked empty", () => {
+  const v = reportCardView({ ...CARD, trades: 0, winRate: null, mindScore: null, mindScoreChange: null, disciplinePct: null, emotionsCost: 0, headline: "Your emotions didn't cost you money", topEmotion: null });
+  assert.equal(v.headline, "No trades logged");
+  assert.match(v.subline, /Log trades/);
+  assert.equal(v.emotionsCostPositive, false);
+  assert.equal(v.stats[0].empty, true);
+  assert.equal(v.stats[2].value, "0");
+  assert.equal(v.stats[2].empty, false);
+  assert.equal(reportCardView(CARD).subline, null);
+});
+
 test("Mind Score down and unchanged", () => {
   assert.equal(reportCardView({ ...CARD, mindScoreChange: -5 }).stats[0].sub, "▼ 5 vs last month");
-  assert.equal(reportCardView({ ...CARD, mindScoreChange: 0 }).stats[0].sub, "same as last month");
+  assert.equal(reportCardView({ ...CARD, mindScoreChange: 0 }).stats[0].sub, "Same as last month");
 });
 
 test("month picker: current month first marked so far, then 11 more", () => {

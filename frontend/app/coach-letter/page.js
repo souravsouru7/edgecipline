@@ -68,7 +68,7 @@ export default function CoachLetterPage() {
         .cl-lock { position: relative; }
         .cl-lock-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; }
         .cl-lock-box { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: 16px; padding: 20px; max-width: 320px; text-align: center; box-shadow: var(--ec-shadow-1); }
-        .cl-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--ec-accent); color: #fff; font-weight: 800; text-decoration: none; margin-top: 10px; }
+        .cl-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--ec-accent); color: var(--ec-on-accent); font-weight: 800; text-decoration: none; margin-top: 10px; }
         @media (max-width: 480px) { .cl-paper { padding: 22px 18px; } .cl-par { font-size: 15px; } }
       `}</style>
 

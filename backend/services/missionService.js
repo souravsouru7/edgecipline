@@ -281,6 +281,32 @@ async function acceptUnlocked(userId, assignmentId, level, doc) {
 }
 
 /**
+ * Start a mission straight from Browse: assign + accept in one go. Tier is
+ * checked before anything is written, so a locked pick leaves no record.
+ */
+async function startFromTemplate(userId, templateId, { user = null } = {}) {
+  const template = await getTemplateById(templateId);
+  if (!template.isActive || (template.ownerUser && String(template.ownerUser) !== String(userId))) {
+    throw new ApiError(404, "Mission not found", "MISSION_NOT_FOUND");
+  }
+  const { level, doc } = await resolveMissionLevel(userId, user);
+  const required = templateLevel(template);
+  if (!canUseLevel(level, required)) throw tierRequired(doc, required);
+  // Full slots and nothing open for this mission yet: refuse before writing.
+  const open = await MissionAssignment.exists({ user: userId, template: templateId, status: { $in: ["available", "accepted", "active"] } });
+  if (!open) {
+    const activeCount = await MissionAssignment.countDocuments({
+      user: userId, status: { $in: ["accepted", "active"] }, recommendedBy: { $ne: "programme" },
+    });
+    if (activeCount >= MAX_ACTIVE_MISSIONS) {
+      throw new ApiError(422, `You can have at most ${MAX_ACTIVE_MISSIONS} active missions at a time`, "MAX_ACTIVE_MISSIONS_REACHED");
+    }
+  }
+  const assignment = await assignMission(userId, templateId, { recommendedBy: "user" });
+  return acceptMission(userId, assignment.id || assignment._id, { user });
+}
+
+/**
  * User archives a mission (gives up) → status: 'active' → 'archived'.
  */
 async function archiveMission(userId, assignmentId) {
@@ -505,6 +531,7 @@ module.exports = {
   // Assignment lifecycle
   assignMission,
   acceptMission,
+  startFromTemplate,
   archiveMission,
   completeMission,
   // Queries

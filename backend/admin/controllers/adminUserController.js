@@ -1,4 +1,3 @@
-const mongoose = require("mongoose");
 const User = require("../../models/Users");
 const EntitlementAdjustment = require("../../models/EntitlementAdjustment");
 const { nextRazorpayStateForUser, syncRazorpayEntitlement } = require("../../services/entitlementLedgerService");
@@ -9,6 +8,7 @@ const ApiError = require("../../utils/ApiError");
 const asyncHandler = require("../../utils/asyncHandler");
 const { logger } = require("../../utils/logger");
 const { invalidateAuthCache } = require("../../services/authCacheService");
+const { runWithOptionalTransaction } = require("../../utils/optionalTransaction");
 const {
   adminTierFields,
   getTierSummary,
@@ -201,62 +201,68 @@ exports.extendUserPlan = asyncHandler(async (req, res) => {
   // labels a never-paid account "custom": hasActiveSubscription() treats
   // plan "free" as not subscribed, so without the label the extension was a
   // silent no-op for exactly the users admins grant time to.
-  const session = await mongoose.startSession();
-  let before;
-  try {
-    session.startTransaction();
-    before = await User.findById(req.params.id)
-      .select("subscriptionExpiry subscriptionStatus subscriptionPlan entitlements trial")
-      .session(session)
-      .lean();
-    if (!before) {
-      throw new ApiError(404, "User not found", "NOT_FOUND");
-    }
-
-    await EntitlementAdjustment.create([{
-      user: req.params.id,
-      days: extensionDays,
-      effectiveAt: now,
-      source: "admin_extend",
-      tier,
-      adminId: req.user?._id || null,
-      reason,
-    }], { session });
-
-    // Same tier rule as a purchase (entitlementLedgerService.applyGrant):
-    // same tier stacks, a higher tier starts now with remaining time
-    // converted, a lower tier is queued after the running plan. Computed
-    // inside the transaction, so a concurrent payment write aborts this one
-    // (WriteConflict) instead of being overwritten.
-    const nextExpiry = nextRazorpayStateForUser(before, { at: now, days: extensionDays, tier }).expiry;
-
-    await User.findByIdAndUpdate(
-      req.params.id,
-      [
-        {
-          $set: {
-            subscriptionExpiry: { $literal: nextExpiry },
-            subscriptionStatus: "active", // Reactivate if it was expired/inactive
-            subscriptionPlan: {
-              $cond: [
-                { $eq: [{ $ifNull: ["$subscriptionPlan", "free"] }, "free"] },
-                "custom",
-                "$subscriptionPlan",
-              ],
+  //
+  // Local MongoDB without a replica set has no transactions: outside
+  // production the body runs again without one. That is safe because the
+  // first call (the read below) is what fails, before anything is written.
+  const before = await runWithOptionalTransaction(async (txn) => {
+    const { session } = txn;
+    let found;
+    try {
+      found = await User.findById(req.params.id)
+        .select("subscriptionExpiry subscriptionStatus subscriptionPlan entitlements trial")
+        .session(session)
+        .lean();
+      if (!found) {
+        throw new ApiError(404, "User not found", "NOT_FOUND");
+      }
+  
+      await EntitlementAdjustment.create([{
+        user: req.params.id,
+        days: extensionDays,
+        effectiveAt: now,
+        source: "admin_extend",
+        tier,
+        adminId: req.user?._id || null,
+        reason,
+      }], { session });
+  
+      // Same tier rule as a purchase (entitlementLedgerService.applyGrant):
+      // same tier stacks, a higher tier starts now with remaining time
+      // converted, a lower tier is queued after the running plan. Computed
+      // inside the transaction, so a concurrent payment write aborts this one
+      // (WriteConflict) instead of being overwritten.
+      const nextExpiry = nextRazorpayStateForUser(found, { at: now, days: extensionDays, tier }).expiry;
+  
+      await User.findByIdAndUpdate(
+        req.params.id,
+        [
+          {
+            $set: {
+              subscriptionExpiry: { $literal: nextExpiry },
+              subscriptionStatus: "active", // Reactivate if it was expired/inactive
+              subscriptionPlan: {
+                $cond: [
+                  { $eq: [{ $ifNull: ["$subscriptionPlan", "free"] }, "free"] },
+                  "custom",
+                  "$subscriptionPlan",
+                ],
+              },
             },
           },
-        },
-      ],
-      { session, updatePipeline: true }
-    );
-    await syncRazorpayEntitlement(req.params.id, { session, source: "admin_extend", now });
-    await session.commitTransaction();
-  } catch (error) {
-    await session.abortTransaction().catch(() => {});
-    throw error;
-  } finally {
-    await session.endSession();
-  }
+        ],
+        { session, updatePipeline: true }
+      );
+      await syncRazorpayEntitlement(req.params.id, { session, source: "admin_extend", now });
+      await txn.commit();
+    } catch (error) {
+      await txn.abort();
+      throw error;
+    } finally {
+      await txn.end();
+    }
+    return found;
+  }, { logEvent: "ADMIN_EXTEND_TRANSACTION_UNAVAILABLE" });
 
   await invalidateAuthCache(req.params.id).catch(() => {});
   const user = await User.findById(req.params.id)

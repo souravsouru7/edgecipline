@@ -1,10 +1,9 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
-import { Lock, Target, Sparkles, Search } from "lucide-react";
+import { Target, Sparkles, Search } from "lucide-react";
 import CustomMissionCard from "@/features/missions/components/CustomMissionCard";
-import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+import BrowseMissionCard from "@/features/missions/components/BrowseMissionCard";
 import PageHeader from "@/features/shared/components/PageHeader";
 import YouTabs from "@/features/you/components/YouTabs";
 import { Button, Card, EmptyState, FeatureGuide, FeatureHint, Placeholder, SegmentedControl } from "@/features/shared/components/ui";
@@ -13,8 +12,6 @@ import MissionCard from "@/features/missions/components/MissionCard";
 import MissionHistory from "@/features/missions/components/MissionHistory";
 import DisciplineProgrammeCard from "@/features/missions/components/DisciplineProgrammeCard";
 import { ownActiveMissions } from "@/features/missions/utils/programme.mjs";
-import { CategoryBadge, DifficultyDot } from "@/features/missions/components/MissionProgress";
-import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 
 const CATEGORIES = [
   { value: "all", label: "All" },
@@ -24,6 +21,20 @@ const CATEGORIES = [
   { value: "journal", label: "Journal" },
   { value: "strategy", label: "Strategy" },
 ];
+
+// Shown until the user has started a mission.
+function HowItWorks() {
+  return (
+    <Card>
+      <div className="ec-disc__row-title">How missions work</div>
+      <ol className="ec-mission__how">
+        <li><span className="ec-mission__how-num" aria-hidden="true">1</span><span><strong>Pick a habit</strong> from Browse below and tap Start mission.</span></li>
+        <li><span className="ec-mission__how-num" aria-hidden="true">2</span><span><strong>Trade and journal as usual.</strong> Progress updates by itself — nothing to tick.</span></li>
+        <li><span className="ec-mission__how-num" aria-hidden="true">3</span><span><strong>Reach the target</strong> to complete it. You can run up to 3 at a time.</span></li>
+      </ol>
+    </Card>
+  );
+}
 
 function Loading() {
   return (
@@ -50,6 +61,13 @@ export default function MissionsPage() {
   const visibleRecommended = availableMissions.filter((m) => !category || m.category === category);
   const templates = (templatesData?.data || []).filter((t) => !category || t.category === category);
   const counts = stats?.data || {};
+  const runningTemplateIds = new Set(activeMissions.map((m) => String(m.templateId)));
+  // Analyse answered but found nothing (e.g. fewer than 3 trades in 30 days).
+  const analyseResult = getRecommendations.data;
+  const analyseEmpty = getRecommendations.isSuccess && !(analyseResult?.assigned?.length);
+  const runAnalyse = () => getRecommendations.mutate({}, {
+    onSuccess: (res) => { if (res?.assigned?.length) setTab("recommended"); },
+  });
 
   // Programme weeks don't use the user's own 3 active mission slots.
   const analyzeCta = availableMissions.length === 0 && ownActiveMissions(allMissions).length < 3 && (
@@ -60,9 +78,21 @@ export default function MissionsPage() {
           <div className="ec-disc__row-title">Get missions picked for you</div>
           <div className="ec-disc__row-meta">Your coach looks at your recent trading and suggests the habits worth building.</div>
           {getRecommendations.isError && <p className="ec-streak__err" role="alert">{"Couldn't analyse right now. Try again."}</p>}
+          {analyseEmpty && (
+            <p className="ec-disc__row-meta ec-mission__analyse-note" role="status">
+              {analyseResult?.profile?.insufficient
+                ? `Your coach needs at least 3 trades from the last 30 days (you have ${analyseResult.profile.tradeCount ?? 0}). Until then, pick one yourself from Browse.`
+                : "Nothing new to suggest right now. Pick one yourself from Browse."}
+            </p>
+          )}
         </div>
-        <Button onClick={() => getRecommendations.mutate({})} loading={getRecommendations.isPending}>Analyse</Button>
+        <Button onClick={runAnalyse} loading={getRecommendations.isPending}>Analyse</Button>
       </div>
+      {analyseEmpty && (
+        <div className="ec-mission__analyse-action">
+          <Button size="sm" variant="secondary" onClick={() => setTab("browse")}>Browse missions</Button>
+        </div>
+      )}
     </Card>
   );
 
@@ -84,6 +114,8 @@ export default function MissionsPage() {
           <div><strong className="ec-tone--warn">{counts.active ?? 0}</strong><span>Active</span></div>
           <div><strong>{counts.archived ?? 0}</strong><span>Archived</span></div>
         </div>
+
+        {!loadingActive && activeMissions.length === 0 && (counts.completed ?? 0) === 0 && <HowItWorks />}
 
         <DisciplineProgrammeCard />
 
@@ -128,8 +160,8 @@ export default function MissionsPage() {
               <EmptyState
                 icon={<Target size={22} />}
                 title="No active missions"
-                body="Accept a mission picked for you, or browse them all."
-                action={<Button onClick={() => setTab("recommended")}>See missions for you</Button>}
+                body="Pick a habit from Browse to start. It tracks itself as you log trades."
+                action={<Button onClick={() => setTab("browse")}>Browse missions</Button>}
               />
             </Card>
           ) : (
@@ -161,30 +193,7 @@ export default function MissionsPage() {
           ) : (
             <div className="ec-disc__stack" style={{ gap: 10 }}>
               {templates.map((t) => (
-                <article key={t._id} className="ec-mission">
-                  <div className="ec-mission__head" style={{ cursor: "default" }}>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span className="ec-mission__tags">
-                        <CategoryBadge category={t.category} />
-                        <DifficultyDot difficulty={t.difficulty} />
-                        {t.locked && (
-                          <span className="ec-mission__chip ec-mission__chip--muted">
-                            <Lock size={11} aria-hidden="true" style={{ verticalAlign: "-1px", marginRight: 3 }} />
-                            {TIER_LABELS[t.requiredTier] || "Paid plan"}
-                          </span>
-                        )}
-                      </span>
-                      <span className="ec-mission__name">{t.name}</span>
-                      {t.description && <span className="ec-mission__desc" style={{ display: "block", marginTop: 6 }}>{t.description}</span>}
-                      <span className="ec-disc__row-meta" style={{ display: "block", marginTop: 8 }}>
-                        Target: {t.target} {t.unit}
-                        {t.locked && (
-                          <> · <Link href={pricingHref(t.requiredTier, "missions")} className="ec-link">Unlock with {TIER_LABELS[t.requiredTier] || "a paid plan"}</Link></>
-                        )}
-                      </span>
-                    </span>
-                  </div>
-                </article>
+                <BrowseMissionCard key={t._id} template={t} running={runningTemplateIds.has(String(t._id))} onStarted={() => setTab("active")} />
               ))}
             </div>
           )

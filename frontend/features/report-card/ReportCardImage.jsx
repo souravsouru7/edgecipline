@@ -2,25 +2,26 @@
 
 // The Monthly Report Card image: 1080×1350 (Instagram portrait). Inline
 // styles only, so html-to-image captures it exactly (same approach as the
-// Trading DNA ShareableCard). No net P&L — the card is made to be posted.
+// Trading DNA ShareableCard). Fixed dark palette: the image is posted, so it
+// must look the same whatever theme the app is in. No net P&L.
 
 import { forwardRef } from "react";
 import { reportCardView } from "./reportCardView.mjs";
 
-const COLORS = {
-  bg: "linear-gradient(160deg,#0F1923 0%,#1A2538 55%,#0F1923 100%)",
-  ink: "#F8FAFC",
-  muted: "#94A3B8",
-  bull: "#22C78E",
-  bear: "#F87171",
-  gold: "#FBBF24",
-  panel: "rgba(255,255,255,0.06)",
-  line: "rgba(255,255,255,0.12)",
+const C = {
+  bg: "linear-gradient(165deg,#0E1621 0%,#0A1016 60%,#080D12 100%)",
+  ink: "#F5F7FA",
+  muted: "#8B97A8",
+  dim: "#4A5565",
+  bull: "#2ECF95",
+  bear: "#F27A7A",
+  amber: "#E8B65A",
+  line: "rgba(255,255,255,0.08)",
+  frame: "rgba(255,255,255,0.06)",
 };
-const FONT = "var(--ec-font-sans)";
-const MONO = "'JetBrains Mono',monospace";
+const FONT = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
-const toneColor = (tone) => (tone === "up" ? COLORS.bull : tone === "mid" ? COLORS.gold : tone === "down" ? COLORS.bear : COLORS.ink);
+const toneColor = (tone) => (tone === "up" ? C.bull : tone === "mid" ? C.amber : tone === "down" ? C.bear : C.ink);
 
 const ReportCardImage = forwardRef(function ReportCardImage({ card }, ref) {
   const v = reportCardView(card);
@@ -33,55 +34,78 @@ const ReportCardImage = forwardRef(function ReportCardImage({ card }, ref) {
         width: 1080,
         height: 1350,
         boxSizing: "border-box",
-        padding: "90px 84px",
-        background: COLORS.bg,
-        color: COLORS.ink,
+        padding: "96px 96px 88px",
+        background: C.bg,
+        color: C.ink,
         fontFamily: FONT,
         position: "relative",
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
-        justifyContent: "space-between",
+        WebkitFontSmoothing: "antialiased",
       }}
     >
-      <div aria-hidden style={{ position: "absolute", top: -260, right: -220, width: 760, height: 760, borderRadius: "50%", background: "radial-gradient(circle, rgba(34,199,142,0.22) 0%, transparent 62%)" }} />
-      <div aria-hidden style={{ position: "absolute", bottom: -260, left: -240, width: 700, height: 700, borderRadius: "50%", background: "radial-gradient(circle, var(--ec-accent-soft) 0%, transparent 62%)" }} />
+      {/* One soft glow and a hairline inner frame. */}
+      <div aria-hidden style={{ position: "absolute", top: -340, right: -300, width: 900, height: 900, borderRadius: "50%", background: "radial-gradient(circle, rgba(46,207,149,0.16) 0%, rgba(46,207,149,0.04) 40%, transparent 65%)" }} />
+      <div aria-hidden style={{ position: "absolute", inset: 40, borderRadius: 36, border: `1px solid ${C.frame}` }} />
 
-      <div style={{ position: "relative" }}>
-        <div style={{ fontSize: 30, fontWeight: 800, color: COLORS.bull }}>
+      {/* Top bar: real logo + wordmark, label pill. */}
+      <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <img src="/logo.png" alt="" width={76} height={76} style={{ display: "block", width: 76, height: 76, margin: "-8px -4px -8px -10px" }} />
+          <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: "-0.02em" }}>Edgecipline</div>
+        </div>
+        <div style={{ fontSize: 22, fontWeight: 500, color: C.muted, border: `1px solid ${C.line}`, background: "rgba(255,255,255,0.03)", borderRadius: 999, padding: "12px 24px" }}>
           Report Card
         </div>
-        <div style={{ fontSize: 46, fontWeight: 800, marginTop: 10 }}>{v.title}</div>
       </div>
 
-      <div style={{ position: "relative" }}>
-        <div style={{ fontSize: 34, fontWeight: 700, color: COLORS.muted, marginBottom: 12 }}>
-          This month
-        </div>
-        <div style={{ fontSize: 92, fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.03em", color: v.emotionsCostPositive ? COLORS.bull : COLORS.ink }}>
+      {/* Hero: the one big thing. */}
+      <div style={{ position: "relative", marginTop: "auto", marginBottom: "auto" }}>
+        <div style={{ fontSize: 30, fontWeight: 500, color: C.muted, letterSpacing: "-0.01em" }}>{v.title}</div>
+        <div style={{ fontSize: 100, fontWeight: 700, lineHeight: 1.02, letterSpacing: "-0.045em", marginTop: 24, color: v.emotionsCostPositive ? C.bull : C.ink }}>
           {v.headline}
         </div>
+        {v.subline && (
+          <div style={{ fontSize: 30, fontWeight: 400, color: C.muted, marginTop: 28 }}>{v.subline}</div>
+        )}
         {v.footnote && (
-          <div style={{ fontSize: 32, color: COLORS.gold, marginTop: 22, fontWeight: 700 }}>{v.footnote}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 36, fontSize: 26, fontWeight: 500, color: C.amber }}>
+            <span aria-hidden style={{ width: 10, height: 10, borderRadius: "50%", background: C.amber }} />
+            {v.footnote}
+          </div>
         )}
       </div>
 
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 24 }}>
-        {v.stats.map((s) => (
-          <div key={s.key} style={{ background: COLORS.panel, border: `2px solid ${COLORS.line}`, borderRadius: 28, padding: "34px 28px" }}>
-            <div style={{ fontSize: 26, fontWeight: 800, color: COLORS.muted }}>{s.label}</div>
-            <div style={{ fontSize: 76, fontWeight: 900, fontFamily: MONO, marginTop: 10, color: toneColor(s.key === "mind" ? "flat" : s.tone) }}>{s.value}</div>
-            {s.sub && <div style={{ fontSize: 24, color: s.key === "mind" ? toneColor(s.tone) : COLORS.muted, marginTop: 8, fontWeight: 600 }}>{s.sub}</div>}
+      {/* Stats: one row split by hairlines. */}
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", borderTop: `1px solid ${C.line}`, borderBottom: `1px solid ${C.line}` }}>
+        {v.stats.map((s, i) => (
+          <div key={s.key} style={{ padding: "40px 0 40px", paddingLeft: i === 0 ? 0 : 36, borderLeft: i === 0 ? "none" : `1px solid ${C.line}` }}>
+            <div style={{ fontSize: 24, fontWeight: 500, color: C.muted }}>{s.label}</div>
+            <div style={{
+              fontSize: 72,
+              fontWeight: s.empty ? 400 : 600,
+              letterSpacing: "-0.03em",
+              lineHeight: 1,
+              marginTop: 18,
+              fontVariantNumeric: "tabular-nums",
+              color: s.empty ? C.dim : toneColor(s.key === "mind" ? "flat" : s.tone),
+            }}>
+              {s.value}
+            </div>
+            <div style={{ fontSize: 22, lineHeight: 1.35, marginTop: 14, minHeight: 30, color: s.key === "mind" && !s.empty ? toneColor(s.tone) : C.muted }}>
+              {s.sub || " "}
+            </div>
           </div>
         ))}
       </div>
 
-      <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: `2px solid ${COLORS.line}`, paddingTop: 36 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div aria-hidden style={{ width: 56, height: 56, borderRadius: 16, background: COLORS.bull, color: "#0F1923", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, fontWeight: 900 }}>E</div>
-          <div style={{ fontSize: 40, fontWeight: 800 }}>Edgecipline</div>
+      {/* Footer. */}
+      <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 40, fontSize: 24 }}>
+        <div style={{ fontWeight: 600, color: C.ink, letterSpacing: "-0.01em" }}>
+          Discipline <span style={{ color: C.bull }}>over</span> emotion
         </div>
-        <div style={{ fontSize: 28, color: COLORS.muted, fontWeight: 600 }}>Stop paying for your emotions</div>
+        <div style={{ fontWeight: 500, color: C.muted }}>edgecipline.com</div>
       </div>
     </div>
   );

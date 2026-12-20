@@ -98,6 +98,34 @@ describe('accept gating', () => {
   });
 });
 
+describe('start from Browse', () => {
+  test('Starter starts a basic mission in one step; starting again returns the same one', async () => {
+    const user = tierUser('starter');
+    const tpl = await byName('Stop Loss on Every Trade');
+    const first = await svc.startFromTemplate(user._id, tpl._id, { user });
+    expect(first.status).toBe('active');
+    const again = await svc.startFromTemplate(user._id, tpl._id, { user });
+    expect(String(again.id)).toBe(String(first.id));
+    expect(await MissionAssignment.countDocuments({ user: user._id })).toBe(1);
+  });
+
+  test('a locked mission is refused and leaves no record', async () => {
+    const user = tierUser('starter');
+    const tpl = await byName('Plan-Consistent Month');
+    expect((await attempt(() => svc.startFromTemplate(user._id, tpl._id, { user }))).code).toBe('TIER_REQUIRED');
+    expect(await MissionAssignment.countDocuments({ user: user._id })).toBe(0);
+  });
+
+  test('a 4th active mission hits the limit', async () => {
+    const user = tierUser('starter');
+    const names = ['Stop Loss on Every Trade', 'Daily Reflection Streak', 'Checklist Every Trade', '1% Risk Discipline'];
+    for (const name of names.slice(0, 3)) await svc.startFromTemplate(user._id, (await byName(name))._id, { user });
+    const fourth = await byName(names[3]);
+    expect((await attempt(() => svc.startFromTemplate(user._id, fourth._id, { user }))).code).toBe('MAX_ACTIVE_MISSIONS_REACHED');
+    expect(await MissionAssignment.countDocuments({ user: user._id, status: 'available' })).toBe(0);
+  });
+});
+
 describe('recommendations by tier', () => {
   test('Starter only gets basic missions', async () => {
     const user = tierUser('starter');

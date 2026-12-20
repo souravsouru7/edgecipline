@@ -12,6 +12,7 @@ import { Button, FeatureGuide, FeatureHint } from "@/features/shared/components/
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import DeepInsightsSection from "@/features/weekly-reports/DeepInsightsSection";
+import { useEntitlement } from "@/features/premium/hooks/useEntitlement";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", blue: "#3B82F6", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
@@ -449,6 +450,8 @@ function ReportDetailSkeleton() {
  * explains what the report will contain.
  */
 function EmptyReportsState({ onGenerate, busy }) {
+  // Starter refreshes every 7 days, Pro and Elite every 24 hours.
+  const { allowed: daily } = useEntitlement("weeklyReport", "full");
   const preview = [
     { Icon: TrendingUp, tint: C.bull, title: "Performance breakdown",
       body: "Net P&L, win rate, profit factor, and your best and worst trade of the week." },
@@ -503,7 +506,7 @@ function EmptyReportsState({ onGenerate, busy }) {
         </button>
 
         <div style={{ fontSize: 11.5, color: C.muted, marginTop: 12, lineHeight: 1.5 }}>
-          Takes up to 2 minutes · Refreshes once every 7 days
+          Takes up to 2 minutes · Refreshes once every {daily ? "24 hours" : "7 days"}
         </div>
       </div>
 
@@ -573,8 +576,10 @@ function WeeklyReportsContent() {
       setSelected(created);
     } catch (e) {
       const msg = e?.message || "Failed to generate weekly feedback";
-      if (msg.toLowerCase().includes("last 7 days")) {
-        setInfo("AI feedback already generated this week. You can generate again after 7 days.");
+      // The server names this plan's own wait ("7 days" or "24 hours").
+      const wait = msg.match(/already generated in the last ([^.]+)\./i);
+      if (wait) {
+        setInfo(`AI feedback was already made in the last ${wait[1]}. You can make a new one after that.`);
       } else {
         setError(msg);
       }

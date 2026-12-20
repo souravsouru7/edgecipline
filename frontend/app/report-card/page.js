@@ -108,7 +108,7 @@ export default function ReportCardPage() {
         .rc-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
         .rc-select { min-height: 40px; border-radius: 10px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); padding: 0 10px; font-size: 14px; }
         .rc-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; }
-        .rc-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
+        .rc-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: var(--ec-on-accent); }
         .rc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .rc-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
         .rc-status { text-align: center; margin-top: 10px; font-size: 13px; color: var(--ec-text-2); }
@@ -125,9 +125,12 @@ export default function ReportCardPage() {
         <h1 className="rc-title">Report Card<FeatureGuide id="reportCard" /></h1>
         <FeatureHint id="reportCard" />
         <p className="rc-sub">Your month in one image — Mind Score, discipline and what emotions cost you. Share it on Instagram.</p>
-        <p style={{ margin: "-8px 0 16px" }}>
-          <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>
-        </p>
+        {/* Elite only: no upsell link for a feature the user can't open. */}
+        {hasFeature(trialStatus.entitlements, "coachLetter") && (
+          <p style={{ margin: "-8px 0 16px" }}>
+            <Link href="/coach-letter" style={{ fontSize: 13, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none" }}>Coach Letter →</Link>
+          </p>
+        )}
 
         <div className="rc-bar">
           <select className="rc-select" aria-label="Month" value={month} onChange={(e) => { setStatus({ kind: null, message: "" }); setMonth(e.target.value); }} disabled={locked}>

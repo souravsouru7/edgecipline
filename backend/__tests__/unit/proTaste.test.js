@@ -58,3 +58,11 @@ test('status payload: days left while active, inactive afterwards, null when nev
   expect(entitlementPayload(razorpayUser('starter', { proTaste: taste(-8, -1) }), NOW).proTaste).toMatchObject({ active: false, daysLeft: 0 });
   expect(entitlementPayload(razorpayUser('starter'), NOW).proTaste).toBeNull();
 });
+
+// Regression: req.user comes from the auth cache projection. Without
+// proTaste there, resolveTier() never saw the taste and every Starter
+// buyer stayed on Starter for the 7 days they were promised Pro.
+test('the auth cache keeps proTaste on req.user', () => {
+  const { CACHE_PROJECTION } = require('../../services/authCacheService');
+  expect(CACHE_PROJECTION).toContain('proTaste');
+});

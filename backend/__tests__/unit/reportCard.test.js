@@ -60,6 +60,16 @@ describe('buildReportCard', () => {
     expect(c.topEmotion).toBeNull();
   });
 
+  test('no positive claim without enough trades', () => {
+    expect(buildReportCard({ month: '2026-11', marketType: 'Forex', trades: [], now: NOW }).headline)
+      .toBe('No trades logged this month');
+    expect(buildReportCard({ month: '2026-11', marketType: 'Forex', trades: [t(10), t(20)], now: NOW }).headline)
+      .toBe('Log a few more trades to see what emotions cost you');
+    // A real cost is still shown, even on a thin month.
+    expect(buildReportCard({ month: '2026-11', marketType: 'Forex', trades: [t(-90, { emotionalTags: ['Revenge'] })], now: NOW }).headline)
+      .toBe('Emotions cost you $90');
+  });
+
   test('missing data stays null, never a made-up number', () => {
     const c = buildReportCard({ month: '2026-11', marketType: 'Forex', trades: [t(10)], now: NOW });
     expect(c.insufficient).toBe(true);

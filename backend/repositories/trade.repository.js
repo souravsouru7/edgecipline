@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Trade = require("../models/Trade");
 const tradeLifecycleService = require("../services/tradeLifecycle.service");
 const { pickForexTradeFields } = require("../utils/tradeFieldAllowlist");
+const { escapeRegex } = require("../utils/escapeRegex");
 
 const TRADE_LIST_PROJECTION = [
   // Journal rows show setup, checklist score and mistake tag.
@@ -151,15 +152,6 @@ function visibleForexQuery(userId, extra = {}) {
     status: { $nin: ["pending", "processing", "failed"] },
     ...extra,
   };
-}
-
-function escapeRegex(value) {
-  // Escapes every non-alphanumeric character, so a symbol a trader types
-  // ("EUR/USD", "GBP+") can never act as a regex operator.
-  return String(value)
-    .split("")
-    .map((ch) => (/[A-Za-z0-9]/.test(ch) ? ch : "\\" + ch))
-    .join("");
 }
 
 // Only an unambiguous ISO day counts as a date search. "10/08" could be either
@@ -396,4 +388,6 @@ module.exports = {
   findTradesForWeeklyWindow,
   summarizeForexTradesByUser,
   updateForexTradeByUser,
+  parseSearchDay,
+  visibleForexQuery,
 };

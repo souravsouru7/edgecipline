@@ -547,6 +547,15 @@ const supportSearchRateLimiter = createRedisRateLimiter({
   message: "Too many searches. Please slow down and try again shortly.",
 });
 
+// In-app search of the trader's own trades. Keyed per user (route runs after
+// protect); the app debounces typing, so 60 a minute is generous.
+const tradeSearchRateLimiter = createRedisRateLimiter({
+  scope: "trade-search",
+  windowMs: 60 * 1000,
+  maxRequests: Number(process.env.TRADE_SEARCH_RATE_LIMIT_MAX) || 60,
+  message: "Too many searches. Please slow down and try again shortly.",
+});
+
 // "Was this helpful?" votes. The unique index already enforces one vote per
 // reader per article; this stops someone hammering the endpoint to find out.
 const supportArticleFeedbackRateLimiter = createRedisRateLimiter({
@@ -612,6 +621,7 @@ module.exports = {
   supportTicketCreateRateLimiter,
   supportMessageRateLimiter,
   supportSearchRateLimiter,
+  tradeSearchRateLimiter,
   supportArticleFeedbackRateLimiter,
   supportPollRateLimiter,
   supportAttachmentRateLimiter,

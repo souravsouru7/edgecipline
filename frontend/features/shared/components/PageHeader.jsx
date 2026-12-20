@@ -14,6 +14,7 @@ import { useUserProfile } from "@/features/auth/hooks/useUserProfile";
 import MobileUserDrawer from "./MobileUserDrawer";
 import MarketChip from "./MarketChip";
 import NotificationBell from "./NotificationBell";
+import SearchButton from "@/features/search/components/SearchButton";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { isItemActive, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 import { canShowPurchaseUI } from "@/config/payments";
@@ -232,6 +233,7 @@ export default function PageHeader({
         <div className="hdr-mobile-actions">
         {/* Which market you're in, always visible on phones. */}
         {showMarketSwitcher && themed && <MarketChip />}
+        {profile && <SearchButton />}
         {profile && <NotificationBell />}
         <button
           type="button"
@@ -326,7 +328,7 @@ export default function PageHeader({
         @media (max-width: 1023px) {
           .hdr-themed .hdr-title {
             display: block; position: absolute;
-            left: calc(20px + env(safe-area-inset-left, 0px)); right: 236px;
+            left: calc(20px + env(safe-area-inset-left, 0px)); right: 284px;
             font-size: 17px; font-weight: 600; color: var(--ec-text);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             opacity: 0; transform: translateY(6px); pointer-events: none;
@@ -336,8 +338,9 @@ export default function PageHeader({
           .hdr-themed.is-compact .hdr-title { opacity: 1; transform: none; }
           .hdr-themed.is-compact .hdr-logo { opacity: 0; pointer-events: none; }
         }
-        /* Small phones: the market chip needs the room; keep the logo mark. */
-        @media (max-width: 379px) {
+        /* Phones: the market chip, search, bell and avatar need the room;
+           keep the logo mark. (Was 379px before search joined the bar.) */
+        @media (max-width: 439px) {
           .hdr-themed .hdr-wordmark { display: none; }
         }
         @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {

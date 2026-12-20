@@ -195,7 +195,7 @@ const TradeEvidenceSection = forwardRef(function TradeEvidenceSection(
         }
         .evidence-move {
           width: 20px; height: 18px; border-radius: 4px; border: none;
-          background: rgba(15,25,35,0.62); color: var(--lg-card, #FFFFFF);
+          background: rgba(15,25,35,0.62); color: var(--ec-on-media);
           font-size: 11px; cursor: pointer;
           display: flex; align-items: center; justify-content: center;
         }
