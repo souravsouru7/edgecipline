@@ -1,0 +1,48 @@
+/* Search entry points (SearchButton). Tokens only. */
+
+/* Phone header: same 40px round look as the bell (notificationBell.css). */
+.ec-btn.ec-hdr-search {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: var(--ec-r-full);
+  background: var(--ec-surface-2);
+  border: 1px solid var(--ec-border-strong);
+  color: var(--ec-text);
+}
+.ec-btn.ec-hdr-search:hover { border-color: var(--ec-accent); }
+.ec-btn.ec-hdr-search:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+
+/* Sidebar: a quiet search field look between the logo and "Log trade". */
+.ec-btn.app-sidebar__search {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  margin-bottom: var(--ec-s-3);
+  padding: 0 12px;
+  border: 1px solid var(--ec-border);
+  border-radius: var(--ec-r-sm);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-3);
+  font-weight: 400;
+}
+.ec-btn.app-sidebar__search:hover { color: var(--ec-text); border-color: var(--ec-border-strong); }
+.ec-btn.app-sidebar__search:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+.app-sidebar__kbd {
+  margin-left: auto;
+  padding: 0 var(--ec-s-1);
+  border: 1px solid var(--ec-border);
+  border-radius: var(--ec-r-sm);
+  font: inherit;
+  font-size: 12px;
+  color: var(--ec-text-3);
+}
+@media (max-width: 1279px) {
+  .ec-btn.app-sidebar__search { justify-content: center; padding: 0; }
+}
