@@ -1,0 +1,133 @@
+/* In-app search panel (features/search/components/GlobalSearch.jsx).
+   Tokens only, so dark (default) and light both work. */
+
+.ec-search { display: grid; gap: var(--ec-s-3); min-width: 0; }
+
+.ec-search__field {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--ec-s-2);
+  min-height: 48px;
+  padding: 0 var(--ec-s-2) 0 var(--ec-s-3);
+  border: 1px solid var(--ec-border-strong);
+  border-radius: var(--ec-r-md);
+  background: var(--ec-surface-2);
+}
+.ec-search__field:focus-within { border-color: var(--ec-accent); }
+.ec-search__field-icon { flex: none; color: var(--ec-text-3); }
+.ec-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--ec-text);
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming into the field */
+}
+.ec-search__input::placeholder { color: var(--ec-text-3); }
+.ec-search__input:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; border-radius: var(--ec-r-sm); }
+.ec-search__input::-webkit-search-cancel-button { display: none; }
+
+.ec-search__offline {
+  display: flex;
+  align-items: center;
+  gap: var(--ec-s-2);
+  margin: 0;
+  font-size: 12px;
+  color: var(--ec-text-2);
+}
+
+.ec-search__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.ec-search__results { display: grid; gap: var(--ec-s-4); min-width: 0; }
+.ec-search__group { display: grid; gap: var(--ec-s-1); min-width: 0; }
+.ec-search__group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ec-s-2); }
+.ec-search__group-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--ec-text-3); }
+.ec-search__chips { display: flex; flex-wrap: wrap; gap: var(--ec-s-2); }
+
+.ec-search__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ec-search__row {
+  display: flex;
+  align-items: center;
+  gap: var(--ec-s-3);
+  min-height: 48px;
+  padding: var(--ec-s-2) var(--ec-s-3);
+  border-radius: var(--ec-r-md);
+  color: var(--ec-text);
+  text-decoration: none;
+}
+.ec-search__row:hover,
+.ec-search__row.is-active { background: var(--ec-surface-2); }
+.ec-search__row:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+
+.ec-search__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ec-r-sm);
+  background: var(--ec-accent-soft);
+  color: var(--ec-accent-text);
+}
+.ec-search__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ec-search__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ec-s-2);
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ec-search__sub {
+  font-size: 12px;
+  color: var(--ec-text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ec-search__mark { background: var(--ec-accent-soft); color: var(--ec-accent-text); border-radius: 2px; }
+.ec-search__plan { flex: none; }
+.ec-search__side { flex: none; font-size: 12px; font-weight: 400; color: var(--ec-text-3); }
+.ec-search__pnl { flex: none; font-size: 14px; font-weight: 600; }
+.ec-search__chev { flex: none; color: var(--ec-text-3); }
+
+.ec-search__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ec-s-2);
+  margin: 0;
+  padding: var(--ec-s-2) var(--ec-s-3);
+  font-size: 14px;
+  color: var(--ec-text-2);
+}
+.ec-search__status--error { color: var(--ec-text); }
+
+.ec-search__more {
+  justify-self: start;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--ec-s-3);
+  border-radius: var(--ec-r-md);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ec-accent-text);
+  text-decoration: none;
+}
+.ec-search__more:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }

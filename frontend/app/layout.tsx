@@ -10,6 +10,7 @@ import PullToRefresh from "@/components/PullToRefresh";
 import AppShortcuts from "@/components/AppShortcuts";
 import AppSidebar from "@/features/shared/components/AppSidebar";
 import { LogTradeProvider } from "@/features/trade/components/LogTradeChooser";
+import { SearchProvider } from "@/features/search/SearchProvider";
 import SupportWidget from "@/features/support/components/SupportWidget";
 
 import { getBaseMetadata } from "../config/seo";
@@ -68,6 +69,8 @@ export default function RootLayout({
         <a href="#main-content" className="skip-to-content">Skip to main content</a>
         <Providers>
           <LogTradeProvider>
+          {/* App-wide search: header search button, sidebar entry, Ctrl+K / ⌘K. */}
+          <SearchProvider>
           {/* Desktop/laptop navigation (>= 1024px, signed in). Pages are
               offset by CSS (body.has-app-sidebar), so none need changes. */}
           <AppSidebar />
@@ -82,6 +85,7 @@ export default function RootLayout({
           {/* Floating help. Hides itself on the admin console, the auth
               screens, onboarding and /support — see HIDDEN_PREFIXES. */}
           <SupportWidget />
+          </SearchProvider>
           </LogTradeProvider>
         </Providers>
         <script
