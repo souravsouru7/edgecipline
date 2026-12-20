@@ -50,8 +50,13 @@ export default function BottomSheet({
     const vv = window.visualViewport;
     const scrollYAtOpen = window.scrollY;
     const body = document.body;
+    const html = document.documentElement;
     const previousOverflow = body.style.overflow;
+    const previousHtmlOverflow = html.style.overflow;
     body.style.overflow = "hidden";
+    // Lock <html> too: otherwise the WebView's "reveal the focused input"
+    // scroll moves the document and the sheet jumps under the status bar.
+    html.style.overflow = "hidden";
 
     const sync = () => {
       if (!vv) return;
@@ -82,6 +87,7 @@ export default function BottomSheet({
 
     return () => {
       body.style.overflow = previousOverflow;
+      html.style.overflow = previousHtmlOverflow;
       vv?.removeEventListener("resize", sync);
       vv?.removeEventListener("scroll", sync);
       document.removeEventListener("focusout", restoreScroll);
@@ -91,6 +97,11 @@ export default function BottomSheet({
     };
   }, [onClose]);
 
+  const closeOnBackdrop = (event) => { if (event.target === event.currentTarget) onClose?.(); };
+
+  // The backdrop always covers the whole screen (inset: 0). Only the inner
+  // positioner follows the visual viewport, so while the keyboard animates and
+  // the tracked size lags a frame, the page never shows through below the sheet.
   return (
     <div
       role="dialog"
@@ -99,18 +110,25 @@ export default function BottomSheet({
       className="ec-sheet-overlay"
       style={{
         position: "fixed",
-        left: 0, right: 0,
-        top: viewport ? viewport.top : 0,
-        height: viewport ? viewport.height : "100%",
+        inset: 0,
         zIndex,
         background: "rgba(15, 25, 35, 0.55)",
-        display: "flex", alignItems: "flex-end", justifyContent: "center",
-        paddingTop: "env(safe-area-inset-top, 0px)",
-        boxSizing: "border-box",
         overscrollBehavior: "contain",
       }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
+      onClick={closeOnBackdrop}
     >
+      <div
+        style={{
+          position: "absolute",
+          left: 0, right: 0,
+          top: viewport ? viewport.top : 0,
+          height: viewport ? viewport.height : "100%",
+          display: "flex", alignItems: "flex-end", justifyContent: "center",
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          boxSizing: "border-box",
+        }}
+        onClick={closeOnBackdrop}
+      >
       <div className="ec-sheet" style={{
         width: "100%", maxWidth,
         height,
@@ -134,6 +152,7 @@ export default function BottomSheet({
           </div>
         )}
         {children}
+      </div>
       </div>
     </div>
   );

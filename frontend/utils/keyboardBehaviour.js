@@ -18,10 +18,16 @@ function scrollActiveIntoView() {
   const el = document.activeElement;
   if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
   if (el.type === "checkbox" || el.type === "radio" || el.type === "range") return;
+  // Bottom sheets already follow the viewport. Inside one, only scroll when
+  // the field is actually hidden, and without a smooth animation — centring it
+  // made the sheet jump a second time after the keyboard opened.
+  const inSheet = Boolean(el.closest(".ec-sheet"));
   // Two frames: the viewport resize has to land before we measure.
   requestAnimationFrame(() => requestAnimationFrame(() => {
     try {
-      el.scrollIntoView({ block: "center", behavior: "smooth", inline: "nearest" });
+      el.scrollIntoView(inSheet
+        ? { block: "nearest", inline: "nearest" }
+        : { block: "center", behavior: "smooth", inline: "nearest" });
     } catch {
       el.scrollIntoView(true);
     }
