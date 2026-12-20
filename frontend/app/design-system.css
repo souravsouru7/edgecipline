@@ -34,6 +34,8 @@
   --ec-accent-text: #22C78E;
   --ec-accent-soft: rgba(34, 199, 142, 0.12);
   --ec-on-accent: #04130D;
+  /* Text/icons on photo or video overlays: those are dark in every theme. */
+  --ec-on-media: #FFFFFF;
   --ec-profit: #22C78E;
   --ec-profit-soft: rgba(34, 199, 142, 0.12);
   --ec-loss: #F0616D;

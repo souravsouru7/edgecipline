@@ -142,8 +142,8 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
           <div key={s.label} style={{ display: "flex", alignItems: "center", gap: 6 }}>
             {i > 0 && <div style={{ width: 22, height: 2, background: steps[i].done ? "var(--lg-green, #0D9E6E)" : "var(--lg-line, #E2E8F0)", borderRadius: 2 }} />}
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <div style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: s.done ? "var(--lg-green, #0D9E6E)" : "var(--lg-card, #FFFFFF)", border: `1.5px solid ${s.done ? "var(--lg-green, #0D9E6E)" : "var(--lg-line, #E2E8F0)"}`, transition: "all 0.3s" }}>
-                {s.done ? (<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>)
+              <div style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: s.done ? "var(--ec-accent)" : "var(--lg-card, #FFFFFF)", color: "var(--ec-on-accent)", border: `1.5px solid ${s.done ? "var(--lg-green, #0D9E6E)" : "var(--lg-line, #E2E8F0)"}`, transition: "all 0.3s" }}>
+                {s.done ? (<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>)
                   : <span style={{ fontSize: "var(--fs-2xs)", color: "var(--lg-muted, #94A3B8)", ...monoStyle, fontWeight: 700 }}>{i + 1}</span>}
               </div>
               <span style={{ fontSize: "var(--fs-2xs)", fontWeight: 600, color: s.done ? "var(--lg-green, #0D9E6E)" : "var(--lg-muted, #94A3B8)" }}>{s.label}</span>
@@ -429,43 +429,16 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
               )}
 
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmModal(false)}
-                  style={{
-                    padding: "10px 14px",
-                    borderRadius: 9,
-                    border: "1px solid var(--lg-line, #E2E8F0)",
-                    background: "var(--lg-card, #FFFFFF)",
-                    color: "var(--lg-sub, #64748B)",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                  }}
-                >
+                <Button variant="ghost" size="sm" onClick={() => setShowConfirmModal(false)}>
                   Cancel
-                </button>
+                </Button>
                 {previewFailed ? (
-                <button
-                  type="button"
-                  onClick={() => { setShowConfirmModal(false); setFile(null); setError(null); }}
-                  style={{
-                    padding: "10px 14px",
-                    borderRadius: 9,
-                    border: "none",
-                    background: isInd ? "linear-gradient(135deg,#1B5E20,#2E7D32)" : "linear-gradient(135deg,var(--lg-gold, #B8860B),#D4A917)",
-                    color: "var(--lg-card, #FFFFFF)",
-                    fontSize: 12,
-                    fontWeight: 800,
-                    letterSpacing: "0.06em",
-                    cursor: "pointer",
-                  }}
-                >
+                <Button size="sm" onClick={() => { setShowConfirmModal(false); setFile(null); setError(null); }}>
                   Choose again
-                </button>
+                </Button>
                 ) : (
-                <button
-                  type="button"
+                <Button
+                  size="sm"
                   disabled={loading}
                   onClick={() => {
                     if (confirmSubmitRef.current || loading) return;
@@ -473,21 +446,9 @@ function UploadCard({ state, accountCreatedDate, todayInputMax }) {
                     setShowConfirmModal(false);
                     handleUpload();
                   }}
-                  style={{
-                    padding: "10px 14px",
-                    borderRadius: 9,
-                    border: "none",
-                    background: isInd ? "linear-gradient(135deg,#1B5E20,#2E7D32)" : "linear-gradient(135deg,var(--lg-gold, #B8860B),#D4A917)",
-                    color: "var(--lg-card, #FFFFFF)",
-                    fontSize: 12,
-                    fontWeight: 800,
-                    letterSpacing: "0.06em",
-                    cursor: loading ? "not-allowed" : "pointer",
-                    opacity: loading ? 0.6 : 1,
-                  }}
                 >
-                  Yes, Upload
-                </button>
+                  Yes, upload
+                </Button>
                 )}
               </div>
             </div>
@@ -1013,10 +974,10 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
       {!saved && state.isDemo && (
         <button
           onClick={handleSave}
-          style={{ width: "100%", padding: "15px", marginTop: 6, background: "linear-gradient(135deg,#0EA5E9,#38BDF8)", color: "var(--lg-card, #FFFFFF)", border: "none", borderRadius: 12, fontSize: 13, ...monoStyle, fontWeight: 700, letterSpacing: "0.1em", cursor: "pointer", boxShadow: "0 4px 16px rgba(14,165,233,0.3)", transition: "all 0.25s", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+          style={{ width: "100%", padding: "15px", marginTop: 6, background: "var(--ec-accent)", color: "var(--ec-on-accent)", border: "none", borderRadius: 12, fontSize: 13, ...monoStyle, fontWeight: 700, letterSpacing: "0.1em", cursor: "pointer", transition: "all 0.25s", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          DEMO — NOT SAVED TO TRADE LOG
+          Demo — not saved to your trade log
         </button>
       )}
       {!saved && !state.isDemo && (
@@ -1419,8 +1380,8 @@ function UploadTradeContent() {
                         marginBottom: 8,
                       }}
                     >
-                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--lg-green, #0D9E6E)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--ec-accent)", color: "var(--ec-on-accent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                       </div>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 800, color: "var(--lg-green, #065F46)" }}>
@@ -1443,16 +1404,16 @@ function UploadTradeContent() {
               {savedTrades.some(s => !s) && isDemo && (
                 <button
                   onClick={handleSaveAll}
-                  style={{ width: "100%", padding: "16px", background: "linear-gradient(135deg,#0EA5E9,#38BDF8)", color: "var(--lg-card, #FFFFFF)", border: "none", borderRadius: 12, fontSize: 13, ...monoStyle, fontWeight: 700, letterSpacing: "0.1em", cursor: "pointer", boxShadow: "0 4px 16px rgba(14,165,233,0.3)", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 8 }}
+                  style={{ width: "100%", padding: "16px", background: "var(--ec-accent)", color: "var(--ec-on-accent)", border: "none", borderRadius: 12, fontSize: 13, ...monoStyle, fontWeight: 700, letterSpacing: "0.1em", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 8 }}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                  DEMO — NOT SAVED TO TRADE LOG
+                  Demo — not saved to your trade log
                 </button>
               )}
               {savedTrades.some(s => !s) && !isDemo && (
                 <button
                   onClick={handleSaveAll} disabled={savingAll || committingAllEvidence || !accuracyAcknowledged}
-                  style={{ width: "100%", padding: "16px", background: savingAll || committingAllEvidence || !accuracyAcknowledged ? "var(--lg-line, #F1F5F9)" : "linear-gradient(135deg,var(--lg-ink, #0F1923),#1a2d3d)", color: savingAll || committingAllEvidence || !accuracyAcknowledged ? "var(--lg-muted, #94A3B8)" : "var(--lg-green, #22C78E)", border: "1px solid rgba(34,199,142,0.3)", borderRadius: 12, fontSize: 13, ...monoStyle, fontWeight: 700, letterSpacing: "0.1em", cursor: savingAll || committingAllEvidence || !accuracyAcknowledged ? "not-allowed" : "pointer", boxShadow: accuracyAcknowledged ? "0 4px 16px rgba(15,25,35,0.2)" : "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 8 }}
+                  style={{ width: "100%", padding: "16px", background: savingAll || committingAllEvidence || !accuracyAcknowledged ? "var(--lg-line, #F1F5F9)" : "var(--ec-accent)", color: savingAll || committingAllEvidence || !accuracyAcknowledged ? "var(--ec-text-3)" : "var(--ec-on-accent)", border: "1px solid rgba(34,199,142,0.3)", borderRadius: 12, fontSize: 13, ...monoStyle, fontWeight: 700, letterSpacing: "0.1em", cursor: savingAll || committingAllEvidence || !accuracyAcknowledged ? "not-allowed" : "pointer", boxShadow: accuracyAcknowledged ? "0 4px 16px rgba(15,25,35,0.2)" : "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 8 }}
                 >
                   {committingAllEvidence ? (<><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Uploading screenshots…</>) : savingAll ? (<><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: "spin 0.8s linear infinite" }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>{state.confirmingSave ? "CONFIRMING SAVE..." : "SAVING..."}</>) : !accuracyAcknowledged ? "REVIEW DATA TO ENABLE SAVE ALL" : "SAVE ALL TRADES"}
                 </button>

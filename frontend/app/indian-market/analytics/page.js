@@ -74,8 +74,8 @@ function StatCard({ label, value, sub, color, delay = 0, tooltip }) {
           bottom: "calc(100% + 8px)",
           left: "50%",
           transform: "translateX(-50%)",
-          background: "var(--lg-ink, #0F1923)",
-          color: "var(--lg-line, #E2E8F0)",
+          background: "var(--ec-text)",
+          color: "var(--ec-bg)",
           fontSize: 11,
           padding: "10px 14px",
           borderRadius: 10,
@@ -114,7 +114,7 @@ function SmallStat({ label, value, color, sub, tooltip }) {
       <div style={{ fontSize: 18, fontWeight: 900, color, letterSpacing: "-0.01em" }}>{value}</div>
       {sub && <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted, marginTop: 4 }}>{sub}</div>}
       {tooltip && showTip && (
-        <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", background: "var(--lg-ink, #0F1923)", color: "var(--lg-line, #E2E8F0)", fontSize: "var(--fs-2xs)", padding: "8px 12px", borderRadius: 8, width: 200, zIndex: 200, lineHeight: 1.6, pointerEvents: "none", boxShadow: "0 8px 24px rgba(0,0,0,0.25)" }}>
+        <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", background: "var(--ec-text)", color: "var(--ec-bg)", fontSize: "var(--fs-2xs)", padding: "8px 12px", borderRadius: 8, width: 200, zIndex: 200, lineHeight: 1.6, pointerEvents: "none", boxShadow: "0 8px 24px rgba(0,0,0,0.25)" }}>
           {tooltip}
         </div>
       )}
@@ -132,7 +132,7 @@ function TipCell({ label, value, color, tip }) {
       </div>
       <div style={{ fontWeight: 700, color: color || "inherit", fontSize: 12 }}>{value}</div>
       {tip && show && (
-        <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", background: "var(--lg-ink, #0F1923)", color: "var(--lg-line, #E2E8F0)", fontSize: "var(--fs-2xs)", padding: "8px 12px", borderRadius: 8, width: 200, zIndex: 300, lineHeight: 1.6, pointerEvents: "none", boxShadow: "0 8px 24px rgba(0,0,0,0.25)" }}>
+        <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", background: "var(--ec-text)", color: "var(--ec-bg)", fontSize: "var(--fs-2xs)", padding: "8px 12px", borderRadius: 8, width: 200, zIndex: 300, lineHeight: 1.6, pointerEvents: "none", boxShadow: "0 8px 24px rgba(0,0,0,0.25)" }}>
           {tip}
           <div style={{ position: "absolute", bottom: -5, left: "50%", transform: "translateX(-50%)", width: 10, height: 10, background: "var(--lg-ink, #0F1923)", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
         </div>
@@ -147,7 +147,7 @@ function HoverBox({ tip, style, children }) {
     <div onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)} style={{ position: "relative", ...style }}>
       {children}
       {tip && show && (
-        <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", background: "var(--lg-ink, #0F1923)", color: "var(--lg-line, #E2E8F0)", fontSize: "var(--fs-2xs)", padding: "8px 12px", borderRadius: 8, width: 210, zIndex: 300, lineHeight: 1.6, pointerEvents: "none", boxShadow: "0 8px 24px rgba(0,0,0,0.25)" }}>
+        <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", background: "var(--ec-text)", color: "var(--ec-bg)", fontSize: "var(--fs-2xs)", padding: "8px 12px", borderRadius: 8, width: 210, zIndex: 300, lineHeight: 1.6, pointerEvents: "none", boxShadow: "0 8px 24px rgba(0,0,0,0.25)" }}>
           {tip}
           <div style={{ position: "absolute", bottom: -5, left: "50%", transform: "translateX(-50%)", width: 10, height: 10, background: "var(--lg-ink, #0F1923)", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
         </div>
