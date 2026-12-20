@@ -54,7 +54,8 @@ export function planCardAction(card, { status = null, platform = "web" } = {}) {
 
   if (card.isDowngrade) {
     const until = formatPlanDate(status?.subscription?.expiresAt);
-    const currentName = status?.tierLabel || "your current plan";
+    // The paid plan: during the 7-day Pro taste a Starter buyer is still on Starter.
+    const currentName = status?.paidTierLabel || status?.tierLabel || "your current plan";
     return {
       badge,
       label: until ? `Available after ${until}` : "Available when your plan ends",

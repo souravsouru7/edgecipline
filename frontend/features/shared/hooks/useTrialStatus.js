@@ -55,6 +55,8 @@ export function useTrialStatus({ initial = null } = {}) {
     const data = query.data || {};
     return {
       loading: query.isLoading,
+      // False when the status call failed: `tier` below is then only a default.
+      ready: Boolean(query.data),
       isPremium: Boolean(data?.isPremium),
       planSource: data?.planSource || "free",
       trial: data?.trial || null,
@@ -63,6 +65,10 @@ export function useTrialStatus({ initial = null } = {}) {
       // Effective tier (Phase 3): "free" | "starter" | "pro" | "elite".
       tier: data?.tier || "free",
       tierLabel: data?.tierLabel || "Free",
+      // The plan the user pays for, without the 7-day Pro taste (plan badges).
+      // Null from older servers; features/premium/utils/planLabel.mjs copes.
+      paidTier: data?.paidTier || null,
+      paidTierLabel: data?.paidTierLabel || null,
       // { tier, limits, features } from config/entitlements.js (server).
       entitlements: data?.entitlements || null,
       // 7-day Pro taste: { active, endsAt, daysLeft } or null.

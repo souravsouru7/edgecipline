@@ -14,7 +14,7 @@ import { canShowPurchaseUI } from "@/config/payments";
 import { hasValidAuthToken } from "@/utils/auth";
 import { useTheme } from "@/utils/theme";
 import { useTrialStatus } from "@/features/shared/hooks/useTrialStatus";
-import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
+import { planLabel } from "@/features/premium/utils/planLabel.mjs";
 import SearchButton from "@/features/search/components/SearchButton";
 import { isChromeless, isItemActive, marketRoutes, primaryNav, secondaryNav, toolsNav } from "@/features/shared/navigation";
 
@@ -62,9 +62,8 @@ function SidebarPanel({ pathname }) {
 
   const routes = marketRoutes(currentMarket);
   const showUpgrade = canShowPurchaseUI() && profile && !profile.isPremium;
-  // The real tier (Starter / Pro / Elite), not "Pro" for every paying user.
-  const { entitlements } = useTrialStatus();
-  const planName = TIER_LABELS[entitlements?.tier] || (profile?.isPremium ? "Paid plan" : "Free");
+  // The plan they pay for (Starter / Pro / Elite), not the 7-day Pro taste.
+  const plan = planLabel(useTrialStatus(), profile);
 
   return (
     <aside className="app-sidebar" aria-label="Main navigation">
@@ -110,7 +109,7 @@ function SidebarPanel({ pathname }) {
           </button>
           <span className="app-sidebar__label app-sidebar__who">
             <strong>{profile?.name || "Trader"}</strong>
-            <small>{planName}</small>
+            {plan && <small>{plan.note ? `${plan.label} · ${plan.note}` : plan.label}</small>}
           </span>
           <button
             type="button"
