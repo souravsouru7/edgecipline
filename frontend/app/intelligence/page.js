@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowRight, BarChart3, CalendarCheck, Plus, CheckSquare, ChevronRight, Compass, Dna, Flame, LineChart, MessageCircle, ShieldCheck, Sparkles, TriangleAlert,
+  ArrowRight, BarChart3, Plus, CheckSquare, ChevronRight, Compass, Dna, Flame, LineChart, MessageCircle, ShieldCheck, Sparkles, TriangleAlert,
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageHeader from "@/features/shared/components/PageHeader";
@@ -267,12 +267,6 @@ function InsightsContent() {
                 Icon={LineChart}
                 title="Psychology timeline"
                 line="Mood, discipline and P&L over time, side by side."
-              />
-              <InsightLink
-                href={r.reports}
-                Icon={CalendarCheck}
-                title="Weekly report"
-                line="Your week in one page: what went well, what to fix, what to do next week."
               />
             </QuestionGroup>
 
