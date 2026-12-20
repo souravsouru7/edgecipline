@@ -141,5 +141,5 @@ test('the cron loads users with the tier fields', async () => {
   const { runMorningMentorJob } = require('../../jobs/morningMentorCron');
   await runMorningMentorJob(TUESDAY_0700_UTC);
   expect(seen[0]).toEqual(expect.objectContaining(MENTOR_USER_PROJECTION));
-  expect(seen[0]).toEqual(expect.objectContaining({ entitlements: 1, 'streaks.journal': 1 }));
+  expect(seen[0]).toEqual(expect.objectContaining({ entitlements: 1, proTaste: 1, 'streaks.journal': 1 }));
 });
