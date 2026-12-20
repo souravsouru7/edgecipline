@@ -95,6 +95,14 @@ const { startSmartNotificationWorker } = require("./workers/smartNotificationWor
 connectDB();
 connectRedis();
 
+// Make sure the built-in missions exist (idempotent: skips ones already there).
+// Without this they only appeared after an admin pressed "Seed".
+require("mongoose").connection.once("open", () => {
+  require("./services/missionService").seedMissionTemplates().catch((err) => {
+    logger.warn("[Mission] Startup seed failed", { err: err.message });
+  });
+});
+
 // In local/dev environments, start the OCR worker in-process so uploads do not
 // remain stuck in "processing" when only the API server is running.
 if (appConfig.env !== "production" && process.env.ENABLE_EMBEDDED_OCR_WORKER !== "false") {
