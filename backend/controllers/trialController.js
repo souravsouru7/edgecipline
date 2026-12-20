@@ -9,6 +9,7 @@ const NotificationHistory = require("../models/NotificationHistory");
 const { listOrderablePlans } = require("../services/paymentService");
 const { entitlementPayload, getPaidTier } = require("../services/entitlementService");
 const { FOUNDING_MEMBER } = require("../config/entitlements");
+const { TIER_LABELS } = require("../constants/plans");
 const { buildComparison, buildFreeCard, buildTierPlanCards, defaultCardFor } = require("../utils/tierCatalog");
 const tradeQuotaService = require("../services/tradeQuotaService");
 const freeTierFunnelService = require("../services/freeTierFunnelService");
@@ -79,12 +80,17 @@ exports.getStatus = asyncHandler(async (req, res) => {
   }
 
   const tierInfo = entitlementPayload(user);
+  const paidTier = getPaidTier(user);
 
   res.json({
     isPremium: isPremium(user),
     planSource: getPlanSource(user),
     tier: tierInfo.tier,
     tierLabel: tierInfo.tierLabel,
+    // The plan the user pays for, without the 7-day Pro taste. Plan badges
+    // show this; `tier` above stays the effective tier for feature access.
+    paidTier,
+    paidTierLabel: TIER_LABELS[paidTier],
     entitlements: tierInfo.entitlements,
     proTaste: tierInfo.proTaste,
     foundingMember: tierInfo.foundingMember,
