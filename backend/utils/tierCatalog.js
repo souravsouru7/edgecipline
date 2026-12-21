@@ -267,7 +267,12 @@ const COMPARISON_SPEC = [
         // Same wording as the plan card, so the two never disagree.
         return monthly ? `${daily}/day (${inr(monthly)}/month)` : `${daily}/day`;
       }],
-      ["AI Loss Debrief", (t) => (feat(t).lossDebrief && lim(t).lossDebrief ? `${lim(t).lossDebrief.daily}/day` : false)],
+      ["AI Loss Debrief", (t) => {
+        const cap = lim(t).lossDebrief;
+        if (!feat(t).lossDebrief || !cap) return false;
+        // The server enforces both caps, so the table shows both (like AI Coach).
+        return cap.monthly ? `${cap.daily}/day (${inr(cap.monthly)}/month)` : `${cap.daily}/day`;
+      }],
       ["AI Pre-market Plan", flag("premarketPlan")],
       ["Morning Mentor", level("morningMentor")],
       ["AI Monthly Coach Letter", flag("coachLetter")],
