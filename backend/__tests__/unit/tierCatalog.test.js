@@ -177,7 +177,8 @@ describe('comparison table', () => {
     expect(row('AI Coach').values.elite).toBe(`${m.elite.limits.coach.daily}/day (${m.elite.limits.coach.monthly}/month)`);
     expect(row('AI Coach').values.starter).toBe('10/day (100/month)');
     expect(row('AI Loss Debrief').values.starter).toBe(false);
-    expect(row('AI Loss Debrief').values.pro).toBe(`${m.pro.limits.lossDebrief.daily}/day`);
+    expect(row('AI Loss Debrief').values.pro).toBe('15/day (200/month)');
+    expect(row('AI Loss Debrief').values.elite).toBe(`${m.elite.limits.lossDebrief.daily}/day (${m.elite.limits.lossDebrief.monthly}/month)`);
     expect(row('Missions').values.pro).toBe(`All ${MISSION_TEMPLATES.length}`);
     // Free has the same basic mission set as Starter (missionService allows it).
     expect(row('Missions').values.free).toBe(row('Missions').values.starter);

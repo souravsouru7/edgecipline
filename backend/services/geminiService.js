@@ -282,7 +282,7 @@ async function generateWeeklyFeedback({ snapshot, weekLabel, userId = null, leve
 
   const totalTrades = snapshot?.counts?.totalTrades ?? 0;
   const lowSampleWarning = totalTrades < 10
-    ? `\nIMPORTANT: Only ${totalTrades} trade(s) were recorded this week. Every observation must be marked as preliminary. State explicitly in the summary and psychologyFeedback that insights are based on a very small sample and may not be statistically reliable.`
+    ? `\nIMPORTANT: Only ${totalTrades} trade(s) were recorded this week. State once, in plain words, in the summary and psychologyFeedback that insights are based on a very small sample and may not be statistically reliable.`
     : "";
 
   const prompt = `You are a senior trading performance coach reviewing a trader's journal.
@@ -294,8 +294,9 @@ STRICT DATA RULES — follow every rule without exception:
 4. If a field is missing (e.g. no session data), say "session data not recorded" — do not guess.
 5. Do NOT give buy/sell signals, price predictions, or financial advice.
 6. Every "evidence" field MUST quote at least one exact number from the snapshot.
-7. If totalTrades < 10, prefix every section with a low-sample-size warning.
+7. If totalTrades < 10, say once, early in the summary and in psychologyFeedback, that this is based on a small sample (for example "This is based on only 3 trades, so treat it as an early read."). Do not repeat a warning label on every section.
 8. If the snapshot shows a _dataInconsistency field, return a summary stating "Data inconsistency detected" and skip all other analysis.
+9. Write in plain sentence case with a calm coach tone. Never write words or labels in ALL CAPS. Use "→" for arrows, never "->".
 
 ANALYSIS REQUIREMENTS:
 - Summary: 2–4 paragraphs. Cover net P&L, win rate, profit factor, best/worst trades, and high-level themes. State the exact trade count.

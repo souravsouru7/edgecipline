@@ -24,6 +24,19 @@ test("the strategy card: headline, Mind Score with change, discipline %, trades"
   assert.equal(v.insufficientText, null);
 });
 
+test("image fields: month label, headline split into lead + amount, emotion", () => {
+  const v = reportCardView(CARD);
+  assert.equal(v.month, "NOVEMBER 2026");
+  assert.deepEqual([v.headlineLead, v.amount], ["Emotions cost you", "₹8,400"]);
+  assert.deepEqual(v.emotion, { tag: "Revenge", trades: 3 });
+  const usd = reportCardView({ ...CARD, headline: "Emotions cost you $1,24,500.50" });
+  assert.deepEqual([usd.headlineLead, usd.amount], ["Emotions cost you", "$1,24,500.50"]);
+  const calm = reportCardView({ ...CARD, emotionsCost: 0, headline: "Your emotions didn't cost you money", topEmotion: null });
+  assert.deepEqual([calm.headlineLead, calm.amount, calm.emotion], [null, null, null]);
+  assert.equal(reportCardView({ ...CARD, inProgress: true }).month, "NOVEMBER 2026 · SO FAR");
+  assert.equal(reportCardView({ ...CARD, trades: 0 }).amount, null);
+});
+
 test("current month says so far; missing numbers show a dash", () => {
   const v = reportCardView({ ...CARD, inProgress: true, mindScore: null, mindScoreChange: null, disciplinePct: null, winRate: null, topEmotion: null, insufficient: true, emotionsCost: 0 });
   assert.equal(v.title, "November 2026 · so far");

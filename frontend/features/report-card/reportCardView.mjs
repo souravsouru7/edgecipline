@@ -23,9 +23,17 @@ export function reportCardView(card) {
   const change = card.mindScoreChange;
   // No trades → no claim about money; say what's true instead.
   const noTrades = !card.trades;
+  const headline = noTrades ? "No trades logged" : card.headline;
+  // "Emotions cost you ₹8,400" → lead + amount, so the image can make the amount huge.
+  const money = String(headline || "").match(/^(.*\S)\s+([₹$€£][\d,]+(?:\.\d+)?)$/);
   return {
     title: `${card.monthLabel}${card.inProgress ? " · so far" : ""}`,
-    headline: noTrades ? "No trades logged" : card.headline,
+    // Shareable image label: "NOVEMBER 2026", "DECEMBER 2026 · SO FAR".
+    month: `${String(card.monthLabel || "").toUpperCase()}${card.inProgress ? " · SO FAR" : ""}`,
+    headline,
+    headlineLead: money ? money[1] : null,
+    amount: money ? money[2] : null,
+    emotion: card.topEmotion ? { tag: card.topEmotion.tag, trades: card.topEmotion.trades } : null,
     subline: noTrades ? "Log trades this month to see your card." : null,
     emotionsCostPositive: !noTrades && !(card.emotionsCost > 0),
     stats: [
