@@ -34,7 +34,7 @@ async function upsertReport({
       $set: { bundle, ai, aiModel, promptVersion, dataVersion, tierLevel },
     },
     { returnDocument: "after", upsert: true }
-  );
+  ).lean();
 }
 
 async function findLatest(userId, marketType, periodType) {
