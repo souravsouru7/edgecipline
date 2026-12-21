@@ -44,6 +44,18 @@ jest.mock("../../queues/ocrQueue", () => ({
 
 jest.mock("../../config/redis", () => ({ isRedisReady: jest.fn(() => true) }));
 
+// Free screenshot reads have their own per-market counter (uploadQuotaService
+// reserveFreeUpload). These tests are about the trade allowance, so the read
+// counter is stubbed as already seeded with room left; no real database.
+jest.mock("../../models/UsageCounter", () => ({
+  exists: jest.fn(async () => true),
+  create: jest.fn(async () => ({})),
+}));
+jest.mock("../../services/usageCounterService", () => ({
+  tryIncrement: jest.fn(async () => ({ ok: true, count: 1 })),
+  decrement: jest.fn(async () => undefined),
+}));
+
 jest.mock("../../utils/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
