@@ -404,7 +404,7 @@ async function generateRolling7dReportForUser({ userId, marketType, level = null
   });
   const trades = analyticsSnapshot.trades;
 
-  const weekLabel = `${weekStartLocal.toDateString()} -> ${weekEndLocal.toDateString()} (Last 7 days)`;
+  const weekLabel = `${weekStartLocal.toDateString()} → ${weekEndLocal.toDateString()} (Last 7 days)`;
   const snapshotBase = {
     week: {
       startUtc: weekStartUtc.toISOString(),
