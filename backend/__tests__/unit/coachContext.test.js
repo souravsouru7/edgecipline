@@ -186,3 +186,32 @@ describe("coachContextService.compactPromptParts", () => {
     expect(Buffer.byteLength(contextText + tradesText, "utf8")).toBeLessThan(4500);
   });
 });
+
+describe("coachContextService.getContext cache", () => {
+  const redisMock = require("../../config/redis");
+
+  afterEach(() => {
+    redisMock.isRedisReady.mockReturnValue(false);
+    redisMock.client.get.mockReset();
+    redisMock.client.set.mockReset();
+  });
+
+  it("rebuilds the context after a trade is saved (trade version changes)", async () => {
+    redisMock.isRedisReady.mockReturnValue(true);
+    let tradeVersion = "1";
+    const cachedCtx = JSON.stringify({ version: coachContextService.CONTEXT_VERSION, market: "Forex", stale: true });
+    redisMock.client.get.mockImplementation(async (key) => {
+      if (key.startsWith("trade_version:")) return tradeVersion;
+      return key.endsWith(":user-1:t1") ? cachedCtx : null;
+    });
+
+    const before = await coachContextService.getContext({ userId: "user-1", market: "Forex" });
+    expect(before.cached).toBe(true);
+
+    tradeVersion = "2"; // a trade was saved
+    const after = await coachContextService.getContext({ userId: "user-1", market: "Forex" });
+    expect(after.cached).toBe(false);
+    expect(after.context.stale).toBeUndefined();
+    expect(redisMock.client.set).toHaveBeenCalledWith(expect.stringMatching(/:user-1:t2$/), expect.any(String), "EX", expect.any(Number));
+  });
+});

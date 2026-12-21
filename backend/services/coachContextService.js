@@ -8,6 +8,7 @@ const weeklyReportRepository = require("../repositories/weeklyReport.repository"
 const { client: redis, isRedisReady } = require("../config/redis");
 const { logger } = require("../utils/logger");
 const traderData = require("./coachTraderData");
+const { getTradeCacheVersion } = require("../utils/cacheUtils");
 
 // v3: adds the compact-mode summary and trade pool.
 const CONTEXT_VERSION = "v3";
@@ -28,8 +29,11 @@ const TRADE_FIELDS = {
 
 const MARKETS = ["Forex", "Indian_Market"];
 
-function cacheKey(userId, market) {
-  return `coach:ctx:${CONTEXT_VERSION}:${market || "Forex"}:${userId}`;
+// The trade-data version is part of the key, so saving, editing or deleting a
+// trade makes the next coach message rebuild its context instead of answering
+// from a snapshot taken before that trade (old keys just expire by TTL).
+function cacheKey(userId, market, tradeVersion = "0") {
+  return `coach:ctx:${CONTEXT_VERSION}:${market || "Forex"}:${userId}:t${tradeVersion}`;
 }
 
 // A conversation can be opened before we know which book it is about (market
@@ -364,9 +368,11 @@ function compactPromptParts(context = {}, question = "", { now = new Date() } = 
 async function getContext({ userId, market = "Forex", forceRefresh = false } = {}) {
   if (!userId) throw new Error("getContext requires userId");
 
-  if (!forceRefresh && isRedisReady()) {
+  const key = isRedisReady() ? cacheKey(userId, market, await getTradeCacheVersion(userId)) : null;
+
+  if (!forceRefresh && key) {
     try {
-      const cached = await redis.get(cacheKey(userId, market));
+      const cached = await redis.get(key);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed.version === CONTEXT_VERSION && parsed.market === market) {
@@ -380,9 +386,9 @@ async function getContext({ userId, market = "Forex", forceRefresh = false } = {
 
   const fresh = trimIfTooLarge(await buildContext({ userId, market }));
 
-  if (isRedisReady()) {
+  if (key && isRedisReady()) {
     try {
-      await redis.set(cacheKey(userId, market), JSON.stringify(fresh), "EX", CACHE_TTL_SECONDS);
+      await redis.set(key, JSON.stringify(fresh), "EX", CACHE_TTL_SECONDS);
     } catch {
       // Best-effort cache write.
     }
@@ -397,7 +403,8 @@ async function invalidate(userId, market) {
   if (!isRedisReady()) return;
   const markets = market ? [market] : MARKETS;
   try {
-    await Promise.all(markets.map((m) => redis.del(cacheKey(userId, m))));
+    const tradeVersion = await getTradeCacheVersion(userId);
+    await Promise.all(markets.map((m) => redis.del(cacheKey(userId, m, tradeVersion))));
   } catch {
     // Best-effort invalidate; next read will rebuild.
   }
