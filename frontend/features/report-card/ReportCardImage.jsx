@@ -126,7 +126,7 @@ const ReportCardImage = forwardRef(function ReportCardImage({ card }, ref) {
       style={{ width: 1080, height: 1350, position: "relative", overflow: "hidden", background: "#041214", color: C.ink, fontFamily: FONT, WebkitFontSmoothing: "antialiased" }}
     >
       {/* Photo + a dark wash on the left so the text reads. */}
-      <img src="/report-card/report-card-bg.jpg" alt="" width={1080} height={1350} style={{ position: "absolute", inset: 0, width: 1080, height: 1350, objectFit: "cover" }} />
+      <img src="/report-card/report-card-bg-v2.jpg" alt="" width={1080} height={1350} style={{ position: "absolute", inset: 0, width: 1080, height: 1350, objectFit: "cover" }} />
       <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(3,13,15,0.72) 0%, rgba(3,13,15,0.45) 45%, rgba(3,13,15,0) 70%), linear-gradient(180deg, rgba(3,13,15,0.35) 0%, rgba(3,13,15,0) 22%)" }} />
       <Candles />
 
