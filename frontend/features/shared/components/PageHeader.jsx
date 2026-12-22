@@ -144,13 +144,13 @@ export default function PageHeader({
         {/* Logo. The wordmark image has black lettering, so themed headers use
             the green mark + live text, which follows the theme. */}
         {title && <h1 className="hdr-title">{title}{titleBadge}</h1>}
-        <Link href={dashboardHref} className="hdr-logo" style={{ textDecoration: "none", flexShrink: 0 }}>
+        {/* Themed: the logo shrinks to fit (CSS); legacy keeps its fixed size. */}
+        <Link href={dashboardHref} className="hdr-logo" style={themed ? { textDecoration: "none" } : { textDecoration: "none", flexShrink: 0 }}>
           {themed ? (
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <img src="/logo.png" alt="" width={28} height={28} style={{ display: "block" }} />
-              <span className="hdr-wordmark" style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ec-text)" }}>
-                Edgecipline
-              </span>
+            <span className="hdr-brand">
+              {/* Full logo: light lettering for dark mode, dark lettering for light mode. */}
+              <img src="/brand-opener-logo-dark.png" alt="Edgecipline" width={880} height={201} className="hdr-brand-img hdr-brand-img--dark" />
+              <img src="/brand-opener-logo.png" alt="" aria-hidden="true" width={880} height={201} className="hdr-brand-img hdr-brand-img--light" />
             </span>
           ) : (
             <img src="/mainlogo1.webp" alt="Edgecipline"
@@ -233,7 +233,8 @@ export default function PageHeader({
         <div className="hdr-mobile-actions">
         {/* Which market you're in, always visible on phones. */}
         {showMarketSwitcher && themed && <MarketChip />}
-        {profile && <SearchButton />}
+        {/* Themed phones get search as a row under the bar instead. */}
+        {profile && !themed && <SearchButton />}
         {profile && <NotificationBell />}
         <button
           type="button"
@@ -246,6 +247,7 @@ export default function PageHeader({
         </button>
         </div>
       </header>
+      {profile && themed && <SearchButton variant="bar" />}
 
       <MobileUserDrawer
         open={drawerOpen}
@@ -338,10 +340,25 @@ export default function PageHeader({
           .hdr-themed.is-compact .hdr-title { opacity: 1; transform: none; }
           .hdr-themed.is-compact .hdr-logo { opacity: 0; pointer-events: none; }
         }
-        /* Phones: the market chip, search, bell and avatar need the room;
-           keep the logo mark. (Was 379px before search joined the bar.) */
+        /* Full logo image, centred on the bar. It shrinks to fit the space
+           left by the buttons, up to 160px wide. */
+        .hdr-themed { gap: 8px; }
+        .hdr-themed .hdr-logo { display: flex; align-items: center; min-height: 40px; min-width: 0; flex: 0 1 160px; }
+        .hdr-themed .hdr-brand { display: flex; align-items: center; width: 100%; min-width: 0; }
+        .hdr-themed .hdr-brand-img { display: block; width: 100%; max-width: 160px; height: auto; }
+        .hdr-themed .hdr-brand-img--light { display: none; }
+        :root[data-theme="light"] .hdr-themed .hdr-brand-img--dark { display: none; }
+        :root[data-theme="light"] .hdr-themed .hdr-brand-img--light { display: block; }
         @media (max-width: 439px) {
-          .hdr-themed .hdr-wordmark { display: none; }
+          .hdr-themed {
+            padding-left: calc(16px + env(safe-area-inset-left, 0px)) !important;
+            padding-right: calc(16px + env(safe-area-inset-right, 0px)) !important;
+          }
+        }
+        /* The search row lives with the phone actions: gone wherever the
+           sidebar or the desktop nav takes over. */
+        @media (min-width: 1440px) {
+          .hdr-search-row { display: none; }
         }
         @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
           .hdr-themed .hdr-title, .hdr-themed .hdr-logo { transition: none; }
@@ -353,7 +370,8 @@ export default function PageHeader({
           body.has-app-sidebar .hdr-upgrade,
           body.has-app-sidebar .hdr-logout,
           body.has-app-sidebar .hdr-mobile,
-          body.has-app-sidebar .hdr-mobile-actions { display: none !important; }
+          body.has-app-sidebar .hdr-mobile-actions,
+          body.has-app-sidebar .hdr-search-row { display: none !important; }
           body.has-app-sidebar .hdr-desktop { display: flex !important; margin-left: auto; }
           body.has-app-sidebar .hdr-title { display: block; color: var(--color-dark); }
           body.has-app-sidebar .hdr-themed .hdr-title { color: var(--ec-text); }

@@ -1,11 +1,10 @@
 "use client";
 
-import { Suspense, type ComponentType } from "react";
+import { Suspense, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   BrainCircuit,
-  CheckCircle2,
   Fingerprint,
   Lightbulb,
   Search,
@@ -18,6 +17,12 @@ import CandlestickBackground from "@/features/shared/components/CandlestickBackg
 import PageHeader from "@/features/shared/components/PageHeader";
 import TickerTape from "@/features/shared/components/TickerTape";
 import { Skeleton } from "@/features/shared";
+import {
+  Button as KitButton,
+  EmptyState,
+  ErrorState as KitErrorState,
+  SegmentedControl,
+} from "@/features/shared/components/ui";
 import {
   type IndianInsight,
   type IndianInstrumentType,
@@ -35,6 +40,9 @@ const LoadingSkeleton = Skeleton as unknown as ComponentType<{
   height?: string | number;
   variant?: "text" | "circle" | "rect";
 }>;
+// The kit is plain JS, so its props are typed here.
+const Button = KitButton as unknown as ComponentType<{ as?: typeof Link; href?: string; children: ReactNode }>;
+const ErrorState = KitErrorState as unknown as ComponentType<{ title?: string; body?: string; onRetry?: () => void }>;
 
 type ModuleConfig = {
   title: string;
@@ -47,34 +55,34 @@ type ModuleConfig = {
 const MODULE_CONFIG: Record<IndianIntelligenceModuleSlug, ModuleConfig> = {
   "trading-dna": {
     title: "Trading DNA",
-    eyebrow: "Behavioral fingerprint",
+    eyebrow: "Your trading habits",
     description: "The repeatable conditions, habits, and execution choices shaping your Indian-market results.",
     icon: Fingerprint,
     accent: "var(--ec-accent-text)",
   },
   patterns: {
-    title: "Pattern Detection",
+    title: "Pattern detection",
     eyebrow: "Repeatable edge",
     description: "Evidence-backed combinations that are working across your Indian equity and options trades.",
     icon: Search,
     accent: "var(--ec-warning)",
   },
   "risk-patterns": {
-    title: "Risk Patterns",
+    title: "Risk patterns",
     eyebrow: "Loss prevention",
     description: "Repeated conditions connected to losses, with a practical guardrail for the next trade.",
     icon: ShieldAlert,
     accent: "var(--ec-loss)",
   },
   "psychology-cost": {
-    title: "Psychology Cost",
+    title: "Psychology cost",
     eyebrow: "Behavioral P&L",
     description: "The measured rupee impact of impulsive entries, emotional states, and discipline gaps.",
     icon: BrainCircuit,
     accent: "var(--ec-loss)",
   },
   "self-awareness": {
-    title: "Self Awareness",
+    title: "Self awareness",
     eyebrow: "Review calibration",
     description: "A clear view of data quality, plan adherence, and whether your process is improving.",
     icon: Target,
@@ -143,7 +151,7 @@ function InsightCard({ insight, accent, index }: { insight: IndianInsight; accen
       <div className="insight-rank" style={{ color: accent, background: `color-mix(in srgb, ${accent} 7%, transparent)` }}>{String(index + 1).padStart(2, "0")}</div>
       <div className="insight-copy">
         <div className="insight-tags">
-          <span>{insight.theme}</span>
+          <span>{insight.theme.charAt(0).toUpperCase() + insight.theme.slice(1)}</span>
           <span>{insight.confidence.label}</span>
         </div>
         <h3>{insight.title}</h3>
@@ -159,19 +167,17 @@ function InsightCard({ insight, accent, index }: { insight: IndianInsight; accen
   );
 }
 
-function EmptyEvidence({ data, accent }: { data: IndianIntelligenceSummary; accent: string }) {
+function EmptyEvidence({ data }: { data: IndianIntelligenceSummary }) {
   const tradesNeeded = Math.max(0, 5 - data.sample.totalTrades);
   return (
-    <div className="empty-state">
-      <div className="empty-icon" style={{ color: accent, background: `color-mix(in srgb, ${accent} 6%, transparent)` }}><Search size={25} /></div>
-      <h3>No reliable pattern yet</h3>
-      <p>
-        {tradesNeeded > 0
-          ? `Log ${tradesNeeded} more complete ${tradesNeeded === 1 ? "trade" : "trades"} to reach the first evidence threshold.`
-          : "There is enough trade history, but no stable positive or negative pattern meets the evidence threshold yet."}
-      </p>
-      <Link href="/indian-market/add-trade" className="primary-link">Log an Indian trade</Link>
-    </div>
+    <EmptyState
+      icon={<Search size={22} />}
+      title="No reliable pattern yet"
+      body={tradesNeeded > 0
+        ? `Log ${tradesNeeded} more complete ${tradesNeeded === 1 ? "trade" : "trades"} to reach the first evidence threshold.`
+        : "There is enough trade history, but no steady pattern meets the evidence threshold yet."}
+      action={<Button as={Link} href="/indian-market/add-trade">Log an Indian trade</Button>}
+    />
   );
 }
 
@@ -224,7 +230,7 @@ function buildAwarenessInterpretation(data: IndianIntelligenceSummary) {
     : "Accurate self-review lets you fix the right thing instead of abandoning a working strategy after one bad outcome.";
 
   const focus = worst
-    ? `Journal coverage is ${data.dataQuality.overallPercentage}%. The one gap is ${worst[0].replace(/([A-Z])/g, " $1").toLowerCase().trim()}, filled on ${worst[1].count} of ${data.sample.totalTrades} trades — completing it lets the engine test that dimension for a pattern.`
+    ? `Journal coverage is ${data.dataQuality.overallPercentage}%. The one gap is ${worst[0].replace(/([A-Z])/g, " $1").toLowerCase().trim()}, filled on ${worst[1].count} of ${data.sample.totalTrades} trades — filling it in lets us check that area for a pattern.`
     : topLeak
       ? topLeak.action
       : `All journal fields are complete across ${data.sample.totalTrades} trades. Keep logging to move past ${data.confidence.label.toLowerCase()}.`;
@@ -243,10 +249,10 @@ function buildAwarenessInterpretation(data: IndianIntelligenceSummary) {
       { label: "Journal coverage", value: `${data.dataQuality.overallPercentage}%`, sub: `${Object.keys(data.dataQuality.coverage).length} fields tracked`, color: ACCENT },
     ],
     interpretation: [
-      { label: "What This Means", text: meaning },
-      { label: "Why It Matters", text: why },
-      { label: "Next Improvement Focus", text: focus },
-      { label: "Target Milestone", text: milestone },
+      { label: "What this means", text: meaning },
+      { label: "Why it matters", text: why },
+      { label: "What to improve next", text: focus },
+      { label: "Next target", text: milestone },
     ],
   };
 }
@@ -269,7 +275,6 @@ function SelfAwarenessPanel({ data }: { data: IndianIntelligenceSummary }) {
             <span className="micro-label">How well you grade your trades</span>
             <h2>Is your process actually improving?</h2>
           </div>
-          <span className="engine-badge"><CheckCircle2 size={14} /> Indian engine</span>
         </div>
         <div className="stat-row">
           {tiles.map((t) => <StatTile key={t.label} {...t} />)}
@@ -299,7 +304,7 @@ function SelfAwarenessPanel({ data }: { data: IndianIntelligenceSummary }) {
             ? `All ${coverage.length} journal fields are complete across every tracked trade.`
             : `${gaps.length} of ${coverage.length} fields ${gaps.length === 1 ? "is" : "are"} incomplete: ${gaps
                 .map(([field, value]) => `${field.replace(/([A-Z])/g, " $1").toLowerCase().trim()} (${value.count}/${data.sample.totalTrades})`)
-                .join(", ")}. Each completed field is one more dimension the engine can test for a pattern.`}
+                .join(", ")}. Each field you fill in is one more area we can check for a pattern.`}
         </p>
       </section>
     </>
@@ -331,18 +336,14 @@ function IntelligenceWorkspace({ module }: { module: IndianIntelligenceModuleSlu
                 <p>{config.description}</p>
               </div>
             </div>
-            <div className="filters" role="group" aria-label="Indian instrument type">
-              {FILTERS.map((filter) => (
-                <button
-                  key={filter.value}
-                  type="button"
-                  className={instrumentType === filter.value ? "active" : ""}
-                  onClick={() => setInstrumentType(filter.value)}
-                  aria-pressed={instrumentType === filter.value}
-                >
-                  {filter.label}
-                </button>
-              ))}
+            <div className="filters">
+              <SegmentedControl
+                options={FILTERS}
+                value={instrumentType}
+                onChange={(value: IndianInstrumentType) => setInstrumentType(value)}
+                label="Indian instrument type"
+                block
+              />
             </div>
           </header>
 
@@ -353,11 +354,12 @@ function IntelligenceWorkspace({ module }: { module: IndianIntelligenceModuleSlu
               <LoadingSkeleton width="100%" height="170px" variant="rect" />
             </div>
           ) : query.isError || !data ? (
-            <div className="error-state" role="alert">
-              <ShieldAlert size={28} />
-              <h2>Indian intelligence could not be loaded</h2>
-              <p>{query.error instanceof Error ? query.error.message : "Please try again."}</p>
-              <button type="button" onClick={() => query.refetch()}>Try again</button>
+            <div className="error-host">
+              <ErrorState
+                title="We couldn't load this"
+                body={query.error instanceof Error ? query.error.message : "Check your connection and try again."}
+                onRetry={() => query.refetch()}
+              />
             </div>
           ) : (
             <>
@@ -379,11 +381,10 @@ function IntelligenceWorkspace({ module }: { module: IndianIntelligenceModuleSlu
                       <span className="micro-label">Evidence from your journal</span>
                       <h2>{module === "risk-patterns" || module === "psychology-cost" ? "What is costing you" : "What the data is showing"}</h2>
                     </div>
-                    <span className="engine-badge"><CheckCircle2 size={14} /> Indian engine</span>
                   </div>
                   {insights.length ? (
                     <div className="insight-list">{insights.map((insight, index) => <InsightCard key={insight.id} insight={insight} accent={config.accent} index={index} />)}</div>
-                  ) : <EmptyEvidence data={data} accent={config.accent} />}
+                  ) : <EmptyEvidence data={data} />}
                 </section>
               )}
 
@@ -402,8 +403,8 @@ function IntelligenceWorkspace({ module }: { module: IndianIntelligenceModuleSlu
         </main>
       </div>
       <style jsx global>{`
-        .indian-intelligence-page{min-height:100vh;background:var(--ec-surface-2);color:var(--ec-text);font-family: var(--ec-font-sans);position:relative}.page-layer{position:relative;z-index:2}.workspace{width:min(1160px,calc(100% - 40px));margin:0 auto;padding:24px 0 52px}.back-link{display:inline-flex;align-items:center;gap:6px;color:var(--ec-text-3);text-decoration:none;font-size:12px;font-weight:700;margin-bottom:16px}.back-link:hover{color:var(--ec-accent-text)}.module-header{background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;padding:22px 24px;display:flex;justify-content:space-between;gap:24px;align-items:center;box-shadow:0 4px 18px rgba(15,25,35,.045)}.module-title-row{display:flex;gap:15px;align-items:flex-start}.module-icon{width:48px;height:48px;flex:0 0 48px;border:1px solid;border-radius:12px;display:grid;place-items:center}.eyebrow,.micro-label{font-size: var(--fs-2xs);line-height:1.4;font-weight:900;}.module-header h1{font-size:25px;line-height:1.2;margin:3px 0 5px;letter-spacing:-.025em}.module-header p{font-size:12px;line-height:1.6;color:var(--ec-text-3);margin:0;max-width:650px}.filters{display:flex;border:1px solid var(--ec-border);border-radius:10px;padding:3px;background:var(--ec-surface-2);flex:0 0 auto}.filters button{border:0;background:transparent;color:var(--ec-text-3);border-radius:7px;padding:8px 12px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer}.filters button.active{background:var(--ec-accent);color:var(--ec-on-accent);box-shadow:0 1px 4px rgba(11,147,101,.25)}.evidence-strip{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0;background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;padding:16px 24px;color:var(--ec-text)}.evidence-strip>div{padding:0 16px;border-right:1px solid var(--ec-border)}.evidence-strip>div:first-child{padding-left:0}.evidence-strip>div:last-child{border:0}.evidence-strip span{display:block;color:var(--ec-text-3);font-size:12px;font-weight:500;margin-bottom:4px}.evidence-strip strong{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.indian-intelligence-page .positive{color:var(--ec-profit)}.indian-intelligence-page .negative{color:var(--ec-loss)}.module-panel,.guardrails,.focus-card,.coverage-card{background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;box-shadow:0 4px 18px rgba(15,25,35,.04)}.module-panel{border-top:3px solid;padding:22px 24px}.panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:16px}.panel-heading h2{font-size:17px;margin:4px 0 0}.micro-label{color:var(--ec-text-3)}.engine-badge{display:inline-flex;align-items:center;gap:5px;background:var(--ec-accent-soft);color:var(--ec-accent-text);border:1px solid var(--ec-accent-soft);border-radius:999px;padding:6px 9px;font-size: var(--fs-2xs);font-weight:800}.insight-list{display:grid;gap:10px}.insight-card{display:grid;grid-template-columns:auto 1fr auto;gap:14px;border:1px solid var(--ec-border);border-radius:12px;padding:15px;align-items:start}.insight-rank{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:900}.insight-tags{display:flex;gap:6px;margin-bottom:5px}.insight-tags span{background:var(--ec-surface-2);color:var(--ec-text-3);border-radius:999px;padding:3px 7px;font-size: var(--fs-2xs);font-weight:800;}.insight-copy h3{font-size:14px;margin:0 0 5px}.insight-copy p,.focus-card p,.guardrail-grid p{font-size:11.5px;line-height:1.55;color:var(--ec-text-3);margin:0}.insight-action{display:flex;align-items:flex-start;gap:6px;color:var(--ec-text);font-size:11px;font-weight:750;margin-top:9px}.insight-stats{text-align:right;min-width:105px;display:grid;gap:3px}.insight-stats strong{font-size:15px}.insight-stats span{font-size: var(--fs-2xs);color:var(--ec-text-3)}.empty-state{text-align:center;padding:40px 20px}.empty-icon{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;margin:0 auto 12px}.empty-state h3{font-size:15px;margin:0 0 6px}.empty-state p{font-size:12px;color:var(--ec-text-3);max-width:520px;margin:0 auto 16px;line-height:1.55}.primary-link,.error-state button{display:inline-block;border:0;border-radius:9px;background:var(--ec-accent);color:var(--ec-on-accent);text-decoration:none;padding:9px 13px;font-size:11px;font-weight:800;cursor:pointer}.guardrails{padding:20px 24px;margin-top:14px}.coach-widget-host{margin-bottom:14px}.coach-widget-host>div{margin-bottom:0!important}.guardrail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.guardrail-grid article{display:flex;gap:10px;background:var(--ec-loss-soft);border:1px solid var(--ec-loss-soft);border-radius:11px;padding:13px}.guardrail-grid article>span{width:25px;height:25px;display:grid;place-items:center;flex:0 0 25px;background:var(--ec-loss);color:var(--ec-on-accent);border-radius:7px;font-size: var(--fs-2xs);font-weight:900}.guardrail-grid h3{font-size:12px;margin:1px 0 5px}.awareness-layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:14px}.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:4px}.stat-tile{border:1px solid var(--ec-border);border-radius:11px;padding:12px 14px;display:grid;gap:3px}.stat-label{font-size: var(--fs-2xs);font-weight:900;letter-spacing:.09em;color:var(--ec-text-3)}.stat-tile strong{font-size:19px;font-family:'JetBrains Mono',monospace}.stat-sub{font-size: var(--fs-2xs);color:var(--ec-text-3);line-height:1.45}.interpretation-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:14px}.interpretation-grid>div{border:1px solid;border-radius:10px;padding:12px 14px}.interpretation-label{font-size: var(--fs-2xs);font-weight:900;margin-bottom:6px}.interpretation-grid p{font-size:11.5px;line-height:1.65;color:var(--ec-text-2);margin:0}.coverage-panel{background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;box-shadow:0 4px 18px rgba(15,25,35,.04);padding:20px 24px;margin-top:14px}.coverage-total{font-size:19px;font-family:'JetBrains Mono',monospace}.coverage-columns{display:grid;grid-template-columns:1fr 1fr;gap:2px 28px}.focus-card,.coverage-card{padding:22px}.focus-card h3{font-size:19px;margin:7px 0}.trend-row{display:flex;align-items:center;gap:7px;color:var(--ec-accent-text);margin-top:14px;font-size:12px}.coverage-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.coverage-heading h3{font-size:14px;margin:0}.coverage-heading strong{color:var(--ec-text-2)}.coverage-row{display:grid;grid-template-columns:110px 1fr 38px;gap:8px;align-items:center;margin:8px 0;font-size: var(--fs-2xs);color:var(--ec-text-3);text-transform:capitalize}.coverage-row>div{height:5px;background:var(--ec-surface-2);border-radius:999px;overflow:hidden}.coverage-row i{height:100%;display:block;background:var(--ec-surface-3);border-radius:999px}.coverage-row strong{text-align:right;color:var(--ec-text)}.coverage-row.gap i{background:var(--ec-warning)}.coverage-row.gap strong{color:var(--ec-warning)}.awareness-note{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--ec-border);font-size:10.5px;line-height:1.6;color:var(--ec-text-3);text-transform:none}.trend-row.down{color:var(--ec-loss)}.loading-grid{display:grid;gap:14px;margin-top:14px}.error-state{text-align:center;background:var(--ec-surface);border:1px solid var(--ec-loss-soft);border-radius:16px;padding:42px 20px;margin-top:14px;color:var(--ec-loss)}.error-state h2{font-size:17px;margin:10px 0 5px}.error-state p{font-size:12px;color:var(--ec-text-3)}.error-state button{margin-top:8px}.indian-intelligence-page .skeleton{border-radius:14px!important}
-        @media(max-width:760px){.workspace{width:min(100% - 24px,1160px);padding-top:16px}.module-header{align-items:stretch;flex-direction:column;padding:18px}.filters{width:100%;box-sizing:border-box}.filters button{flex:1}.evidence-strip{grid-template-columns:1fr 1fr;gap:14px}.evidence-strip>div,.evidence-strip>div:first-child{border:0;padding:0}.module-panel,.guardrails{padding:18px}.insight-card,.insight-stats{grid-column:2;text-align:left;display:flex;gap:10px;align-items:center}.guardrail-grid,.awareness-layout,.coverage-columns{grid-template-columns:1fr}.module-title-row{gap:11px}.module-header h1{font-size:21px}}
+        .indian-intelligence-page{min-height:100vh;background:var(--ec-surface-2);color:var(--ec-text);font-family: var(--ec-font-sans);position:relative}.page-layer{position:relative;z-index:2}.workspace{width:min(1160px,calc(100% - 40px));margin:0 auto;padding:24px 0 52px}.back-link{display:inline-flex;align-items:center;gap:8px;min-height:40px;color:var(--ec-text-3);text-decoration:none;font-size:14px;font-weight:600;margin-bottom:8px;border-radius:8px}.back-link:focus-visible{outline:2px solid var(--ec-focus);outline-offset:2px}.back-link:hover{color:var(--ec-accent-text)}.module-header{background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;padding:24px;display:flex;justify-content:space-between;gap:24px;align-items:center;box-shadow:0 4px 18px rgba(15,25,35,.045)}.module-title-row{display:flex;gap:16px;align-items:flex-start}.module-icon{width:48px;height:48px;flex:0 0 48px;border:1px solid;border-radius:12px;display:grid;place-items:center}.eyebrow,.micro-label{font-size:12px;line-height:1.4;font-weight:600}.module-header h1{font-size:24px;line-height:1.2;margin:4px 0;letter-spacing:-.025em}.module-header p{font-size:14px;line-height:1.5;color:var(--ec-text-3);margin:0;max-width:650px}.filters{flex:0 0 auto}.filters .ec-seg__item{height:40px}.evidence-strip{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0;background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;padding:16px 24px;color:var(--ec-text)}.evidence-strip>div{padding:0 16px;border-right:1px solid var(--ec-border)}.evidence-strip>div:first-child{padding-left:0}.evidence-strip>div:last-child{border:0}.evidence-strip span{display:block;color:var(--ec-text-3);font-size:12px;font-weight:500;margin-bottom:4px}.evidence-strip strong{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.indian-intelligence-page .positive{color:var(--ec-profit)}.indian-intelligence-page .negative{color:var(--ec-loss)}.module-panel,.guardrails,.focus-card,.coverage-card{background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;box-shadow:0 4px 18px rgba(15,25,35,.04)}.module-panel{border-top:3px solid;padding:24px}.panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}.panel-heading h2{font-size:16px;margin:4px 0 0}.micro-label{color:var(--ec-text-3)}.insight-list{display:grid;gap:12px}.insight-card{display:grid;grid-template-columns:auto 1fr auto;gap:12px;border:1px solid var(--ec-border);border-radius:12px;padding:16px;align-items:start}.insight-rank{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}.insight-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.insight-tags span{background:var(--ec-surface-2);color:var(--ec-text-3);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}.insight-copy{min-width:0}.insight-copy h3{font-size:16px;line-height:1.35;margin:0 0 4px}.insight-copy p,.focus-card p,.guardrail-grid p{font-size:14px;line-height:1.5;color:var(--ec-text-3);margin:0}.insight-action{display:flex;align-items:flex-start;gap:8px;color:var(--ec-text);font-size:14px;line-height:1.5;font-weight:600;margin-top:8px}.insight-action svg{flex:0 0 auto;margin-top:3px;color:var(--ec-text-3)}.insight-stats{text-align:right;min-width:104px;display:grid;gap:4px}.insight-stats strong{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}.insight-stats span{font-size:12px;color:var(--ec-text-3);white-space:nowrap}.guardrails{padding:24px;margin-top:16px}.coach-widget-host{margin-bottom:16px}.coach-widget-host>div{margin-bottom:0!important}.guardrail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.guardrail-grid article{display:flex;gap:10px;background:var(--ec-loss-soft);border:1px solid var(--ec-loss-soft);border-radius:12px;padding:12px}.guardrail-grid article>span{width:25px;height:25px;display:grid;place-items:center;flex:0 0 25px;background:var(--ec-loss);color:var(--ec-on-accent);border-radius:8px;font-size:12px;font-weight:700}.guardrail-grid h3{font-size:14px;margin:0 0 4px}.awareness-layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:14px}.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:4px}.stat-tile{border:1px solid var(--ec-border);border-radius:12px;padding:12px 16px;display:grid;gap:4px}.stat-label{font-size:12px;font-weight:600;color:var(--ec-text-3)}.stat-tile strong{font-size:20px;font-variant-numeric:tabular-nums}.stat-sub{font-size:12px;color:var(--ec-text-3);line-height:1.45}.interpretation-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:16px}.interpretation-grid>div{border:1px solid;border-radius:12px;padding:12px 16px}.interpretation-label{font-size:12px;font-weight:600;margin-bottom:8px}.interpretation-grid p{font-size:14px;line-height:1.5;color:var(--ec-text-2);margin:0}.coverage-panel{background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;box-shadow:0 4px 18px rgba(15,25,35,.04);padding:24px;margin-top:16px}.coverage-total{font-size:20px;font-variant-numeric:tabular-nums}.coverage-columns{display:grid;grid-template-columns:1fr 1fr;gap:2px 28px}.focus-card,.coverage-card{padding:22px}.focus-card h3{font-size:19px;margin:7px 0}.trend-row{display:flex;align-items:center;gap:7px;color:var(--ec-accent-text);margin-top:14px;font-size:12px}.coverage-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.coverage-heading h3{font-size:14px;margin:0}.coverage-heading strong{color:var(--ec-text-2)}.coverage-row{display:grid;grid-template-columns:110px 1fr 38px;gap:8px;align-items:center;margin:8px 0;font-size:12px;color:var(--ec-text-3);text-transform:capitalize}.coverage-row>div{height:5px;background:var(--ec-surface-2);border-radius:999px;overflow:hidden}.coverage-row i{height:100%;display:block;background:var(--ec-surface-3);border-radius:999px}.coverage-row strong{text-align:right;color:var(--ec-text)}.coverage-row.gap i{background:var(--ec-warning)}.coverage-row.gap strong{color:var(--ec-warning)}.awareness-note{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--ec-border);font-size:12px;line-height:1.5;color:var(--ec-text-3);text-transform:none}.trend-row.down{color:var(--ec-loss)}.loading-grid{display:grid;gap:16px;margin-top:16px}.error-host{background:var(--ec-surface);border:1px solid var(--ec-border);border-radius:16px;margin-top:16px}.indian-intelligence-page .skeleton{border-radius:14px!important}
+        @media(max-width:760px){.workspace{width:min(100% - 24px,1160px);padding-top:16px}.module-header{align-items:stretch;flex-direction:column;padding:16px}.filters{width:100%}.evidence-strip{grid-template-columns:1fr 1fr;gap:14px}.evidence-strip>div,.evidence-strip>div:first-child{border:0;padding:0}.module-panel,.guardrails{padding:16px}.insight-card{grid-template-columns:32px minmax(0,1fr);gap:12px;padding:12px}.insight-rank{width:32px;height:32px}.insight-stats{grid-column:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;text-align:left;min-width:0;padding-top:8px;border-top:1px solid var(--ec-border)}.guardrail-grid,.awareness-layout,.coverage-columns{grid-template-columns:1fr}.module-title-row{gap:12px}.module-header h1{font-size:20px}}
       `}</style>
     </div>
   );
@@ -411,8 +412,8 @@ function IntelligenceWorkspace({ module }: { module: IndianIntelligenceModuleSlu
 
 export default function IndianIntelligenceModule({ module }: { module: IndianIntelligenceModuleSlug }) {
   return (
-    <ErrorBoundary fallback={<div style={{ padding: "2rem", textAlign: "center" }}>Indian Intelligence failed to load. Please refresh.</div>}>
-      <Suspense fallback={<div style={{ padding: "2rem", textAlign: "center" }}>Loading Indian Intelligence…</div>}>
+    <ErrorBoundary fallback={<div style={{ padding: "2rem", textAlign: "center" }}>This page could not load. Please refresh.</div>}>
+      <Suspense fallback={<div style={{ padding: "2rem", textAlign: "center" }}>Loading…</div>}>
         <IntelligenceWorkspace module={module} />
       </Suspense>
     </ErrorBoundary>
