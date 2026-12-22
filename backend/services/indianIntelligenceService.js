@@ -148,10 +148,36 @@ function actionFor(candidate) {
   return "Review this condition before the next trade and record whether the guardrail was followed.";
 }
 
+// Plain-language name for a cohort, so "Medium" reads as a confidence level
+// rather than a bare word.
+function subjectFor({ dimension, key }) {
+  switch (dimension) {
+    case "strategy": return `${key} trades`;
+    case "session": return `${key} session trades`;
+    case "confidence": return `trades with confidence “${key}”`;
+    case "emotionalTags":
+    case "mistakeTag": return `trades tagged “${key}”`;
+    default: return key;
+  }
+}
+
+function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function rupees(value) {
+  return `₹${Math.abs(value).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+}
+
+function evidenceFor(candidate) {
+  const { netPnl, sampleSize } = candidate.stats;
+  return `${capitalize(subjectFor(candidate))} ${netPnl < 0 ? "lost" : "made"} ${rupees(netPnl)} net across ${sampleSize} trades so far.`;
+}
+
 function titleFor(candidate) {
   const direction = candidate.category === "leak" ? "Review" : "Repeat carefully";
   if (candidate.dimension === "entryBasis") return candidate.category === "leak" ? "Unplanned entries are the clearest current leak" : "Planned entries are showing better discipline";
-  return `${direction}: ${candidate.key}`;
+  return `${direction}: ${candidate.dimension === "strategy" ? candidate.key : subjectFor(candidate)}`;
 }
 
 function createCandidate({ dimension, theme, key, rows, fieldCoverage, controllability, now, suppressedSignals }) {
@@ -175,7 +201,7 @@ function createCandidate({ dimension, theme, key, rows, fieldCoverage, controlla
     dimension,
     key,
     title: "",
-    evidence: `${key} is associated with ${stats.netPnl < 0 ? "-" : "+"}₹${Math.abs(stats.netPnl).toFixed(2)} net P&L across ${stats.sampleSize} trades in the tracked sample.`,
+    evidence: "",
     action: "",
     financialImpact: Math.abs(stats.netPnl),
     sampleSize: stats.sampleSize,
@@ -189,6 +215,7 @@ function createCandidate({ dimension, theme, key, rows, fieldCoverage, controlla
     priority: 0,
   };
   candidate.title = titleFor(candidate);
+  candidate.evidence = evidenceFor(candidate);
   candidate.action = actionFor(candidate);
   return candidate;
 }
