@@ -147,8 +147,9 @@ export default function PageHeader({
         <Link href={dashboardHref} className="hdr-logo" style={{ textDecoration: "none", flexShrink: 0 }}>
           {themed ? (
             <span className="hdr-brand">
-              <img src="/logo.png" alt="" width={28} height={28} className="hdr-mark" />
-              <span className="hdr-wordmark">Edgecipline</span>
+              {/* Full logo: light lettering for dark mode, dark lettering for light mode. */}
+              <img src="/brand-opener-logo-dark.png" alt="Edgecipline" width={880} height={201} className="hdr-brand-img hdr-brand-img--dark" />
+              <img src="/brand-opener-logo.png" alt="" aria-hidden="true" width={880} height={201} className="hdr-brand-img hdr-brand-img--light" />
             </span>
           ) : (
             <img src="/mainlogo1.webp" alt="Edgecipline"
@@ -336,25 +337,23 @@ export default function PageHeader({
           .hdr-themed.is-compact .hdr-title { opacity: 1; transform: none; }
           .hdr-themed.is-compact .hdr-logo { opacity: 0; pointer-events: none; }
         }
-        /* Logo mark + name, centred on the bar. */
+        /* Full logo image, centred on the bar. It shrinks to fit the space
+           left by the buttons, up to 160px wide. */
         .hdr-themed { gap: 8px; }
-        .hdr-themed .hdr-logo { display: flex; align-items: center; min-height: 40px; min-width: 0; }
-        .hdr-themed .hdr-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-        .hdr-themed .hdr-mark { display: block; width: 28px; height: 28px; flex-shrink: 0; }
-        .hdr-themed .hdr-wordmark {
-          font-size: 16px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
-          color: var(--ec-text); white-space: nowrap;
-        }
-        /* Phones: keep the name next to the mark. The market chip, search,
-           bell and avatar sit closer and the chip drops its chevron to make room. */
+        .hdr-themed .hdr-logo { display: flex; align-items: center; min-height: 40px; min-width: 0; flex: 0 1 160px; }
+        .hdr-themed .hdr-brand { display: flex; align-items: center; width: 100%; min-width: 0; }
+        .hdr-themed .hdr-brand-img { display: block; width: 100%; max-width: 160px; height: auto; }
+        .hdr-themed .hdr-brand-img--light { display: none; }
+        :root[data-theme="light"] .hdr-themed .hdr-brand-img--dark { display: none; }
+        :root[data-theme="light"] .hdr-themed .hdr-brand-img--light { display: block; }
+        /* Phones: the market chip, search, bell and avatar sit closer and the
+           chip drops its chevron to leave room for the logo. */
         @media (max-width: 439px) {
           .hdr-themed {
             padding-left: calc(16px + env(safe-area-inset-left, 0px)) !important;
             padding-right: calc(16px + env(safe-area-inset-right, 0px)) !important;
           }
           .hdr-themed .hdr-mobile-actions { gap: 4px; }
-          .hdr-themed .hdr-brand { gap: 6px; }
-          .hdr-themed .hdr-mark { width: 24px; height: 24px; }
           .hdr-themed .ec-market-chip__chev { display: none; }
           .hdr-themed .ec-btn.ec-market-chip { padding-right: 8px; }
         }
