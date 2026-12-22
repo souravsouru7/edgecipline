@@ -61,7 +61,6 @@ function PlanCard({ plan, action, highlighted, purchaseAllowed, onChoose }) {
     <section
       className={`pr-card${highlighted ? " pr-card--hl" : ""}${plan.current ? " pr-card--current" : ""}`}
       aria-label={`${plan.tierLabel} plan`}
-      data-tier={plan.tier}
     >
       {highlighted && (
         <div className="pr-ribbon">
@@ -231,7 +230,11 @@ function PricingContent() {
   const founderLock = foundingLockLine(founder);
   const founderOffer = founder || !foundingMemberVisible() ? null : foundingOfferLine(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
   const seats = seatsProgress(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
-  const preselected = paidPlans.find((p) => askedTier && p.tier === askedTier)?.planType || ctx?.cta?.planType || null;
+  // Pro is the recommended plan unless a link asked for another one (?plan=elite).
+  const preselected = paidPlans.find((p) => askedTier && p.tier === askedTier)?.planType
+    || paidPlans.find((p) => p.tier === "pro")?.planType
+    || ctx?.cta?.planType
+    || null;
   const highlightTier = paidPlans.find((p) => p.planType === preselected)?.tier || null;
   const currentTier = trialStatus.tier || ctx?.tier || "free";
   const status = {

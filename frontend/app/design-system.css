@@ -3094,8 +3094,6 @@ textarea.ec-field-error {
 @media (max-width: 720px) {
   .pr-main { padding-top: var(--ec-s-6); }
   .pr-grid, .pr-grid--3 { grid-template-columns: minmax(0, 1fr); gap: var(--ec-s-6); }
-  .pr-card--hl { order: -1; }
-  .pr-card[data-tier="free"] { order: 1; }
   .pr-value { min-height: 0; }
   .pr-offer-meter { flex-basis: 100%; }
   .pr-compare { margin-top: 56px; }
