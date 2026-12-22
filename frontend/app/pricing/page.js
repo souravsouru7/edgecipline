@@ -61,6 +61,7 @@ function PlanCard({ plan, action, highlighted, purchaseAllowed, onChoose }) {
     <section
       className={`pr-card${highlighted ? " pr-card--hl" : ""}${plan.current ? " pr-card--current" : ""}`}
       aria-label={`${plan.tierLabel} plan`}
+      data-tier={plan.tier}
     >
       {highlighted && (
         <div className="pr-ribbon">
