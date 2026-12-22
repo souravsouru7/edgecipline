@@ -144,7 +144,8 @@ export default function PageHeader({
         {/* Logo. The wordmark image has black lettering, so themed headers use
             the green mark + live text, which follows the theme. */}
         {title && <h1 className="hdr-title">{title}{titleBadge}</h1>}
-        <Link href={dashboardHref} className="hdr-logo" style={{ textDecoration: "none", flexShrink: 0 }}>
+        {/* Themed: the logo shrinks to fit (CSS); legacy keeps its fixed size. */}
+        <Link href={dashboardHref} className="hdr-logo" style={themed ? { textDecoration: "none" } : { textDecoration: "none", flexShrink: 0 }}>
           {themed ? (
             <span className="hdr-brand">
               {/* Full logo: light lettering for dark mode, dark lettering for light mode. */}
