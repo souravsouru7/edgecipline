@@ -146,11 +146,9 @@ export default function PageHeader({
         {title && <h1 className="hdr-title">{title}{titleBadge}</h1>}
         <Link href={dashboardHref} className="hdr-logo" style={{ textDecoration: "none", flexShrink: 0 }}>
           {themed ? (
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <img src="/logo.png" alt="" width={28} height={28} style={{ display: "block" }} />
-              <span className="hdr-wordmark" style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ec-text)" }}>
-                Edgecipline
-              </span>
+            <span className="hdr-brand">
+              <img src="/logo.png" alt="" width={28} height={28} className="hdr-mark" />
+              <span className="hdr-wordmark">Edgecipline</span>
             </span>
           ) : (
             <img src="/mainlogo1.webp" alt="Edgecipline"
@@ -338,10 +336,32 @@ export default function PageHeader({
           .hdr-themed.is-compact .hdr-title { opacity: 1; transform: none; }
           .hdr-themed.is-compact .hdr-logo { opacity: 0; pointer-events: none; }
         }
-        /* Phones: the market chip, search, bell and avatar need the room;
-           keep the logo mark. (Was 379px before search joined the bar.) */
+        /* Logo mark + name, centred on the bar. */
+        .hdr-themed { gap: 8px; }
+        .hdr-themed .hdr-logo { display: flex; align-items: center; min-height: 40px; min-width: 0; }
+        .hdr-themed .hdr-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .hdr-themed .hdr-mark { display: block; width: 28px; height: 28px; flex-shrink: 0; }
+        .hdr-themed .hdr-wordmark {
+          font-size: 16px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
+          color: var(--ec-text); white-space: nowrap;
+        }
+        /* Phones: keep the name next to the mark. The market chip, search,
+           bell and avatar sit closer and the chip drops its chevron to make room. */
         @media (max-width: 439px) {
-          .hdr-themed .hdr-wordmark { display: none; }
+          .hdr-themed {
+            padding-left: calc(16px + env(safe-area-inset-left, 0px)) !important;
+            padding-right: calc(16px + env(safe-area-inset-right, 0px)) !important;
+          }
+          .hdr-themed .hdr-mobile-actions { gap: 4px; }
+          .hdr-themed .hdr-brand { gap: 6px; }
+          .hdr-themed .hdr-mark { width: 24px; height: 24px; }
+          .hdr-themed .ec-market-chip__chev { display: none; }
+          .hdr-themed .ec-btn.ec-market-chip { padding-right: 8px; }
+        }
+        /* Small phones (360px): the chip shows only the ₹ / $ mark. */
+        @media (max-width: 379px) {
+          .hdr-themed .ec-market-chip__label { display: none; }
+          .hdr-themed .ec-btn.ec-market-chip { padding: 0 4px; }
         }
         @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
           .hdr-themed .hdr-title, .hdr-themed .hdr-logo { transition: none; }
