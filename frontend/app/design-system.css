@@ -2891,7 +2891,7 @@ textarea.ec-field-error {
 
 /* ── Report pages (execution report, monthly review) ────────────────── */
 .ec-rpt { min-height: 100vh; background: var(--ec-bg); color: var(--ec-text); font-family: var(--ec-font-sans); }
-.ec-rpt__main { max-width: 1040px; margin: 0 auto; padding: var(--ec-s-6) var(--ec-s-4) 96px; display: grid; gap: var(--ec-s-4); }
+.ec-rpt__main { max-width: 1040px; margin: 0 auto; padding: var(--ec-s-6) var(--ec-s-4) 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ec-s-4); }
 .ec-rpt__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ec-s-4); flex-wrap: wrap; }
 .ec-rpt__title { margin: 0; display: flex; align-items: center; gap: 10px; font-size: var(--ec-fs-6); font-weight: 800; letter-spacing: -0.025em; }
 .ec-rpt__title svg { flex-shrink: 0; color: var(--ec-accent-text); margin: 0 !important; }
@@ -2929,6 +2929,10 @@ textarea.ec-field-error {
 @media (max-width: 860px) {
   .ec-rpt__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ec-rpt__two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .ec-rpt__bar { grid-template-columns: 64px minmax(0, 1fr); row-gap: var(--ec-s-1); }
+  .ec-rpt__bar-meta { grid-column: 2; white-space: normal; }
 }
 
 /* Psychology cost total + top 3 leaks (features/analytics/components/PsychologyCostSummary) */
