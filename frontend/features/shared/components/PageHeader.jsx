@@ -232,7 +232,8 @@ export default function PageHeader({
         <div className="hdr-mobile-actions">
         {/* Which market you're in, always visible on phones. */}
         {showMarketSwitcher && themed && <MarketChip />}
-        {profile && <SearchButton />}
+        {/* Themed phones get search as a row under the bar instead. */}
+        {profile && !themed && <SearchButton />}
         {profile && <NotificationBell />}
         <button
           type="button"
@@ -245,6 +246,7 @@ export default function PageHeader({
         </button>
         </div>
       </header>
+      {profile && themed && <SearchButton variant="bar" />}
 
       <MobileUserDrawer
         open={drawerOpen}
@@ -346,21 +348,16 @@ export default function PageHeader({
         .hdr-themed .hdr-brand-img--light { display: none; }
         :root[data-theme="light"] .hdr-themed .hdr-brand-img--dark { display: none; }
         :root[data-theme="light"] .hdr-themed .hdr-brand-img--light { display: block; }
-        /* Phones: the market chip, search, bell and avatar sit closer and the
-           chip drops its chevron to leave room for the logo. */
         @media (max-width: 439px) {
           .hdr-themed {
             padding-left: calc(16px + env(safe-area-inset-left, 0px)) !important;
             padding-right: calc(16px + env(safe-area-inset-right, 0px)) !important;
           }
-          .hdr-themed .hdr-mobile-actions { gap: 4px; }
-          .hdr-themed .ec-market-chip__chev { display: none; }
-          .hdr-themed .ec-btn.ec-market-chip { padding-right: 8px; }
         }
-        /* Small phones (360px): the chip shows only the ₹ / $ mark. */
-        @media (max-width: 379px) {
-          .hdr-themed .ec-market-chip__label { display: none; }
-          .hdr-themed .ec-btn.ec-market-chip { padding: 0 4px; }
+        /* The search row lives with the phone actions: gone wherever the
+           sidebar or the desktop nav takes over. */
+        @media (min-width: 1440px) {
+          .hdr-search-row { display: none; }
         }
         @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
           .hdr-themed .hdr-title, .hdr-themed .hdr-logo { transition: none; }
@@ -372,7 +369,8 @@ export default function PageHeader({
           body.has-app-sidebar .hdr-upgrade,
           body.has-app-sidebar .hdr-logout,
           body.has-app-sidebar .hdr-mobile,
-          body.has-app-sidebar .hdr-mobile-actions { display: none !important; }
+          body.has-app-sidebar .hdr-mobile-actions,
+          body.has-app-sidebar .hdr-search-row { display: none !important; }
           body.has-app-sidebar .hdr-desktop { display: flex !important; margin-left: auto; }
           body.has-app-sidebar .hdr-title { display: block; color: var(--color-dark); }
           body.has-app-sidebar .hdr-themed .hdr-title { color: var(--ec-text); }

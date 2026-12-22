@@ -40,6 +40,24 @@ export default function SearchButton({ variant = "header" }) {
     );
   }
 
+  // Phones: a full-width field under the header, so the top bar stays calm.
+  if (variant === "bar") {
+    return (
+      <div className="ec-search-row hdr-search-row">
+        <Button
+          variant="ghost"
+          block
+          className="ec-search-bar"
+          onClick={openSearch}
+          aria-label="Search"
+          icon={<Search size={18} aria-hidden="true" />}
+        >
+          <span className="ec-search-bar__text">Search pages, trades and help</span>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <Button
       variant="ghost"

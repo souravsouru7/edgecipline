@@ -15,6 +15,29 @@
 .ec-btn.ec-hdr-search:hover { border-color: var(--ec-accent); }
 .ec-btn.ec-hdr-search:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
 
+/* Phone: full-width search field under the header (PageHeader). */
+.ec-search-row {
+  padding: var(--ec-s-2) calc(var(--ec-s-4) + env(safe-area-inset-right, 0px)) var(--ec-s-2) calc(var(--ec-s-4) + env(safe-area-inset-left, 0px));
+  background: var(--ec-bg);
+  border-bottom: 1px solid var(--ec-border);
+}
+.ec-btn.ec-search-bar {
+  justify-content: flex-start;
+  gap: var(--ec-s-2);
+  height: 40px;
+  min-height: 40px;
+  padding: 0 var(--ec-s-3);
+  border: 1px solid var(--ec-border);
+  border-radius: var(--ec-r-full);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-3);
+  font-size: 14px;
+  font-weight: 400;
+}
+.ec-btn.ec-search-bar:hover:not(:disabled) { color: var(--ec-text-2); border-color: var(--ec-border-strong); background: var(--ec-surface-2); }
+.ec-btn.ec-search-bar:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 2px; }
+.ec-search-bar__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Sidebar: a quiet search field look between the logo and "Log trade". */
 .ec-btn.app-sidebar__search {
   display: flex;
