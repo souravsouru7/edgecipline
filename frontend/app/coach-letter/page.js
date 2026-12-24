@@ -5,7 +5,7 @@
 // Below Elite a blurred sample with "Unlock with Elite". Elite can also save
 // it as a PDF (job 26).
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
@@ -17,10 +17,9 @@ import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import { SIGNATURE, finishedMonths, letterView } from "@/features/coach-letter/letterView.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
 
-function Paper({ view, blurred = false, paperRef }) {
+function Paper({ view, blurred = false }) {
   return (
     <article
-      ref={paperRef}
       className="cl-paper"
       style={blurred ? { filter: "blur(5px)", userSelect: "none" } : undefined}
       aria-hidden={blurred || undefined}
@@ -38,7 +37,6 @@ export default function CoachLetterPage() {
   const marketType = currentMarket === MARKETS.INDIAN_MARKET ? "Indian_Market" : "Forex";
   const months = finishedMonths();
   const [month, setMonth] = useState(months[0].value);
-  const paperRef = useRef(null);
 
   const query = useQuery({
     queryKey: ["coach-letter", marketType, month],
@@ -48,7 +46,7 @@ export default function CoachLetterPage() {
     retry: false,
   });
   const view = letterView(query.data, { loading: query.isLoading || !ready, failed: query.isError });
-  const monthLabel = months.find((m) => m.value === month)?.label || month;
+  const exportPdf = async () => (await import("@/features/export/coachLetter/exportCoachLetterPdf")).exportCoachLetterPdf(query.data);
 
   return (
     <div className="cl-root ec-app">
@@ -85,7 +83,7 @@ export default function CoachLetterPage() {
           </select>
           <span style={{ fontSize: 13, color: "var(--ec-text-2)" }}>{marketType === "Indian_Market" ? "Indian market (₹)" : "Forex ($)"}</span>
           {view.kind === "ready" && (
-            <DownloadPdfButton targetRef={paperRef} kind="coach-letter" title="Coach letter" subtitle={monthLabel} />
+            <DownloadPdfButton onExport={exportPdf} />
           )}
         </div>
 
@@ -98,7 +96,7 @@ export default function CoachLetterPage() {
         {view.kind === "info" && <div className="cl-info">{view.text}</div>}
         {view.kind === "ready" && (
           <>
-            <Paper view={view} paperRef={paperRef} />
+            <Paper view={view} />
             {view.note && <p className="cl-note">{view.note}</p>}
           </>
         )}
