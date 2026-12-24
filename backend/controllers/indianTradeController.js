@@ -23,28 +23,6 @@ const { debriefSavedTrades } = require("../services/lossDebriefService");
 // Missions and the 30-Day Discipline Programme count Indian trades too.
 const { onTradeSaved, onTradeDeleted } = require("../services/missionProgressService");
 
-// Official NSE lot sizes for the major indices, most-specific name first so
-// "BANKNIFTY"/"FINNIFTY"/"MIDCPNIFTY" don't get matched by the plain "NIFTY"
-// substring check. Individual stock F&O lot sizes vary and change
-// periodically, so only these well-known indices are checked -- an unknown
-// underlying is left unvalidated rather than guessed at.
-const INDIAN_INDEX_LOT_SIZES = [
-  ["BANKNIFTY", 15],
-  ["FINNIFTY", 25],
-  ["MIDCPNIFTY", 50],
-  ["NIFTY", 25],
-  ["SENSEX", 10],
-  ["BANKEX", 15],
-];
-
-function expectedLotSizeFor(underlyingOrPair) {
-  const normalized = String(underlyingOrPair || "").toUpperCase().replace(/[^A-Z]/g, "");
-  for (const [name, size] of INDIAN_INDEX_LOT_SIZES) {
-    if (normalized.includes(name)) return size;
-  }
-  return null;
-}
-
 async function updateStreaksForIndianTrade(userId, trade) {
   try {
     const result = await streakService.recordTradeAndRecompute(userId, trade);
@@ -66,7 +44,8 @@ const { wrapBatchInsertError, requireEntryBasisCustomText,
   applyRiskRewardRules,
   assertOptionContract,
   assertPositiveIfChanged,
-  assertTradeLevels, } = require("../utils/tradeValidation");
+  assertTradeLevels,
+  changed, } = require("../utils/tradeValidation");
 const { destroyImages } = require("../utils/cloudinaryHelpers");
 const { destroyOwnedImages, sanitizeImagePublicIds } = require("../utils/assetOwnership");
 const { logger } = require("../utils/logger");
@@ -75,6 +54,7 @@ const {
   deriveIndianProfit,
   trustedOcrProfitForTrade,
 } = require("../utils/tradeProfit");
+const { settleLots, settleLotsOnEdit } = require("../utils/indianLots");
 
 function userMatch(userId) {
   const id = userId?.toString?.() || String(userId || "");
@@ -317,6 +297,12 @@ function buildIndianTradeDocument(
     tradeData.optionType = ot;
     tradeData.instrumentType = "OPTION";
     tradeData.segment = "F&O";
+    // Lots and lot size as they should be saved: units become lots, and the
+    // sizes older apps send are corrected.
+    Object.assign(tradeData, settleLots(
+      { ...tradeData, pair: symbol, underlying: tradeData.underlying || underlying },
+      { profit: trustedOcrProfit ?? payload.profit, fromScreenshot: trustedOcrProfit !== null }
+    ));
     if (trustedOcrProfit !== null) {
       const quantity = parseFiniteNumber(tradeData.quantity);
       const lotSize = parseFiniteNumber(tradeData.lotSize);
@@ -333,21 +319,8 @@ function buildIndianTradeDocument(
     } else {
       tradeData.quantity = requirePositiveNumber(tradeData.quantity, "Quantity");
       tradeData.lotSize = requirePositiveNumber(tradeData.lotSize, "Lot size");
-    }
-
-    // "Quantity" is number of lots, not shares (units = quantity * lotSize
-    // in deriveIndianProfit) -- there's no reason lot count would need to be
-    // a multiple of lot size. The real compatibility check is whether the
-    // submitted lot size matches the underlying's real, official lot size.
-    const expectedLotSize = expectedLotSizeFor(underlying || symbol);
-    if (expectedLotSize != null) {
-      const submittedLotSize = parseFiniteNumber(tradeData.lotSize);
-      if (submittedLotSize != null && submittedLotSize !== expectedLotSize) {
-        throw new ApiError(
-          400,
-          `Lot size looks wrong for this underlying: expected ${expectedLotSize}, got ${submittedLotSize}`,
-          "VALIDATION_ERROR"
-        );
+      if (!Number.isInteger(tradeData.lotSize)) {
+        throw new ApiError(400, "Lot size must be a whole number", "VALIDATION_ERROR");
       }
     }
   } else {
@@ -875,6 +848,7 @@ exports.updateTrade = asyncHandler(async (req, res) => {
       deletedAt: null,
     })
       .select(
+        "pair underlying ocrJobId " +
         "type entryPrice exitPrice instrumentType sharesQty quantity lotSize " +
         "brokerage sttTaxes tradeImages entryBasis entryBasisCustom profit " +
         "riskRewardRatio riskRewardCustom stopLoss takeProfit strikePrice expiryDate tradeDate"
@@ -901,7 +875,22 @@ exports.updateTrade = asyncHandler(async (req, res) => {
     );
   }
 
-  if (shouldDeriveProfit) {
+  // The P&L comes from these fields, so it is only worked out again when one
+  // of them really changed. The form resends every field on each save: without
+  // this, adding a note would replace a P&L read from a screenshot.
+  let sizeOrPriceChanged = true;
+  if (shouldDeriveProfit && existing) {
+    let saved = existing;
+    if (String(update.instrumentType || existing.instrumentType || "").toUpperCase() !== "EQUITY") {
+      const settled = settleLotsOnEdit(update, existing);
+      Object.assign(update, settled.lots);
+      saved = settled.saved;
+    }
+    sizeOrPriceChanged = ["type", "entryPrice", "exitPrice", "instrumentType", "sharesQty", "quantity", "lotSize"]
+      .some((field) => changed(field, update, saved));
+  }
+
+  if (shouldDeriveProfit && (sizeOrPriceChanged || existing?.profit == null)) {
     const candidate = { ...(existing || {}), ...update };
     const submittedProfit = parseFiniteNumber(update.profit);
     if (submittedProfit !== null) {
