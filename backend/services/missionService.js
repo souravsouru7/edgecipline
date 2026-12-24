@@ -19,7 +19,7 @@ const {
 } = require("../utils/missionTiers");
 
 // ── Tiers (Phase 3, T10) ─────────────────────────────────────────────────────
-const ENTITLEMENT_FIELDS = "role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements";
+const ENTITLEMENT_FIELDS = "role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements proTaste";
 const MISSION_LEASE_MS = 30 * 1000;
 
 async function resolveMissionLevel(userId, user = null) {
@@ -142,6 +142,11 @@ async function withSetupNeeded(userId, items, typeOf) {
 
 async function getAllTemplates({ category, difficulty, isActive = true, level = null, userId = null } = {}) {
   const filter = {};
+  if (level) {
+    // Traders never see someone's own mission, and always get the full set.
+    filter.ownerUser = null;
+    await ensureSeeded();
+  }
   if (isActive !== null) filter.isActive = isActive;
   if (category) filter.category = category;
   if (difficulty) filter.difficulty = difficulty;
@@ -515,18 +520,47 @@ async function getAdminAnalytics() {
 
 // ─── Seed ────────────────────────────────────────────────────────────────────
 
+// Has this server seen every built-in mission in the database?
+let seedComplete = false;
+let seeding = null;
+let lastSeedAt = 0;
+const SEED_RETRY_MS = 60 * 1000;
+
+/**
+ * Add the built-in missions that are missing. Each one on its own, so one
+ * failure never costs the rest. Only built-in missions count as "there"
+ * (ownerUser null): a trader's own mission may have the same name. Existing
+ * ones are never changed, so a mission an admin switched off stays off.
+ */
 async function seedMissionTemplates() {
   const { MISSION_TEMPLATES } = require("../data/missionTemplates");
+  lastSeedAt = Date.now();
   let seeded = 0;
+  const failed = [];
   for (const tpl of MISSION_TEMPLATES) {
-    const exists = await MissionTemplate.findOne({ name: tpl.name }).lean();
-    if (!exists) {
-      await MissionTemplate.create(tpl);
-      seeded++;
+    try {
+      const result = await MissionTemplate.updateOne(
+        { name: tpl.name, ownerUser: null },
+        { $setOnInsert: tpl },
+        { upsert: true }
+      );
+      seeded += result.upsertedCount || 0;
+    } catch (err) {
+      failed.push(tpl.name);
+      logger.warn("[Mission] Could not seed a mission", { mission: tpl.name, err: err.message });
     }
   }
+  seedComplete = failed.length === 0;
   if (seeded > 0) logger.info("[Mission] Seeded mission templates", { count: seeded });
   return seeded;
+}
+
+// Startup may have failed part way (database hiccup): finish it when someone
+// opens the list, at most once a minute, and never fail the list over it.
+async function ensureSeeded() {
+  if (seedComplete || (!seeding && lastSeedAt && Date.now() - lastSeedAt < SEED_RETRY_MS)) return;
+  seeding = seeding || seedMissionTemplates().finally(() => { seeding = null; });
+  await seeding.catch(() => {});
 }
 
 module.exports = {
@@ -560,6 +594,8 @@ module.exports = {
   getAdminAnalytics,
   // Seed
   seedMissionTemplates,
+  // Exposed for tests only.
+  _test: { resetSeedState: () => { seedComplete = false; seeding = null; lastSeedAt = 0; } },
   // Constants
   MAX_ACTIVE_MISSIONS,
 };
