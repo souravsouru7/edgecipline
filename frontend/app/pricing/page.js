@@ -230,7 +230,11 @@ function PricingContent() {
   const founderLock = foundingLockLine(founder);
   const founderOffer = founder || !foundingMemberVisible() ? null : foundingOfferLine(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
   const seats = seatsProgress(ctx?.foundingSeatsLeft, ctx?.foundingOffer);
-  const preselected = paidPlans.find((p) => askedTier && p.tier === askedTier)?.planType || ctx?.cta?.planType || null;
+  // Pro is the recommended plan unless a link asked for another one (?plan=elite).
+  const preselected = paidPlans.find((p) => askedTier && p.tier === askedTier)?.planType
+    || paidPlans.find((p) => p.tier === "pro")?.planType
+    || ctx?.cta?.planType
+    || null;
   const highlightTier = paidPlans.find((p) => p.planType === preselected)?.tier || null;
   const currentTier = trialStatus.tier || ctx?.tier || "free";
   const status = {
@@ -253,7 +257,7 @@ function PricingContent() {
               <span className="pr-you">You&apos;re on <b>{trialStatus.tierLabel}</b></span>
             )}
             <Link href="/leak-scan" className="pr-pill">
-              <ScanSearch size={15} aria-hidden="true" /> Not sure? Run a free Leak Scan
+              <ScanSearch size={15} aria-hidden="true" /> {!trialStatus.loading && currentTier === "free" ? "Not sure? Run a free Leak Scan" : "Run a Leak Scan"}
             </Link>
           </div>
         </header>

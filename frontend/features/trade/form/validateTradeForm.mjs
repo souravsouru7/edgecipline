@@ -17,7 +17,7 @@ export function visibleFields(market, instrumentType) {
   const trade = isIndian(market)
     ? (isEquityOf(market, instrumentType)
       ? ["stockSymbol", "exchange", "type", "sharesQty", "sector"]
-      : ["underlying", "underlyingOther", "strikePrice", "optionType", "type", "quantity"])
+      : ["underlying", "underlyingOther", "strikePrice", "optionType", "type", "quantity", "lotSize"])
     : ["pair", "type", "lotSize"];
   const costs = isIndian(market) ? ["brokerage", "sttTaxes"] : ["commission", "swap"];
   const risk = ["stopLoss", "takeProfit", "riskRewardRatio", "riskRewardCustom",
@@ -53,6 +53,8 @@ export function validateTradeForm(t, { market, instrumentType, mode = "add", acc
     if (blank(underlyingLabel(t))) add(t.underlying === "Other" ? "underlyingOther" : "underlying", "Pick or type the underlying");
     if (!positive(t.strikePrice)) add("strikePrice", "Enter the strike price");
     if ((adding || hasPrices) && !positive(t.quantity)) add("quantity", "Enter how many lots");
+    if ((adding || hasPrices) && !positive(t.lotSize)) add("lotSize", "Enter the units in one lot, e.g. 500");
+    else if (positive(t.lotSize) && !Number.isInteger(parseNumericField(t.lotSize))) add("lotSize", "Lot size must be a whole number");
   }
 
   if (adding || hasPrices) {

@@ -248,6 +248,12 @@ describe("Module 2 — Win Streak Patterns", () => {
     // (overconfidence requires >10% drop — with this pattern it's consistent)
     expect(typeof r.winStreaks.overconfidenceDetected).toBe("boolean");
   });
+
+  test("returns the base win rate the streaks are compared with", () => {
+    // 20 wins, 10 losses
+    const r = computePatternDetection(nOf(30, (_, i) => i % 3 === 0 ? loss() : win()));
+    expect(r.winStreaks.baseWinRate).toBe(66.7);
+  });
 });
 
 // ── Module 3: Confidence Range Patterns ──────────────────────────────────────

@@ -1,7 +1,7 @@
 'use strict';
 
 const { COACH_LETTER } = require('../../config/entitlements');
-const { buildFacts, buildPrompt, fallbackLetter, firstName, monthLabel, numbersMatchFacts, parseLetter } = require('../../utils/coachLetter');
+const { buildFacts, buildPrompt, fallbackLetter, firstName, letterStats, monthLabel, numbersMatchFacts, parseLetter } = require('../../utils/coachLetter');
 
 const SNAP = {
   month: '2026-11',
@@ -78,4 +78,15 @@ test('money is written as symbol + digits, never spelled out, and still passes t
   expect(p).toMatch(/currency symbol and digits/);
   expect(p).toMatch(/Never spell it out/);
   expect(numbersMatchFacts('You finished at -$1,234.', { currency: '$', netPnL: -1234 })).toBe(true);
+});
+
+test('letter figures: same source as the facts, leak type kept, unknown is null', () => {
+  const withType = { ...SNAP, psychology: { ...SNAP.psychology, topLeaks: [{ type: 'emotion', name: 'Revenge', cost: -3900, count: 4 }] } };
+  expect(letterStats(withType, '₹')).toEqual({
+    currency: '₹', trades: 24, tradingDays: 12, netPnL: 8400, netPnLChange: 6300, winRatePct: 54.2, winRateChange: 7.2,
+    profitFactor: 1.6, avgWin: 1450, avgLoss: 980, planAdherencePct: 67, emotionCost: -5200,
+    leaks: [{ name: 'Revenge', type: 'emotion', cost: -3900, trades: 4 }],
+  });
+  const first = letterStats({ ...SNAP, vsPreviousMonth: { trades: 0, deltas: {} }, psychology: null, reflections: {} }, '$');
+  expect(first).toMatchObject({ netPnLChange: null, winRateChange: null, planAdherencePct: null, emotionCost: null, leaks: [] });
 });

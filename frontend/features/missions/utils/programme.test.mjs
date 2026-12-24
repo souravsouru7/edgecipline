@@ -4,7 +4,7 @@ import { currentWeek, HOW_IT_WORKS, INTRO_LINES, ownActiveMissions, programmeVie
 
 test("every week has a plain hint, and the guide says counting is automatic", () => {
   for (const w of [1, 2, 3, 4]) assert.ok(WEEK_HINTS[w]?.length > 10);
-  assert.match(WEEK_HINTS[3], /30 minutes/);
+  assert.match(WEEK_HINTS[3], /bigger trade on the same pair right after a loss/);
   assert.equal(INTRO_LINES.length, 3);
   assert.ok(HOW_IT_WORKS.some((l) => /never resets/.test(l)));
 });

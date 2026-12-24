@@ -66,6 +66,7 @@ jest.mock("../../utils/logger", () => ({
 
 const IndianTrade = require("../../models/IndianTrade");
 const tradeLifecycleService = require("../../services/tradeLifecycle.service");
+const { extractConfirmationTrades } = require("../../services/ocrJob.service");
 const {
   createTrade,
   getTrade,
@@ -133,7 +134,7 @@ describe("indian trade controller", () => {
       expiryDate: "2026-07-31",
       tradeDate: "2026-07-13",
       quantity: 1,
-      lotSize: 25,
+      lotSize: 65,
       entryPrice: 100,
       exitPrice: 120,
       mood: 3,
@@ -149,14 +150,78 @@ describe("indian trade controller", () => {
     expect(next).not.toHaveBeenCalled();
     expect(IndianTrade.create).toHaveBeenCalledWith(expect.objectContaining({
       quantity: 1,
-      lotSize: 25,
+      lotSize: 65,
       entryPrice: 100,
       exitPrice: 120,
-      profit: 500,
+      profit: 1300,
       instrumentType: "OPTION",
     }));
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ profit: 500 }));
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ profit: 1300 }));
+  });
+
+  describe("lot sizes", () => {
+    const option = (extra = {}) => ({
+      pair: "NIFTY 26000 CE", underlying: "NIFTY", type: "BUY", optionType: "CE", strikePrice: 26000,
+      expiryDate: "2026-07-31", tradeDate: "2026-07-13", quantity: 1, lotSize: 65, entryPrice: 100, exitPrice: 110, ...extra,
+    });
+    const save = async (body) => {
+      IndianTrade.create.mockImplementation(async (doc) => ({ _id: "t", ...doc }));
+      const next = jest.fn();
+      await createTrade(createReq(body), createRes(), next);
+      return { doc: IndianTrade.create.mock.calls[0]?.[0], error: next.mock.calls[0]?.[0] };
+    };
+    const edit = async (saved, body) => {
+      IndianTrade.findOne.mockReturnValue({ select: () => ({ lean: async () => ({ ...saved }) }) });
+      IndianTrade.findOneAndUpdate.mockResolvedValue({ _id: "t" });
+      const next = jest.fn();
+      await updateTrade(createReq(body, { id: "t" }), createRes(), next);
+      expect(next).not.toHaveBeenCalled();
+      return IndianTrade.findOneAndUpdate.mock.calls[0][1];
+    };
+
+    it("an older app sending 25 still saves, with the right size and P&L", async () => {
+      const { doc } = await save(option({ lotSize: 25, profit: 250 }));
+      expect(doc).toMatchObject({ quantity: 1, lotSize: 65, profit: 650 });
+      jest.clearAllMocks();
+      expect((await save(option({ lotSize: 25, type: "SELL" }))).doc).toMatchObject({ lotSize: 65, profit: -650 });
+    });
+
+    it("accepts a size that is not on our list, but not half a unit", async () => {
+      expect((await save(option({ lotSize: 75 }))).doc).toMatchObject({ lotSize: 75, profit: 750 });
+      jest.clearAllMocks();
+      expect((await save(option({ pair: "RELIANCE 1400 CE", underlying: "RELIANCE", lotSize: 500 }))).doc).toMatchObject({ lotSize: 500, profit: 5000 });
+      jest.clearAllMocks();
+      const { doc, error } = await save(option({ lotSize: 65.5 }));
+      expect(doc).toBeUndefined();
+      expect(error).toMatchObject({ statusCode: 400, message: "Lot size must be a whole number" });
+    });
+
+    it("a screenshot's 65 units are saved as 1 lot and keep the broker's P&L", async () => {
+      extractConfirmationTrades.mockReturnValueOnce([{ pair: "NIFTY 26000 CE", type: "BUY", pnl: 8555.1 }]);
+      const { doc } = await save(option({ ocrJobId: "job", quantity: 65, lotSize: 25, entryPrice: 103.25, exitPrice: 234.95, profit: 8555.1 }));
+      expect(doc).toMatchObject({ quantity: 1, lotSize: 65, profit: 8555.1 });
+    });
+
+    it("adding a note never changes the P&L of a saved trade", async () => {
+      const typed = { ...option({ lotSize: 25 }), profit: 250 };
+      expect(await edit(typed, { ...option({ lotSize: 25 }), notes: "x" })).not.toHaveProperty("profit");
+      jest.clearAllMocks();
+      const shot = { ...option({ quantity: 65, lotSize: 25, entryPrice: 103.25, exitPrice: 234.95 }), profit: 8555.1, ocrJobId: "j" };
+      const update = await edit(shot, { ...option({ quantity: 65, lotSize: 25, entryPrice: 103.25, exitPrice: 234.95 }), notes: "x" });
+      expect(update).toMatchObject({ quantity: 1, lotSize: 65, notes: "x" });
+      expect(update).not.toHaveProperty("profit");
+    });
+
+    it("a changed price, size or index is worked out with the right lots", async () => {
+      const shot = { ...option({ quantity: 65, lotSize: 25 }), profit: 650, ocrJobId: "j" };
+      expect(await edit(shot, { exitPrice: 120 })).toMatchObject({ quantity: 1, lotSize: 65, profit: 1300 });
+      jest.clearAllMocks();
+      const typed = { ...option(), profit: 650 };
+      expect(await edit(typed, { quantity: 2 })).toMatchObject({ profit: 1300 });
+      jest.clearAllMocks();
+      expect(await edit(typed, { underlying: "BANK NIFTY", pair: "BANK NIFTY 52000 CE", lotSize: 15 })).toMatchObject({ lotSize: 30, profit: 300 });
+    });
   });
 
   it("stores broker-printed negative charges as positive costs instead of rejecting", async () => {

@@ -15,6 +15,7 @@ import PatternInsightsCard from "@/features/analytics/components/PatternInsights
 import WithoutMistakesCard from "@/features/analytics/components/WithoutMistakesCard";
 import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
 import PsychologyCostSummary from "@/features/analytics/components/PsychologyCostSummary";
+import FreeOnly from "@/features/premium/components/FreeOnly";
 import LazyRecharts from "@/features/shared/components/charts/LazyRecharts";
 
 const theme = {
@@ -1282,7 +1283,7 @@ export default function IndianAnalyticsPage() {
               </>
             )}
             <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 24, marginLeft: hasAnyTrades ? 12 : 0 }}>
-              Leak Scan (free) — upload last month&apos;s P&amp;L →
+              Leak Scan<FreeOnly> (free)</FreeOnly> — upload last month&apos;s P&amp;L →
             </Link>
 
             {/* BEHAVIORAL PATTERNS */}

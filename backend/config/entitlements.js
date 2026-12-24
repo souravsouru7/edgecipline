@@ -31,6 +31,7 @@ const FEATURE_LEVELS = Object.freeze({
   // Monthly Report Card (shareable image): Starter and up.
   monthlyReportCard: [false, true],
   // Free AI Leak Scan: everyone sees the total; the per-leak breakdown is Pro.
+  // How many scans each tier gets is limits.leakScan.
   leakScanDetails: [false, true],
   // Tilt Guard: a warning right after losses in a row (Pro and up).
   tiltGuard: [false, true],
@@ -98,6 +99,8 @@ function buildMatrix() {
           mode: String(ai.freeUploadCapMode || "observe"),
         }),
         lossDebrief: null,
+        // Leak Scans per LEAK_SCAN.windowDays.
+        leakScan: Object.freeze({ scans: 1 }),
       }),
       features: FREE_FEATURES,
     }),
@@ -107,6 +110,7 @@ function buildMatrix() {
         coach: Object.freeze({ period: "day", weekly: null, daily: 10, monthly: 100 }),
         ocr: Object.freeze({ daily: 20, monthly: 300, unsaved: null, mode: "enforce" }),
         lossDebrief: null,
+        leakScan: Object.freeze({ scans: 2 }),
       }),
       features: STARTER_FEATURES,
     }),
@@ -119,6 +123,7 @@ function buildMatrix() {
         ocr: Object.freeze({ daily: Number(ai.uploadPremiumDailyLimit ?? 50), monthly: 500, unsaved: null, mode: "enforce" }),
         // AI Loss Debrief (one Gemini call per losing trade, saved on the trade).
         lossDebrief: Object.freeze({ daily: 15, monthly: 200 }),
+        leakScan: Object.freeze({ scans: 4 }),
       }),
       features: Object.freeze({
         psychologyCost: "full",
@@ -150,6 +155,7 @@ function buildMatrix() {
         coach: Object.freeze({ period: "day", weekly: null, daily: 80, monthly: 300 }),
         ocr: Object.freeze({ daily: 75, monthly: 700, unsaved: null, mode: "enforce" }),
         lossDebrief: Object.freeze({ daily: 25, monthly: 350 }),
+        leakScan: Object.freeze({ scans: 8 }),
       }),
       features: Object.freeze({
         psychologyCost: "deep",
@@ -205,12 +211,11 @@ const PRO_TASTE = Object.freeze({
 
 // Free AI Leak Scan (Strategy PDF Section 5): any signed-up user uploads last
 // month's P&L screenshots and sees what emotions cost them. Each screenshot is
-// one AI call, so a scan is capped at `maxImages` and an account gets
-// `scansPerWindow` scans every `windowDays`. The cost itself is plain maths
+// one AI call, so a scan is capped at `maxImages` and an account gets its
+// tier's `limits.leakScan.scans` every `windowDays`. The cost itself is plain maths
 // (utils/leakScan.js), from these thresholds:
 const LEAK_SCAN = Object.freeze({
   maxImages: 10,
-  scansPerWindow: 1,
   windowDays: 30,
   // Fewer trades than this and the result would be noise.
   minTrades: 5,

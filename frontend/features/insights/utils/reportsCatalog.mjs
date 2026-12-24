@@ -12,7 +12,7 @@ export const REPORTS = Object.freeze([
   { key: "coachLetter", title: "Coach Letter", line: "A personal letter on your month from your AI coach.", href: () => "/coach-letter", feature: "coachLetter" },
   { key: "execution", title: "Execution report", line: "How closely your trades followed your rules.", href: () => "/execution-report", feature: null },
   { key: "dna", title: "Trading DNA", line: "Your trading identity: when, what and how you trade best.", href: () => "/trading-dna", feature: null },
-  { key: "leakScan", title: "Leak Scan", line: "Upload a P&L statement and see what's quietly costing you.", href: () => "/leak-scan", feature: null, badge: "Free" },
+  { key: "leakScan", title: "Leak Scan", line: "Upload a P&L statement and see what's quietly costing you.", href: () => "/leak-scan", feature: null, freeBadge: true },
   { key: "mentor", title: "Mentor Share", line: "A private link that lets a mentor see your journal.", href: () => "/mentor-share", feature: "mentorShare" },
 ]);
 
@@ -28,7 +28,8 @@ export function reportCards(entitlements, market = "Forex") {
       title: r.title,
       line: r.line,
       href: r.href(market),
-      badge: r.badge || null,
+      // "Free" means something only to a Free user; hidden while loading.
+      badge: r.freeBadge && entitlements?.tier === "free" ? "Free" : null,
       locked: !access.allowed,
       tierLabel: access.allowed ? null : access.requiredTierLabel || null,
     };

@@ -6,6 +6,8 @@ import { ChevronDown, Award } from "lucide-react";
 import { Button } from "@/features/shared/components/ui";
 import { useAcceptMission, useArchiveMission } from "@/features/missions/hooks/useMissions";
 import { CATEGORY_COLOR, CategoryBadge, DifficultyDot, ProgressBar, ProgressLabel } from "./MissionProgress";
+import SetupNeeded from "./SetupNeeded";
+import { coachText } from "@/features/missions/utils/missionList.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
 import { TIER_LABELS, tierRequiredFromError } from "@/features/premium/utils/entitlement.mjs";
 
@@ -22,7 +24,7 @@ function StatusChip({ status }) {
   return <span className={`ec-mission__chip ec-mission__chip--${tone}`}>{label}</span>;
 }
 
-export default function MissionCard({ mission, showActions = true }) {
+export default function MissionCard({ mission, showActions = true, full = false }) {
   const [expanded, setExpanded] = useState(false);
   const bodyId = useId();
   const accept = useAcceptMission();
@@ -32,10 +34,11 @@ export default function MissionCard({ mission, showActions = true }) {
 
   const {
     id, status, name, description, category, difficulty, progressMode, unit,
-    currentProgress, target, progressPercent, coachMessage, reward, recommendationReason,
+    currentProgress, target, progressPercent, reward, recommendationReason,
   } = mission;
 
   const accent = CATEGORY_COLOR[category] || "var(--lg-sub, #64748B)";
+  const coachMessage = coachText(mission);
   const isActive = status === "active";
   const isAvailable = status === "available";
   const isComplete = status === "completed";
@@ -61,6 +64,9 @@ export default function MissionCard({ mission, showActions = true }) {
             <StatusChip status={status} />
           </span>
           <span className="ec-mission__name">{name}</span>
+          {status === "available" && recommendationReason && !mission.isCustom && (
+            <span className="ec-mission__reason">{recommendationReason}</span>
+          )}
         </span>
         <ChevronDown size={18} className="ec-mission__chev" aria-hidden="true" />
       </button>
@@ -73,6 +79,10 @@ export default function MissionCard({ mission, showActions = true }) {
           </div>
           <ProgressBar percent={progressPercent} color={accent} />
         </div>
+      )}
+
+      {isActive && mission.setupNeeded && (
+        <div className="ec-mission__progress"><SetupNeeded needed={mission.setupNeeded} /></div>
       )}
 
       {isComplete && reward && (
@@ -96,8 +106,6 @@ export default function MissionCard({ mission, showActions = true }) {
             </div>
           )}
 
-          {recommendationReason && isAvailable && <p className="ec-mission__why">{recommendationReason}</p>}
-
           {showActions && isAvailable && lockedBy && (
             <LockedFeature compact tierLabel={lockedBy} text={`This mission is part of ${lockedBy}.`} />
           )}
@@ -105,7 +113,7 @@ export default function MissionCard({ mission, showActions = true }) {
           {showActions && (isAvailable || isActive) && (
             <div className="ec-mission__actions">
               {isAvailable && !lockedBy && (
-                <Button size="sm" onClick={() => accept.mutate(id, { onSuccess: () => { void hapticSuccess(); } })} loading={accept.isPending} disabled={busy}>
+                <Button size="sm" onClick={() => accept.mutate(id, { onSuccess: () => { void hapticSuccess(); } })} loading={accept.isPending} disabled={busy || full}>
                   Accept mission
                 </Button>
               )}

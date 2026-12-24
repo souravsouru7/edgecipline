@@ -62,7 +62,7 @@ export const FEATURE_GUIDES = Object.freeze({
     feature: "leakScanDetails",
     what: "Upload last month's P&L screenshots and see what your emotions cost you in money.",
     youDo: "Upload up to 10 screenshots.",
-    when: "One scan every 30 days. Needs at least 5 trades.",
+    when: "Every 30 days you get 1 scan on Free, 2 on Starter, 4 on Pro and 8 on Elite. Needs at least 5 trades.",
     planNote: "Every plan sees the total. Pro and Elite see what each leak cost.",
   },
   coachLetter: {
@@ -116,9 +116,9 @@ export const FEATURE_GUIDES = Object.freeze({
     title: "Missions",
     feature: null,
     what: "Small habits with a target, like setting a stop loss on 10 trades.",
-    youDo: "Start up to 3 at a time. Your normal journaling moves them; there is nothing to tick.",
+    youDo: "Check my trades picks the habits your last 30 days need most, or choose from Browse. Run up to 3 at a time; your normal journaling moves them.",
     when: "Trade missions update when you save a trade. Day missions are checked the evening after each day.",
-    planNote: "Free and Starter get the basic set, Pro gets all missions, and Elite can write its own.",
+    planNote: "Every plan gets picks from its own trades. Free and Starter have the basic missions, Pro and Elite have all of them, and Elite can also write its own.",
   },
   reflection: {
     title: "Reflection",

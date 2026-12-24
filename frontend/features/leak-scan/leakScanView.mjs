@@ -1,5 +1,9 @@
-// Free AI Leak Scan view helpers (build-plan job 13). Pure, no React.
+// Leak Scan view helpers (build-plan job 13). Pure, no React.
+// Scans per plan come from the server's `quota`, never a copy here.
 
+import { TIER_LABELS } from "../premium/utils/entitlement.mjs";
+
+// Only until the server's quota.maxImages is here.
 export const LEAK_SCAN_MAX_IMAGES = 10;
 
 const SYMBOL = { INR: "₹", USD: "$" };
@@ -31,7 +35,7 @@ export function offerLine(scan) {
   const amount = Number(offer.amount);
   const perDay = Number(offer.perDay);
   if (!(amount > 0) || !(perDay > 0) || !(cost > 0)) return null;
-  const label = offer.tier === "elite" ? "Elite" : offer.tier === "starter" ? "Starter" : "Pro";
+  const label = TIER_LABELS[offer.tier] || "Pro";
   if (cost >= amount) {
     return `${label} is ${formatMoney(amount, "INR")} a month, about ${formatMoney(perDay, "INR")} a day. That's less than these leaks cost you.`;
   }
@@ -57,12 +61,78 @@ export function datesNote(scan) {
   return "Your screenshots had no dates, so only oversized losses were checked. Add order-history screenshots with times to catch revenge trades and overtrading.";
 }
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// "free scan" is only true on Free. Older servers send no tier: say "scan".
+const scanWord = (quota) => (quota?.tier === "free" ? "free scan" : "scan");
+
 export function nextScanLine(quota) {
   if (!quota || quota.remaining > 0) return null;
-  if (!quota.nextScanAt) return "You've used your free scan.";
-  const d = new Date(quota.nextScanAt);
-  if (Number.isNaN(d.getTime())) return "You've used your free scan.";
-  return `Your next free scan is available on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.`;
+  const used = quota.limit > 1 ? `You've used all ${quota.limit} scans.` : `You've used your ${scanWord(quota)}.`;
+  const d = quota.nextScanAt ? new Date(quota.nextScanAt) : null;
+  if (!d || Number.isNaN(d.getTime())) return used;
+  return `${used} You can scan again on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.`;
+}
+
+// "Pro plan: 3 of 4 scans left in this 30-day period."
+export function quotaLine(quota) {
+  if (!quota || !TIER_LABELS[quota.tier] || !(quota.limit > 0)) return null;
+  const plan = quota.proTaste ? "Trying Pro free" : `${TIER_LABELS[quota.tier]} plan`;
+  // Out of scans: nextScanLine already says so.
+  if (!(quota.used > 0) || !(quota.remaining > 0)) return `${plan}: ${plural(quota.limit, "scan")} every ${quota.windowDays} days.`;
+  return `${plan}: ${quota.remaining} of ${plural(quota.limit, "scan")} left in this ${quota.windowDays}-day period.`;
+}
+
+// What a scan shows on this plan. `access` is useEntitlement("leakScanDetails").
+export function planResultLine(access) {
+  if (!access || access.loading) return null;
+  if (access.allowed) return "You'll see each leak, what it cost and which trades did it.";
+  if (!access.requiredTierLabel) return null; // plan unknown: say nothing
+  return `You'll see the total and which leaks we found. What each leak cost is part of ${access.requiredTierLabel}.`;
+}
+
+// Out of scans: the plan that would open more right now, or null. After a
+// downgrade the next plan's limit can already be used up, so check that too.
+export function moreScansOffer(quota) {
+  const more = quota?.moreScans;
+  if (!more || quota.remaining > 0 || !TIER_LABELS[more.tier] || !(more.scans > quota.used)) return null;
+  const label = TIER_LABELS[more.tier];
+  return { tier: more.tier, label, text: `${label} gives you ${plural(more.scans, "scan")} every ${quota.windowDays} days.` };
+}
+
+export function confirmLine(quota) {
+  if (quota?.tier === "free") return "Your free scan is used once we read them.";
+  if (quota?.remaining > 1) return `This uses 1 of the ${quota.remaining} scans you have left.`;
+  if (quota?.remaining === 1) return "This uses your last scan for now.";
+  return "This uses one scan.";
+}
+
+// The lock under a result. With one leak its cost is the total on screen, so
+// only the trades behind it are still hidden.
+export function lockCopy(scan) {
+  return {
+    tierLabel: TIER_LABELS[scan?.upgradeTier] || "Pro",
+    ...(scan?.leaks?.length === 1
+      ? { title: "The trades behind this leak", text: "See which trades did it." }
+      : { title: "What each leak cost", text: "See the amount for each leak and which trades did it." }),
+  };
+}
+
+// Latest scan per market. Older servers send only the newest one.
+export function scansByMarket(data) {
+  if (data?.scans) return data.scans;
+  return data?.scan ? { [data.scan.marketType]: data.scan } : {};
+}
+
+const JUST_FINISHED_MS = 60 * 60 * 1000;
+
+// The market to open on: the one in use, unless only the other has a result
+// or a scan there just finished (people leave the page while it runs).
+export function defaultScanMarket(data, currentMarket, now = Date.now()) {
+  const age = now - new Date(data?.scan?.createdAt).getTime();
+  if (age < JUST_FINISHED_MS) return data.scan.marketType;
+  const scans = scansByMarket(data);
+  return scans[currentMarket] || !data?.scan ? currentMarket : data.scan.marketType;
 }
 
 // Check picked files before uploading. Returns { files, error }.
@@ -78,12 +148,16 @@ export function pickFiles(current, incoming, max = LEAK_SCAN_MAX_IMAGES) {
 }
 
 // A readable message for a failed scan.
-export function scanErrorMessage(err) {
+export function scanErrorMessage(err, quota) {
   const code = err?.data?.errorCode;
   const msg = err?.data?.message || err?.message;
-  if (code === "LEAK_SCAN_LIMIT" || code === "LEAK_SCAN_UNREADABLE" || code === "LEAK_SCAN_TOO_FEW_TRADES" || code === "WRONG_MARKET_TYPE") {
+  if (code === "LEAK_SCAN_LIMIT" || code === "LEAK_SCAN_UNREADABLE" || code === "LEAK_SCAN_TOO_FEW_TRADES" || code === "LEAK_SCAN_RUNNING" || code === "WRONG_MARKET_TYPE") {
     return msg;
   }
+  // No answer from the scan: the server may still finish it and use the scan.
+  if (err?.isTransportError || err?.isOffline || [408, 502, 504].includes(err?.status)) {
+    return "We lost touch with the scan. It may still finish: open this page again in a few minutes to check before you try again.";
+  }
   if (err?.status === 400 && msg) return msg;
-  return "The scan didn't finish. Please try again — your free scan was not used.";
+  return `The scan didn't finish. Please try again — your ${scanWord(quota)} was not used.`;
 }

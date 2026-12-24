@@ -11,11 +11,15 @@ const free = {
 };
 const elite = { tier: "elite", features: { monthlyReview: true, monthlyReportCard: true, coachLetter: true, mentorShare: true } };
 
-test("all eight reports, Leak Scan badged Free", () => {
+test("all eight reports, Leak Scan badged Free only on Free", () => {
   assert.deepEqual(REPORTS.map((r) => r.title), [
     "Weekly report", "Monthly review", "Report Card", "Coach Letter", "Execution report", "Trading DNA", "Leak Scan", "Mentor Share",
   ]);
-  assert.equal(reportCards(null).find((c) => c.key === "leakScan").badge, "Free");
+  const badge = (ent) => reportCards(ent).find((c) => c.key === "leakScan").badge;
+  assert.equal(badge(free), "Free");
+  assert.equal(badge({ ...free, tier: "starter" }), null);
+  assert.equal(badge(elite), null);
+  assert.equal(badge(null), null); // loading
 });
 
 test("Trading DNA goes to the full report, Weekly report keeps the market", () => {

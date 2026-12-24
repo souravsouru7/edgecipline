@@ -10,9 +10,9 @@ import { getRiskLimits } from "@/services/riskLimitsApi";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
 
-// Daily loss limit and max trades per day, per market. The server's trade
+// Daily loss limit, max trades per day and account size, per market. The server's trade
 // alerts (backend/services/smartNotificationEvaluator.js) and the "Protect
-// Your Daily Limit" mission read these values.
+// Your Daily Limit" and "1% Risk Discipline" missions read these values.
 export default function TradingLimitsPage() {
   const { ready } = useRequireAuth();
   const { theme } = useTheme();
@@ -39,7 +39,7 @@ export default function TradingLimitsPage() {
       <main className="ec-page" style={{ maxWidth: 760 }}>
         <h1 className="ec-guide__title" style={{ marginBottom: 6 }}>Trading limits</h1>
         <p className="ec-guide__lead" style={{ marginBottom: 24, fontSize: "var(--ec-fs-3)" }}>
-          Your own rules for each day. We alert you at 80% and 100% of your daily loss limit (net of wins), and when you reach your max trades. Leave a box blank to turn it off.
+          Your own rules for each day. We alert you at 80% and 100% of your daily loss limit (net of wins), and when you reach your max trades. Your account size is optional: the 1% risk mission needs it. Leave a box blank to turn it off.
         </p>
 
         {loadError ? (
@@ -58,6 +58,7 @@ export default function TradingLimitsPage() {
                   <RiskLimitsForm
                     market={market}
                     initial={limits[market]}
+                    withAccountSize
                     onSaved={(updated) => { if (updated && typeof updated === "object") setLimits(updated); }}
                   />
                 </Card>

@@ -96,7 +96,8 @@ connectDB();
 connectRedis();
 
 // Make sure the built-in missions exist (idempotent: skips ones already there).
-// Without this they only appeared after an admin pressed "Seed".
+// Without this they only appeared after an admin pressed "Seed". Whatever fails
+// here is tried again when a trader opens the missions list.
 require("mongoose").connection.once("open", () => {
   require("./services/missionService").seedMissionTemplates().catch((err) => {
     logger.warn("[Mission] Startup seed failed", { err: err.message });

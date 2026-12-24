@@ -7,7 +7,9 @@ const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const { toObjectId } = require("../utils/objectId");
 const usageCounterService = require("./usageCounterService");
+const { refreshMissionCatalog } = require("../utils/missionCatalog");
 const {
+  MAX_ACTIVE_MISSIONS,
   MAX_OPEN_CUSTOM_MISSIONS,
   buildProgressDetail,
   canUseLevel,
@@ -19,7 +21,7 @@ const {
 } = require("../utils/missionTiers");
 
 // ── Tiers (Phase 3, T10) ─────────────────────────────────────────────────────
-const ENTITLEMENT_FIELDS = "role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements";
+const ENTITLEMENT_FIELDS = "role subscriptionStatus subscriptionPlan subscriptionExpiry playEntitlementExpiry appStoreEntitlementExpiry trial entitlements proTaste";
 const MISSION_LEASE_MS = 30 * 1000;
 
 async function resolveMissionLevel(userId, user = null) {
@@ -44,9 +46,6 @@ async function withUserLease(userId, key, fn) {
     await usageCounterService.unlock(userId, key, lease).catch(() => {});
   }
 }
-
-// Maximum number of simultaneous active missions per user
-const MAX_ACTIVE_MISSIONS = 3;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -116,6 +115,7 @@ function formatAssignment(a, { level = null } = {}) {
     reward: snap.reward,
     recommendedBy: a.recommendedBy,
     recommendationReason: a.recommendationReason,
+    pickRank: a.pickRank ?? null,
     acceptedAt: a.acceptedAt,
     startedAt: a.startedAt,
     completedAt: a.completedAt,
@@ -127,10 +127,25 @@ function formatAssignment(a, { level = null } = {}) {
   };
 }
 
+// Risk % needs the trader's account size (Settings → Trading limits). Until one
+// market has it, missions built on it carry setupNeeded: "account_size".
+async function withSetupNeeded(userId, items, typeOf) {
+  if (!items.some((item) => typeOf(item) === "risk_per_trade")) return items;
+  const user = await User.findById(userId).select("riskLimits").lean().catch(() => null);
+  const sized = ["Forex", "Indian_Market"].some((m) => Number(user?.riskLimits?.[m]?.accountSize) > 0);
+  if (sized) return items;
+  return items.map((item) => (typeOf(item) === "risk_per_trade" ? { ...item, setupNeeded: "account_size" } : item));
+}
+
 // ─── Mission Template CRUD ───────────────────────────────────────────────────
 
-async function getAllTemplates({ category, difficulty, isActive = true, level = null } = {}) {
+async function getAllTemplates({ category, difficulty, isActive = true, level = null, userId = null } = {}) {
   const filter = {};
+  if (level) {
+    // Traders never see someone's own mission, and always get the full set.
+    filter.ownerUser = null;
+    await ensureSeeded();
+  }
   if (isActive !== null) filter.isActive = isActive;
   if (category) filter.category = category;
   if (difficulty) filter.difficulty = difficulty;
@@ -138,10 +153,11 @@ async function getAllTemplates({ category, difficulty, isActive = true, level = 
   const templates = await MissionTemplate.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
   if (!level) return templates;
   // Everything stays listed (browse / upsell); locked ones can't be accepted.
-  return templates.map((t) => {
+  const listed = templates.map((t) => {
     const required = templateLevel(t);
     return { ...t, requiredTier: requiredTierForLevel(required), locked: !canUseLevel(level, required) };
   });
+  return userId ? withSetupNeeded(userId, listed, (t) => t.validationType) : listed;
 }
 
 async function getTemplateById(templateId) {
@@ -153,6 +169,7 @@ async function getTemplateById(templateId) {
 async function createTemplate(data) {
   const template = new MissionTemplate(data);
   await template.save();
+  await refreshMissionCatalog();
   return template.toObject();
 }
 
@@ -163,6 +180,7 @@ async function updateTemplate(templateId, updates) {
     { new: true, runValidators: true }
   ).lean();
   if (!template) throw new ApiError(404, "Mission template not found", "MISSION_TEMPLATE_NOT_FOUND");
+  await refreshMissionCatalog();
   return template;
 }
 
@@ -182,6 +200,7 @@ async function assignMission(userId, templateId, {
   recommendationReason = null,
   personalisation = null,
   snapshotOverrides = null,
+  pickRank = null,
 } = {}) {
   const template = await getTemplateById(templateId);
   if (!template.isActive) {
@@ -208,6 +227,7 @@ async function assignMission(userId, templateId, {
     recommendedBy,
     recommendationReason,
     personalisation,
+    pickRank,
     expiresAt,
   });
 
@@ -365,7 +385,8 @@ async function getActiveMissions(userId, { level = null } = {}) {
     .sort({ startedAt: -1, createdAt: -1 })
     .lean();
 
-  return assignments.map((a) => formatAssignment(a, { level }));
+  const typeById = new Map(assignments.map((a) => [String(a._id), a.missionSnapshot?.validationType]));
+  return withSetupNeeded(userId, assignments.map((a) => formatAssignment(a, { level })), (m) => typeById.get(String(m.id)));
 }
 
 // Elite: a mission the trader defines from metrics the progress engine
@@ -428,7 +449,8 @@ async function getMissionById(userId, assignmentId, { level = null } = {}) {
 async function getMissionStats(userId) {
   const [completed, active, archived] = await Promise.all([
     MissionAssignment.countDocuments({ user: userId, status: "completed" }),
-    MissionAssignment.countDocuments({ user: userId, status: { $in: ["active", "available"] } }),
+    // Running only: a suggestion the trader has not started is not "active".
+    MissionAssignment.countDocuments({ user: userId, status: { $in: ["accepted", "active"] } }),
     MissionAssignment.countDocuments({ user: userId, status: "archived" }),
   ]);
 
@@ -500,18 +522,48 @@ async function getAdminAnalytics() {
 
 // ─── Seed ────────────────────────────────────────────────────────────────────
 
+// Has this server seen every built-in mission in the database?
+let seedComplete = false;
+let seeding = null;
+let lastSeedAt = 0;
+const SEED_RETRY_MS = 60 * 1000;
+
+/**
+ * Add the built-in missions that are missing. Each one on its own, so one
+ * failure never costs the rest. Only built-in missions count as "there"
+ * (ownerUser null): a trader's own mission may have the same name. Existing
+ * ones are never changed, so a mission an admin switched off stays off.
+ */
 async function seedMissionTemplates() {
   const { MISSION_TEMPLATES } = require("../data/missionTemplates");
+  lastSeedAt = Date.now();
   let seeded = 0;
+  const failed = [];
   for (const tpl of MISSION_TEMPLATES) {
-    const exists = await MissionTemplate.findOne({ name: tpl.name }).lean();
-    if (!exists) {
-      await MissionTemplate.create(tpl);
-      seeded++;
+    try {
+      const result = await MissionTemplate.updateOne(
+        { name: tpl.name, ownerUser: null },
+        { $setOnInsert: tpl },
+        { upsert: true }
+      );
+      seeded += result.upsertedCount || 0;
+    } catch (err) {
+      failed.push(tpl.name);
+      logger.warn("[Mission] Could not seed a mission", { mission: tpl.name, err: err.message });
     }
   }
+  seedComplete = failed.length === 0;
+  await refreshMissionCatalog();
   if (seeded > 0) logger.info("[Mission] Seeded mission templates", { count: seeded });
   return seeded;
+}
+
+// Startup may have failed part way (database hiccup): finish it when someone
+// opens the list, at most once a minute, and never fail the list over it.
+async function ensureSeeded() {
+  if (seedComplete || (!seeding && lastSeedAt && Date.now() - lastSeedAt < SEED_RETRY_MS)) return;
+  seeding = seeding || seedMissionTemplates().finally(() => { seeding = null; });
+  await seeding.catch(() => {});
 }
 
 module.exports = {
@@ -545,6 +597,8 @@ module.exports = {
   getAdminAnalytics,
   // Seed
   seedMissionTemplates,
+  // Exposed for tests only.
+  _test: { resetSeedState: () => { seedComplete = false; seeding = null; lastSeedAt = 0; } },
   // Constants
   MAX_ACTIVE_MISSIONS,
 };

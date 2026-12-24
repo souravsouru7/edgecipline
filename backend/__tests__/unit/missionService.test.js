@@ -57,24 +57,19 @@ describe("progressPercent", () => {
 describe("validateTradeForMission — risk_per_trade", () => {
   const snapshot = { validationType: "risk_per_trade", progressMode: "consecutive_trades", target: 20, validationConfig: { riskPercentMax: 1.0 } };
 
-  it("passes when risk is exactly at limit", () => {
-    const { passed } = validateTradeForMission({ riskPercent: 1.0 }, snapshot);
-    expect(passed).toBe(true);
+  // 100 → 90 stop, closed at 95 for -50: 100 of the account was at risk.
+  const trade = { type: "BUY", entryPrice: 100, exitPrice: 95, stopLoss: 90, profit: -50 };
+  const grade = (accountSize, t = trade) => validateTradeForMission(t, snapshot, { accountSize }).passed;
+
+  it("passes at and below the limit, fails above it", () => {
+    expect(grade(10000)).toBe(true);
+    expect(grade(20000)).toBe(true);
+    expect(grade(5000)).toBe(false);
   });
 
-  it("passes when risk is below limit", () => {
-    const { passed } = validateTradeForMission({ riskPercent: 0.5 }, snapshot);
-    expect(passed).toBe(true);
-  });
-
-  it("fails when risk exceeds limit", () => {
-    const { passed } = validateTradeForMission({ riskPercent: 1.5 }, snapshot);
-    expect(passed).toBe(false);
-  });
-
-  it("fails when risk is missing", () => {
-    const { passed } = validateTradeForMission({ riskPercent: 0 }, snapshot);
-    expect(passed).toBe(false);
+  it("is not known without an account size or a stop", () => {
+    expect(grade(null)).toBe(null);
+    expect(grade(10000, { ...trade, stopLoss: null })).toBe(null);
   });
 });
 
@@ -100,24 +95,28 @@ describe("validateTradeForMission — stop_loss_required", () => {
     const { passed } = validateTradeForMission({}, snapshot);
     expect(passed).toBe(false);
   });
+
+  it("is not known on a quick log, which never asks for a stop", () => {
+    expect(validateTradeForMission({ logMode: "quick" }, snapshot).passed).toBe(null);
+  });
 });
 
 describe("validateTradeForMission — risk_reward_minimum", () => {
   const snapshot = { validationType: "risk_reward_minimum", progressMode: "total_trades", target: 20, validationConfig: { rrMin: 1.5 } };
 
   it("passes when RR meets minimum", () => {
-    const { passed } = validateTradeForMission({ riskRewardRatio: 2.0 }, snapshot);
+    const { passed } = validateTradeForMission({ riskRewardRatio: "1:2" }, snapshot);
     expect(passed).toBe(true);
   });
 
   it("fails when RR is below minimum", () => {
-    const { passed } = validateTradeForMission({ riskRewardRatio: 1.0 }, snapshot);
+    const { passed } = validateTradeForMission({ riskRewardRatio: "1:1" }, snapshot);
     expect(passed).toBe(false);
   });
 
-  it("fails when RR is missing", () => {
+  it("is not known when RR is missing", () => {
     const { passed } = validateTradeForMission({}, snapshot);
-    expect(passed).toBe(false);
+    expect(passed).toBe(null);
   });
 });
 
@@ -137,6 +136,41 @@ describe("validateTradeForMission — checklist_every_trade", () => {
   it("fails when setupRules is missing", () => {
     const { passed } = validateTradeForMission({}, snapshot);
     expect(passed).toBe(false);
+  });
+});
+
+describe("validateTradeForMission — setup score missions", () => {
+  const byName = (name, setupScore) =>
+    validateTradeForMission({ setupScore, setupRules: [{ label: "a", followed: true }] }, { validationType: "checklist_every_trade", name, validationConfig: {} }).passed;
+
+  it("Rule Adherence needs 90%, A+ Setups 80%, also for missions already running", () => {
+    expect(byName("Rule Adherence Streak", 90)).toBe(true);
+    expect(byName("Rule Adherence Streak", 89)).toBe(false);
+    expect(byName("Rule Adherence Streak", null)).toBe(null);
+    expect(byName("A+ Setups Only — This Week", 80)).toBe(true);
+    expect(byName("A+ Setups Only — This Week", 79)).toBe(false);
+    expect(byName("Checklist Every Trade", 10)).toBe(true);
+  });
+});
+
+describe("validateTradeForMission — read from the trade, then the reflection", () => {
+  const grade = (validationType, trade, reflection, validationConfig = {}) =>
+    validateTradeForMission(trade, { validationType, validationConfig }, { reflection }).passed;
+
+  it("plan, confidence and mood", () => {
+    expect(grade("plan_adherence", { followedPlan: "yes" })).toBe(true);
+    expect(grade("plan_adherence", {}, { followedPlan: "no" })).toBe(false);
+    expect(grade("plan_adherence", {})).toBe(null);
+    expect(grade("high_confidence_only", { confidence: "Medium" }, null, { confidenceMin: 4 })).toBe(false);
+    expect(grade("high_confidence_only", { confidence: "Medium" }, null, { confidenceMin: 3 })).toBe(true);
+    expect(grade("calm_mood_percentage", { mood: 4 }, null, { moodMin: 4 })).toBe(true);
+    expect(grade("calm_mood_percentage", {})).toBe(null);
+  });
+
+  it("psychology complete: empty is a fail until it is filled in", () => {
+    expect(grade("psychology_fields_complete", { mood: 3 })).toBe(false);
+    expect(grade("psychology_fields_complete", { mood: 3, confidence: "Low" })).toBe(true);
+    expect(grade("psychology_fields_complete", {}, { mood: 3, confidence: 4 })).toBe(true);
   });
 });
 

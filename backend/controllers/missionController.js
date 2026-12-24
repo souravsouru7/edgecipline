@@ -12,7 +12,7 @@ async function levelOf(req) {
 
 exports.getTemplates = asyncHandler(async (req, res) => {
   const { category, difficulty } = req.query;
-  const templates = await missionService.getAllTemplates({ category, difficulty, isActive: true, level: await levelOf(req) });
+  const templates = await missionService.getAllTemplates({ category, difficulty, isActive: true, level: await levelOf(req), userId: req.user._id });
   success(res, templates);
 });
 

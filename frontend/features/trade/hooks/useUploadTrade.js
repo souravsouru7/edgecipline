@@ -31,6 +31,7 @@ import { getUserMessage } from "@/utils/userMessage";
 import { newIdempotencyKey } from "@/utils/idempotency";
 import { markOnboardingStep } from "@/services/api";
 import { getDemoExtraction, INDIAN_DEMO_BROKER } from "@/features/trade/data/demoExtractionFixtures.mjs";
+import { followLotSize, lotSizeFor, unitsAsLots } from "@/features/trade/lib/indianLots.mjs";
 
 const DEFAULT_SETUP_RULES = [];
 const OCR_STORAGE_KEY_PATTERN = /(ocr|upload.*trade|trade.*upload|extracted|draft)/i;
@@ -53,17 +54,6 @@ function buildDemoStageSchedule() {
     return { stage, atMs: last };
   });
 }
-const INDIAN_LOT_SIZES = {
-  NIFTY: 25,
-  BANKNIFTY: 15,
-  "BANK NIFTY": 15,
-  FINNIFTY: 25,
-  "FIN NIFTY": 25,
-  MIDCPNIFTY: 50,
-  SENSEX: 10,
-  BANKEX: 15,
-};
-
 function clearOcrBrowserStorage() {
   if (typeof window === "undefined") return;
   [window.localStorage, window.sessionStorage].forEach((storage) => {
@@ -159,13 +149,16 @@ function buildIndianTradeTemplate(imageUrl, t = {}) {
   const resolvedDate   = normalizeDateForInput(t.tradeDate);
   const dateAutoFilled = !resolvedDate;
   const pair = pairBuilt || t.pair || "";
-  const lotSize = inferIndianLotSize({ ...t, pair });
+  // Brokers show units (65); the journal keeps lots (1).
+  const lots = unitsAsLots({ ...t, pair }, { profit: t.pnl ?? t.profit, fromScreenshot: true });
+  const lotSize = lots?.lotSize ?? inferIndianLotSize({ ...t, pair });
+  const quantity = lots?.quantity ?? t.quantity;
   return {
     pair,
     _dateAutoFilled: dateAutoFilled,
     // Option writers sell first; keep the direction the screenshot showed.
     action: String(t.type || t.action || "buy").toLowerCase(),
-    quantity: t.quantity != null ? String(t.quantity) : "",
+    quantity: quantity != null ? String(quantity) : "",
     lotSize: lotSize != null ? String(lotSize) : "",
     profit: t.pnl != null ? String(t.pnl) : (t.profit != null ? String(t.profit) : ""),
     entryPrice: t.entryPrice != null ? String(t.entryPrice) : "",
@@ -218,24 +211,16 @@ const hasNumericValue = (value) => {
 
 const normalizeText = (value) => String(value ?? "").trim().toUpperCase();
 
-function inferIndianUnderlying(trade = {}) {
-  const explicit = normalizeText(trade.underlying || trade.symbol || trade.stockSymbol);
-  if (explicit) return explicit.replace(/\s+/g, " ");
-  const pair = normalizeText(trade.pair);
-  if (!pair) return "";
-  if (pair.startsWith("BANK NIFTY") || pair.startsWith("BANKNIFTY")) return "BANKNIFTY";
-  if (pair.startsWith("FIN NIFTY") || pair.startsWith("FINNIFTY")) return "FINNIFTY";
-  if (pair.startsWith("MIDCPNIFTY")) return "MIDCPNIFTY";
-  if (pair.startsWith("SENSEX")) return "SENSEX";
-  if (pair.startsWith("BANKEX")) return "BANKEX";
-  if (pair.startsWith("NIFTY")) return "NIFTY";
-  return pair.split(/\s+/)[0] || "";
-}
-
 function inferIndianLotSize(trade = {}) {
   const explicit = parseOptionalNumber(trade.lotSize);
   if (explicit != null && explicit > 0) return explicit;
-  return INDIAN_LOT_SIZES[inferIndianUnderlying(trade)] || undefined;
+  return lotSizeFor(trade.underlying || trade.symbol || trade.pair, trade.expiryDate || trade.tradeDate) || undefined;
+}
+
+/** Option rows only: the lot size follows the symbol and the expiry. */
+function withFollowedLotSize(prev, next) {
+  if (next?.instrumentType !== "OPTION") return next;
+  return { ...next, lotSize: followLotSize(prev || {}, next) };
 }
 
 function hasPositiveNumber(value) {
@@ -1612,7 +1597,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     const update = { [e.target.name]: sanitizeNumericField(e.target.name, e.target.value) };
     if (e.target.name === "tradeDate") update._dateAutoFilled = false;
     if (DUPLICATE_KEY_FIELDS.has(e.target.name)) update._alreadyInJournal = false;
-    setTrade(prev => ({ ...prev, ...update }));
+    setTrade(prev => withFollowedLotSize(prev, { ...prev, ...update }));
   };
   const handleStrategyChange = (e) => {
     const value = e.target.value;
@@ -1628,7 +1613,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
     if (DUPLICATE_KEY_FIELDS.has(e.target.name)) fieldUpdate._alreadyInJournal = false;
     setTrades(prev => {
       const copy = [...prev];
-      copy[idx] = { ...copy[idx], ...fieldUpdate };
+      copy[idx] = withFollowedLotSize(copy[idx], { ...copy[idx], ...fieldUpdate });
       return copy;
     });
   };
@@ -1766,7 +1751,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
         }
       } else {
         if (!hasOcrBackedProfit && !hasPositiveNumber(tradeToSave?.quantity)) {
-          addToast("Quantity/lots is required for option trades", "info");
+          addToast("Enter how many lots you traded", "info");
           return false;
         }
         if (!hasOcrBackedProfit && !hasPositiveNumber(tradeToSave?.lotSize) && !inferIndianLotSize(tradeToSave)) {
@@ -1979,7 +1964,7 @@ export function useUploadTrade({ accountCreatedDate = "" } = {}) {
             if (isEquityTrade) {
               if (!hasOcrBackedProfit && !hasPositiveNumber(t?.sharesQty))                 missingFields.push("Shares Quantity");
             } else {
-              if (!hasOcrBackedProfit && !hasPositiveNumber(t?.quantity))                  missingFields.push("Quantity/Lots");
+              if (!hasOcrBackedProfit && !hasPositiveNumber(t?.quantity))                  missingFields.push("Lots");
               if (!hasOcrBackedProfit && !hasPositiveNumber(t?.lotSize) && !inferIndianLotSize(t)) missingFields.push("Lot Size");
             }
             if (!hasValue(t?.entryBasis))                                                  missingFields.push("Entry Basis");

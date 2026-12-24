@@ -17,6 +17,9 @@ const coachLetterSchema = new mongoose.Schema(
     focus: { type: String, required: true, maxlength: 600 },
     closing: { type: String, required: true, maxlength: 600 },
     model: { type: String, default: "" },
+    // The month's figures the letter was written from (utils/coachLetter
+    // letterStats). Kept with it, so a later trade edit can't make them disagree.
+    stats: { type: mongoose.Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );

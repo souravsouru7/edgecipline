@@ -1,0 +1,163 @@
+/* The designed PDFs (Patterns, Coach Letter). Fixed A4 pages at 96 dpi, always
+   dark. Sizes are px on purpose: the app's font scale must not reflow paper. */
+
+.ec-pdf {
+  --pdf-tone: var(--ec-pdf-text);
+  width: 794px;
+  font-family: Inter, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ec-pdf-text);
+  text-align: left;
+  letter-spacing: 0;
+  /* Same letter widths at 1x (measuring) and 2x (capture), so lines break alike. */
+  text-rendering: geometricPrecision;
+}
+.ec-pdf *, .ec-pdf *::before, .ec-pdf *::after { box-sizing: border-box; }
+.ec-pdf h1, .ec-pdf h2, .ec-pdf p { margin: 0; color: inherit; font-family: inherit; }
+.ec-pdf b { font-weight: 600; }
+
+.ec-pdf .ec-pdf--green { --pdf-tone: var(--ec-pdf-green); }
+.ec-pdf .ec-pdf--red { --pdf-tone: var(--ec-pdf-red); }
+.ec-pdf .ec-pdf--amber { --pdf-tone: var(--ec-pdf-amber); }
+.ec-pdf .ec-pdf--muted { --pdf-tone: var(--ec-pdf-muted); }
+
+/* Page */
+.ec-pdf__page { position: relative; width: 794px; height: 1123px; overflow: hidden; background: var(--ec-pdf-bg); }
+.ec-pdf__body { position: absolute; top: 42px; left: 49px; width: 696px; height: 1022px; display: flex; flex-direction: column; gap: 12px; }
+.ec-pdf__body > * { flex: none; }
+.ec-pdf__footer { position: absolute; left: 49px; right: 49px; bottom: 20px; display: flex; justify-content: space-between; color: var(--ec-pdf-faint); }
+.ec-pdf__footer span:first-child { letter-spacing: 0.06em; }
+.ec-pdf__footer span:last-child { color: var(--ec-pdf-muted); }
+
+/* Cards */
+.ec-pdf__plain { display: flex; flex-direction: column; gap: 12px; }
+.ec-pdf__card, .ec-pdf__header, .ec-pdf__top, .ec-pdf__closing {
+  border: 1px solid var(--ec-pdf-border);
+  border-top: 3px solid var(--pdf-tone);
+  border-radius: 12px;
+  background-color: var(--ec-pdf-card);
+}
+.ec-pdf__card { padding: 12px 15px 13px; display: flex; flex-direction: column; gap: 9px; }
+.ec-pdf__card-head { display: flex; align-items: center; gap: 8px; padding-bottom: 9px; border-bottom: 1px solid var(--ec-pdf-line); }
+.ec-pdf__card-head h2 { flex: none; font-size: 16px; font-weight: 700; line-height: 1.45; }
+.ec-pdf__card-head .ec-pdf__muted { margin-left: auto; text-align: right; text-wrap: balance; }
+.ec-pdf__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--pdf-tone); }
+.ec-pdf__muted { color: var(--ec-pdf-muted); }
+.ec-pdf__caps { color: var(--ec-pdf-muted); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ec-pdf__big { font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: 0.02em; color: var(--pdf-tone); }
+.ec-pdf__label { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pdf-tone); }
+.ec-pdf__row { display: flex; gap: 11px; }
+.ec-pdf__row > * { flex: 1 1 0; min-width: 0; }
+.ec-pdf__row--tight { gap: 10px; }
+
+/* Header */
+.ec-pdf__header, .ec-pdf__closing { --pdf-tone: var(--ec-pdf-green); }
+.ec-pdf__header {
+  padding: 16px 20px 17px;
+  border-color: color-mix(in srgb, var(--ec-pdf-green) 30%, var(--ec-pdf-card));
+  border-top-color: var(--ec-pdf-green);
+  background-image: radial-gradient(ellipse 60% 110% at 18% 0%, color-mix(in srgb, var(--ec-pdf-green) 17%, transparent), transparent);
+}
+.ec-pdf__header-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--ec-pdf-line); }
+.ec-pdf__header-bottom { display: flex; justify-content: space-between; align-items: center; padding-top: 13px; }
+.ec-pdf__header-bottom h1 { font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; text-transform: capitalize; }
+.ec-pdf__header-bottom b { color: var(--ec-pdf-text); }
+.ec-pdf__header-bottom p { max-width: 320px; text-align: right; color: var(--ec-pdf-muted); }
+.ec-pdf__logo { display: block; width: 183px; height: 42px; }
+.ec-pdf__logo--small { width: 113px; height: 26px; }
+.ec-pdf__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; color: var(--ec-pdf-muted); }
+.ec-pdf__meta b { color: var(--ec-pdf-text); }
+.ec-pdf__badge {
+  padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ec-pdf-green); background: color-mix(in srgb, var(--ec-pdf-green) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ec-pdf-green) 45%, transparent);
+}
+.ec-pdf__closing { display: flex; align-items: center; justify-content: space-between; padding: 9px 15px; }
+.ec-pdf__closing .ec-pdf__meta { gap: 0; }
+
+/* Summary cards */
+.ec-pdf__kpi { padding: 10px 12px 11px; border: 1px solid var(--ec-pdf-border); border-left: 3px solid var(--pdf-tone); border-radius: 10px; background: var(--ec-pdf-card); }
+.ec-pdf__kpi .ec-pdf__caps { font-size: 12px; }
+.ec-pdf__top { padding: 13px 15px 14px; background-image: radial-gradient(ellipse 60% 60% at 90% 0%, color-mix(in srgb, var(--pdf-tone) 16%, transparent), transparent); }
+.ec-pdf__top-head { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+.ec-pdf__top-head .ec-pdf__pill { margin-left: auto; }
+.ec-pdf__top-head b, .ec-pdf__top-head .ec-pdf__pill { text-transform: capitalize; }
+.ec-pdf__top-name { margin: 6px 0 8px; font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ec-pdf__top-stats { display: flex; gap: 25px; }
+
+/* Streak cards */
+.ec-pdf__streak { padding: 10px 11px; border: 1px solid var(--ec-pdf-border); border-top: 2px solid var(--pdf-tone); border-radius: 9px; background: var(--ec-pdf-card-2); }
+.ec-pdf__streak b { color: var(--ec-pdf-muted); text-transform: capitalize; }
+.ec-pdf__streak .ec-pdf__amount { margin: 5px 0 3px; }
+.ec-pdf__amount { font-weight: 600; letter-spacing: 0.02em; color: var(--pdf-tone); }
+
+/* Charts */
+.ec-pdf__chart { display: flex; justify-content: space-between; padding: 12px 11px 8px; border: 1px solid var(--ec-pdf-line); border-radius: 9px; }
+.ec-pdf__svg { display: block; flex: none; max-width: none; font-family: Inter, Arial, sans-serif; }
+.ec-pdf__svg text { font-size: 12px; fill: var(--ec-pdf-text); }
+.ec-pdf__svg .ec-pdf__chart-title { font-size: 13px; font-weight: 700; }
+.ec-pdf__svg .ec-pdf__tick { fill: var(--ec-pdf-muted); }
+.ec-pdf__svg .ec-pdf__hname { font-size: 13px; font-weight: 600; }
+/* The outline keeps a number readable where it crosses the base line. */
+.ec-pdf__svg .ec-pdf__value { font-weight: 700; stroke: var(--ec-pdf-card); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.ec-pdf__svg .ec-pdf__value.ec-pdf--green, .ec-pdf__svg .ec-pdf__value.ec-pdf--red { fill: var(--pdf-tone); }
+.ec-pdf__bar { fill: var(--pdf-tone); }
+.ec-pdf__grid { stroke: var(--ec-pdf-border); stroke-width: 1px; stroke-dasharray: 3 3; }
+.ec-pdf__axis { stroke: var(--ec-pdf-faint); stroke-width: 1px; }
+.ec-pdf__base { stroke: var(--ec-pdf-muted); stroke-width: 1px; stroke-dasharray: 5 3; }
+
+/* Tables */
+/* display/overflow: the app turns every table into a scroll box on phones. */
+.ec-pdf .ec-pdf__table { display: table; overflow: visible; width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ec-pdf__table th, .ec-pdf__table td { height: 34px; padding: 4px 8px; text-align: right; vertical-align: middle; border-bottom: 1px solid var(--ec-pdf-line); }
+.ec-pdf__table th { height: 31px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--ec-pdf-muted); background: var(--ec-pdf-card-2); border-bottom-color: var(--ec-pdf-border); }
+.ec-pdf__table tbody tr:last-child td { border-bottom: 0; }
+.ec-pdf__table th:nth-child(1), .ec-pdf__table td:nth-child(1) { width: 38%; text-align: left; }
+.ec-pdf__table th:nth-child(2) { width: 11%; }
+.ec-pdf__table th:nth-child(3) { width: 19%; }
+.ec-pdf__table th:nth-child(4), .ec-pdf__table td:nth-child(4) { width: 16%; text-align: center; }
+.ec-pdf__table th:nth-child(5) { width: 16%; }
+.ec-pdf__table--rules th:nth-child(1) { width: 30%; }
+.ec-pdf__table--rules th:nth-child(2) { width: 16%; }
+.ec-pdf__table--rules th:nth-child(3) { width: 21%; }
+.ec-pdf__cell-name { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; line-height: 1.3; }
+.ec-pdf__cell-name > span:last-child { min-width: 0; }
+.ec-pdf__tag { color: var(--pdf-tone); }
+.ec-pdf__average { color: var(--ec-pdf-muted); }
+.ec-pdf__rank { flex: none; width: 19px; height: 19px; border-radius: 50%; font-size: 12px; font-weight: 600; line-height: 17px; text-align: center; color: var(--pdf-tone); background: color-mix(in srgb, var(--pdf-tone) 13%, var(--ec-pdf-card)); border: 1px solid color-mix(in srgb, var(--pdf-tone) 45%, var(--ec-pdf-card)); }
+.ec-pdf__rate { display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; }
+.ec-pdf__rate b { min-width: 42px; }
+.ec-pdf__track { width: 42px; height: 5px; border-radius: 3px; background: var(--ec-pdf-track); overflow: hidden; }
+.ec-pdf__fill { display: block; height: 5px; border-radius: 3px; background: var(--pdf-tone); }
+.ec-pdf__pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--pdf-tone); background: color-mix(in srgb, var(--pdf-tone) 14%, var(--ec-pdf-card)); border: 1px solid color-mix(in srgb, var(--pdf-tone) 45%, var(--ec-pdf-card)); }
+
+/* Insight + interpretation */
+.ec-pdf__insight { padding: 8px 12px; border-left: 3px solid var(--pdf-tone); border-radius: 8px; background: color-mix(in srgb, var(--pdf-tone) 14%, var(--ec-pdf-card)); overflow-wrap: anywhere; }
+.ec-pdf__insight b { color: var(--pdf-tone); }
+.ec-pdf__note { padding: 7px 12px 8px; border: 1px solid var(--ec-pdf-border); border-left: 3px solid var(--pdf-tone); border-radius: 8px; background-color: var(--ec-pdf-card-2); overflow-wrap: anywhere; }
+.ec-pdf__note.ec-pdf--green { background-image: radial-gradient(ellipse 60% 120% at 100% 60%, color-mix(in srgb, var(--ec-pdf-green) 14%, transparent), transparent); }
+
+/* Coach Letter */
+.ec-pdf__fact { padding: 11px 13px 12px; border: 1px solid var(--ec-pdf-border); border-top: 2px solid var(--ec-pdf-green); border-radius: 10px; background: var(--ec-pdf-card); }
+.ec-pdf__fact .ec-pdf__caps { font-size: 12px; white-space: nowrap; }
+.ec-pdf__fact b, .ec-pdf__letter b { color: var(--pdf-tone); }
+.ec-pdf__letter { padding: 18px 22px 16px; border: 1px solid var(--ec-pdf-border); border-radius: 12px; background: var(--ec-pdf-card); font-size: 14px; line-height: 1.52; display: flex; flex-direction: column; gap: 11px; overflow-wrap: anywhere; }
+.ec-pdf__greeting { margin-bottom: 5px; font-size: 18px; font-weight: 700; line-height: 1.4; }
+.ec-pdf__costs, .ec-pdf__goal { padding: 13px 15px 14px; border: 1px solid var(--ec-pdf-border); border-left: 3px solid var(--pdf-tone); border-radius: 9px; background-color: var(--ec-pdf-card-2); }
+.ec-pdf__costs { font-size: 13px; }
+.ec-pdf__costs-head { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 7px; margin-bottom: 8px; border-bottom: 1px solid var(--ec-pdf-border); }
+.ec-pdf__cost { display: flex; align-items: center; gap: 14px; min-height: 27px; }
+.ec-pdf__cost > span:first-child { flex: 0 0 170px; }
+.ec-pdf__cost > .ec-pdf__track { flex: 1 1 auto; height: 8px; border-radius: 4px; }
+.ec-pdf__cost .ec-pdf__fill { height: 8px; border-radius: 4px; }
+.ec-pdf__cost > .ec-pdf__amount { flex: 0 0 82px; text-align: right; }
+.ec-pdf__cost strong { font-weight: 600; }
+.ec-pdf__goal { font-weight: 500; border-color: color-mix(in srgb, var(--ec-pdf-green) 40%, var(--ec-pdf-card)); border-left-color: var(--ec-pdf-green); background-image: radial-gradient(ellipse 50% 100% at 92% 50%, color-mix(in srgb, var(--ec-pdf-green) 16%, transparent), transparent); }
+.ec-pdf__goal .ec-pdf__label { margin-bottom: 4px; font-size: 13px; }
+.ec-pdf__sign { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; margin-top: 3px; border-top: 1px solid var(--ec-pdf-border); font-size: 13px; }
+.ec-pdf__sign strong { display: block; margin-bottom: 3px; font-size: 16px; font-weight: 700; color: var(--ec-pdf-green); }
+.ec-pdf__motto { padding: 4px 11px; border: 1px solid var(--ec-pdf-border); border-radius: 999px; background: var(--ec-pdf-card-2); color: var(--ec-pdf-muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
+
+/* Off screen while it is measured and captured */
+.ec-pdf-host { position: fixed; top: 0; left: -10000px; width: 794px; pointer-events: none; }

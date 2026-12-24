@@ -39,6 +39,9 @@ test("unknown underlying becomes Other + symbol; 1R amount is kept", () => {
   const d = readLogDefaults("Indian_Market", s);
   assert.equal(d.riskUnit, 500);
   assert.deepEqual(formDefaultsFrom("Indian_Market", d), { underlying: "Other", underlyingOther: "RELIANCE", quantity: "1" });
+  // A screenshot's units, remembered by an older version, are not lots.
+  assert.deepEqual(formDefaultsFrom("Indian_Market", { underlying: "NIFTY", quantity: 65 }), { underlying: "NIFTY" });
+  assert.deepEqual(formDefaultsFrom("Indian_Market", { underlying: "NIFTY", quantity: 70 }), { underlying: "NIFTY", quantity: "70" });
 });
 
 test("broken or blocked storage gives no defaults and never throws", () => {

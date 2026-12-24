@@ -21,9 +21,9 @@ import {
   MoodDots, PriceLadder, Quote, RuleResults, ScoreMeter, TagList,
 } from "@/features/trade/components/TradeDetailParts";
 import { parseRiskReward } from "@/features/trade/lib/tradeValidation";
+import { lotSizeFor, unitsAsLots } from "@/features/trade/lib/indianLots.mjs";
 
 const num = (v) => (v != null && v !== "" && !isNaN(v) ? Number(v) : null);
-const LOT_SIZES = { NIFTY: 25, "BANK NIFTY": 15, BANKNIFTY: 15, "FIN NIFTY": 25, FINNIFTY: 25, MIDCPNIFTY: 75, SENSEX: 10, BANKEX: 15 };
 
 function formatMoment(trade) {
   const m = getTradeMoment(trade);
@@ -84,9 +84,10 @@ function IndianTradeDetailContent() {
     const long = String(trade.type || "").toUpperCase() !== "SELL";
     const optType = trade.optionType || "CE";
     const profit = num(trade.profit);
-    const defaultLot = LOT_SIZES[String(trade.underlying || "").toUpperCase().trim()] || 1;
-    const lotSize = trade.lotSize != null && trade.lotSize > 0 ? Number(trade.lotSize) : defaultLot;
-    const lots = trade.quantity != null ? Number(trade.quantity) : 0;
+    // Older screenshot trades hold units in `quantity`; show them as lots.
+    const size = { ...trade, ...(isEquity ? null : unitsAsLots(trade, { fromScreenshot: Boolean(trade.ocrJobId) })) };
+    const lotSize = size.lotSize > 0 ? Number(size.lotSize) : lotSizeFor(trade.underlying || trade.pair, trade.expiryDate || trade.tradeDate) || 1;
+    const lots = size.quantity != null ? Number(size.quantity) : 0;
     const totalQty = Math.round(lots * lotSize);
     const brokerage = num(trade.brokerage) || 0;
     const stt = num(trade.sttTaxes) || 0;

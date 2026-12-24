@@ -14,7 +14,7 @@ export function shortDate(iso) {
 export const WEEK_HINTS = Object.freeze({
   1: "Every trade you save with a stop-loss price counts.",
   2: "Every trade you save with your setup checklist ticked counts.",
-  3: "Each day with no revenge trade counts (no new trade within 30 minutes of a loss). Checked the next morning.",
+  3: "Each day with no revenge trade counts (no bigger trade on the same pair right after a loss). Checked the next morning.",
   4: "Each day you write your end-of-day reflection counts.",
 });
 

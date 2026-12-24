@@ -16,6 +16,7 @@ import CalendarPnL           from "@/features/analytics/components/CalendarPnL";
 import InsightTag            from "@/features/analytics/components/InsightTag";
 import { useAnalytics }      from "@/features/analytics/hooks/useAnalytics";
 import PatternInsightsCard   from "@/features/analytics/components/PatternInsightsCard";
+import { buildPatternInterpretation } from "@/features/analytics/utils/patternInterpretation.mjs";
 import AICoachFeedWidget     from "@/features/ai-coach/components/AICoachFeedWidget";
 import { Skeleton }          from "@/features/shared";
 import { Button, EmptyState, FeatureGuide, FeatureHint, NeedsMoreData, formatValue } from "@/features/shared/components/ui";
@@ -23,6 +24,7 @@ import { sessionCardRows } from "@/features/analytics/utils/sessionCard.mjs";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
 import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
 import PsychologyCostSummary from "@/features/analytics/components/PsychologyCostSummary";
+import FreeOnly from "@/features/premium/components/FreeOnly";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
@@ -450,73 +452,6 @@ function buildPsychologyCostInterpretation(psychologyCost) {
   ];
 }
 
-// Why a pattern of this kind shows up, keyed by the module that produced it.
-// Previously one sentence covered every negative pattern, so a *mood* pattern
-// was explained as "execution quality changes after a specific trigger, such as
-// a loss streak or lower quality setup" — describing a mechanism that has
-// nothing to do with mood.
-const PATTERN_CAUSE = {
-  mood: "Mood is recorded at entry, so this measures the state you were in when you committed — not how the result afterwards made you feel.",
-  confidence: "Confidence is logged before the outcome is known, which makes this a filter you can apply at entry rather than a lesson learned afterwards.",
-  emotion: "Emotional tags tend to cluster with particular setups and times of day, so this usually reflects a recurring context rather than isolated bad luck.",
-  session: "The session is fixed before you enter, so this reflects that window's conditions — liquidity, spread, and your own routine at that hour.",
-  dayOfWeek: "A day-of-week effect usually traces back to routine rather than the market: sleep, workload, or what happens before the session opens.",
-  setupScore: "Setup score is your own pre-trade rating, so this shows how well that score actually predicts the outcome.",
-  lossStreak: "This covers trades taken after consecutive losses, which is where sizing and patience slip most often.",
-  combination: "Both conditions co-occur here, so treat it as a single signature rather than two rules that happen to overlap.",
-};
-
-function buildPatternInterpretation(patterns) {
-  if (!patterns || patterns.insufficient) return null;
-  const negative = patterns.summary?.topNegativePattern;
-  const positive = patterns.summary?.topPositivePattern;
-  const pattern = negative || positive;
-  if (!pattern) {
-    return [{ label: "Pattern Summary", text: "Your pattern engine is comparing streaks, sessions, setup score, rules, and behavioral combinations." }];
-  }
-
-  const isRisk = Boolean(negative);
-  const { description, winRate, count, netPnl, confidence, module } = pattern;
-  const evidence = `${count} trades at ${winRate}% win rate, net ${moneyText(netPnl)}`;
-
-  // Severity from the actual size and how solid the sample is, rather than
-  // labelling every negative pattern "High".
-  const magnitude = Math.abs(Number(netPnl) || 0);
-  const level = isRisk
-    ? (magnitude >= 300 || confidence === "High") ? "High"
-      : (magnitude >= 100 || confidence === "Medium") ? "Elevated"
-      : "Worth watching"
-    : "Positive";
-
-  const cause = PATTERN_CAUSE[module]
-    || (isRisk
-      ? "This condition repeats across enough trades to be a process issue rather than variance."
-      : "Several profitable trades share this condition, which is what makes it repeatable.");
-
-  return [
-    { label: "Pattern Summary", text: `${description} — ${evidence}.` },
-    { label: "Why The Pattern Exists", text: cause },
-    {
-      label: "Risk Level",
-      text: isRisk
-        ? `${level}. ${evidence}, on a ${String(confidence).toLowerCase()}-confidence sample.`
-        : `Positive. ${evidence}, on a ${String(confidence).toLowerCase()}-confidence sample — a condition to study and repeat carefully.`,
-    },
-    {
-      label: "Action To Take",
-      text: isRisk
-        ? `Set a guardrail specifically for "${description}": either skip those entries or halve size, and log whether the next ${Math.max(5, count)} matching trades improve on ${winRate}%.`
-        : `Tag the next ${Math.max(5, count)} trades that match "${description}" and check whether they hold ${winRate}%. Repeat it deliberately rather than by accident.`,
-    },
-    {
-      label: "Expected Improvement",
-      text: isRisk
-        ? `Recovering even half of ${moneyText(netPnl)} makes this the largest single change available to you right now.`
-        : `More of your volume in the condition already producing ${moneyText(netPnl)}.`,
-    },
-  ];
-}
-
 function buildPsychologyAnalyticsInterpretation({ moodRows, confRows, tagRows, wouldRetakeAnalysis }) {
   const all = [
     ...moodRows.map((r) => ({ name: r.label, trades: r.trades, avgProfit: r.avgProfit, winRate: r.winRate })),
@@ -642,6 +577,10 @@ function AnalyticsContent({ section = "overview" }) {
   const selfAwarenessInterpretation = buildSelfAwarenessInterpretation(selfAwareness);
   const psychologyCostInterpretation = buildPsychologyCostInterpretation(psychologyCost);
   const patternInterpretation = buildPatternInterpretation(patterns);
+  // Patterns has its own designed PDF; the other sections are captured as shown.
+  const exportPatterns = section === "patterns" && patterns && !patterns.insufficient
+    ? async () => (await import("@/features/export/patterns/exportPatternsPdf")).exportPatternsPdf(patterns)
+    : undefined;
   const psychologyAnalyticsInterpretation = buildPsychologyAnalyticsInterpretation({
     moodRows,
     confRows,
@@ -656,7 +595,7 @@ function AnalyticsContent({ section = "overview" }) {
 
         <main className="ec-page ec-analytics" ref={pdfRef}>
           <div data-pdf-ignore="" style={{ display: "flex", justifyContent: "flex-end" }}>
-            <DownloadPdfButton targetRef={pdfRef} kind="forex-analytics" title="Forex analytics" subtitle={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} />
+            <DownloadPdfButton targetRef={pdfRef} onExport={exportPatterns} kind="forex-analytics" title="Forex analytics" subtitle={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} />
           </div>
 
           {/* -- Page title --------------------------------------- */}
@@ -1097,7 +1036,7 @@ function AnalyticsContent({ section = "overview" }) {
                         Monthly review →
                       </Link>{" "}
                       <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
-                        Leak Scan (free) — upload last month&apos;s P&amp;L →
+                        Leak Scan<FreeOnly> (free)</FreeOnly> — upload last month&apos;s P&amp;L →
                       </Link>
                       <InterpretationGrid items={psychologyCostInterpretation} accent={C.bear} />
                     </>

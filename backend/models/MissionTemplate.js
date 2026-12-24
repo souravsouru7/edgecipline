@@ -12,7 +12,7 @@ const PROGRESS_MODES = [
   "percentage",         // X% of trades over a window must pass
 ];
 const VALIDATION_TYPES = [
-  "risk_per_trade",            // trade.riskPercent <= threshold
+  "risk_per_trade",            // risk % of the account size <= threshold
   "stop_loss_required",        // trade.stopLoss exists & non-zero
   "risk_reward_minimum",       // trade.riskRewardRatio >= threshold
   "no_revenge_trade",          // no revenge-trade signal for the day
@@ -51,6 +51,7 @@ const missionTemplateSchema = new mongoose.Schema(
       moodMin:            { type: Number, default: null }, // 1-5 scale
       confidenceMin:      { type: Number, default: null }, // 1-5 scale
       moodPercentage:     { type: Number, default: null }, // % of trades
+      setupScoreMin:      { type: Number, default: null }, // 0-100, setup score each trade needs
       requireNotes:       { type: Boolean, default: false },
       requireReflection:  { type: Boolean, default: false },
     },

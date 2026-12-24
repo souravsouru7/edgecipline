@@ -25,6 +25,7 @@ const { logger } = require("../utils/logger");
 const { appConfig } = require("../config");
 const { withCronLock } = require("../utils/distributedLock");
 const { getDayRange, zonedTimeToUtc } = require("../utils/timezone");
+const { HABIT_FIELDS, findRevengeTrades, isFomo } = require("../utils/tradeHabits");
 
 const DEFAULT_TIMEZONE = "Asia/Kolkata";
 
@@ -61,9 +62,9 @@ async function buildDayData(userId, dayKey) {
 
   const [forexTrades, indianTrades, disciplineEntries, limitsDoc] = await Promise.all([
     Trade.find({ user: userId, deletedAt: null, "parsedData.multiTradeGhost": { $ne: true }, ...dateFilter })
-      .select("profit notes stopLoss riskPercent tradeDate createdAt").lean(),
+      .select(HABIT_FIELDS).lean(),
     IndianTrade.find({ user: userId, deletedAt: null, ...dateFilter })
-      .select("profit notes stopLoss riskPercent tradeDate createdAt").lean(),
+      .select(HABIT_FIELDS).lean(),
     DailyDisciplineEntry.find({ user: userId, day: dayKey }).lean(),
     // A failed read must not fail the whole day's evaluation.
     User.findById(userId).select("riskLimits").lean().catch(() => null),
@@ -84,29 +85,12 @@ async function buildDayData(userId, dayKey) {
   const tradeCount = trades.length;
   const satOut = disciplineEntries.some(e => e.noTradeToday);
 
-  // Revenge trade detection: trade placed < 30 min after a losing trade
-  const sorted = trades.sort((a, b) => {
-    const da = new Date(a.tradeDate || a.createdAt).getTime();
-    const db = new Date(b.tradeDate || b.createdAt).getTime();
-    return da - db;
-  });
-  let hasRevengeTrade = false;
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = sorted[i - 1];
-    if (Number.isFinite(prev.profit) && prev.profit < 0) {
-      const prevTime = new Date(prev.tradeDate || prev.createdAt).getTime();
-      const currTime = new Date(sorted[i].tradeDate || sorted[i].createdAt).getTime();
-      if (currTime - prevTime < 30 * 60 * 1000) {
-        hasRevengeTrade = true;
-        break;
-      }
-    }
-  }
-
-  const hasFomoTrade = trades.some(t => t.notes && /\bfomo\b/i.test(t.notes));
+  // Per market: a loss in one never makes the next trade in the other revenge.
+  const hasRevengeTrade = [forexTrades, indianTrades].some((list) => findRevengeTrades(list, dayKeyInTz).size > 0);
+  const hasFomoTrade = trades.some(isFomo);
   const dailyPnl = trades.reduce((s, t) => s + (Number.isFinite(t.profit) ? t.profit : 0), 0);
 
-  return { tradeCount, satOut, hasRevengeTrade, hasFomoTrade, dailyPnl, dailyLossLimit: null, marketChecks };
+  return { tradeCount, satOut, hasRevengeTrade, hasFomoTrade, dailyPnl, dailyLossLimit: null, marketChecks, trades };
 }
 
 // ─── Daily evaluation sweep ───────────────────────────────────────────────────

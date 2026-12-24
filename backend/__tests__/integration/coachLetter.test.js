@@ -133,3 +133,23 @@ test('Forex and Indian letters are separate', async () => {
   expect((await getLetter({ user, marketType: 'Forex', month: MONTH, now: NOW })).status).toBe('ready');
   expect((await getLetter({ user, marketType: 'Indian_Market', month: MONTH, now: NOW })).status).toBe('not_enough');
 });
+
+test('figures: saved with the letter, added to older letters only when they still match, Elite only', async () => {
+  const user = tierUser('elite');
+  await seed(Trade, user);
+  aiSays(GOOD);
+  const read = (who = user) => getLetter({ user: who, marketType: 'Forex', month: MONTH, now: NOW });
+  expect((await read()).stats).toMatchObject({ currency: '$', trades: 6, winRatePct: 50, netPnL: 300 });
+
+  // An older letter without figures gets them once.
+  await CoachLetter.updateOne({ user: user._id }, { $unset: { stats: 1 } });
+  expect((await read()).stats).toMatchObject({ netPnL: 300 });
+  expect((await CoachLetter.findOne({ user: user._id }).lean()).stats).toMatchObject({ netPnL: 300 });
+
+  // Trades changed since: the letter says $300, so no figures are shown.
+  await CoachLetter.updateOne({ user: user._id }, { $unset: { stats: 1 } });
+  await Trade.collection.updateMany({ user: user._id }, { $set: { profit: 900 } });
+  expect((await read()).stats).toBeNull();
+
+  expect((await read({ _id: user._id, name: user.name })).stats).toBeNull();
+});

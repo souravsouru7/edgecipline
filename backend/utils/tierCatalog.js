@@ -24,8 +24,8 @@ function tradeCapFor(tier) {
   return tier === TIERS.FREE && !freeTradesCapped() ? null : cap;
 }
 const { TIER_LABELS, TIERS, tierRank } = require("../constants/plans");
-const { MISSION_TEMPLATES } = require("../data/missionTemplates");
-const { canUseLevel, templateLevel } = require("./missionTiers");
+const { activeMissions } = require("./missionCatalog");
+const { MAX_ACTIVE_MISSIONS, canUseLevel, templateLevel } = require("./missionTiers");
 const { cooldownHoursFor } = require("./weeklyReportTiers");
 
 const TIER_ORDER = Object.freeze([TIERS.STARTER, TIERS.PRO, TIERS.ELITE]);
@@ -72,10 +72,11 @@ function perksFor(tier) {
 const inr = (n) => Number(n).toLocaleString("en-IN");
 
 // Missions a tier can start (Free/Starter get the basic set, Pro all of them).
-// Uses the same level rule missionService enforces on accept.
+// Counts the missions that are switched on, by the same level rule
+// missionService enforces on accept, so the card and the page agree.
 function missionCountFor(tier) {
   const level = ENTITLEMENT_MATRIX[tier]?.features?.missions;
-  return MISSION_TEMPLATES.filter((m) => canUseLevel(level, templateLevel(m))).length;
+  return activeMissions().filter((m) => canUseLevel(level, templateLevel(m))).length;
 }
 
 function coachLine(tier) {
@@ -88,6 +89,9 @@ function screenshotLine(tier) {
   if (ocr.perMarket) return `${ocr.perMarket} in each market`;
   return ocr.monthly ? `${ocr.daily}/day (${inr(ocr.monthly)}/month)` : `${ocr.daily}/day`;
 }
+
+// "1 every 30 days", "4 every 30 days"
+const leakScanLine = (tier) => `${ENTITLEMENT_MATRIX[tier].limits.leakScan.scans} every ${LEAK_SCAN.windowDays} days`;
 
 // Strategy PDF Section 3, ✓ lines only (built). Each paid tier lists what it
 // adds on top of the tier below ("Everything in Free / Starter / Pro").
@@ -107,7 +111,7 @@ const TIER_CARD_COPY = Object.freeze({
         `Screenshot auto-fill — ${limits.ocr.perMarket} in each market`,
         "P&L analytics, Mind Score, streaks and pre-trade checklist",
         `AI Coach — ${limits.coach.weekly} questions a week`,
-        `Free AI Leak Scan — once every ${LEAK_SCAN.windowDays} days`,
+        `AI Leak Scan — ${leakScanLine(TIERS.FREE)}`,
         "CSV export — your data is always yours",
       ];
     },
@@ -123,6 +127,7 @@ const TIER_CARD_COPY = Object.freeze({
       "Mind Score, streaks, Today's plan, pre-trade checklist, loss-limit alerts",
       "Psychology cost: total + top 3 leaks · basic DNA, patterns, weekly report",
       coachLine(TIERS.STARTER),
+      `AI Leak Scan — ${leakScanLine(TIERS.STARTER)}`,
       "Monthly Report Card — share your month on Instagram",
     ],
   },
@@ -136,9 +141,10 @@ const TIER_CARD_COPY = Object.freeze({
       "AI Loss Debrief — 2 lines after every loss: why it happened, what to do next",
       "AI Pre-market Plan — today's danger hours and rules from your own losses",
       "Full psychology cost (every emotion and mistake) + all pattern modules",
+      `Full Leak Scan — what each leak cost and which trades did it, ${leakScanLine(TIERS.PRO)}`,
       `Full Trading DNA and weekly report (refresh every ${cooldownHoursFor("full")}h)`,
       "Personalised Morning Mentor, reflection score breakdown",
-      `All ${missionCountFor(TIERS.PRO)} missions, data-driven weekly targets, advanced execution report`,
+      `All ${missionCountFor(TIERS.PRO)} missions (${MAX_ACTIVE_MISSIONS} at a time), data-driven weekly targets, advanced execution report`,
       `${coachLine(TIERS.PRO)} · screenshots ${screenshotLine(TIERS.PRO)}`,
     ],
   },
@@ -151,6 +157,7 @@ const TIER_CARD_COPY = Object.freeze({
       "Trading DNA compare 30 / 90 / 365 days — \"how you changed\"",
       "Trade-by-trade drill-down of costliest mistakes and execution",
       "Custom missions, personalised weekly goals, priority support",
+      `Full Leak Scan — ${leakScanLine(TIERS.ELITE)}`,
       "Download reports as PDF — keep them or send to a mentor",
       "30-Day Discipline Programme — 4 guided weeks and a badge",
       "AI Monthly Coach Letter — a personal letter on your progress",
@@ -226,7 +233,8 @@ const always = () => true;
 function missionsCell(tier) {
   const count = missionCountFor(tier);
   if (feat(tier).missions === "custom") return `All ${count} + your own`;
-  return count === MISSION_TEMPLATES.length ? `All ${count}` : `${count} missions`;
+  const total = activeMissions().length;
+  return count === total ? `All ${count}` : `${count} of ${total}`;
 }
 
 const COMPARISON_SPEC = [
@@ -254,7 +262,7 @@ const COMPARISON_SPEC = [
       ["Psychology cost", level("psychologyCost")],
       ["Pattern detection", level("patterns")],
       ["Trading DNA", level("tradingDna")],
-      ["AI Leak Scan", (t) => (feat(t).leakScanDetails ? "Full breakdown" : "Total only")],
+      ["AI Leak Scan", (t) => `${feat(t).leakScanDetails ? "Full breakdown" : "Total only"}, ${leakScanLine(t)}`],
       ["Tilt Guard", flag("tiltGuard")],
     ],
   },

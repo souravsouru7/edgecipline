@@ -23,6 +23,7 @@ import { announceJournalSaved } from "@/features/mind-progress/rewardBus";
 import { sanitizeNumericField, parseNumericField } from "@/features/trade/lib/numericInput";
 import { focusTradeField, riskRewardPayload, validateTradeRules } from "@/features/trade/lib/tradeValidation";
 import { deriveForexProfit, isForexPricable } from "@/features/trade/lib/tradeProfit";
+import { lotSizeFor } from "@/features/trade/lib/indianLots.mjs";
 import {
   appendSetupRule,
   clearSetupRules as clearSetupRulesFollowed,
@@ -37,7 +38,6 @@ export { sanitizeNumericInput, blockInvalidNumberKeys } from "@/features/trade/l
 // Mirrors the constants in app/indian-market/add-trade/page.js so both
 // manual-entry forms compute the same lotSize for the same underlying.
 export const UNDERLYINGS = ["NIFTY", "BANK NIFTY", "FIN NIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX", "Other"];
-export const LOT_SIZES = { "NIFTY": 25, "BANK NIFTY": 15, "FIN NIFTY": 25, "MIDCPNIFTY": 50, "SENSEX": 10, "BANKEX": 15, "Other": 1 };
 
 /**
  * useAddTrade
@@ -123,7 +123,7 @@ export function useAddTrade(marketType, isIndianMarket) {
   const submitLockRef = useRef(false);
 
   const getUnderlyingLabel = () => (trade.underlying === "Other" ? trade.underlyingOther : trade.underlying);
-  const getLotSize = () => LOT_SIZES[trade.underlying] || 1;
+  const getLotSize = () => lotSizeFor(getUnderlyingLabel(), trade.expiryDate || trade.tradeDate) || 1;
 
   // 1. Fetch Setups Strategy via useQuery
   const { data: strategies = [], isLoading: setupsLoading } = useQuery({

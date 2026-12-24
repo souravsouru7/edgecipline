@@ -12,6 +12,10 @@
 
 const { requiredTierFor } = require("../services/entitlementService");
 
+// How many missions a trader can run at once, on every plan. Discipline
+// Programme weeks don't use these.
+const MAX_ACTIVE_MISSIONS = 3;
+
 const MISSION_LEVELS = ["basic", "advanced", "custom"];
 
 // Classification of the seeded templates (data/missionTemplates.js). Runtime
@@ -27,6 +31,19 @@ const BASIC_TEMPLATE_NAMES = Object.freeze([
   "No Revenge Trades — 14 Days",
 ]);
 const BASIC_SET = new Set(BASIC_TEMPLATE_NAMES);
+
+// Built-in missions whose promise is a setup score, not just "used a checklist".
+// By name for the same reason: missions already in the database (and running)
+// follow it without a migration.
+const SETUP_SCORE_MIN_BY_NAME = Object.freeze({
+  "Rule Adherence Streak": 90,
+  "A+ Setups Only — This Week": 80,
+});
+
+function setupScoreMinFor(mission = {}) {
+  const own = Number(mission.validationConfig?.setupScoreMin);
+  return own > 0 ? own : SETUP_SCORE_MIN_BY_NAME[mission.name] ?? null;
+}
 
 // requiredPlan (template / snapshot) → mission level.
 const PLAN_TO_LEVEL = Object.freeze({
@@ -80,7 +97,7 @@ function personalisedTarget(template = {}, score = 0) {
 function personalisedCoachLine(template = {}, reason, target) {
   const unit = template.unit || "";
   if (!reason) return template.coachMessage || null;
-  return `${reason}. Your personal target: ${target} ${unit}.`.slice(0, 300);
+  return `${String(reason).replace(/\.$/, "")}. Your personal target: ${target} ${unit}.`.slice(0, 300);
 }
 
 // ── Pro+: richer progress tracking (from the stored event log) ──────────────
@@ -188,6 +205,7 @@ function validateCustomMission(body = {}) {
 module.exports = {
   BASIC_TEMPLATE_NAMES,
   CUSTOM_VALIDATION,
+  MAX_ACTIVE_MISSIONS,
   MAX_OPEN_CUSTOM_MISSIONS,
   MISSION_LEVELS,
   STANDARD_TARGET_PRESETS,
@@ -199,6 +217,7 @@ module.exports = {
   personalisedGoal,
   personalisedTarget,
   requiredTierForLevel,
+  setupScoreMinFor,
   targetPresetLevel,
   templateLevel,
   validateCustomMission,

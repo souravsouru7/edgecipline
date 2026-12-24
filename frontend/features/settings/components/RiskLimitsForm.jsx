@@ -12,13 +12,17 @@ import {
  * Daily loss limit + max trades per day for one market. Used by
  * Settings → Trading limits and the first-time prompt on trade screens.
  *
+ * withAccountSize adds the optional account size (Settings only): the 1% risk
+ * mission needs it to work out risk % per trade.
+ *
  * onSaved(updatedAllMarkets) runs after a successful save.
  * secondaryAction: optional extra button (e.g. "Not now") rendered beside Save.
  */
-export default function RiskLimitsForm({ market, initial, onSaved, secondaryAction = null, saveLabel = "Save limits" }) {
+export default function RiskLimitsForm({ market, initial, onSaved, secondaryAction = null, saveLabel = "Save limits", withAccountSize = false }) {
   const meta = MARKET_META[market] || MARKET_META.Forex;
   const [loss, setLoss] = useState(toInputValue(initial?.dailyLossLimit));
   const [trades, setTrades] = useState(toInputValue(initial?.maxTradesPerDay));
+  const [account, setAccount] = useState(toInputValue(initial?.accountSize));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -27,21 +31,25 @@ export default function RiskLimitsForm({ market, initial, onSaved, secondaryActi
   useEffect(() => {
     setLoss(toInputValue(initial?.dailyLossLimit));
     setTrades(toInputValue(initial?.maxTradesPerDay));
-  }, [initial?.dailyLossLimit, initial?.maxTradesPerDay]);
+    setAccount(toInputValue(initial?.accountSize));
+  }, [initial?.dailyLossLimit, initial?.maxTradesPerDay, initial?.accountSize]);
 
   const submit = async (e) => {
     e?.preventDefault?.();
     if (saving) return;
     const l = parseLossLimitInput(loss);
     const t = parseTradeLimitInput(trades);
-    const nextErrors = { loss: l.error, trades: t.error };
-    setErrors(nextErrors);
-    if (l.error || t.error) return;
+    const a = withAccountSize ? parseLossLimitInput(account) : {};
+    setErrors({ loss: l.error, trades: t.error, account: a.error });
+    if (l.error || t.error || a.error) return;
 
     setSaving(true);
     setSaved(false);
     try {
-      const updated = await updateRiskLimits({ market, dailyLossLimit: l.value, maxTradesPerDay: t.value });
+      const updated = await updateRiskLimits({
+        market, dailyLossLimit: l.value, maxTradesPerDay: t.value,
+        ...(withAccountSize ? { accountSize: a.value } : {}),
+      });
       setSaved(true);
       onSaved?.(updated);
     } catch (err) {
@@ -78,6 +86,18 @@ export default function RiskLimitsForm({ market, initial, onSaved, secondaryActi
             onChange={(e) => { setTrades(e.target.value); setSaved(false); }}
           />
         </Field>
+        {withAccountSize && (
+          <Field label={`Account size (${meta.currency})`} hint="Used only to work out your risk % per trade" error={errors.account}>
+            <Input
+              mono
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="Not set"
+              value={account}
+              onChange={(e) => { setAccount(e.target.value); setSaved(false); }}
+            />
+          </Field>
+        )}
       </div>
       {errors.form && <p className="ec-field__error" role="alert" style={{ margin: "8px 0 0" }}>{errors.form}</p>}
       <div className="ec-rl-form__actions">
