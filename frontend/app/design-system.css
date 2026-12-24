@@ -1935,7 +1935,7 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-mission__name { display: block; font-size: var(--ec-fs-3); font-weight: 600; color: var(--ec-text); line-height: 1.35; }
 .ec-mission__chev { color: var(--ec-text-3); flex-shrink: 0; transition: transform .15s var(--ec-ease); margin-top: 2px; }
 .ec-mission__head[aria-expanded="true"] .ec-mission__chev { transform: rotate(180deg); }
-.ec-mission__chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+.ec-mission__chip { display: inline-flex; align-items: center; white-space: nowrap; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
 .ec-mission__chip--info { color: var(--ec-info); background: color-mix(in srgb, var(--ec-info) 14%, transparent); }
 .ec-mission__chip--good { color: var(--ec-profit); background: var(--ec-profit-soft); }
 .ec-mission__chip--warn { color: var(--ec-warning); background: var(--ec-warning-soft); }
@@ -1956,7 +1956,7 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-mission__note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ec-s-2) var(--ec-s-3); margin: 0 0 var(--ec-s-3); font-size: var(--ec-fs-2); color: var(--ec-text-2); line-height: 1.5; }
 .ec-mission__note > span { flex: 1 1 200px; min-width: 0; }
 .ec-mission__section { margin: var(--ec-s-5) 0 var(--ec-s-2); font-size: var(--ec-fs-3); font-weight: 600; color: var(--ec-text); }
-.ec-mission__section:first-child { margin-top: 0; }
+section:first-child > .ec-mission__section { margin-top: 0; }
 .ec-mission__list { display: grid; gap: var(--ec-s-3); }
 .ec-mission__actions { display: flex; gap: var(--ec-s-2); flex-wrap: wrap; margin-top: var(--ec-s-4); }
 /* Browse list: static head, Start / Unlock row underneath. */
@@ -1964,8 +1964,9 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-mission__head--static:active { background-color: transparent; }
 .ec-mission__desc--block { display: block; margin-top: var(--ec-s-2); }
 .ec-mission__target { display: block; margin-top: var(--ec-s-2); }
-.ec-mission__chip-icon { vertical-align: -1px; margin-right: 4px; }
+.ec-mission__chip-icon { flex: none; margin-right: 4px; }
 .ec-mission__body--browse { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ec-s-2); padding-top: var(--ec-s-3); padding-bottom: var(--ec-s-3); }
+.ec-mission__body--browse > .ec-link { display: inline-flex; align-items: center; min-height: 40px; }
 /* How missions work: three short steps. */
 .ec-mission__analyse-note { margin-top: var(--ec-s-2); }
 .ec-mission__analyse-action { margin-top: var(--ec-s-3); }
