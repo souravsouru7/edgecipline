@@ -61,7 +61,7 @@ describe('strategy copy on plan cards', () => {
   test('mission count is the real number of missions (21)', () => {
     expect(missionCountFor('pro')).toBe(MISSION_TEMPLATES.length);
     expect(MISSION_TEMPLATES.length).toBe(21);
-    expect(c.pro.features).toContain('All 21 missions, data-driven weekly targets, advanced execution report');
+    expect(c.pro.features).toContain('All 21 missions (3 at a time), data-driven weekly targets, advanced execution report');
   });
 
   test('the daily price line follows the real price', () => {
@@ -183,6 +183,7 @@ describe('comparison table', () => {
     // Free has the same basic mission set as Starter (missionService allows it).
     expect(row('Missions').values.free).toBe(row('Missions').values.starter);
     expect(missionCountFor('free')).toBe(8);
+    expect(['free', 'starter', 'pro', 'elite'].map((t) => row('Missions').values[t])).toEqual(['8 of 21', '8 of 21', 'All 21', 'All 21 + your own']);
   });
 
   test('Leak Scan differs on every plan', () => {

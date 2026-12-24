@@ -12,6 +12,10 @@
 
 const { requiredTierFor } = require("../services/entitlementService");
 
+// How many missions a trader can run at once, on every plan. Discipline
+// Programme weeks don't use these.
+const MAX_ACTIVE_MISSIONS = 3;
+
 const MISSION_LEVELS = ["basic", "advanced", "custom"];
 
 // Classification of the seeded templates (data/missionTemplates.js). Runtime
@@ -201,6 +205,7 @@ function validateCustomMission(body = {}) {
 module.exports = {
   BASIC_TEMPLATE_NAMES,
   CUSTOM_VALIDATION,
+  MAX_ACTIVE_MISSIONS,
   MAX_OPEN_CUSTOM_MISSIONS,
   MISSION_LEVELS,
   STANDARD_TARGET_PRESETS,

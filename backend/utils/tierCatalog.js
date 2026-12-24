@@ -24,8 +24,8 @@ function tradeCapFor(tier) {
   return tier === TIERS.FREE && !freeTradesCapped() ? null : cap;
 }
 const { TIER_LABELS, TIERS, tierRank } = require("../constants/plans");
-const { MISSION_TEMPLATES } = require("../data/missionTemplates");
-const { canUseLevel, templateLevel } = require("./missionTiers");
+const { activeMissions } = require("./missionCatalog");
+const { MAX_ACTIVE_MISSIONS, canUseLevel, templateLevel } = require("./missionTiers");
 const { cooldownHoursFor } = require("./weeklyReportTiers");
 
 const TIER_ORDER = Object.freeze([TIERS.STARTER, TIERS.PRO, TIERS.ELITE]);
@@ -72,10 +72,11 @@ function perksFor(tier) {
 const inr = (n) => Number(n).toLocaleString("en-IN");
 
 // Missions a tier can start (Free/Starter get the basic set, Pro all of them).
-// Uses the same level rule missionService enforces on accept.
+// Counts the missions that are switched on, by the same level rule
+// missionService enforces on accept, so the card and the page agree.
 function missionCountFor(tier) {
   const level = ENTITLEMENT_MATRIX[tier]?.features?.missions;
-  return MISSION_TEMPLATES.filter((m) => canUseLevel(level, templateLevel(m))).length;
+  return activeMissions().filter((m) => canUseLevel(level, templateLevel(m))).length;
 }
 
 function coachLine(tier) {
@@ -143,7 +144,7 @@ const TIER_CARD_COPY = Object.freeze({
       `Full Leak Scan — what each leak cost and which trades did it, ${leakScanLine(TIERS.PRO)}`,
       `Full Trading DNA and weekly report (refresh every ${cooldownHoursFor("full")}h)`,
       "Personalised Morning Mentor, reflection score breakdown",
-      `All ${missionCountFor(TIERS.PRO)} missions, data-driven weekly targets, advanced execution report`,
+      `All ${missionCountFor(TIERS.PRO)} missions (${MAX_ACTIVE_MISSIONS} at a time), data-driven weekly targets, advanced execution report`,
       `${coachLine(TIERS.PRO)} · screenshots ${screenshotLine(TIERS.PRO)}`,
     ],
   },
@@ -232,7 +233,8 @@ const always = () => true;
 function missionsCell(tier) {
   const count = missionCountFor(tier);
   if (feat(tier).missions === "custom") return `All ${count} + your own`;
-  return count === MISSION_TEMPLATES.length ? `All ${count}` : `${count} missions`;
+  const total = activeMissions().length;
+  return count === total ? `All ${count}` : `${count} of ${total}`;
 }
 
 const COMPARISON_SPEC = [

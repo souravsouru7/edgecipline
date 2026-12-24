@@ -1925,7 +1925,7 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-mission__cta-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--ec-accent-text); background: var(--ec-accent-soft); flex-shrink: 0; }
 .ec-mission__tabs { margin: var(--ec-s-5) 0 var(--ec-s-3); overflow-x: auto; }
 .ec-mission__cats { display: flex; gap: var(--ec-s-2); overflow-x: auto; padding-bottom: 4px; margin-bottom: var(--ec-s-4); scrollbar-width: none; }
-.ec-mission__cat { flex-shrink: 0; min-height: 36px; padding: 0 14px; border-radius: var(--ec-r-full); border: 1px solid var(--ec-border-strong); background: transparent; color: var(--ec-text-2); font: inherit; font-size: var(--ec-fs-2); font-weight: 500; cursor: pointer; }
+.ec-mission__cat { flex-shrink: 0; min-height: 40px; padding: 0 14px; border-radius: var(--ec-r-full); border: 1px solid var(--ec-border-strong); background: transparent; color: var(--ec-text-2); font: inherit; font-size: var(--ec-fs-2); font-weight: 500; cursor: pointer; }
 .ec-mission__cat:hover { color: var(--ec-text); }
 .ec-mission__cat.is-on { background: var(--ec-text); color: var(--ec-bg); border-color: var(--ec-text); }
 .ec-mission { background: var(--ec-surface); border: 1px solid var(--ec-border); border-radius: var(--ec-r-lg); overflow: hidden; }
@@ -1949,7 +1949,15 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-mission__desc { margin: 0; font-size: var(--ec-fs-2); color: var(--ec-text-2); line-height: 1.6; }
 .ec-mission__coach { margin-top: var(--ec-s-3); padding: var(--ec-s-3); border-radius: var(--ec-r-md); border-left: 3px solid var(--ec-info); background: color-mix(in srgb, var(--ec-info) 8%, transparent); font-size: var(--ec-fs-2); color: var(--ec-text); line-height: 1.55; }
 .ec-mission__coach-label { font-size: var(--ec-fs-1); font-weight: 600; color: var(--ec-info); margin-bottom: 2px; }
-.ec-mission__why { margin: var(--ec-s-3) 0 0; font-size: var(--ec-fs-2); color: var(--ec-text-3); font-style: italic; }
+.ec-mission__reason { display: block; margin-top: 4px; font-size: var(--ec-fs-2); color: var(--ec-text-2); line-height: 1.5; }
+.ec-mission__setup { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ec-s-2); margin: 0; font-size: var(--ec-fs-2); color: var(--ec-text-2); }
+.ec-mission__setup-link { display: inline-flex; align-items: center; min-height: 40px; font-weight: 600; color: var(--ec-accent-text); text-decoration: none; }
+.ec-mission__setup-link:hover { text-decoration: underline; }
+.ec-mission__note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ec-s-2) var(--ec-s-3); margin: 0 0 var(--ec-s-3); font-size: var(--ec-fs-2); color: var(--ec-text-2); line-height: 1.5; }
+.ec-mission__note > span { flex: 1 1 200px; min-width: 0; }
+.ec-mission__section { margin: var(--ec-s-5) 0 var(--ec-s-2); font-size: var(--ec-fs-3); font-weight: 600; color: var(--ec-text); }
+.ec-mission__section:first-child { margin-top: 0; }
+.ec-mission__list { display: grid; gap: var(--ec-s-3); }
 .ec-mission__actions { display: flex; gap: var(--ec-s-2); flex-wrap: wrap; margin-top: var(--ec-s-4); }
 /* Browse list: static head, Start / Unlock row underneath. */
 .ec-mission__head--static { cursor: default; }

@@ -44,6 +44,7 @@ test('one failed insert does not stop the rest, and the next visit fills the gap
     filter.name === 'Stop Loss on Every Trade' ? Promise.reject(new Error('network')) : real(filter, ...rest)
   ));
   expect(await svc.seedMissionTemplates()).toBe(20);
+  expect(require('../../utils/tierCatalog').missionCountFor('pro')).toBe(20);
   expect(await list()).toHaveLength(20); // tried a moment ago: not again on every visit
   jest.restoreAllMocks();
   svc._test.resetSeedState();
@@ -60,6 +61,12 @@ test('a mission an admin switched off stays off', async () => {
   const shown = await list();
   expect(shown).toHaveLength(20);
   expect(shown.map((t) => t.name)).not.toContain(off.name);
+  // The Plans page follows at once, and back again.
+  const { missionCountFor, buildComparison } = require('../../utils/tierCatalog');
+  expect(['free', 'starter', 'pro', 'elite'].map(missionCountFor)).toEqual([8, 8, 20, 20]);
+  expect(JSON.stringify(buildComparison())).toContain('All 20 + your own');
+  await svc.updateTemplate(off._id, { isActive: true });
+  expect(missionCountFor('pro')).toBe(21);
 });
 
 test('8 / 8 / 21 / 21 missions can be started; a Starter on the Pro trial gets 21', async () => {

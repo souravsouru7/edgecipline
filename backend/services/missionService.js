@@ -7,7 +7,9 @@ const ApiError = require("../utils/ApiError");
 const { logger } = require("../utils/logger");
 const { toObjectId } = require("../utils/objectId");
 const usageCounterService = require("./usageCounterService");
+const { refreshMissionCatalog } = require("../utils/missionCatalog");
 const {
+  MAX_ACTIVE_MISSIONS,
   MAX_OPEN_CUSTOM_MISSIONS,
   buildProgressDetail,
   canUseLevel,
@@ -44,9 +46,6 @@ async function withUserLease(userId, key, fn) {
     await usageCounterService.unlock(userId, key, lease).catch(() => {});
   }
 }
-
-// Maximum number of simultaneous active missions per user
-const MAX_ACTIVE_MISSIONS = 3;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -170,6 +169,7 @@ async function getTemplateById(templateId) {
 async function createTemplate(data) {
   const template = new MissionTemplate(data);
   await template.save();
+  await refreshMissionCatalog();
   return template.toObject();
 }
 
@@ -180,6 +180,7 @@ async function updateTemplate(templateId, updates) {
     { new: true, runValidators: true }
   ).lean();
   if (!template) throw new ApiError(404, "Mission template not found", "MISSION_TEMPLATE_NOT_FOUND");
+  await refreshMissionCatalog();
   return template;
 }
 
@@ -448,7 +449,8 @@ async function getMissionById(userId, assignmentId, { level = null } = {}) {
 async function getMissionStats(userId) {
   const [completed, active, archived] = await Promise.all([
     MissionAssignment.countDocuments({ user: userId, status: "completed" }),
-    MissionAssignment.countDocuments({ user: userId, status: { $in: ["active", "available"] } }),
+    // Running only: a suggestion the trader has not started is not "active".
+    MissionAssignment.countDocuments({ user: userId, status: { $in: ["accepted", "active"] } }),
     MissionAssignment.countDocuments({ user: userId, status: "archived" }),
   ]);
 
@@ -551,6 +553,7 @@ async function seedMissionTemplates() {
     }
   }
   seedComplete = failed.length === 0;
+  await refreshMissionCatalog();
   if (seeded > 0) logger.info("[Mission] Seeded mission templates", { count: seeded });
   return seeded;
 }
