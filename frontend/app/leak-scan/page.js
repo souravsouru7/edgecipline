@@ -1,8 +1,9 @@
 "use client";
 
-// Free AI Leak Scan (build-plan job 13, Strategy PDF Section 5): upload last
+// Leak Scan (build-plan job 13, Strategy PDF Section 5): upload last
 // month's P&L / order-history screenshots and see what emotions cost you.
-// Every signed-up user can run it (limits come from the server). Below Pro
+// Every signed-up user can run it; how many scans, and whether each leak's
+// cost shows, depend on the plan (both come from the server). Below Pro
 // the per-leak amounts are never sent, so they show as a blurred mask
 // with "Unlock with Pro".
 
@@ -13,30 +14,44 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, FeatureGuide, FeatureHint, Placeholder as Skeleton, ResponsiveModal } from "@/features/shared/components/ui";
+import { Button, FeatureGuide, FeatureHint, Placeholder as Skeleton, ResponsiveModal, SegmentedControl } from "@/features/shared/components/ui";
 import { useMarket, MARKETS } from "@/context/MarketContext";
 import { getLeakScan, runLeakScan } from "@/services/reportsApi";
 import {
   LEAK_SCAN_MAX_IMAGES,
   basisLine,
+  confirmLine,
   datesNote,
+  defaultScanMarket,
   formatMoney,
   headline,
   leakCountLine,
+  lockCopy,
+  moreScansOffer,
   nextScanLine,
   offerLine,
   pickFiles,
+  planResultLine,
+  quotaLine,
   scanErrorMessage,
+  scansByMarket,
 } from "@/features/leak-scan/leakScanView.mjs";
 import LockedFeature from "@/features/premium/components/LockedFeature";
-import { PAYMENTS_ENABLED } from "@/config/payments";
+import { useEntitlement } from "@/features/premium/hooks/useEntitlement";
+import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
+import { PAYMENTS_ENABLED, canShowPurchaseUI } from "@/config/payments";
 
 const QUERY_KEY = ["leak-scan"];
+const MARKET_OPTIONS = [
+  { value: "Indian_Market", label: "Indian market (₹)" },
+  { value: "Forex", label: "Forex ($)" },
+];
 
 function ResultCard({ scan }) {
   const note = datesNote(scan);
   // Web checkout only: store prices are set in the stores and may differ.
   const offer = PAYMENTS_ENABLED ? offerLine(scan) : null;
+  const lock = lockCopy(scan);
   return (
     <section className="ls-card" aria-label="Leak Scan result">
       <div className="ls-kicker">Your Leak Scan · {scan.marketType === "Indian_Market" ? "Indian market" : "Forex"}</div>
@@ -59,7 +74,7 @@ function ResultCard({ scan }) {
                 )}
               </div>
               {scan.detailsLocked ? (
-                <span className="ls-amount ls-amount--locked" aria-label="Hidden — unlock with Pro">•••••</span>
+                <span className="ls-amount ls-amount--locked" aria-label={`Hidden — unlock with ${lock.tierLabel}`}>•••••</span>
               ) : (
                 <span className="ls-amount">{formatMoney(leak.cost, scan.currency)}</span>
               )}
@@ -72,10 +87,10 @@ function ResultCard({ scan }) {
       {scan.detailsLocked && scan.leaks?.length > 0 && (
         <LockedFeature
           compact
-          tierLabel="Pro"
+          tierLabel={lock.tierLabel}
           from="leak-scan"
-          title="What each leak cost"
-          text="See the amount for each leak and which trades did it."
+          title={lock.title}
+          text={lock.text}
         />
       )}
       {note && <p className="ls-note">{note}</p>}
@@ -83,9 +98,9 @@ function ResultCard({ scan }) {
   );
 }
 
-// "Are these the right screenshots?" before the free scan is used — same
+// "Are these the right screenshots?" before a scan is used — same
 // idea as the confirm step on Upload trade.
-function ConfirmScanDialog({ open, files, market, onCancel, onConfirm }) {
+function ConfirmScanDialog({ open, files, market, quota, onCancel, onConfirm }) {
   const previews = useMemo(
     () => (open ? files.map((f) => ({ name: f.name, url: URL.createObjectURL(f) })) : []),
     [open, files]
@@ -97,7 +112,7 @@ function ConfirmScanDialog({ open, files, market, onCancel, onConfirm }) {
   return (
     <ResponsiveModal open={open} onClose={onCancel} title="Check your screenshots" width={520}>
       <p className="ls-confirm-text">
-        Are these your broker&apos;s P&amp;L or order-history screenshots for {marketName}? Your free scan is used once we read them.
+        Are these your broker&apos;s P&amp;L or order-history screenshots for {marketName}? {confirmLine(quota)}
       </p>
       <ul className="ls-thumbs" aria-label={`${files.length} screenshot${files.length === 1 ? "" : "s"}`}>
         {previews.map((p, i) => (
@@ -138,16 +153,19 @@ function LeakScanContent() {
   const confirmedRef = useRef(false);
   const inputRef = useRef(null);
 
-  const market = marketType || (currentMarket === MARKETS.INDIAN_MARKET ? "Indian_Market" : "Forex");
-
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: getLeakScan, enabled: ready, staleTime: 60 * 1000, retry: false });
-  const scan = query.data?.scan || null;
+  const market = marketType || defaultScanMarket(query.data, currentMarket === MARKETS.INDIAN_MARKET ? "Indian_Market" : "Forex");
+  const scan = scansByMarket(query.data)[market] || null;
+  const anyScan = Boolean(query.data?.scan);
   const quota = query.data?.quota || null;
   const canScan = !quota || quota.remaining > 0;
   const usedLine = nextScanLine(quota);
+  const maxImages = quota?.maxImages || LEAK_SCAN_MAX_IMAGES;
+  const resultLine = planResultLine(useEntitlement("leakScanDetails"));
+  const moreScans = canShowPurchaseUI() ? moreScansOffer(quota) : null;
 
   const onPick = (event) => {
-    const { files: next, error: pickError } = pickFiles(files, event.target.files);
+    const { files: next, error: pickError } = pickFiles(files, event.target.files, maxImages);
     setFiles(next);
     setError(pickError);
     event.target.value = "";
@@ -173,11 +191,16 @@ function LeakScanContent() {
     setError(null);
     try {
       const out = await runLeakScan({ files, marketType: market });
-      queryClient.setQueryData(QUERY_KEY, { scan: out.scan, quota: out.quota });
+      queryClient.setQueryData(QUERY_KEY, (old) => ({
+        scan: out.scan,
+        scans: { ...scansByMarket(old), [out.scan.marketType]: out.scan },
+        quota: out.quota,
+      }));
+      setMarketType(out.scan.marketType);
       setFiles([]);
       if (out.imagesSkipped > 0) setError(`${out.imagesSkipped} screenshot${out.imagesSkipped === 1 ? " was" : "s were"} unreadable and skipped.`);
     } catch (err) {
-      setError(scanErrorMessage(err));
+      setError(scanErrorMessage(err, quota));
       query.refetch();
     } finally {
       setBusy(false);
@@ -212,9 +235,11 @@ function LeakScanContent() {
         .ls-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
         .ls-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: var(--ec-on-accent); }
         .ls-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-        .ls-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-        .ls-seg { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text-2); font-weight: 700; font-size: 14px; cursor: pointer; }
-        .ls-seg--on { border-color: var(--ec-accent); color: var(--ec-accent-text); background: var(--ec-accent-soft); }
+        .ls-market { margin-bottom: 16px; }
+        .ls-plan { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--ec-text-2); }
+        .ls-plan b { display: block; color: var(--ec-text); }
+        .ls-more { margin: 8px 0 0; font-size: 14px; color: var(--ec-text-2); }
+        .ls-more a { display: inline-flex; align-items: center; min-height: 40px; color: var(--ec-accent-text); font-weight: 700; }
         .ls-tip { font-size: 13px; color: var(--ec-text-2); margin: 0 0 12px; }
         .ls-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 12px; }
         .ls-file { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--ec-border); background: var(--ec-bg); font-size: 12px; min-width: 0; }
@@ -245,9 +270,9 @@ function LeakScanContent() {
         <p className="ls-sub">Upload last month&apos;s P&amp;L screenshots. We find the trades your emotions made — and what they cost you.</p>
         {onboarding && (
           <div className="ls-onb">
-            <span>{scan ? "Your scan is ready." : "Last step of your setup. You can skip it."}</span>
-            <Button as={Link} href="/onboarding?step=firstLeak" variant={scan ? "primary" : "secondary"} size="sm">
-              {scan ? "See your first leak →" : "Skip for now"}
+            <span>{anyScan ? "Your scan is ready." : "Last step of your setup. You can skip it."}</span>
+            <Button as={Link} href="/onboarding?step=firstLeak" variant={anyScan ? "primary" : "secondary"} size="sm">
+              {anyScan ? "See your first leak →" : "Skip for now"}
             </Button>
           </div>
         )}
@@ -256,17 +281,23 @@ function LeakScanContent() {
           <Skeleton height={220} radius={16} style={{ display: "block" }} />
         ) : (
           <>
+            <div className="ls-market">
+              <SegmentedControl label="Market" options={MARKET_OPTIONS} value={market} onChange={setMarketType} />
+            </div>
+
             {scan && <ResultCard scan={scan} />}
 
             <section className="ls-card" aria-label="New scan">
+              {(quotaLine(quota) || (canScan && resultLine)) && (
+                <p className="ls-plan">
+                  <b>{quotaLine(quota)}</b>
+                  {canScan && resultLine}
+                </p>
+              )}
               {canScan ? (
                 <>
-                  <div className="ls-row" role="group" aria-label="Market">
-                    <button type="button" className={`ls-seg${market === "Indian_Market" ? " ls-seg--on" : ""}`} onClick={() => setMarketType("Indian_Market")}>Indian market (₹)</button>
-                    <button type="button" className={`ls-seg${market === "Forex" ? " ls-seg--on" : ""}`} onClick={() => setMarketType("Forex")}>Forex ($)</button>
-                  </div>
                   <p className="ls-tip">
-                    Best: your broker&apos;s P&amp;L or order-history list for last month (each screen shows many trades). Up to {LEAK_SCAN_MAX_IMAGES} screenshots. Trades you saved in Edgecipline are added too. Screenshots are read once and not stored.
+                    Best: your broker&apos;s P&amp;L or order-history list for last month (each screen shows many trades). Up to {maxImages} screenshots. Trades you saved in Edgecipline are added too. Screenshots are read once and not stored.
                   </p>
                   {files.length > 0 && (
                     <div className="ls-files">
@@ -280,7 +311,7 @@ function LeakScanContent() {
                   )}
                   <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={onPick} />
                   <div className="ls-actions">
-                    <button type="button" className="ls-btn" onClick={() => inputRef.current?.click()} disabled={busy || files.length >= LEAK_SCAN_MAX_IMAGES}>
+                    <button type="button" className="ls-btn" onClick={() => inputRef.current?.click()} disabled={busy || files.length >= maxImages}>
                       <ImagePlus size={18} /> Add screenshots
                     </button>
                     <button type="button" className="ls-btn ls-btn--primary" onClick={openConfirm} disabled={busy || files.length === 0}>
@@ -289,7 +320,15 @@ function LeakScanContent() {
                   </div>
                 </>
               ) : (
-                <p className="ls-used">{usedLine}</p>
+                <>
+                  <p className="ls-used">{usedLine}</p>
+                  {moreScans && (
+                    <p className="ls-more">
+                      {moreScans.text}{" "}
+                      <Link href={pricingHref(moreScans.tier, "leak-scan-limit")} className="ec-focusable">Unlock with {moreScans.label}</Link>
+                    </p>
+                  )}
+                </>
               )}
               {error && <p className="ls-error" role="alert">{error}</p>}
             </section>
@@ -301,6 +340,7 @@ function LeakScanContent() {
         open={confirmOpen}
         files={files}
         market={market}
+        quota={quota}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={onConfirmScan}
       />

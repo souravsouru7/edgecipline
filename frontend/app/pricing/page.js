@@ -257,7 +257,7 @@ function PricingContent() {
               <span className="pr-you">You&apos;re on <b>{trialStatus.tierLabel}</b></span>
             )}
             <Link href="/leak-scan" className="pr-pill">
-              <ScanSearch size={15} aria-hidden="true" /> Not sure? Run a free Leak Scan
+              <ScanSearch size={15} aria-hidden="true" /> {!trialStatus.loading && currentTier === "free" ? "Not sure? Run a free Leak Scan" : "Run a Leak Scan"}
             </Link>
           </div>
         </header>

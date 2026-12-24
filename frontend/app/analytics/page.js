@@ -24,6 +24,7 @@ import { sessionCardRows } from "@/features/analytics/utils/sessionCard.mjs";
 import WithoutMistakesCard   from "@/features/analytics/components/WithoutMistakesCard";
 import PsychologyBreakdownCard from "@/features/analytics/components/PsychologyBreakdownCard";
 import PsychologyCostSummary from "@/features/analytics/components/PsychologyCostSummary";
+import FreeOnly from "@/features/premium/components/FreeOnly";
 
 const C = { bull: "var(--lg-green, #0D9E6E)", bear: "var(--lg-red, #D63B3B)", gold: "var(--lg-gold, #B8860B)", purple: "var(--ec-accent)", primary: "var(--lg-ink, #0F1923)", muted: "var(--lg-muted, #94A3B8)" };
 
@@ -1035,7 +1036,7 @@ function AnalyticsContent({ section = "overview" }) {
                         Monthly review →
                       </Link>{" "}
                       <Link href="/leak-scan" style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "var(--ec-accent-text)", textDecoration: "none", marginBottom: 10, marginLeft: 12 }}>
-                        Leak Scan (free) — upload last month&apos;s P&amp;L →
+                        Leak Scan<FreeOnly> (free)</FreeOnly> — upload last month&apos;s P&amp;L →
                       </Link>
                       <InterpretationGrid items={psychologyCostInterpretation} accent={C.bear} />
                     </>

@@ -62,7 +62,7 @@ export const FEATURE_GUIDES = Object.freeze({
     feature: "leakScanDetails",
     what: "Upload last month's P&L screenshots and see what your emotions cost you in money.",
     youDo: "Upload up to 10 screenshots.",
-    when: "One scan every 30 days. Needs at least 5 trades.",
+    when: "Every 30 days you get 1 scan on Free, 2 on Starter, 4 on Pro and 8 on Elite. Needs at least 5 trades.",
     planNote: "Every plan sees the total. Pro and Elite see what each leak cost.",
   },
   coachLetter: {
