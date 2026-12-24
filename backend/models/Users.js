@@ -269,11 +269,13 @@ const userSchema = new mongoose.Schema(
       Forex: {
         dailyLossLimit:   { type: Number, default: null, min: 0 },
         maxTradesPerDay:  { type: Number, default: null, min: 1 },
+        accountSize:      { type: Number, default: null, min: 0 },
         promptAnsweredAt: { type: Date, default: null },
       },
       Indian_Market: {
         dailyLossLimit:   { type: Number, default: null, min: 0 },
         maxTradesPerDay:  { type: Number, default: null, min: 1 },
+        accountSize:      { type: Number, default: null, min: 0 },
         promptAnsweredAt: { type: Date, default: null },
       },
     },

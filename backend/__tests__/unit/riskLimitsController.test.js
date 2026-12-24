@@ -36,6 +36,7 @@ describe("PATCH validation", () => {
     ["zero trades", { market: "Forex", maxTradesPerDay: 0 }],
     ["over 100 trades", { market: "Forex", maxTradesPerDay: 101 }],
     ["unknown key", { market: "Forex", dailyLossLimit: 10, isAdmin: true }],
+    ["zero account size", { market: "Forex", accountSize: 0 }],
     ["promptAnswered false", { market: "Forex", promptAnswered: false }],
     ["nothing to update", { market: "Forex" }],
   ])("rejects %s with 400", async (_label, body) => {
@@ -53,6 +54,13 @@ describe("PATCH updates only what was sent", () => {
     expect(set["riskLimits.Indian_Market.promptAnsweredAt"]).toBeInstanceOf(Date);
     expect(Object.keys(set).some((k) => k.includes("Forex"))).toBe(false);
     expect(set).not.toHaveProperty("riskLimits.Indian_Market.maxTradesPerDay");
+  });
+
+  it("account size saves on its own and does not answer the limits prompt", async () => {
+    await call(updateRiskLimits, { market: "Indian_Market", accountSize: "100000" });
+    expect(lastSet()).toEqual({ "riskLimits.Indian_Market.accountSize": 100000 });
+    await call(updateRiskLimits, { market: "Indian_Market", accountSize: "" });
+    expect(lastSet()).toEqual({ "riskLimits.Indian_Market.accountSize": null });
   });
 
   it("null and empty string clear a limit", async () => {
@@ -79,8 +87,8 @@ describe("GET", () => {
     });
     const { data } = await call(getRiskLimits);
     expect(data).toEqual({
-      Forex: { dailyLossLimit: 200, maxTradesPerDay: null, promptAnsweredAt: null },
-      Indian_Market: { dailyLossLimit: null, maxTradesPerDay: null, promptAnsweredAt: null },
+      Forex: { dailyLossLimit: 200, maxTradesPerDay: null, accountSize: null, promptAnsweredAt: null },
+      Indian_Market: { dailyLossLimit: null, maxTradesPerDay: null, accountSize: null, promptAnsweredAt: null },
     });
   });
 

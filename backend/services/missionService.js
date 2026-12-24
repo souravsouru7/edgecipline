@@ -127,9 +127,19 @@ function formatAssignment(a, { level = null } = {}) {
   };
 }
 
+// Risk % needs the trader's account size (Settings → Trading limits). Until one
+// market has it, missions built on it carry setupNeeded: "account_size".
+async function withSetupNeeded(userId, items, typeOf) {
+  if (!items.some((item) => typeOf(item) === "risk_per_trade")) return items;
+  const user = await User.findById(userId).select("riskLimits").lean().catch(() => null);
+  const sized = ["Forex", "Indian_Market"].some((m) => Number(user?.riskLimits?.[m]?.accountSize) > 0);
+  if (sized) return items;
+  return items.map((item) => (typeOf(item) === "risk_per_trade" ? { ...item, setupNeeded: "account_size" } : item));
+}
+
 // ─── Mission Template CRUD ───────────────────────────────────────────────────
 
-async function getAllTemplates({ category, difficulty, isActive = true, level = null } = {}) {
+async function getAllTemplates({ category, difficulty, isActive = true, level = null, userId = null } = {}) {
   const filter = {};
   if (isActive !== null) filter.isActive = isActive;
   if (category) filter.category = category;
@@ -138,10 +148,11 @@ async function getAllTemplates({ category, difficulty, isActive = true, level = 
   const templates = await MissionTemplate.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
   if (!level) return templates;
   // Everything stays listed (browse / upsell); locked ones can't be accepted.
-  return templates.map((t) => {
+  const listed = templates.map((t) => {
     const required = templateLevel(t);
     return { ...t, requiredTier: requiredTierForLevel(required), locked: !canUseLevel(level, required) };
   });
+  return userId ? withSetupNeeded(userId, listed, (t) => t.validationType) : listed;
 }
 
 async function getTemplateById(templateId) {
@@ -365,7 +376,8 @@ async function getActiveMissions(userId, { level = null } = {}) {
     .sort({ startedAt: -1, createdAt: -1 })
     .lean();
 
-  return assignments.map((a) => formatAssignment(a, { level }));
+  const typeById = new Map(assignments.map((a) => [String(a._id), a.missionSnapshot?.validationType]));
+  return withSetupNeeded(userId, assignments.map((a) => formatAssignment(a, { level })), (m) => typeById.get(String(m.id)));
 }
 
 // Elite: a mission the trader defines from metrics the progress engine

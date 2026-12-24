@@ -479,7 +479,7 @@ exports.createTrade = asyncHandler(async (req, res) => {
     collection: "indian",
   }));
   runAfterResponse("STREAK_UPDATE_FAILED", () => updateStreaksForIndianTrade(req.user._id, trade));
-  runAfterResponse("MISSION_PROGRESS_TRADE_SAVE_FAILED", () => onTradeSaved(req.user._id, trade));
+  runAfterResponse("MISSION_PROGRESS_TRADE_SAVE_FAILED", () => onTradeSaved(req.user._id, trade, { market: "Indian_Market" }));
   runAfterResponse("ONBOARDING_MARK_FAILED", () =>
     onboardingService.markTradeLogged({ userId: req.user._id, fromScreenshot: Boolean(ocrJobId) })
   );
@@ -657,7 +657,7 @@ exports.createTradesBatch = asyncHandler(async (req, res) => {
   });
   runAfterResponse("MISSION_PROGRESS_BULK_SAVE_FAILED", async () => {
     for (const t of createdTrades) {
-      try { await onTradeSaved(userId, t); } catch (e) {
+      try { await onTradeSaved(userId, t, { market: "Indian_Market" }); } catch (e) {
         logger.warn("MISSION_PROGRESS_BULK_RECORD_FAILED", { error: e?.message });
       }
     }
@@ -985,7 +985,7 @@ exports.updateTrade = asyncHandler(async (req, res) => {
     collection: "indian",
   }));
   runAfterResponse("STREAK_UPDATE_FAILED", () => updateStreaksForIndianTrade(req.user._id, trade));
-  runAfterResponse("MISSION_PROGRESS_TRADE_UPDATE_FAILED", () => onTradeSaved(req.user._id, trade));
+  runAfterResponse("MISSION_PROGRESS_TRADE_UPDATE_FAILED", () => onTradeSaved(req.user._id, trade, { market: "Indian_Market" }));
 
   res.json(trade);
 });

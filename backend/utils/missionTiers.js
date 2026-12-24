@@ -28,6 +28,19 @@ const BASIC_TEMPLATE_NAMES = Object.freeze([
 ]);
 const BASIC_SET = new Set(BASIC_TEMPLATE_NAMES);
 
+// Built-in missions whose promise is a setup score, not just "used a checklist".
+// By name for the same reason: missions already in the database (and running)
+// follow it without a migration.
+const SETUP_SCORE_MIN_BY_NAME = Object.freeze({
+  "Rule Adherence Streak": 90,
+  "A+ Setups Only — This Week": 80,
+});
+
+function setupScoreMinFor(mission = {}) {
+  const own = Number(mission.validationConfig?.setupScoreMin);
+  return own > 0 ? own : SETUP_SCORE_MIN_BY_NAME[mission.name] ?? null;
+}
+
 // requiredPlan (template / snapshot) → mission level.
 const PLAN_TO_LEVEL = Object.freeze({
   free: "basic",
@@ -199,6 +212,7 @@ module.exports = {
   personalisedGoal,
   personalisedTarget,
   requiredTierForLevel,
+  setupScoreMinFor,
   targetPresetLevel,
   templateLevel,
   validateCustomMission,
