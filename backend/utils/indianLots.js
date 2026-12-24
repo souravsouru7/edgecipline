@@ -137,4 +137,4 @@ function settleLotsOnEdit(update, existing) {
   return { lots, saved };
 }
 
-module.exports = { INDEX_LOTS, lotSizeFor, settleLots, settleLotsOnEdit, unitsAsLots };
+module.exports = { INDEX_LOTS, isOldSize, lotSizeFor, settleLots, settleLotsOnEdit, unitsAsLots };
