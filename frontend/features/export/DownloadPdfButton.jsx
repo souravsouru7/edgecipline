@@ -3,6 +3,8 @@
 // "Download PDF" (build-plan job 26). Elite: captures `targetRef` and saves a
 // PDF. Below Elite: a locked button that explains it is part of Elite. The
 // gate is the server's entitlement flag (entitlements.features.pdfExport).
+// `onExport` replaces the capture for reports with their own PDF design; it
+// returns "downloaded" | "shared".
 
 import { useState } from "react";
 import { FileDown, Lock } from "lucide-react";
@@ -25,7 +27,7 @@ const btn = {
   cursor: "pointer",
 };
 
-export default function DownloadPdfButton({ targetRef, kind, title, subtitle, date, style }) {
+export default function DownloadPdfButton({ targetRef, kind, title, subtitle, date, style, onExport }) {
   const { entitlements, loading } = useTrialStatus();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
@@ -43,7 +45,9 @@ export default function DownloadPdfButton({ targetRef, kind, title, subtitle, da
     setBusy(true);
     setMessage(null);
     try {
-      const outcome = await exportReportPdf(targetRef?.current, { kind, title, subtitle, date });
+      const outcome = onExport
+        ? await onExport()
+        : await exportReportPdf(targetRef?.current, { kind, title, subtitle, date });
       setMessage(outcome === "downloaded" ? "PDF saved." : null);
     } catch (error) {
       if (!/cancel/i.test(String(error?.message || ""))) {

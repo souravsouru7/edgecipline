@@ -576,6 +576,10 @@ function AnalyticsContent({ section = "overview" }) {
   const selfAwarenessInterpretation = buildSelfAwarenessInterpretation(selfAwareness);
   const psychologyCostInterpretation = buildPsychologyCostInterpretation(psychologyCost);
   const patternInterpretation = buildPatternInterpretation(patterns);
+  // Patterns has its own designed PDF; the other sections are captured as shown.
+  const exportPatterns = section === "patterns" && patterns && !patterns.insufficient
+    ? async () => (await import("@/features/export/patterns/exportPatternsPdf")).exportPatternsPdf(patterns)
+    : undefined;
   const psychologyAnalyticsInterpretation = buildPsychologyAnalyticsInterpretation({
     moodRows,
     confRows,
@@ -590,7 +594,7 @@ function AnalyticsContent({ section = "overview" }) {
 
         <main className="ec-page ec-analytics" ref={pdfRef}>
           <div data-pdf-ignore="" style={{ display: "flex", justifyContent: "flex-end" }}>
-            <DownloadPdfButton targetRef={pdfRef} kind="forex-analytics" title="Forex analytics" subtitle={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} />
+            <DownloadPdfButton targetRef={pdfRef} onExport={exportPatterns} kind="forex-analytics" title="Forex analytics" subtitle={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} />
           </div>
 
           {/* -- Page title --------------------------------------- */}

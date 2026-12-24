@@ -51,6 +51,23 @@
   --ec-skeleton-shine: rgba(255, 255, 255, 0.09);
 }
 
+/* Printed reports (features/export/patterns): one fixed dark palette, the same
+   in both themes, so a PDF looks the same whoever opens it. */
+:root {
+  --ec-pdf-bg: #070B0F;
+  --ec-pdf-card: #0E151B;
+  --ec-pdf-card-2: #121C24;
+  --ec-pdf-border: #1F2D37;
+  --ec-pdf-line: #16222B;
+  --ec-pdf-track: #1B2933;
+  --ec-pdf-text: #F1F7F4;
+  --ec-pdf-muted: #94A3AD;
+  --ec-pdf-faint: #6B7B86;
+  --ec-pdf-green: #16C784;
+  --ec-pdf-red: #F25C66;
+  --ec-pdf-amber: #F0B429;
+}
+
 :root[data-theme="light"] {
   --ec-scheme: light;
 

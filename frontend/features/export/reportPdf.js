@@ -6,13 +6,15 @@
 // the Android / iOS app (WhatsApp, Mail, Files). Made on the device — no
 // server, no AI.
 
-import { toCanvas } from "html-to-image";
+import { getFontEmbedCSS, toCanvas } from "html-to-image";
 import { a4HeightFor, buildImagePdf, pdfFilename, safePixelRatio, slicePlan } from "./imagePdf.mjs";
 
 const PAGE_WIDTH = 1240; // px per page image (A4 at ~150 dpi)
 const HEADER = 90;
 const FOOTER = 50;
 const JPEG_QUALITY = 0.88;
+const PAGE_PIXEL_RATIO = 2; // 794 px page → 1588 px, ~190 dpi
+const PAGE_JPEG_QUALITY = 0.92; // small text on dark shows JPEG noise sooner
 
 function isNativeApp() {
   return typeof window !== "undefined" && Boolean(window.Capacitor?.isNativePlatform?.());
@@ -101,6 +103,25 @@ export async function makeReportPdf(node, { title = "Report", subtitle = "" } = 
     pages.push({ bytes: dataUrlToBytes(canvas.toDataURL("image/jpeg", JPEG_QUALITY)), width: PAGE_WIDTH, height: pageHeight });
   });
 
+  return buildImagePdf(pages);
+}
+
+/**
+ * Build the PDF from ready-made A4 page elements, one picture per page. One
+ * small canvas at a time keeps phones under their canvas limit.
+ */
+export async function makePagesPdf(pageNodes, { pixelRatio = PAGE_PIXEL_RATIO } = {}) {
+  if (!pageNodes?.length) throw new Error("Report not ready");
+  // Read the fonts once; otherwise every page downloads and embeds them again.
+  // (No `preferredFontFormat`: html-to-image 1.11 then skips every other face.)
+  const fontEmbedCSS = await getFontEmbedCSS(pageNodes[0]);
+  const pages = [];
+  for (const node of pageNodes) {
+    const canvas = await toCanvas(node, { pixelRatio, fontEmbedCSS });
+    pages.push({ bytes: dataUrlToBytes(canvas.toDataURL("image/jpeg", PAGE_JPEG_QUALITY)), width: canvas.width, height: canvas.height });
+    canvas.width = 0; // free the memory now, not at the next GC
+    canvas.height = 0;
+  }
   return buildImagePdf(pages);
 }
 
