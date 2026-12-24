@@ -79,6 +79,18 @@ test("the costliest habit comes first, not the first in the list", () => {
   expect(names(r).slice(0, 2)).toEqual(["No FOMO Trades — 7 Days", "Stop Loss on Every Trade"]);
 });
 
+test("a habit that lost money comes before one that only slips more often", () => {
+  const r = pick({ forex: many(10, (i) => (i === 1 || i === 3 ? { emotionalTags: ["FOMO"] } : {})), reflections: new Map(), weekly: { done: 0, expected: 4 } });
+  expect(names(r)).toEqual(["No FOMO Trades — 7 Days", "Daily Reflection Streak", "4 Weekly Reviews"]);
+});
+
+test("mood, confidence and score are blamed for money only when those trades did worse", () => {
+  const all = pick({ forex: many(10, () => ({ mood: 3, profit: -50, exitPrice: 95 })) });
+  expect(all.picks.find((p) => p.habit === "mood").reason).toBe("10 of 10 trades were taken without a calm mood in the last 30 days.");
+  const worse = pick({ forex: many(10, (i) => (i % 2 ? { mood: 2 } : {})) });
+  expect(worse.picks[0].reason).toBe("5 of 10 trades were taken without a calm mood in the last 30 days. Those trades lost $250 overall.");
+});
+
 test("slipped trades that made money overall are not called a loss", () => {
   const r = pick({ forex: many(10, (i) => (i < 4 ? { stopLoss: 0, takeProfit: null, riskRewardRatio: "1:2", profit: 100 } : {})) });
   expect(r.picks[0].reason).toBe("4 of 10 trades had no stop loss in the last 30 days.");

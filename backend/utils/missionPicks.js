@@ -26,6 +26,8 @@ const MARKETS = Object.freeze({
 // per validationType:
 //   minRate  share of trades that must slip before it is worth a mission
 //   costs    the slip can lose money (a missing note can't, so it never claims to)
+//   soft     a matter of degree (mood, confidence, score), not a broken rule: it
+//            is only blamed for money when those trades did worse than the others
 //   text     what the slipped trades did
 const HABITS = Object.freeze({
   stop_loss_required: { key: "stop_loss", minRate: 0.1, costs: true, text: () => "had no stop loss" },
@@ -35,8 +37,8 @@ const HABITS = Object.freeze({
   no_fomo_trade: { key: "fomo", minRate: 0.05, costs: true, text: () => "were FOMO trades" },
   plan_adherence: { key: "plan", minRate: 0.2, costs: true, text: () => "did not follow your plan" },
   checklist_every_trade: { key: "checklist", minRate: 0.3, costs: true, text: () => "had no checklist" },
-  high_confidence_only: { key: "confidence", minRate: 0.3, costs: true, text: (c) => (c.confidenceMin <= 3 ? "were taken with low confidence" : "were taken without high confidence") },
-  calm_mood_percentage: { key: "mood", minRate: 0.4, costs: true, text: () => "were taken without a calm mood" },
+  high_confidence_only: { key: "confidence", minRate: 0.3, costs: true, soft: true, text: (c) => (c.confidenceMin <= 3 ? "were taken with low confidence" : "were taken without high confidence") },
+  calm_mood_percentage: { key: "mood", minRate: 0.4, costs: true, soft: true, text: () => "were taken without a calm mood" },
   lesson_on_loss: { key: "lesson", minRate: 0.4, costs: false, noun: "losing trades", text: () => "have no lesson written" },
   psychology_fields_complete: { key: "psychology", minRate: 0.4, costs: false, text: () => "have no mood or confidence filled in" },
   daily_loss_limit: { key: "daily_limit", minRate: 0.05, minSlips: 1, costs: true, noun: "trading days", text: () => "went past your daily loss limit" },
@@ -44,7 +46,7 @@ const HABITS = Object.freeze({
   trade_logged: { key: "journal", minRate: 0.3, costs: false, text: () => "were logged a day or more late" },
   weekly_review_completed: { key: "weekly", minRate: 0.5, minKnown: 2, costs: false, noun: "weeks", text: () => "had no weekly report" },
 });
-const SCORE_HABIT = Object.freeze({ key: "setup_score", minRate: 0.3, costs: true, text: (_c, min) => `scored below ${min}% on your setup rules` });
+const SCORE_HABIT = Object.freeze({ key: "setup_score", minRate: 0.3, costs: true, soft: true, text: (_c, min) => `scored below ${min}% on your setup rules` });
 
 /** The habit a mission trains. Two missions with the same key train the same one. */
 function habitOf(mission = {}) {
@@ -54,6 +56,14 @@ function habitOf(mission = {}) {
 
 const pnl = (t) => (Number.isFinite(t.profit) ? t.profit : 0);
 const sum = (list) => list.reduce((s, t) => s + pnl(t), 0);
+
+// Did the slipped trades do worse than the rest? Needs a few of each to say so.
+const MIN_COMPARE = 3;
+function didWorse(slipped, all) {
+  const rest = all.filter((t) => !slipped.includes(t));
+  if (slipped.length < MIN_COMPARE || rest.length < MIN_COMPARE) return false;
+  return sum(slipped) / slipped.length < sum(rest) / rest.length;
+}
 
 function daysOf(trades, dayOf) {
   const days = new Map();
@@ -110,7 +120,8 @@ function judge(mission, view, ctx, namesMarket) {
   const rate = m.slips / m.known;
   if (rate < habit.minRate) return null;
   // Net, not only the losers: "those trades lost" must be true as a whole.
-  const cost = habit.costs ? Math.max(0, -sum(m.slipped)) : 0;
+  const blamed = habit.costs && (!habit.soft || didWorse(m.slipped, view.trades));
+  const cost = blamed ? Math.max(0, -sum(m.slipped)) : 0;
   const allLosses = -sum(view.trades.filter((t) => pnl(t) < 0));
   const costShare = allLosses > 0 ? Math.min(1, cost / allLosses) : 0;
   const meta = MARKETS[view.market];
@@ -141,7 +152,8 @@ function judgeMission(mission, views, ctx) {
     };
   }
   const traded = views.filter((v) => v.trades.length > 0);
-  return traded.map((v) => judge(mission, v, ctx, traded.length > 1)).filter(Boolean).sort((a, b) => b.score - a.score)[0] || null;
+  return traded.map((v) => judge(mission, v, ctx, traded.length > 1)).filter(Boolean)
+    .sort((a, b) => (b.cost > 0) - (a.cost > 0) || b.score - a.score)[0] || null;
 }
 
 // Easier first: a lower bar, then a shorter run.
@@ -191,7 +203,8 @@ function pickMissions({ templates, trades, history = [], ctx, max = 3 }) {
       if (finding) { found.push({ template, ...finding }); break; }
     }
   }
-  found.sort((a, b) => b.score - a.score || easierFirst(a.template, b.template));
+  // Habits that lost money first, then the ones that only slip.
+  found.sort((a, b) => (b.cost > 0) - (a.cost > 0) || b.score - a.score || (a.template.sortOrder || 0) - (b.template.sortOrder || 0));
   if (found.length) return { tradeCount, insufficient: false, needed: 0, foundWeakSpot: true, picks: found.slice(0, max) };
 
   // Nothing stands out: say so, and offer one easy habit instead of inventing a weakness.
