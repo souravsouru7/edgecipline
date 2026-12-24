@@ -21,7 +21,7 @@ import {
   appendSetupRule, clearSetupRules, setSetupRuleLabel, toggleSetupRule,
 } from "@/features/trade/lib/setupRules";
 import {
-  buildTradePayload, emptyTrade, isIndian, setupRulesFromServer, tradeFromServer, withDerivedProfit,
+  buildTradePayload, emptyTrade, isIndian, setupRulesFromServer, tradeFromServer, withDerivedProfit, withLotSize,
 } from "./tradeFormState.mjs";
 import { firstErrorField, validateTradeForm } from "./validateTradeForm.mjs";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
@@ -144,7 +144,11 @@ export function useTradeForm({ market, mode = "add", tradeId, initialInstrumentT
   const setField = useCallback((name, value) => {
     setDirty(true);
     clearError(name);
-    setTrade((prev) => withDerivedProfit({ ...prev, [name]: sanitizeNumericField(name, value) }, name, market, instrumentType, mode));
+    setTrade((prev) => {
+      const next = withLotSize(prev, { ...prev, [name]: sanitizeNumericField(name, value) }, market);
+      const changed = next.lotSize === prev.lotSize ? name : "lotSize";
+      return withDerivedProfit(next, changed, market, instrumentType, mode);
+    });
   }, [clearError, instrumentType, market, mode]);
 
   const onChange = useCallback((e) => setField(e.target.name, e.target.value), [setField]);

@@ -3,6 +3,8 @@
 // never required, never shared. Every read/write is guarded: private windows
 // and blocked storage simply mean no defaults.
 
+import { lotSizeFor } from "./indianLots.mjs";
+
 const KEY = (market) => `ec:logDefaults:${market === "Indian_Market" ? "Indian_Market" : "Forex"}`;
 const MAX_TEXT = 60;
 
@@ -86,7 +88,10 @@ export function formDefaultsFrom(market, saved = {}) {
       if (UNDERLYING_PICKLIST.includes(saved.underlying)) out.underlying = saved.underlying;
       else { out.underlying = "Other"; out.underlyingOther = saved.underlying; }
     }
-    if (saved.quantity) out.quantity = String(saved.quantity);
+    // Earlier versions remembered a screenshot's units (65) as lots.
+    const size = lotSizeFor(saved.underlying);
+    const isUnits = size && saved.quantity >= size && saved.quantity % size === 0;
+    if (saved.quantity && !isUnits) out.quantity = String(saved.quantity);
   } else {
     if (saved.pair) out.pair = saved.pair;
     if (saved.lotSize) out.lotSize = String(saved.lotSize);

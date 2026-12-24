@@ -723,8 +723,8 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         ) : isInd ? (
           <>
             <div className="form-2col" style={{ ...grid2, marginBottom: 14 }}>
-              <FormInput label="Quantity" name="quantity" value={trade?.quantity} onChange={onChange} placeholder="50" type="number" />
-              <FormInput label="Lot size" name="lotSize" value={trade?.lotSize} onChange={onChange} placeholder="25" type="number" />
+              <FormInput label="Lots" name="quantity" value={trade?.quantity} onChange={onChange} placeholder="1" type="number" />
+              <FormInput label="Lot size" name="lotSize" value={trade?.lotSize} onChange={onChange} placeholder="65" type="number" />
               <FormSelect label="Option type" name="optionType" value={trade?.optionType} onChange={onChange} options={[{ value: "CE", label: "CE — Call" }, { value: "PE", label: "PE — Put" }]} />
             </div>
             {/* The server requires a strike on every option trade. */}

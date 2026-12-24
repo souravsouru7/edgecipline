@@ -10,12 +10,12 @@ import { deriveForexProfit, deriveIndianProfit } from "../lib/tradeProfit.js";
 import { riskRewardPayload } from "../lib/tradeValidation.js";
 import { getTodayInputValue, normalizeDateForInput } from "../lib/dateInput.js";
 import { normalizeSetupRules } from "../lib/setupRules.js";
+import { followLotSize, lotSizeFor, unitsAsLots } from "../lib/indianLots.mjs";
 
 export const INDIAN = "Indian_Market";
 
-// Indian options: underlying picklist and the lot size each one trades in.
+// Indian options: underlying picklist. Lot sizes are in lib/indianLots.mjs.
 export const UNDERLYINGS = ["NIFTY", "BANK NIFTY", "FIN NIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX", "Other"];
-export const LOT_SIZES = { "NIFTY": 25, "BANK NIFTY": 15, "FIN NIFTY": 25, "MIDCPNIFTY": 50, "SENSEX": 10, "BANKEX": 15, "Other": 1 };
 
 export const isIndian = (market) => market === INDIAN;
 export const isEquityOf = (market, instrumentType) => isIndian(market) && String(instrumentType).toUpperCase() === "EQUITY";
@@ -30,7 +30,7 @@ export function detectSession(market, now = new Date()) {
 }
 
 export function emptyTrade(market, { now = new Date(), defaults = {} } = {}) {
-  return {
+  const trade = {
     pair: "", type: "BUY", lotSize: "", entryPrice: "", exitPrice: "", stopLoss: "", takeProfit: "",
     profit: "", commission: "", swap: "",
     strategy: "", strategyCustom: "", setup: "",
@@ -49,6 +49,24 @@ export function emptyTrade(market, { now = new Date(), defaults = {} } = {}) {
     followedPlan: "",
     ...defaults,
   };
+  return isIndian(market) ? { ...trade, lotSize: str(trade.lotSize) || str(contractLotSize(trade)) } : trade;
+}
+
+/** The contract a form is on, in the shape lib/indianLots.mjs reads. */
+function contractOf(t) {
+  return { ...t, underlying: underlyingLabel(t), pair: "" };
+}
+
+/** Units in one lot for the picked index and expiry, or null for a stock. */
+export function contractLotSize(t) {
+  return lotSizeFor(underlyingLabel(t), t.expiryDate || t.tradeDate);
+}
+
+/** After a field change: the lot size follows the index and the expiry. */
+export function withLotSize(prev, next, market) {
+  if (!isIndian(market)) return next;
+  const lotSize = followLotSize(contractOf(prev), contractOf(next));
+  return lotSize === str(next.lotSize) ? next : { ...next, lotSize };
 }
 
 const str = (v) => (v === undefined || v === null ? "" : String(v));
@@ -60,19 +78,20 @@ export function tradeFromServer(data, market) {
     ? d.emotionalTags
     : String(d.emotionalTags || "").split(",").map((t) => t.trim()).filter(Boolean);
   const knownUnderlying = UNDERLYINGS.includes(d.underlying);
+  // Screenshot trades were saved with units as lots (65 for one NIFTY lot).
+  const lots = isIndian(market) ? unitsAsLots(d, { fromScreenshot: Boolean(d.ocrJobId) }) : null;
   const instrumentType = isIndian(market) ? (String(d.instrumentType || "").toUpperCase() === "EQUITY" ? "EQUITY" : "OPTION") : undefined;
   return {
     ...emptyTrade(market),
     ...d,
     pair: str(d.pair), type: str(d.type || "BUY").toUpperCase(),
-    lotSize: str(d.lotSize), entryPrice: str(d.entryPrice), exitPrice: str(d.exitPrice),
+    lotSize: str(lots?.lotSize ?? d.lotSize), entryPrice: str(d.entryPrice), exitPrice: str(d.exitPrice),
     stopLoss: str(d.stopLoss), takeProfit: str(d.takeProfit), profit: str(d.profit),
     commission: str(d.commission), swap: str(d.swap),
-    strikePrice: str(d.strikePrice), quantity: str(d.quantity), sharesQty: str(d.sharesQty),
+    strikePrice: str(d.strikePrice), quantity: str(lots?.quantity ?? d.quantity), sharesQty: str(d.sharesQty),
     brokerage: str(d.brokerage), sttTaxes: str(d.sttTaxes),
     underlying: d.underlying ? (knownUnderlying ? d.underlying : "Other") : "NIFTY",
     underlyingOther: d.underlying && !knownUnderlying ? d.underlying : "",
-    _originalUnderlying: d.underlying ? (knownUnderlying ? d.underlying : "Other") : "NIFTY",
     stockSymbol: str(d.stockSymbol || (instrumentType === "EQUITY" ? d.pair : "")),
     tradeDate: normalizeDateForInput(d.tradeDate || d.createdAt),
     expiryDate: normalizeDateForInput(d.expiryDate),
@@ -96,17 +115,15 @@ export function underlyingLabel(t) {
   return t.underlying === "Other" ? str(t.underlyingOther).trim() : t.underlying;
 }
 
-function indianLotSize(t, mode) {
-  // Edit keeps the lot size stored on the trade unless the underlying changed.
-  const stored = parseNumericField(t.lotSize);
-  if (mode === "edit" && stored > 0 && t.underlying === t._originalUnderlying) return stored;
-  return LOT_SIZES[t.underlying] || 1;
+function indianLotSize(t) {
+  const typed = parseNumericField(t.lotSize);
+  return typed > 0 ? typed : contractLotSize(t) ?? undefined;
 }
 
 /** P&L the server will save, from the fields typed so far (or null). */
-export function derivedProfit(t, market, instrumentType, mode = "add") {
+export function derivedProfit(t, market, instrumentType) {
   if (isIndian(market)) {
-    return deriveIndianProfit({ ...t, instrumentType, lotSize: indianLotSize(t, mode) });
+    return deriveIndianProfit({ ...t, instrumentType, lotSize: indianLotSize(t) });
   }
   return deriveForexProfit(t);
 }
@@ -119,7 +136,7 @@ const PNL_INPUTS = new Set([
 /** After a field change: refresh the calculated P&L when the inputs allow it. */
 export function withDerivedProfit(next, changedField, market, instrumentType, mode = "add") {
   if (changedField && !PNL_INPUTS.has(changedField)) return next;
-  const calculated = derivedProfit(next, market, instrumentType, mode);
+  const calculated = derivedProfit(next, market, instrumentType);
   if (calculated != null) return { ...next, profit: String(calculated) };
   // Add: P&L only ever comes from prices. Edit: keep a recorded P&L (e.g. a
   // broker-screenshot trade saved without per-unit prices).
@@ -128,7 +145,7 @@ export function withDerivedProfit(next, changedField, market, instrumentType, mo
 
 /** Can the trader type the P&L by hand? Only on Edit when prices can't produce it. */
 export function profitIsTyped(t, market, instrumentType, mode) {
-  return mode === "edit" && derivedProfit(t, market, instrumentType, mode) == null;
+  return mode === "edit" && derivedProfit(t, market, instrumentType) == null;
 }
 
 const numOrUndef = (v) => (str(v).trim() === "" ? undefined : parseNumericField(v));
@@ -207,7 +224,7 @@ export function buildTradePayload(t, { market, instrumentType, mode = "add", set
     segment: "F&O", instrumentType: "OPTION",
     tradeType: t.tradeType || "INTRADAY",
     quantity: numOrUndef(t.quantity),
-    lotSize: indianLotSize(t, mode),
+    lotSize: indianLotSize(t),
     expiryDate: t.expiryDate || undefined,
   };
 }

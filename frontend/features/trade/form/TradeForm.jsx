@@ -20,7 +20,7 @@ import RiskLimitsPrompt from "@/features/settings/components/RiskLimitsPrompt";
 import { getTodayInputValue } from "@/features/trade/lib/dateInput";
 import { blockInvalidNumberKeys } from "@/features/trade/lib/numericInput";
 import { CONFIDENCE, EMOTIONS, ENTRY_BASIS, MOODS, mistakeOptions } from "@/features/trade/data/tradeTags.mjs";
-import { INDIAN, LOT_SIZES, UNDERLYINGS, isEquityOf, isIndian, profitIsTyped } from "./tradeFormState.mjs";
+import { INDIAN, UNDERLYINGS, isEquityOf, isIndian, profitIsTyped } from "./tradeFormState.mjs";
 import { tradeViewPath, useTradeForm } from "./useTradeForm";
 
 const SECTIONS = [
@@ -68,6 +68,15 @@ const numberProps = (integer = false) => ({
   onKeyDown: blockInvalidNumberKeys,
   mono: true,
 });
+
+/** "2 lots × 65 = 130 units", so the size behind the P&L is never hidden. */
+function lotSizeHint(trade) {
+  const lots = Number(trade.quantity);
+  const size = Number(trade.lotSize);
+  if (!(size > 0)) return "Units in one lot. Your broker shows it.";
+  if (!(lots > 0)) return `1 lot = ${size} units`;
+  return `${lots} ${lots === 1 ? "lot" : "lots"} × ${size} = ${lots * size} units`;
+}
 
 /**
  * The one trade form. Forex and Indian (options / stocks), Add and Edit.
@@ -235,8 +244,13 @@ export default function TradeForm({ market, mode = "add", tradeId, initialInstru
                   </Field>
                 )}
                 {indian && !equity && (
-                  <Field label="Lots" required={!editing} error={errors.quantity} hint={trade.underlying !== "Other" ? `1 lot = ${LOT_SIZES[trade.underlying]} units` : undefined}>
+                  <Field label="Lots" required={!editing} error={errors.quantity}>
                     <Input name="quantity" value={trade.quantity} onChange={onChange} placeholder="2" {...numberProps(true)} />
+                  </Field>
+                )}
+                {indian && !equity && (
+                  <Field label="Lot size" required={!editing} error={errors.lotSize} hint={lotSizeHint(trade)}>
+                    <Input name="lotSize" value={trade.lotSize} onChange={onChange} placeholder="500" {...numberProps(true)} />
                   </Field>
                 )}
               </div>

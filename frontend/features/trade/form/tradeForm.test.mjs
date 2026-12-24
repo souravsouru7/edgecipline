@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildTradePayload, emptyTrade, profitIsTyped, tradeFromServer, withDerivedProfit,
+  buildTradePayload, emptyTrade, profitIsTyped, tradeFromServer, withDerivedProfit, withLotSize,
 } from "./tradeFormState.mjs";
 import { firstErrorField, validateTradeForm } from "./validateTradeForm.mjs";
 
@@ -68,7 +68,7 @@ test("payloads keep each market's shape", () => {
   const opt = buildTradePayload({ ...emptyTrade("Indian_Market"), strikePrice: "26100", quantity: "2", optionType: "PE", entryPrice: "80", exitPrice: "100", tradeDate: TODAY },
     { market: "Indian_Market", instrumentType: "OPTION", mode: "add" });
   assert.equal(opt.pair, "NIFTY 26100 PE");
-  assert.equal(opt.lotSize, 25);
+  assert.equal(opt.lotSize, 65);
   assert.equal(opt.instrumentType, "OPTION");
 
   const eq = buildTradePayload({ ...emptyTrade("Indian_Market"), stockSymbol: "tcs", sharesQty: "10" },
@@ -77,12 +77,51 @@ test("payloads keep each market's shape", () => {
   assert.equal(eq.segment, "EQUITY");
 });
 
+const pick = (form, change) => withLotSize(form, { ...form, ...change }, "Indian_Market");
+const option = (extra = {}) => ({ ...emptyTrade("Indian_Market"), strikePrice: "26100", quantity: "1", entryPrice: "100", exitPrice: "110", ...extra });
+
+test("the lot size fills in, follows the index and expiry, and keeps a typed one", () => {
+  const form = option();
+  assert.equal(form.lotSize, "65");
+  assert.equal(withDerivedProfit(form, "exitPrice", "Indian_Market", "OPTION").profit, "650");
+  assert.equal(withDerivedProfit({ ...form, type: "SELL" }, "type", "Indian_Market", "OPTION").profit, "-650");
+
+  const sensex = pick({ ...form, expiryDate: "2026-12-31" }, { underlying: "SENSEX" });
+  assert.equal(sensex.lotSize, "20");
+  assert.equal(pick(sensex, { expiryDate: "2027-01-07" }).lotSize, "25");
+  assert.equal(pick({ ...sensex, lotSize: "40" }, { expiryDate: "2027-01-07" }).lotSize, "40");
+  assert.equal(emptyTrade("Indian_Market", { defaults: { underlying: "BANK NIFTY" } }).lotSize, "30");
+  assert.equal(emptyTrade("Forex").lotSize, "");
+});
+
+test("a stock option needs its own lot size, and uses it for the P&L", () => {
+  const ctx = { market: "Indian_Market", instrumentType: "OPTION", mode: "add" };
+  const stock = pick(option(), { underlying: "Other" });
+  assert.equal(stock.lotSize, "");
+  assert.equal(withDerivedProfit(stock, "exitPrice", "Indian_Market", "OPTION").profit, "");
+  assert.ok(validateTradeForm(stock, ctx).lotSize);
+  assert.ok(validateTradeForm({ ...stock, lotSize: "500.5" }, ctx).lotSize);
+  // Typing the symbol after the size must not clear it.
+  const typed = pick({ ...stock, lotSize: "500" }, { underlyingOther: "RELIANCE" });
+  assert.equal(typed.lotSize, "500");
+  assert.equal(validateTradeForm(typed, ctx).lotSize, undefined);
+  assert.equal(buildTradePayload(withDerivedProfit(typed, "lotSize", "Indian_Market", "OPTION"), ctx).profit, 5000);
+});
+
+test("a screenshot trade saved in units opens as lots", () => {
+  const saved = { underlying: "NIFTY", pair: "NIFTY 25850 CE", quantity: 65, lotSize: 25, entryPrice: 103.25, exitPrice: 234.95, profit: 8560.5, expiryDate: "2026-12-15" };
+  const form = tradeFromServer(saved, "Indian_Market");
+  assert.deepEqual([form.quantity, form.lotSize, form.profit], ["1", "65", "8560.5"]);
+  const bare = tradeFromServer({ ...saved, entryPrice: null, exitPrice: null, ocrJobId: "j" }, "Indian_Market");
+  assert.equal(bare.quantity, "1");
+});
+
 test("edit keeps a stored lot size and normalises comma tags", () => {
   const form = tradeFromServer({ underlying: "NIFTY", lotSize: 75, strikePrice: 26000, emotionalTags: "Fear, Calm", tradeDate: "2026-11-30T10:00:00Z" }, "Indian_Market");
   assert.deepEqual(form.emotionalTags, ["Fear", "Calm"]);
   assert.equal(form.tradeDate, "2026-11-30");
   const payload = buildTradePayload(form, { market: "Indian_Market", instrumentType: "OPTION", mode: "edit" });
   assert.equal(payload.lotSize, 75);
-  const changed = buildTradePayload({ ...form, underlying: "BANK NIFTY" }, { market: "Indian_Market", instrumentType: "OPTION", mode: "edit" });
-  assert.equal(changed.lotSize, 15);
+  assert.equal(pick(form, { expiryDate: "2026-12-29" }).lotSize, "75");
+  assert.equal(pick(form, { underlying: "BANK NIFTY" }).lotSize, "30");
 });
