@@ -237,7 +237,7 @@ function detectWinStreakPatterns(sorted) {
     insight = `After ${label}: win rate drops to ${s.winRate}% (base: ${fix1(baseWinRate)}%) — possible overconfidence pattern.`;
   }
 
-  return { after1Win: result["1"] || null, after2Wins: result["2"] || null, after3Wins: result["3"] || null, after4PlusWins: result["4+"] || null, overconfidenceDetected, overconfidenceKey, insight };
+  return { after1Win: result["1"] || null, after2Wins: result["2"] || null, after3Wins: result["3"] || null, after4PlusWins: result["4+"] || null, overconfidenceDetected, overconfidenceKey, baseWinRate: fix1(baseWinRate), insight };
 }
 
 // ── Module 3: Confidence Range Patterns ───────────────────────────────────────
