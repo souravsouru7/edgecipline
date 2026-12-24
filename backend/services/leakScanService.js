@@ -10,8 +10,9 @@
 // result: no images, no trades.
 //
 // AI cost control (config/entitlements.js LEAK_SCAN): at most `maxImages`
-// screenshots per scan and `scansPerWindow` scans per `windowDays`. The slot
-// is taken atomically before any AI call and given back when the scan could
+// screenshots per scan and the tier's `limits.leakScan.scans` per
+// `windowDays` (read at request time, so an upgrade opens more scans at once
+// and a downgrade never goes below zero left). The slot is taken atomically before any AI call and given back when the scan could
 // not produce a result (nothing readable, too few trades, AI down).
 //
 // Tier shaping: everyone sees the total and which leaks were found. The ₹/$
@@ -19,8 +20,8 @@
 // (Pro and up) — lower tiers never receive those numbers.
 
 const ApiError = require("../utils/ApiError");
-const { LEAK_SCAN } = require("../config/entitlements");
-const { hasFeatureLevel, requiredTierFor } = require("./entitlementService");
+const { ENTITLEMENT_MATRIX, LEAK_SCAN } = require("../config/entitlements");
+const { getEntitlements, hasFeatureLevel, requiredTierFor } = require("./entitlementService");
 const usageCounter = require("./usageCounterService");
 const { isPremium } = require("../utils/premium");
 const aiExtraction = require("./aiExtractionService");
@@ -29,7 +30,7 @@ const UsageCounter = require("../models/UsageCounter");
 const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const { computeLeakScan, mergeTrades, normaliseTrade } = require("../utils/leakScan");
-const { TIER_PRICES_INR } = require("../constants/plans");
+const { TIER_LABELS, TIER_PRICES_INR, TIERS, tierRank } = require("../constants/plans");
 const { logger } = require("../utils/logger");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -46,33 +47,54 @@ function resolveMarket(value) {
   return market;
 }
 
-async function getQuota(userId, now = new Date()) {
-  const row = await UsageCounter.findOne({ user: userId, key: COUNTER_KEY }).select("count expiresAt").lean();
+// "free scan" on Free, plain "scan" for paying users.
+const scanWord = (user) => (getEntitlements(user).tier === TIERS.FREE ? "free scan" : "scan");
+
+// The next tier up that gets more scans, or null (Elite).
+function moreScansFor(tier) {
+  const mine = ENTITLEMENT_MATRIX[tier].limits.leakScan.scans;
+  const next = [TIERS.STARTER, TIERS.PRO, TIERS.ELITE]
+    .find((t) => tierRank(t) > tierRank(tier) && ENTITLEMENT_MATRIX[t].limits.leakScan.scans > mine);
+  return next ? { tier: next, tierLabel: TIER_LABELS[next], scans: ENTITLEMENT_MATRIX[next].limits.leakScan.scans } : null;
+}
+
+async function getQuota(user, now = new Date()) {
+  const { tier, tierLabel, source, limits } = getEntitlements(user, now.getTime());
+  const limit = limits.leakScan.scans;
+  const row = await UsageCounter.findOne({ user: user._id, key: COUNTER_KEY }).select("count expiresAt").lean();
   const active = row && row.expiresAt > now;
   const used = active ? row.count : 0;
-  const remaining = Math.max(0, LEAK_SCAN.scansPerWindow - used);
+  const remaining = Math.max(0, limit - used);
   return {
-    limit: LEAK_SCAN.scansPerWindow,
+    tier,
+    tierLabel,
+    // Starter on the 7-day Pro taste: Pro's scans, but not a Pro plan.
+    proTaste: source === "pro_taste",
+    limit,
     windowDays: LEAK_SCAN.windowDays,
     maxImages: LEAK_SCAN.maxImages,
     used,
     remaining,
     nextScanAt: remaining === 0 && active ? row.expiresAt.toISOString() : null,
+    moreScans: moreScansFor(tier),
   };
 }
 
-async function reserveScan(userId, now) {
+async function reserveScan(user, now) {
   const res = await usageCounter.tryIncrement(
-    userId,
+    user._id,
     COUNTER_KEY,
-    LEAK_SCAN.scansPerWindow,
+    getEntitlements(user, now.getTime()).limits.leakScan.scans,
     new Date(now.getTime() + LEAK_SCAN.windowDays * DAY_MS)
   );
   if (!res.ok) {
-    const quota = await getQuota(userId, now);
+    const quota = await getQuota(user, now);
+    const used = quota.tier === TIERS.FREE
+      ? "You've used your free Leak Scan."
+      : `You've used all ${quota.limit} Leak Scans for now.`;
     throw new ApiError(
       429,
-      `You've used your free Leak Scan. You can run the next one after ${quota.nextScanAt ? quota.nextScanAt.slice(0, 10) : "the window resets"}.`,
+      `${used} You can run the next one after ${quota.nextScanAt ? quota.nextScanAt.slice(0, 10) : "the window resets"}.`,
       "LEAK_SCAN_LIMIT",
       quota,
       true
@@ -189,12 +211,12 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
       429,
       "Leak Scan is busy right now and paused for today. Your scan wasn't used — please try again tomorrow.",
       "LEAK_SCAN_LIMIT",
-      await getQuota(user._id, now),
+      await getQuota(user, now),
       true
     );
   }
 
-  await reserveScan(user._id, now);
+  await reserveScan(user, now);
   let kept = false;
   try {
     const operationId = `leakscan:${user._id}:${now.getTime()}`;
@@ -206,7 +228,7 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
       if (wrong) throw new ApiError(422, wrong.message, "WRONG_MARKET_TYPE", null, true);
       throw new ApiError(
         422,
-        "We couldn't read any trades from these screenshots. Upload your broker's P&L or order-history list and try again — your free scan was not used.",
+        `We couldn't read any trades from these screenshots. Upload your broker's P&L or order-history list and try again — your ${scanWord(user)} was not used.`,
         "LEAK_SCAN_UNREADABLE",
         null,
         true
@@ -221,7 +243,7 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
     if (!result.enoughTrades) {
       throw new ApiError(
         422,
-        `We found only ${result.tradesRead} trades. Add more screenshots (at least ${LEAK_SCAN.minTrades} trades) — your free scan was not used.`,
+        `We found only ${result.tradesRead} trades. Add more screenshots (at least ${LEAK_SCAN.minTrades} trades) — your ${scanWord(user)} was not used.`,
         "LEAK_SCAN_TOO_FEW_TRADES",
         { tradesRead: result.tradesRead, minTrades: LEAK_SCAN.minTrades },
         true
@@ -239,7 +261,7 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
       expiresAt: new Date(now.getTime() + LeakScan.RETENTION_DAYS * DAY_MS),
     });
     kept = true;
-    return { scan: shapeScan(user, scan.toObject()), quota: await getQuota(user._id, now), imagesSkipped: list.length - readOk.length };
+    return { scan: shapeScan(user, scan.toObject()), quota: await getQuota(user, now), imagesSkipped: list.length - readOk.length };
   } finally {
     if (!kept) await usageCounter.decrement(user._id, COUNTER_KEY).catch(() => {});
   }
@@ -248,7 +270,7 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
 /** Latest scan (shaped) + quota, for the page on load. */
 async function getLatest(user, now = new Date()) {
   const scan = await LeakScan.findOne({ user: user._id }).sort({ createdAt: -1 }).lean();
-  return { scan: scan ? shapeScan(user, scan) : null, quota: await getQuota(user._id, now) };
+  return { scan: scan ? shapeScan(user, scan) : null, quota: await getQuota(user, now) };
 }
 
 module.exports = { COUNTER_KEY, getLatest, getQuota, mapLimited, runLeakScan, shapeScan, upgradeOfferFor };

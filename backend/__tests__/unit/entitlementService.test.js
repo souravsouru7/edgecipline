@@ -42,6 +42,7 @@ describe('entitlement matrix (approved spec)', () => {
     expect(m.free.limits.tradesLifetimePerMarket).toBe(2);
     expect([m.starter, m.pro, m.elite].map((t) => t.limits.coach.daily)).toEqual([10, 40, 80]);
     expect([m.starter, m.pro, m.elite].map((t) => t.limits.ocr.daily)).toEqual([20, 50, 75]);
+    expect([m.free, m.starter, m.pro, m.elite].map((t) => t.limits.leakScan.scans)).toEqual([1, 2, 4, 8]);
     expect([m.starter, m.pro, m.elite].map((t) => t.limits.tradesLifetimePerMarket)).toEqual([null, null, null]);
   });
 

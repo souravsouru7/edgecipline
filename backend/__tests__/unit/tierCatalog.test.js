@@ -185,6 +185,15 @@ describe('comparison table', () => {
     expect(missionCountFor('free')).toBe(8);
   });
 
+  test('Leak Scan differs on every plan', () => {
+    expect(row('AI Leak Scan').values).toEqual({
+      free: 'Total only, 1 every 30 days',
+      starter: 'Total only, 2 every 30 days',
+      pro: 'Full breakdown, 4 every 30 days',
+      elite: 'Full breakdown, 8 every 30 days',
+    });
+  });
+
   test('level cells are text for every tier that has the feature', () => {
     for (const label of ['Psychology cost', 'Trading DNA', 'Execution report', 'Weekly AI report']) {
       for (const v of Object.values(row(label).values)) expect(typeof v).toBe('string');

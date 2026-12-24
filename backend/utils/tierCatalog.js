@@ -89,6 +89,9 @@ function screenshotLine(tier) {
   return ocr.monthly ? `${ocr.daily}/day (${inr(ocr.monthly)}/month)` : `${ocr.daily}/day`;
 }
 
+// "1 every 30 days", "4 every 30 days"
+const leakScanLine = (tier) => `${ENTITLEMENT_MATRIX[tier].limits.leakScan.scans} every ${LEAK_SCAN.windowDays} days`;
+
 // Strategy PDF Section 3, ✓ lines only (built). Each paid tier lists what it
 // adds on top of the tier below ("Everything in Free / Starter / Pro").
 // Free is shown as a card on the Plans page (never sold) so users can see
@@ -107,7 +110,7 @@ const TIER_CARD_COPY = Object.freeze({
         `Screenshot auto-fill — ${limits.ocr.perMarket} in each market`,
         "P&L analytics, Mind Score, streaks and pre-trade checklist",
         `AI Coach — ${limits.coach.weekly} questions a week`,
-        `Free AI Leak Scan — once every ${LEAK_SCAN.windowDays} days`,
+        `AI Leak Scan — ${leakScanLine(TIERS.FREE)}`,
         "CSV export — your data is always yours",
       ];
     },
@@ -123,6 +126,7 @@ const TIER_CARD_COPY = Object.freeze({
       "Mind Score, streaks, Today's plan, pre-trade checklist, loss-limit alerts",
       "Psychology cost: total + top 3 leaks · basic DNA, patterns, weekly report",
       coachLine(TIERS.STARTER),
+      `AI Leak Scan — ${leakScanLine(TIERS.STARTER)}`,
       "Monthly Report Card — share your month on Instagram",
     ],
   },
@@ -136,6 +140,7 @@ const TIER_CARD_COPY = Object.freeze({
       "AI Loss Debrief — 2 lines after every loss: why it happened, what to do next",
       "AI Pre-market Plan — today's danger hours and rules from your own losses",
       "Full psychology cost (every emotion and mistake) + all pattern modules",
+      `Full Leak Scan — what each leak cost and which trades did it, ${leakScanLine(TIERS.PRO)}`,
       `Full Trading DNA and weekly report (refresh every ${cooldownHoursFor("full")}h)`,
       "Personalised Morning Mentor, reflection score breakdown",
       `All ${missionCountFor(TIERS.PRO)} missions, data-driven weekly targets, advanced execution report`,
@@ -151,6 +156,7 @@ const TIER_CARD_COPY = Object.freeze({
       "Trading DNA compare 30 / 90 / 365 days — \"how you changed\"",
       "Trade-by-trade drill-down of costliest mistakes and execution",
       "Custom missions, personalised weekly goals, priority support",
+      `Full Leak Scan — ${leakScanLine(TIERS.ELITE)}`,
       "Download reports as PDF — keep them or send to a mentor",
       "30-Day Discipline Programme — 4 guided weeks and a badge",
       "AI Monthly Coach Letter — a personal letter on your progress",
@@ -254,7 +260,7 @@ const COMPARISON_SPEC = [
       ["Psychology cost", level("psychologyCost")],
       ["Pattern detection", level("patterns")],
       ["Trading DNA", level("tradingDna")],
-      ["AI Leak Scan", (t) => (feat(t).leakScanDetails ? "Full breakdown" : "Total only")],
+      ["AI Leak Scan", (t) => `${feat(t).leakScanDetails ? "Full breakdown" : "Total only"}, ${leakScanLine(t)}`],
       ["Tilt Guard", flag("tiltGuard")],
     ],
   },

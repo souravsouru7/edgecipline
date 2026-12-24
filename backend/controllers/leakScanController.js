@@ -3,7 +3,8 @@
 // Free AI Leak Scan (build-plan job 13).
 //   GET  /api/leak-scan  -> { scan | null, quota }
 //   POST /api/leak-scan  multipart: images[] (max LEAK_SCAN.maxImages), marketType
-// Any signed-up user (protect). Rules and caps: config/entitlements.js LEAK_SCAN.
+// Any signed-up user (protect). Rules: config/entitlements.js LEAK_SCAN;
+// scans per tier: limits.leakScan in the same file.
 
 const asyncHandler = require("../utils/asyncHandler");
 const { getLatest, runLeakScan } = require("../services/leakScanService");
