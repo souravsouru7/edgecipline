@@ -124,8 +124,13 @@ export function scansByMarket(data) {
   return data?.scan ? { [data.scan.marketType]: data.scan } : {};
 }
 
-// The market to open on: the one in use, unless only the other has a result.
-export function defaultScanMarket(data, currentMarket) {
+const JUST_FINISHED_MS = 60 * 60 * 1000;
+
+// The market to open on: the one in use, unless only the other has a result
+// or a scan there just finished (people leave the page while it runs).
+export function defaultScanMarket(data, currentMarket, now = Date.now()) {
+  const age = now - new Date(data?.scan?.createdAt).getTime();
+  if (age < JUST_FINISHED_MS) return data.scan.marketType;
   const scans = scansByMarket(data);
   return scans[currentMarket] || !data?.scan ? currentMarket : data.scan.marketType;
 }

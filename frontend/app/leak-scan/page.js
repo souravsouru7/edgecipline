@@ -231,6 +231,7 @@ function LeakScanContent() {
         .ls-unlock { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--ec-accent-soft); color: var(--ec-accent-text); font-size: 13px; font-weight: 600; }
         .ls-unlock span { flex: 1 1 180px; }
         .ls-offer { margin: 16px 0 0; font-size: 14px; color: var(--ec-text-2); }
+        .ls-card .ec-lockrow { margin-top: 12px; }
         .ls-note { margin: 12px 0 0; font-size: 12px; color: var(--ec-text-2); }
         .ls-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
         .ls-btn--primary { background: var(--ec-accent); border-color: var(--ec-accent); color: var(--ec-on-accent); }

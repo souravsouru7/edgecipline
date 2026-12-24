@@ -94,6 +94,11 @@ test("results per market, also from an older server", () => {
   assert.equal(defaultScanMarket({ scan: fx, scans: { Forex: fx, Indian_Market: ind } }, "Indian_Market"), "Indian_Market");
   assert.equal(defaultScanMarket({ scan: null, scans: {} }, "Indian_Market"), "Indian_Market");
   assert.equal(defaultScanMarket(undefined, "Forex"), "Forex");
+  // Left the page while a Forex scan ran: come back to that result.
+  const now = Date.parse("2026-12-24T10:00:00.000Z");
+  const both = (createdAt) => ({ scan: { ...fx, createdAt }, scans: { Forex: { ...fx, createdAt }, Indian_Market: ind } });
+  assert.equal(defaultScanMarket(both("2026-12-24T09:50:00.000Z"), "Indian_Market", now), "Forex");
+  assert.equal(defaultScanMarket(both("2026-12-20T09:50:00.000Z"), "Indian_Market", now), "Indian_Market");
 });
 
 test("pickFiles keeps images only, max 10", () => {
