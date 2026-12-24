@@ -29,7 +29,7 @@ const User = require('../../models/Users');
 const LeakScan = require('../../models/LeakScan');
 const UsageCounter = require('../../models/UsageCounter');
 const IndianTrade = require('../../models/IndianTrade');
-const { COUNTER_KEY } = require('../../services/leakScanService');
+const { COUNTER_KEY, LOCK_KEY } = require('../../services/leakScanService');
 
 const DAY = 86400000;
 const created = [];
@@ -208,6 +208,67 @@ test('too few trades -> 422 and slot given back; saved journal trades are added'
   const ok = await scan(userId);
   expect(ok.status).toBe(201);
   expect(ok.body.scan).toMatchObject({ tradesRead: 5, tradesFromJournal: 3, tradesFromScreenshots: 2 });
+});
+
+const counterRow = (userId) => UsageCounter.findOne({ user: userId, key: COUNTER_KEY }).lean();
+const putCounter = (userId, doc) => UsageCounter.collection.insertOne({ user: new mongoose.Types.ObjectId(userId), key: COUNTER_KEY, ...doc });
+
+test('an ended window Mongo has not deleted yet does not refuse the scan', async () => {
+  const userId = await makeUser();
+  await putCounter(userId, { count: 1, expiresAt: new Date(Date.now() - 1000) });
+  expect((await getScan(userId)).body.quota.remaining).toBe(1);
+  mockExtract.mockResolvedValue(MONTH);
+  expect((await scan(userId)).status).toBe(201);
+  expect((await counterRow(userId)).expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
+});
+
+test('a given-back scan does not start the 30 days', async () => {
+  const userId = await makeUser();
+  await putCounter(userId, { count: 0, expiresAt: new Date(Date.now() + DAY) });
+  mockExtract.mockResolvedValue(MONTH);
+  expect((await scan(userId)).status).toBe(201);
+  expect((await counterRow(userId)).expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
+});
+
+test('one scan at a time: the second is refused and uses nothing, then it is free again', async () => {
+  const userId = await proUser();
+  let release;
+  const started = new Promise((resolve) => {
+    mockExtract.mockImplementationOnce(() => { resolve(); return new Promise((r) => { release = () => r(MONTH); }); });
+  });
+  const first = scan(userId).then((r) => r);
+  await started;
+  const second = await scan(userId);
+  expect(second.status).toBe(409);
+  expect(second.body.errorCode).toBe('LEAK_SCAN_RUNNING');
+  expect(mockExtract).toHaveBeenCalledTimes(1);
+  release();
+  expect((await first).body.quota).toMatchObject({ used: 1, remaining: 3 });
+
+  mockExtract.mockResolvedValue(MONTH);
+  expect((await scan(userId)).status).toBe(201);
+});
+
+test('a refused scan (limit or unreadable) also frees the lock', async () => {
+  const userId = await makeUser();
+  mockExtract.mockResolvedValue(null);
+  expect((await scan(userId)).status).toBe(422);
+  mockExtract.mockResolvedValue(MONTH);
+  expect((await scan(userId)).status).toBe(201);
+  expect((await scan(userId)).status).toBe(429);
+  expect((await UsageCounter.findOne({ user: userId, key: LOCK_KEY }).lean()).count).toBe(0);
+});
+
+test('keeps the latest result of each market; scan is the newest', async () => {
+  const userId = await proUser();
+  mockExtract.mockResolvedValue(MONTH);
+  expect((await getScan(userId)).body).toMatchObject({ scan: null, scans: {} });
+  await scan(userId, 1, 'Indian_Market');
+  await scan(userId, 1, 'Forex');
+  const { body } = await getScan(userId);
+  expect(body.scan.marketType).toBe('Forex');
+  expect(body.scans.Forex.currency).toBe('USD');
+  expect(body.scans.Indian_Market.currency).toBe('INR');
 });
 
 test('wrong market screenshot -> 422 with the extractor message, slot given back', async () => {

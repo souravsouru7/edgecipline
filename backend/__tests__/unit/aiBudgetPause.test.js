@@ -12,11 +12,13 @@ jest.mock("../../queues/ocrQueue", () => ({ ocrQueue: {} }));
 jest.mock("../../config/cloudinary", () => ({ uploader: {} }));
 jest.mock("../../models/UsageCounter", () => {
   const query = { select: () => query, lean: async () => null };
-  return { findOne: () => query };
+  return { findOne: () => query, deleteOne: jest.fn(async () => ({})) };
 });
 jest.mock("../../services/usageCounterService", () => ({
   tryIncrement: jest.fn(async () => ({ ok: false, count: 1 })),
   decrement: jest.fn(async () => {}),
+  tryLock: jest.fn(async () => new Date()),
+  unlock: jest.fn(async () => {}),
 }));
 jest.mock("../../services/aiExtractionService", () => ({ extractTradeWithGeminiVision: jest.fn() }));
 jest.mock("../../queues/tradingDnaQueue", () => ({ enqueueTradingDnaJob: jest.fn(), getTradingDnaJobSnapshot: jest.fn() }));

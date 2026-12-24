@@ -35,6 +35,11 @@ const { logger } = require("../utils/logger");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const COUNTER_KEY = "leakscan:window";
+// One scan at a time per user: two tabs, or a retry after a timeout while the
+// first scan is still running, must not use two scans. The lease outlives the
+// slowest scan and frees itself if the server dies mid-scan.
+const LOCK_KEY = "leakscan:running";
+const LOCK_MS = 5 * 60 * 1000;
 const MARKETS = Object.freeze({ Forex: "USD", Indian_Market: "INR" });
 const EXTRACT_CONCURRENCY = 3;
 const JOURNAL_LIMIT = 1000;
@@ -81,6 +86,15 @@ async function getQuota(user, now = new Date()) {
 }
 
 async function reserveScan(user, now) {
+  // Mongo deletes ended windows only about once a minute, and a scan that was
+  // given back leaves a zero row that still carries the old end date. Clear
+  // both, so an ended window never refuses a scan and the days count from the
+  // first scan really used.
+  await UsageCounter.deleteOne({
+    user: user._id,
+    key: COUNTER_KEY,
+    $or: [{ expiresAt: { $lte: now } }, { count: { $lte: 0 } }],
+  });
   const res = await usageCounter.tryIncrement(
     user._id,
     COUNTER_KEY,
@@ -216,9 +230,22 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
     );
   }
 
-  await reserveScan(user, now);
+  const lock = await usageCounter.tryLock(user._id, LOCK_KEY, LOCK_MS);
+  if (!lock) {
+    throw new ApiError(
+      409,
+      "A scan is already running. Give it a few minutes, then open this page again to see the result.",
+      "LEAK_SCAN_RUNNING",
+      null,
+      true
+    );
+  }
+
+  let reserved = false;
   let kept = false;
   try {
+    await reserveScan(user, now);
+    reserved = true;
     const operationId = `leakscan:${user._id}:${now.getTime()}`;
     const reads = await mapLimited(list, EXTRACT_CONCURRENCY, (img, i) => readScreenshot(img, i, { userId: user._id, marketType: market, operationId }));
     const readOk = reads.filter((r) => r.ok);
@@ -263,14 +290,27 @@ async function runLeakScan({ user, marketType, images, now = new Date() }) {
     kept = true;
     return { scan: shapeScan(user, scan.toObject()), quota: await getQuota(user, now), imagesSkipped: list.length - readOk.length };
   } finally {
-    if (!kept) await usageCounter.decrement(user._id, COUNTER_KEY).catch(() => {});
+    if (reserved && !kept) await usageCounter.decrement(user._id, COUNTER_KEY).catch(() => {});
+    await usageCounter.unlock(user._id, LOCK_KEY, lock).catch(() => {});
   }
 }
 
-/** Latest scan (shaped) + quota, for the page on load. */
+/**
+ * For the page on load: the latest scan in each market (shaped) + quota.
+ * `scan` is the newest of them — what shipped apps read.
+ */
 async function getLatest(user, now = new Date()) {
-  const scan = await LeakScan.findOne({ user: user._id }).sort({ createdAt: -1 }).lean();
-  return { scan: scan ? shapeScan(user, scan) : null, quota: await getQuota(user, now) };
+  const [quota, ...rows] = await Promise.all([
+    getQuota(user, now),
+    ...Object.keys(MARKETS).map((marketType) => LeakScan.findOne({ user: user._id, marketType }).sort({ createdAt: -1 }).lean()),
+  ]);
+  const found = rows.filter(Boolean);
+  const newest = found.reduce((best, row) => (!best || row.createdAt > best.createdAt ? row : best), null);
+  return {
+    scan: newest ? shapeScan(user, newest) : null,
+    scans: Object.fromEntries(found.map((row) => [row.marketType, shapeScan(user, row)])),
+    quota,
+  };
 }
 
-module.exports = { COUNTER_KEY, getLatest, getQuota, mapLimited, runLeakScan, shapeScan, upgradeOfferFor };
+module.exports = { COUNTER_KEY, LOCK_KEY, getLatest, getQuota, mapLimited, runLeakScan, shapeScan, upgradeOfferFor };

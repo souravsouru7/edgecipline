@@ -1,7 +1,7 @@
 "use strict";
 
 // Free AI Leak Scan (build-plan job 13).
-//   GET  /api/leak-scan  -> { scan | null, quota }
+//   GET  /api/leak-scan  -> { scan | null, scans: { [market]: scan }, quota }
 //   POST /api/leak-scan  multipart: images[] (max LEAK_SCAN.maxImages), marketType
 // Any signed-up user (protect). Rules: config/entitlements.js LEAK_SCAN;
 // scans per tier: limits.leakScan in the same file.
