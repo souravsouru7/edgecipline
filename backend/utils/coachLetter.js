@@ -53,6 +53,32 @@ function buildFacts(snapshot, currency) {
   return Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0)));
 }
 
+/**
+ * The month's figures printed next to the letter in the PDF. Same source as
+ * the letter's facts, so the cards and the text agree. Null = not known.
+ */
+function letterStats(snapshot, currency) {
+  const f = buildFacts(snapshot, currency);
+  const leaks = (snapshot?.psychology?.topLeaks || []).slice(0, 3)
+    .map((l) => ({ name: l.name, type: l.type || null, cost: num(l.cost), trades: num(l.count) }))
+    .filter((l) => l.name && l.cost !== null);
+  return {
+    currency,
+    trades: f.trades ?? null,
+    tradingDays: f.tradingDays ?? null,
+    netPnL: f.netPnL ?? null,
+    netPnLChange: f.change?.netPnL ?? null,
+    winRatePct: f.winRatePct ?? null,
+    winRateChange: f.change?.winRatePts ?? null,
+    profitFactor: f.profitFactor ?? null,
+    avgWin: f.avgWin ?? null,
+    avgLoss: f.avgLoss ?? null,
+    planAdherencePct: f.planAdherencePct ?? null,
+    emotionCost: f.emotionCost ?? null,
+    leaks,
+  };
+}
+
 function buildPrompt({ name, facts, maxChars }) {
   return `You are a warm, honest trading coach writing a short personal letter to your trader${name ? `, ${name}` : ""}, about their month.
 
@@ -143,4 +169,4 @@ function fallbackLetter(facts) {
   return { opening, wins, leaks, focus, closing };
 }
 
-module.exports = { SECTIONS, buildFacts, buildPrompt, fallbackLetter, firstName, monthLabel, numbersMatchFacts, parseLetter };
+module.exports = { SECTIONS, buildFacts, buildPrompt, fallbackLetter, firstName, letterStats, monthLabel, numbersMatchFacts, parseLetter };

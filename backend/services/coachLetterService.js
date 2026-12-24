@@ -20,7 +20,7 @@ const { buildMonthlySnapshot, MIN_TRADES_FOR_REVIEW } = require("../utils/monthl
 const { containsProhibitedFinancialAdvice } = require("./geminiService");
 const { guardedCall } = require("../utils/geminiCircuit");
 const { applyFeatureThinking, maxOutputFor, modelFor } = require("../utils/geminiConfig");
-const { SECTIONS, buildFacts, buildPrompt, fallbackLetter, firstName, monthLabel, numbersMatchFacts, parseLetter } = require("../utils/coachLetter");
+const { SECTIONS, buildFacts, buildPrompt, fallbackLetter, firstName, letterStats, monthLabel, numbersMatchFacts, parseLetter } = require("../utils/coachLetter");
 const { logger } = require("../utils/logger");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,6 +35,7 @@ const present = (doc, extra = {}) => ({
   greetingName: doc.greetingName || "",
   letter: Object.fromEntries(SECTIONS.map((k) => [k, doc[k]])),
   createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
+  stats: doc.stats || null,
   ...extra,
 });
 
@@ -43,6 +44,27 @@ async function monthSnapshot(userId, marketType, month) {
   if (review?.snapshot) return review.snapshot;
   const data = await loadMonthData(userId, marketType, month);
   return buildMonthlySnapshot({ month, marketType, ...data });
+}
+
+/**
+ * Figures for a letter saved before `stats` existed. Trades may have been
+ * edited since, so they are used (and kept) only when every number in the
+ * letter still matches; otherwise the letter goes out without figures.
+ */
+async function statsForSavedLetter(doc) {
+  try {
+    const snapshot = await monthSnapshot(doc.user, doc.marketType, doc.month);
+    const currency = CURRENCY[doc.marketType];
+    if (!snapshot?.sufficientData) return null;
+    const text = SECTIONS.map((k) => doc[k]).join(" ");
+    if (!numbersMatchFacts(text, buildFacts(snapshot, currency))) return null;
+    const stats = letterStats(snapshot, currency);
+    await CoachLetter.updateOne({ _id: doc._id }, { $set: { stats } });
+    return stats;
+  } catch (error) {
+    logger.warn("COACH_LETTER_STATS_FAILED", { error: error?.message });
+    return null;
+  }
 }
 
 async function reserveAttempt(userId, now) {
@@ -74,9 +96,14 @@ async function callGemini(prompt, userId) {
  */
 async function getLetter({ user, marketType, month, now = new Date() }) {
   const saved = await CoachLetter.findOne({ user: user._id, marketType, month }).lean();
-  // A saved letter stays readable by its owner at any tier.
-  if (saved) return present(saved, { fallback: false });
-  if (!hasFeatureLevel(user, "coachLetter", true)) {
+  const allowed = hasFeatureLevel(user, "coachLetter", true);
+  // A saved letter stays readable by its owner at any tier; its figures (paid
+  // numbers, used by the Elite PDF) do not.
+  if (saved) {
+    const stats = allowed ? saved.stats || (await statsForSavedLetter(saved)) : null;
+    return present({ ...saved, stats }, { fallback: false });
+  }
+  if (!allowed) {
     return { status: "locked", upgradeTier: requiredTierFor("coachLetter", true), month, monthLabel: monthLabel(month) };
   }
 
@@ -88,7 +115,7 @@ async function getLetter({ user, marketType, month, now = new Date() }) {
 
   const facts = buildFacts(snapshot, CURRENCY[marketType]);
   const name = firstName(user);
-  const base = { month, marketType, greetingName: name };
+  const base = { month, marketType, greetingName: name, stats: letterStats(snapshot, CURRENCY[marketType]) };
   const fallback = () => present({ ...base, ...fallbackLetter(facts) }, { fallback: true });
 
   const lockKey = `coach_letter:lock:${marketType}:${month}`;
