@@ -89,6 +89,8 @@ const missionAssignmentSchema = new mongoose.Schema(
     // AI recommendation metadata
     recommendedBy: { type: String, enum: RECOMMENDED_BY, default: "system" },
     recommendationReason: { type: String, default: null, maxlength: 400 },
+    // Order of the picks from one check, 1 = matters most. null when not a pick.
+    pickRank: { type: Number, default: null },
     // Elite (Phase 3): how the target was personalised from the trader's own
     // behaviour profile. null for standard assignments.
     personalisation: { type: mongoose.Schema.Types.Mixed, default: null },

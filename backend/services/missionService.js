@@ -116,6 +116,7 @@ function formatAssignment(a, { level = null } = {}) {
     reward: snap.reward,
     recommendedBy: a.recommendedBy,
     recommendationReason: a.recommendationReason,
+    pickRank: a.pickRank ?? null,
     acceptedAt: a.acceptedAt,
     startedAt: a.startedAt,
     completedAt: a.completedAt,
@@ -193,6 +194,7 @@ async function assignMission(userId, templateId, {
   recommendationReason = null,
   personalisation = null,
   snapshotOverrides = null,
+  pickRank = null,
 } = {}) {
   const template = await getTemplateById(templateId);
   if (!template.isActive) {
@@ -219,6 +221,7 @@ async function assignMission(userId, templateId, {
     recommendedBy,
     recommendationReason,
     personalisation,
+    pickRank,
     expiresAt,
   });
 

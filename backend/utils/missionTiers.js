@@ -93,7 +93,7 @@ function personalisedTarget(template = {}, score = 0) {
 function personalisedCoachLine(template = {}, reason, target) {
   const unit = template.unit || "";
   if (!reason) return template.coachMessage || null;
-  return `${reason}. Your personal target: ${target} ${unit}.`.slice(0, 300);
+  return `${String(reason).replace(/\.$/, "")}. Your personal target: ${target} ${unit}.`.slice(0, 300);
 }
 
 // ── Pro+: richer progress tracking (from the stored event log) ──────────────
