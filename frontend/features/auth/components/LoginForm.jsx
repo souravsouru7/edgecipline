@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Field, Input } from "@/features/shared/components/ui";
@@ -32,9 +32,8 @@ export default function LoginForm({
   // an email is already filled in (e.g. arriving from a reset link).
   const [emailOpen, setEmailOpen] = useState(() => !hasProvider || inAppBrowser || Boolean(form.email));
   const [openedByTap, setOpenedByTap] = useState(false);
-  useEffect(() => {
-    if (form.email || inAppBrowser) setEmailOpen(true);
-  }, [form.email, inAppBrowser]);
+  // Once open it stays open, even if the email is cleared again.
+  if (!emailOpen && (form.email || inAppBrowser)) setEmailOpen(true);
 
   return (
     <div className={shake ? "ec-auth__shake" : undefined}>

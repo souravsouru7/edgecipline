@@ -17,24 +17,20 @@ function prefersReducedMotion() {
  */
 export function useCountUp(target, duration = 700) {
   const enabled = typeof target === "number" && Number.isFinite(target);
-  const [shown, setShown] = useState(() => (enabled && !prefersReducedMotion() ? 0 : target));
+  // How far through the count-up we are: 0 to 1. Stays at 1 once played.
+  const [progress, setProgress] = useState(() => (prefersReducedMotion() ? 1 : 0));
   const playedRef = useRef(false);
 
   useEffect(() => {
-    if (!enabled) { setShown(target); return undefined; }
     // A 0 is usually a placeholder before real data lands: show it, but keep
     // the count-up for the first real value.
-    if (target === 0) { setShown(0); return undefined; }
-    if (playedRef.current || prefersReducedMotion()) {
-      playedRef.current = true;
-      setShown(target);
-      return undefined;
-    }
+    if (!enabled || target === 0 || playedRef.current) return undefined;
+    const instant = prefersReducedMotion();
     let raf;
     const start = performance.now();
     const tick = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      setShown(target * (1 - Math.pow(1 - t, 3)));
+      const t = instant ? 1 : Math.min(1, (now - start) / duration);
+      setProgress(1 - Math.pow(1 - t, 3));
       if (t < 1) raf = requestAnimationFrame(tick);
       else playedRef.current = true;
     };
@@ -42,5 +38,5 @@ export function useCountUp(target, duration = 700) {
     return () => cancelAnimationFrame(raf);
   }, [enabled, target, duration]);
 
-  return enabled ? shown : null;
+  return enabled ? target * progress : null;
 }

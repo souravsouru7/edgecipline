@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getTrade } from "@/services/tradeApi";
 import PageHeader from "@/features/shared/components/PageHeader";
@@ -32,18 +32,18 @@ function TradeDetailContent() {
   const { theme } = useTheme();
   useSystemBars(theme);
   const [trade, setTrade] = useState(null);
-  const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  // No id in the link: nothing to load, so it is simply not found.
+  const error = id ? loadError : { status: 404 };
 
-  const fetchTrade = useCallback(async () => {
-    if (!id) { setError({ status: 404 }); return; }
-    try {
-      setTrade(await getTrade(id));
-    } catch (err) {
-      setError(err);
-    }
+  useEffect(() => {
+    if (!id) return undefined;
+    let cancelled = false;
+    getTrade(id)
+      .then((data) => { if (!cancelled) setTrade(data); })
+      .catch((err) => { if (!cancelled) setLoadError(err); });
+    return () => { cancelled = true; };
   }, [id]);
-
-  useEffect(() => { fetchTrade(); }, [fetchTrade]);
 
   let body;
   if (error) body = <DetailNotFound status={error.status} backHref="/trades" />;

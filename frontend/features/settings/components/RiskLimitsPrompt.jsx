@@ -12,23 +12,25 @@ import RiskLimitsForm from "./RiskLimitsForm";
  * nothing while loading, on any error, or once answered (Save or Not now).
  */
 export default function RiskLimitsPrompt({ market, disabled = false }) {
+  if (disabled || !MARKET_META[market]) return null;
+  // Keyed so switching market starts the card fresh.
+  return <MarketLimitsPrompt key={market} market={market} />;
+}
+
+function MarketLimitsPrompt({ market }) {
   const [block, setBlock] = useState(null);
   const [hidden, setHidden] = useState(false);
   const [doneMessage, setDoneMessage] = useState("");
 
   useEffect(() => {
-    if (disabled || !MARKET_META[market]) return undefined;
     let cancelled = false;
-    setBlock(null);
-    setHidden(false);
-    setDoneMessage("");
     getRiskLimits()
       .then((all) => { if (!cancelled) setBlock(all?.[market] || null); })
       .catch(() => { /* fail quiet: the trade form matters more */ });
     return () => { cancelled = true; };
-  }, [market, disabled]);
+  }, [market]);
 
-  if (disabled || hidden) return null;
+  if (hidden) return null;
   if (doneMessage) {
     return (
       <div className="ec-rl-prompt ec-rl-prompt--done" role="status">

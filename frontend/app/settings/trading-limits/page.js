@@ -20,13 +20,10 @@ export default function TradingLimitsPage() {
   const [limits, setLimits] = useState(null);
   const [loadError, setLoadError] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoadError(false);
-    try {
-      setLimits(await getRiskLimits({ fresh: true }));
-    } catch {
-      setLoadError(true);
-    }
+  const load = useCallback(() => {
+    getRiskLimits({ fresh: true })
+      .then(setLimits)
+      .catch(() => setLoadError(true));
   }, []);
 
   useEffect(() => {
@@ -43,7 +40,7 @@ export default function TradingLimitsPage() {
         </p>
 
         {loadError ? (
-          <Card><ErrorState title="Couldn't load your limits" onRetry={load} /></Card>
+          <Card><ErrorState title="Couldn't load your limits" onRetry={() => { setLoadError(false); load(); }} /></Card>
         ) : !limits ? (
           <div style={{ display: "grid", gap: 12 }}>
             <Placeholder height={180} radius={16} />

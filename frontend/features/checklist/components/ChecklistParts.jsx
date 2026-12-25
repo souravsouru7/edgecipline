@@ -178,9 +178,9 @@ export function ConfidencePanel({ score, checkedCount, totalRules, onTakeTrade, 
 }
 
 export function ImageLightbox({ url, onClose }) {
-  const [loaded, setLoaded] = useState(false);
-  // Reset only when the image changes, not on every parent render.
-  useEffect(() => { setLoaded(false); }, [url]);
+  // Remember which image finished loading, so a new url starts unloaded.
+  const [loadedUrl, setLoadedUrl] = useState(null);
+  const loaded = loadedUrl === url;
   useEffect(() => {
     if (!url) return undefined;
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -196,7 +196,7 @@ export function ImageLightbox({ url, onClose }) {
       </button>
       {!loaded && <span className="ec-check__lightbox-spin" aria-hidden="true" />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="Reference" onLoad={() => setLoaded(true)} onClick={(e) => e.stopPropagation()} style={{ opacity: loaded ? 1 : 0 }} />
+      <img src={url} alt="Reference" onLoad={() => setLoadedUrl(url)} onClick={(e) => e.stopPropagation()} style={{ opacity: loaded ? 1 : 0 }} />
     </div>
   );
 }
