@@ -48,3 +48,25 @@ contain a blocking `SORT` stage. Compare `totalDocsExamined`,
 
 Do not run `--drop-obsolete` until production `$indexStats` confirms an index
 is unused across a representative traffic window.
+
+## Duplicate indexes to drop (2026-12-25)
+
+These 35 were removed from the model files because a longer index already covers
+each one. The live database still has them. Check each with
+`npm run indexes:usage`, then drop it by name (`db.<collection>.dropIndex("<name>")`).
+Do not use `--drop-obsolete` for this: it drops every index the models do not list.
+
+| Model | Index names |
+|---|---|
+| IndianTrade | `user_1_instrumentType_1_createdAt_-1`, `user_1_instrumentType_1_tradeDate_-1` |
+| DeviceToken | `user_1`, `user_1_enabled_1` |
+| CouponRedemption | `coupon_1`, `campaign_1`, `influencer_1` |
+| AnalyticsEvent | `event_1`, `user_1` |
+| AttributionTouch | `anonymousId_1`, `user_1` |
+| WebhookEvent | `provider_1`, `processed_1` |
+| Coupon | `campaign_1`, `status_1` |
+| CheckoutSession, IssueReport, MissionAssignment | `user_1`, `status_1` |
+| Campaign, Influencer | `status_1` |
+| MissionTemplate | `category_1` |
+| RefreshToken | `userId_1` |
+| AppStoreSubscription, ChecklistNotificationSetting, CoachConversation, DailyDisciplineEntry, DailyReflection, NotificationHistory, OCRJob, RescueDispatch, TradingDnaReport, WeeklyReport | `user_1` |
