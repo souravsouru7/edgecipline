@@ -41,7 +41,6 @@ Example keys:
 - Fixed: setup saves await the server version advance, then invalidate setup and all trade-dependent browser queries.
 - Fixed: trade-dependent React Query hooks share `staleTime: 0` and refetch on focus/reconnect.
 - Existing safe behavior: Redis outages bypass cache reads/writes and return version `0`; DB remains source of truth.
-- Manual cache clearing remains only in maintenance scripts (`clearCache.js`, `prepare-load-test.js`) and is not part of request handling.
 
 ## Invalidation Rules
 
