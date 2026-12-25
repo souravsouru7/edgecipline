@@ -6,7 +6,6 @@ const DeviceTokenSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     token: {
       type: String,
@@ -50,7 +49,6 @@ const DeviceTokenSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-DeviceTokenSchema.index({ user: 1, enabled: 1 });
 DeviceTokenSchema.index({ lastSeenAt: -1 });
 // Covers the "disable stale sibling tokens for the same user+platform" query
 // in deviceTokenController.registerDeviceToken — runs on every FCM register.

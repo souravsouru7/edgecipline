@@ -13,12 +13,10 @@ const analyticsEventSchema = new mongoose.Schema(
     event: {
       type: String,
       required: true,
-      index: true,
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      index: true,
     },
     properties: {
       type: mongoose.Schema.Types.Mixed,

@@ -4,12 +4,11 @@ const mongoose = require("mongoose");
 
 const attributionTouchSchema = new mongoose.Schema(
   {
-    anonymousId: { type: String, required: true, index: true, maxlength: 80 },
+    anonymousId: { type: String, required: true, maxlength: 80 },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
-      index: true,
     },
     source: {
       type: String,

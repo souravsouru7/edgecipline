@@ -269,8 +269,6 @@ indianTradeSchema.pre("validate", function syncEffectiveTradeDate() {
 //   db.indiantrades.dropIndex("user_1_createdAt_-1")
 //   db.indiantrades.dropIndex("user_1_tradeDate_-1")
 indianTradeSchema.index({ user: 1, strategy: 1, createdAt: -1 });
-indianTradeSchema.index({ user: 1, instrumentType: 1, createdAt: -1 });
-indianTradeSchema.index({ user: 1, instrumentType: 1, tradeDate: -1 });
 indianTradeSchema.index({ user: 1, instrumentType: 1, createdAt: -1, _id: -1 });
 indianTradeSchema.index({ user: 1, instrumentType: 1, tradeDate: -1, _id: -1 });
 indianTradeSchema.index({ user: 1, instrumentType: 1, tradeDate: 1, createdAt: 1 });

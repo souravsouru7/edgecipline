@@ -35,7 +35,7 @@ const missionTemplateSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 100 },
     description: { type: String, required: true, trim: true, maxlength: 500 },
-    category: { type: String, enum: CATEGORIES, required: true, index: true },
+    category: { type: String, enum: CATEGORIES, required: true },
     difficulty: { type: String, enum: DIFFICULTIES, required: true },
 
     // How progress is counted

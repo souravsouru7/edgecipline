@@ -6,7 +6,6 @@ const ChecklistNotificationSettingSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     enabled: { type: Boolean, default: false },
     strategyId: {

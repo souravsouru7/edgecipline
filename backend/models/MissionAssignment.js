@@ -36,7 +36,6 @@ const missionAssignmentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     template: {
       type: mongoose.Schema.Types.ObjectId,
@@ -45,7 +44,7 @@ const missionAssignmentSchema = new mongoose.Schema(
     },
 
     // Status
-    status: { type: String, enum: STATUSES, default: "available", index: true },
+    status: { type: String, enum: STATUSES, default: "available" },
 
     // Snapshot of template data at assignment time (survives template edits)
     missionSnapshot: {

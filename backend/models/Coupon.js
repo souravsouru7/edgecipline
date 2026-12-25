@@ -22,7 +22,6 @@ const couponSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Campaign",
       required: true,
-      index: true,
     },
     discountType: {
       type: String,
@@ -40,7 +39,6 @@ const couponSchema = new mongoose.Schema(
       type: String,
       enum: COUPON_STATUSES,
       default: "active",
-      index: true,
     },
     maxRedemptions: { type: Number, default: null, min: 1 },
     maxPerUser: { type: Number, default: 1, min: 1 },

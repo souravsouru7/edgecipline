@@ -15,10 +15,9 @@ const couponRedemptionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Coupon",
       required: true,
-      index: true,
     },
-    campaign: { type: mongoose.Schema.Types.ObjectId, ref: "Campaign", default: null, index: true },
-    influencer: { type: mongoose.Schema.Types.ObjectId, ref: "Influencer", default: null, index: true },
+    campaign: { type: mongoose.Schema.Types.ObjectId, ref: "Campaign", default: null },
+    influencer: { type: mongoose.Schema.Types.ObjectId, ref: "Influencer", default: null },
     payment: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Payment",

@@ -13,7 +13,6 @@ const checkoutSessionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     razorpayOrderId: {
       type: String,
@@ -46,7 +45,6 @@ const checkoutSessionSchema = new mongoose.Schema(
       type: String,
       enum: CHECKOUT_SESSION_STATUSES,
       default: "open",
-      index: true,
     },
     expiresAt: { type: Date, required: true },
     // Checkout reconciliation (jobs/razorpayCheckoutReconciliationCron.js):

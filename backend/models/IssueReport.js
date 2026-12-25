@@ -49,7 +49,6 @@ const issueReportSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     email: { type: String, default: "", lowercase: true, trim: true },
 
@@ -105,7 +104,6 @@ const issueReportSchema = new mongoose.Schema(
       type: String,
       enum: ISSUE_STATUSES,
       default: "OPEN",
-      index: true,
     },
     fixSummary: { type: String, default: "", maxlength: 2000 },
     fixedVersion: { type: String, default: "", maxlength: 30 },

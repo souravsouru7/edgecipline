@@ -24,12 +24,10 @@ const webhookEventSchema = new mongoose.Schema(
       // itself, so the reconciliation cron skips them.
       enum: ["razorpay", "google_play", "app_store"],
       default: "razorpay",
-      index: true,
     },
     processed: {
       type: Boolean,
       default: false,
-      index: true,
     },
     processing: {
       type: Boolean,

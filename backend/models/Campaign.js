@@ -24,7 +24,6 @@ const campaignSchema = new mongoose.Schema(
       type: String,
       enum: CAMPAIGN_STATUSES,
       default: "draft",
-      index: true,
     },
     startsAt: { type: Date, default: null },
     endsAt: { type: Date, default: null },

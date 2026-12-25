@@ -18,7 +18,6 @@ const influencerSchema = new mongoose.Schema(
       type: String,
       enum: INFLUENCER_STATUSES,
       default: "active",
-      index: true,
     },
     defaultCoupon: {
       type: mongoose.Schema.Types.ObjectId,

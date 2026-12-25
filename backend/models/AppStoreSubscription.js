@@ -13,7 +13,6 @@ const appStoreSubscriptionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
-      index: true,
     },
     // Set when the owning account is deleted. The chain stays bound to nobody
     // forever, exactly like PlaySubscription.detachedAt.

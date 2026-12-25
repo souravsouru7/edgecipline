@@ -17,7 +17,6 @@ const rescueDispatchSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     // The subscription expiry timestamp that anchored this cycle. For
     // pre-expiry touchpoints this is the upcoming expiry; for post-expiry
