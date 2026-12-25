@@ -5,18 +5,18 @@
  */
 
 // ── Minimal mocks so we can require the services without a real config ────────
-jest.mock("../config", () => ({
+jest.mock("../../config", () => ({
   appConfig: {
     ai: { geminiApiKey: "test-key", geminiTradeModel: "gemini-pro-vision", openaiApiKey: null },
   },
 }));
 
-jest.mock("../middleware/timeout", () => ({
+jest.mock("../../middleware/timeout", () => ({
   withTimeout: (p) => p,
   TIMEOUT_CONFIG: { aiTimeout: 45000 },
 }));
 
-jest.mock("../utils/logger", () => ({
+jest.mock("../../utils/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
@@ -66,7 +66,7 @@ jest.mock("@google/generative-ai", () => {
   };
 });
 
-const { extractTradeWithGeminiVision } = require("../services/aiExtractionService");
+const { extractTradeWithGeminiVision } = require("../../services/aiExtractionService");
 
 describe("Forex multi-trade extraction", () => {
   it("extracts both trades from a 2-row GBPUSD screenshot", async () => {
@@ -151,7 +151,7 @@ describe("tradeProcessingService Forex branch sets parsedTrades", () => {
     jest.resetModules();
 
     // Re-apply mocks after resetModules
-    jest.mock("../config", () => ({
+    jest.mock("../../config", () => ({
       appConfig: {
         ai: { geminiApiKey: "k", geminiTradeModel: "m", openaiApiKey: null },
         redis: { url: null },
@@ -162,7 +162,7 @@ describe("tradeProcessingService Forex branch sets parsedTrades", () => {
         features: {},
       },
     }));
-    jest.mock("../utils/logger", () => ({
+    jest.mock("../../utils/logger", () => ({
       logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
     }));
 
