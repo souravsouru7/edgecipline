@@ -112,12 +112,22 @@ exports.getWeeklyStats = asyncHandler(async (req, res) => {
 // `truncated: true` so the client can warn the user when the aggregate is
 // incomplete instead of silently returning skewed numbers.
 const ANALYTICS_TRADE_CAP = 10000;
+
+// The newest trades up to the cap, returned oldest first (streaks, drawdown and
+// equity need date order). Sorting oldest first before the cap would drop the
+// trader's most recent trades instead. Same order as analyticsSnapshotService.
+async function loadCappedTrades(query, fields) {
+  const rows = await Trade.find(query)
+    .select(fields)
+    .sort({ effectiveTradeDate: -1, _id: -1 })
+    .limit(ANALYTICS_TRADE_CAP)
+    .lean();
+  return rows.reverse();
+}
 exports.getRiskRewardAnalysis = asyncHandler(async (req, res) => {
   try {
     const query = forexQuery(req);
-    const trades = await Trade.find(query).lean()
-      .select("profit stopLoss takeProfit entryPrice riskRewardRatio riskRewardCustom")
-      .limit(ANALYTICS_TRADE_CAP);
+    const trades = await loadCappedTrades(query, "profit stopLoss takeProfit entryPrice riskRewardRatio riskRewardCustom");
     const truncated = trades.length === ANALYTICS_TRADE_CAP;
 
     // Calculate realized R:R from actual profits (works for all trades with profit/loss)
@@ -293,17 +303,12 @@ exports.getPerformanceMetrics = asyncHandler(async (req, res) => {
     const totalWins    = scalars.totalWins     || 0;
     const totalLosses  = Math.abs(scalars.totalLossesNeg || 0);
 
-    // Streak calculation requires ordered iteration. Cursor-stream ONLY
-    // the profit field to keep memory bounded. We pull up to 10K trades
-    // chronologically; beyond that, the streak signal is statistically
+    // Streak calculation requires ordered iteration. Read ONLY
+    // the profit field to keep memory bounded, for the newest 10K trades in
+    // date order; beyond that, the streak signal is statistically
     // noisy for a single user's display anyway.
     let maxWinStreak = 0, maxLossStreak = 0, tempWinStreak = 0, tempLossStreak = 0;
-    const cursor = Trade.find(query, { profit: 1, _id: 0 })
-      .sort({ tradeDate: 1, createdAt: 1 })
-      .limit(10000)
-      .lean()
-      .cursor();
-    for await (const t of cursor) {
+    for (const t of await loadCappedTrades(query, "profit")) {
       if (t.profit > 0) {
         tempWinStreak++; tempLossStreak = 0;
         if (tempWinStreak > maxWinStreak) maxWinStreak = tempWinStreak;
@@ -345,9 +350,7 @@ exports.getPerformanceMetrics = asyncHandler(async (req, res) => {
 exports.getTimeAnalysis = asyncHandler(async (req, res) => {
   try {
     const query = forexQuery(req);
-    let trades = await Trade.find(query).lean()
-      .select("profit tradeDate createdAt session")
-      .limit(ANALYTICS_TRADE_CAP);
+    let trades = await loadCappedTrades(query, "profit tradeDate createdAt session");
     const truncated = trades.length === ANALYTICS_TRADE_CAP;
 
     // Optional date range filter for "byDay/byHour" style widgets.
@@ -582,10 +585,7 @@ exports.getTimeAnalysis = asyncHandler(async (req, res) => {
 exports.getTradeQuality = asyncHandler(async (req, res) => {
   try {
     const query = forexQuery(req);
-    const trades = await Trade.find(query)
-      .select("profit commission swap stopLoss takeProfit entryPrice riskRewardRatio riskRewardCustom setupScore")
-      .lean()
-      .limit(10000);
+    const trades = await loadCappedTrades(query, "profit commission swap stopLoss takeProfit entryPrice riskRewardRatio riskRewardCustom setupScore");
 
     const rrRanges = [
       { label: "0-0.5R", min: 0, max: 0.5, trades: [] },
@@ -654,10 +654,7 @@ exports.getTradeQuality = asyncHandler(async (req, res) => {
 exports.getDrawdownAnalysis = asyncHandler(async (req, res) => {
   try {
     const query = forexQuery(req);
-    const trades = await Trade.find(query).lean()
-      .sort({ tradeDate: 1, createdAt: 1 })
-      .select("profit tradeDate createdAt")
-      .limit(10000);
+    const trades = await loadCappedTrades(query, "profit tradeDate createdAt");
 
     if (trades.length === 0) {
       return res.json({ currentDrawdown: 0, maxDrawdown: 0, maxDrawdownPercent: 0, recoveryFactor: 0, avgDrawdown: 0, drawdownDuration: 0, equityCurve: [] });
@@ -718,10 +715,7 @@ exports.getDrawdownAnalysis = asyncHandler(async (req, res) => {
 exports.getAIInsights = asyncHandler(async (req, res) => {
   try {
     const query = forexQuery(req);
-    const trades = await Trade.find(query).lean()
-      .select("profit entryPrice stopLoss takeProfit session pair tradeDate createdAt entryBasis strategy riskRewardRatio riskRewardCustom lotSize mistakeTag lesson")
-      .lean()
-      .limit(10000);
+    const trades = await loadCappedTrades(query, "profit entryPrice stopLoss takeProfit session pair tradeDate createdAt entryBasis strategy riskRewardRatio riskRewardCustom lotSize mistakeTag lesson");
 
     if (trades.length < 5) {
       return res.json({
@@ -1052,10 +1046,7 @@ exports.getAIInsights = asyncHandler(async (req, res) => {
 exports.getAdvancedAnalytics = asyncHandler(async (req, res) => {
   try {
     const query = forexQuery(req);
-    const trades = await Trade.find(query).lean()
-      .sort({ tradeDate: 1, createdAt: 1 })
-      .select("profit commission swap entryPrice stopLoss takeProfit riskRewardRatio pair type tradeDate createdAt balance")
-      .limit(10000);
+    const trades = await loadCappedTrades(query, "profit commission swap entryPrice stopLoss takeProfit riskRewardRatio pair type tradeDate createdAt balance");
 
     if (!trades.length) {
       return res.json({ totalTrades: 0, totalProfit: "0.00", netProfit: "0.00", winRate: "0.0", avgWin: "0.00", avgLoss: "0.00", avgRR: "0.00", actualRR: "0.00", profitFactor: "0.00", maxWinStreak: 0, maxLossStreak: 0, maxDrawdown: "0.00", totalCosts: "0.00", aiScore: "0", recentTrades: [] });

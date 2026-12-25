@@ -28,6 +28,9 @@ const { getAnalyticsSnapshot } = require("../controllers/analyticsSnapshotContro
 
 const { protect } = require("../middleware/authMiddleware");
 const cacheMiddleware = require("../middleware/cacheMiddleware");
+const { logLegacyAnalytics } = require("../middleware/legacyAnalytics");
+
+router.use(logLegacyAnalytics("Indian_Market"));
 
 // Indian Market only — uses IndianTrade model
 router.use(protect);

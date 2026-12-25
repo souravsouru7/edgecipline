@@ -76,11 +76,17 @@ const toIst = (d) => new Date(new Date(d).getTime() + IST_OFFSET_MS);
 // Forex stores it already net (utils/tradeProfit.js). Every handler below reads
 // `t.profit` directly, so the deduction happens once here rather than at ~117
 // call sites. The projection already selects brokerage and sttTaxes.
-async function loadAnalyticsTrades(req, sort = null) {
-  let query = IndianTrade.find(userQuery(req)).select(INDIAN_ANALYTICS_PROJECTION).lean();
-  if (sort) query = query.sort(sort);
-  const rows = await query.limit(ANALYTICS_TRADE_CAP);
-  return withNetPnL(rows, "Indian_Market");
+//
+// The newest trades up to the cap, returned oldest first (streaks, drawdown and
+// equity need date order). Sorting oldest first before the cap would drop the
+// trader's most recent trades instead.
+async function loadAnalyticsTrades(req) {
+  const rows = await IndianTrade.find(userQuery(req))
+    .select(INDIAN_ANALYTICS_PROJECTION)
+    .lean()
+    .sort({ effectiveTradeDate: -1, _id: -1 })
+    .limit(ANALYTICS_TRADE_CAP);
+  return withNetPnL([...rows].reverse(), "Indian_Market");
 }
 
 exports.getSummary = asyncHandler(async (req, res) => {
@@ -259,7 +265,7 @@ exports.getTradeDistribution = asyncHandler(async (req, res) => {
 
 exports.getPerformanceMetrics = asyncHandler(async (req, res) => {
   try {
-    const trades = await loadAnalyticsTrades(req, { tradeDate: 1, createdAt: 1 });
+    const trades = await loadAnalyticsTrades(req);
 
     const winningTrades = trades.filter(t => t.profit > 0);
     const losingTrades = trades.filter(t => t.profit < 0);
@@ -544,7 +550,7 @@ exports.getTradeQuality = asyncHandler(async (req, res) => {
 
 exports.getDrawdownAnalysis = asyncHandler(async (req, res) => {
   try {
-    const trades = await loadAnalyticsTrades(req, { tradeDate: 1, createdAt: 1 });
+    const trades = await loadAnalyticsTrades(req);
 
     if (trades.length === 0) {
       return res.json({
@@ -909,7 +915,7 @@ exports.getAIInsights = asyncHandler(async (req, res) => {
 
 exports.getAdvancedAnalytics = asyncHandler(async (req, res) => {
   try {
-    const trades = await loadAnalyticsTrades(req, { tradeDate: 1, createdAt: 1 });
+    const trades = await loadAnalyticsTrades(req);
 
     const totalTrades = trades.length;
     const totalProfit = trades.reduce((acc, t) => acc + (t.profit || 0), 0);
@@ -992,7 +998,7 @@ exports.getAdvancedAnalytics = asyncHandler(async (req, res) => {
 
 exports.getPsychologyAnalytics = asyncHandler(async (req, res) => {
   try {
-    const trades = await loadAnalyticsTrades(req, { tradeDate: 1, createdAt: 1 });
+    const trades = await loadAnalyticsTrades(req);
 
     if (trades.length === 0) {
       return res.json({

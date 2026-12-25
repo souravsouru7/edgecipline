@@ -28,6 +28,9 @@ const { getDisciplineAnalytics } = require("../controllers/disciplineController"
 const { getAnalyticsSnapshot } = require("../controllers/analyticsSnapshotController");
 
 const cacheMiddleware = require("../middleware/cacheMiddleware");
+const { logLegacyAnalytics } = require("../middleware/legacyAnalytics");
+
+router.use(logLegacyAnalytics("Forex"));
 
 // Basic analytics
 router.get("/snapshot", protect, cacheMiddleware({ namespace: "analytics:forex", scope: "snapshot", ttlSeconds: 120 }), getAnalyticsSnapshot);
