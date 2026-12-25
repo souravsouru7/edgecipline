@@ -162,6 +162,8 @@ const appConfig = {
     // Log any database command slower than this (ms). 0 turns it off.
     slowQueryMs: readNumber("MONGO_SLOW_QUERY_MS", 500),
   },
+  // Run the scheduled jobs inside the API. Off where workers/cronWorker.js runs.
+  embeddedCronsEnabled: readBoolean("ENABLE_EMBEDDED_CRONS", true),
   cleanup: {
     enabled: readBoolean("ENABLE_DATA_CLEANUP_CRON", true),
     schedule: process.env.DATA_CLEANUP_CRON_SCHEDULE || "0 3 * * *",

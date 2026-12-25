@@ -3,6 +3,7 @@ const { filterDestroyable } = require("../utils/assetOwnership");
 const { appConfig } = require("../config");
 const { logger } = require("../utils/logger");
 const { idFromDate } = require("../utils/objectId");
+const { withCronLock, quarterHourKey } = require("../utils/distributedLock");
 const cloudinary = require("../config/cloudinary");
 
 /**
@@ -393,7 +394,11 @@ function startDataCleanupCron() {
 
   require("node-cron").schedule(schedule, () => {
     logger.info("Triggering scheduled data cleanup job");
-    runDataCleanupJob().catch((e) => 
+    // One run per scheduled slot, however many processes tick.
+    withCronLock(
+      { name: "data-cleanup", lockSuffix: quarterHourKey(), ttlSeconds: 6 * 60 * 60, holdUntilExpiry: true },
+      () => runDataCleanupJob()
+    ).catch((e) => 
       logger.error("Scheduled cleanup job failed", { error: e.message, stack: e.stack })
     );
   });

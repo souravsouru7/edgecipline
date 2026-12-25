@@ -24,10 +24,13 @@ const { expireOldMissions, getActiveMissions } = require("../services/missionSer
 const { logger } = require("../utils/logger");
 const { appConfig } = require("../config");
 const { withCronLock } = require("../utils/distributedLock");
+const { runCronWithMetrics } = require("../utils/cronMetrics");
 const { getDayRange, zonedTimeToUtc } = require("../utils/timezone");
 const { HABIT_FIELDS, findRevengeTrades, isFomo } = require("../utils/tradeHabits");
 
 const DEFAULT_TIMEZONE = "Asia/Kolkata";
+// Users handled at the same time. One user is never handled twice at once.
+const USER_CONCURRENCY = 10;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -97,9 +100,6 @@ async function buildDayData(userId, dayKey) {
 
 async function runDailyEvaluation() {
   logger.info("[MissionCron] Starting daily evaluation");
-  let processed = 0;
-  let errors = 0;
-
   // Find all users with active day-based missions
   const dayMissionUsers = await MissionAssignment.distinct("user", {
     status: "active",
@@ -108,18 +108,23 @@ async function runDailyEvaluation() {
 
   const dayKey = previousDayKey(DEFAULT_TIMEZONE);
 
-  for (const userId of dayMissionUsers) {
-    try {
-      const dayData = await buildDayData(userId, dayKey);
-      await evaluateDayBasedMissions(userId, dayKey, dayData);
-      processed++;
-    } catch (err) {
-      errors++;
-      logger.error("[MissionCron] Day evaluation error", { userId, dayKey, error: err.message });
-    }
-  }
+  let errors = 0;
+  await runCronWithMetrics({
+    name: "missionDailyEvaluation",
+    items: dayMissionUsers,
+    concurrency: USER_CONCURRENCY,
+    work: async (userId) => {
+      try {
+        const dayData = await buildDayData(userId, dayKey);
+        await evaluateDayBasedMissions(userId, dayKey, dayData);
+      } catch (err) {
+        errors++;
+        logger.error("[MissionCron] Day evaluation error", { userId, dayKey, error: err.message });
+      }
+    },
+  });
 
-  logger.info("[MissionCron] Daily evaluation complete", { processed, errors, dayKey });
+  logger.info("[MissionCron] Daily evaluation complete", { processed: dayMissionUsers.length - errors, errors, dayKey });
 }
 
 // ─── Morning mission reminders ────────────────────────────────────────────────
@@ -130,17 +135,22 @@ async function sendMorningReminders() {
 
   const usersWithMissions = await MissionAssignment.distinct("user", { status: "active" });
 
-  for (const userId of usersWithMissions) {
-    try {
-      const missions = await getActiveMissions(userId);
-      if (missions.length > 0) {
-        await sendMorningMissionReminders(userId, missions);
-        sent++;
+  await runCronWithMetrics({
+    name: "missionMorningReminders",
+    items: usersWithMissions,
+    concurrency: USER_CONCURRENCY,
+    work: async (userId) => {
+      try {
+        const missions = await getActiveMissions(userId);
+        if (missions.length > 0) {
+          await sendMorningMissionReminders(userId, missions);
+          sent++;
+        }
+      } catch (err) {
+        logger.warn("[MissionCron] Morning reminder error", { userId, error: err.message });
       }
-    } catch (err) {
-      logger.warn("[MissionCron] Morning reminder error", { userId, error: err.message });
-    }
-  }
+    },
+  });
 
   logger.info("[MissionCron] Morning reminders sent", { sent });
 }

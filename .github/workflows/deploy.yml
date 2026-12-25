@@ -47,7 +47,7 @@ jobs:
 
             # Old process names are deleted too so the rename does not leave
             # a duplicate API bound to the same port.
-            pm2 delete edgecipline-api edgecipline-ocr-worker edgecipline-trading-dna-worker || true
+            pm2 delete edgecipline-api edgecipline-cron-worker edgecipline-ocr-worker edgecipline-smart-notification-worker edgecipline-trading-dna-worker || true
             pm2 delete stratedge-api stratedge-ocr-worker stratedge-trading-dna-worker || true
             pm2 start ecosystem.config.js || pm2 restart ecosystem.config.js
             pm2 save

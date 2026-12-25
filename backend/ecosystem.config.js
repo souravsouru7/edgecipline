@@ -9,7 +9,9 @@ module.exports = {
       max_memory_restart: "1G",
       env: {
         NODE_ENV: "production",
-        PORT: 5000
+        PORT: 5000,
+        // edgecipline-cron-worker below runs the scheduled jobs.
+        ENABLE_EMBEDDED_CRONS: "false"
       },
       error_file: "./logs/pm2-error.log",
       out_file: "./logs/pm2-out.log",
@@ -18,6 +20,26 @@ module.exports = {
       merge_logs: true,
       log_date_format: "YYYY-MM-DD HH:mm:ss Z",
       // pm2-logrotate handles rotation; these caps prevent runaway growth if logrotate is not installed
+      max_size: "100M",
+      retain: 10,
+    },
+    {
+      // Every scheduled job. Keep instances at 1.
+      name: "edgecipline-cron-worker",
+      script: "./workers/cronWorker.js",
+      instances: 1,
+      autorestart: true,
+      watch: false,
+      max_memory_restart: "512M",
+      env: {
+        NODE_ENV: "production"
+      },
+      error_file: "./logs/pm2-cron-worker-error.log",
+      out_file: "./logs/pm2-cron-worker-out.log",
+      log_file: "./logs/pm2-cron-worker-combined.log",
+      time: true,
+      merge_logs: true,
+      log_date_format: "YYYY-MM-DD HH:mm:ss Z",
       max_size: "100M",
       retain: 10,
     },

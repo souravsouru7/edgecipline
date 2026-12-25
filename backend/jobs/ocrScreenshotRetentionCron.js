@@ -4,6 +4,7 @@ const { OCRJob } = require("../models/OCRJob");
 const Trade = require("../models/Trade");
 const IndianTrade = require("../models/IndianTrade");
 const { logger } = require("../utils/logger");
+const { withCronLock, quarterHourKey } = require("../utils/distributedLock");
 
 /**
  * OCR screenshot retention sweep.
@@ -89,7 +90,11 @@ function startOcrScreenshotRetentionCron(schedule = DEFAULT_SCHEDULE) {
   }
 
   cron.schedule(schedule, () => {
-    sweepExpiringOcrScreenshots().catch((error) =>
+    // One run per scheduled slot, however many processes tick.
+    withCronLock(
+      { name: "ocr-screenshot-retention", lockSuffix: quarterHourKey(), ttlSeconds: 45 * 60, holdUntilExpiry: true },
+      () => sweepExpiringOcrScreenshots()
+    ).catch((error) =>
       logger.error("OCR screenshot retention sweep failed", {
         error: error.message,
         stack: error.stack,

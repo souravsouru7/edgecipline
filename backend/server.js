@@ -57,38 +57,8 @@ process.removeAllListeners("uncaughtException");
 process.removeAllListeners("unhandledRejection");
 bindFatalHandlers({ logger, processName: "api" });
 
-if (false) process.on("uncaughtException", (error) => {
-  logger.error("Uncaught Exception — process will exit", { error: error.message, stack: error.stack });
-  process.exit(1);
-});
-
-if (false) process.on("unhandledRejection", (reason) => {
-  logger.error("Unhandled Rejection — process will exit", {
-    reason: reason instanceof Error ? reason.message : String(reason),
-    stack: reason instanceof Error ? reason.stack : undefined,
-  });
-  process.exit(1);
-});
-
 const { connectRedis, isRedisReady } = require("./config/redis");
-const { startDataCleanupCron } = require("./jobs/dataCleanupCron");
-const { startOcrScreenshotRetentionCron } = require("./jobs/ocrScreenshotRetentionCron");
-const { startOcrStalledJobReaperCron } = require("./jobs/ocrStalledJobReaperCron");
-const { startWeeklyReportsCron } = require("./jobs/weeklyReportsCron");
-const { startSessionReminderCron } = require("./jobs/sessionReminderCron");
-const { startMorningMentorCron } = require("./jobs/morningMentorCron");
-const { startSubscriptionExpiryCron } = require("./jobs/subscriptionExpiryCron");
-const { startSubscriptionRescueCron } = require("./jobs/subscriptionRescueCron");
-const { startFreeTierNudgeCron } = require("./jobs/freeTierNudgeCron");
-const { startWebhookReconciliationCron } = require("./jobs/webhookReconciliationCron");
-const { startCheckoutReconciliationCron } = require("./jobs/razorpayCheckoutReconciliationCron");
-const { startWebhookRetentionCron } = require("./jobs/webhookRetentionCron");
-const { startPlayAcknowledgementSweepCron } = require("./jobs/playAcknowledgementSweepCron");
-const { startStreakProtectorCron } = require("./jobs/streakProtectorCron");
-const { startReflectionReminderCron } = require("./jobs/reflectionReminderCron");
-const { startMindProgressCron } = require("./jobs/mindProgressCron");
-const { startMissionProgressCron } = require("./jobs/missionProgressCron");
-const { startSupportAutoCloseCron } = require("./jobs/supportAutoCloseCron");
+const { startAllCrons } = require("./jobs");
 const { startOcrWorker } = require("./workers/ocrWorker");
 const { startSmartNotificationWorker } = require("./workers/smartNotificationWorker");
 
@@ -196,26 +166,10 @@ logger.info("[Timezone] Server timezone configuration", {
   inferredLocal: new Date(Date.now() + appConfig.timezoneOffsetHours * 3600000).toISOString().replace("Z", " (local-approx)"),
 });
 
-// Weekly AI reports are generated on-demand only (user clicks Generate Report).
-// This cron only sends a lightweight reminder notification; it does not call AI.
-startWeeklyReportsCron();
-startSessionReminderCron();
-startMorningMentorCron();
-startSubscriptionExpiryCron();
-startSubscriptionRescueCron();
-startFreeTierNudgeCron();
-startWebhookReconciliationCron();
-startCheckoutReconciliationCron();
-startWebhookRetentionCron();
-startPlayAcknowledgementSweepCron();
-startStreakProtectorCron();
-startReflectionReminderCron();
-startMindProgressCron();
-startMissionProgressCron();
-startSupportAutoCloseCron();
-startDataCleanupCron();
-startOcrScreenshotRetentionCron();
-startOcrStalledJobReaperCron();
+// Scheduled jobs run here unless a separate cron process does it
+// (workers/cronWorker.js, used in production by ecosystem.config.js).
+if (appConfig.embeddedCronsEnabled) startAllCrons();
+else logger.info("[Cron] Scheduled jobs are off in this process (ENABLE_EMBEDDED_CRONS=false)");
 
 const app = express();
 
