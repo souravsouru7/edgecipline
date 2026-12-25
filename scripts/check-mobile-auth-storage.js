@@ -43,8 +43,10 @@ for (const file of files) {
   }
 }
 
-const authSource = fs.readFileSync(path.join(root, "frontend/utils/auth.js"), "utf8");
-const authStorageSource = fs.readFileSync(path.join(root, "frontend/utils/authStorage.js"), "utf8");
+// Line endings are normalised so the check also works on a Windows checkout.
+const readSource = (file) => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
+const authSource = readSource("frontend/utils/auth.js");
+const authStorageSource = readSource("frontend/utils/authStorage.js");
 if (!authStorageSource.includes("EdgeAuthStorage")) {
   failures.push("frontend/utils/authStorage.js: native auth storage adapter is not wired to EdgeAuthStorage");
 }

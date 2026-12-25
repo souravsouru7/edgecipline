@@ -32,6 +32,12 @@ const allowedPathPatterns = [
   /(^|\/)backend\/tests\//i,
 ];
 
+// Source folders whose name looks like a generated one. Only the folder-name
+// rule is skipped: their contents are still scanned for secrets.
+const sourcePathPatterns = [
+  /^frontend\/features\/reports\/[^/]+\.(mjs|js|jsx|css)$/,
+];
+
 const secretPatterns = [
   { name: "MongoDB URI with credentials", pattern: /mongodb(?:\+srv)?:\/\/[^:\s]+:[^@\s]+@/i },
   { name: "Cloudinary URL", pattern: /cloudinary:\/\/[^:\s]+:[^@\s]+@/i },
@@ -57,6 +63,7 @@ function isAllowed(file) {
 
 function isBlockedPath(file) {
   const normalized = file.replace(/\\/g, "/");
+  if (sourcePathPatterns.some((pattern) => pattern.test(normalized))) return false;
   return blockedPathPatterns.some((pattern) => pattern.test(normalized)) && !isAllowed(file);
 }
 
