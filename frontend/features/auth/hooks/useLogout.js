@@ -3,7 +3,6 @@
 import { useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { signOutFirebase } from "@/services/firebaseAuth";
 import apiClient, { publishAuthLogout } from "@/services/apiClient";
 import { clearAuthToken } from "@/utils/auth";
 import { onUserLoggedOut } from "@/services/pushNotifications";
@@ -46,6 +45,10 @@ export function useLogout() {
     runningRef.current = true;
     startSignOutOverlay(); // instant feedback
     const startedAt = Date.now();
+    // Loaded here, not at the top: this hook is on every page and the Firebase
+    // library is large. Started now so it is ready by the time it is needed.
+    const firebaseSignOut = import("@/services/firebaseAuth").then((m) => m.signOutFirebase);
+    firebaseSignOut.catch(() => {}); // handled where it is awaited below
 
     try {
       // Push unregister and the server logout need the token, so they run
@@ -61,7 +64,7 @@ export function useLogout() {
       await clearAuthToken();
       clearSessionNavigationState();
       publishAuthLogout("explicit_logout");
-      await capped(signOutFirebase());
+      await capped(firebaseSignOut.then((signOutFirebase) => signOutFirebase()));
 
       const wait = MIN_OVERLAY_MS - (Date.now() - startedAt);
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));

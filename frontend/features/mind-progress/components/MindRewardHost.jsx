@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Brain } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useQueryClient } from "@tanstack/react-query";
 import { getMindMicro, markMindWinsSeen } from "@/features/mind-progress/api/mindProgressApi";
 import { MIND_KEY } from "@/features/mind-progress/hooks/useMindProgress";
 import { enqueueCelebrations, subscribeCelebrations, subscribeJournalSaved } from "@/features/mind-progress/rewardBus";
-import { DeltaChip, ReasonList, UnlockDots } from "@/features/mind-progress/components/MindBits";
-import MindCelebration from "@/features/mind-progress/components/MindCelebration";
+
+// Loaded with the first reward, so pages don't pay for the animation library.
+// If it can't load (offline), show nothing: a reward must never break a page.
+const loadView = () =>
+  import("@/features/mind-progress/components/MindRewardView").catch(() => ({ default: () => null }));
+const MindRewardView = dynamic(loadView, { ssr: false });
 
 // Save screens redirect ~1–1.2s after success; wait for that so the sheet
 // lands on the next screen instead of flashing on the one being left.
@@ -29,7 +32,6 @@ function anotherModalOpen() {
  */
 export default function MindRewardHost() {
   const qc = useQueryClient();
-  const reduceMotion = useReducedMotion();
   const [micro, setMicro] = useState(null);
   const [queue, setQueue] = useState([]);
   const shownIds = useRef(new Set());
@@ -90,6 +92,7 @@ export default function MindRewardHost() {
     // The trade reward sheet shows the Mind Score line itself: no second pop-up.
     if (event?.handled) return;
     // A batch of saves (multi-trade review, bulk import) → one reward.
+    void loadView(); // fetch it during the wait below
     clearTimeout(settleTimer.current);
     settleTimer.current = setTimeout(() => { void runMicro(); }, SETTLE_MS);
   }), [runMicro]);
@@ -102,44 +105,18 @@ export default function MindRewardHost() {
 
   const current = queue[0] || null;
 
+  // Once shown it stays mounted, so the closing animation can play.
+  const [viewNeeded, setViewNeeded] = useState(false);
+  if (!viewNeeded && (micro || current)) setViewNeeded(true);
+  if (!viewNeeded) return null;
+
   return (
-    <>
-      <AnimatePresence>
-        {micro && !current && (
-          <motion.div
-            className="ec-mind-micro"
-            role="status"
-            aria-live="polite"
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 40 }}
-            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 40 }}
-            transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            onClick={() => setMicro(null)}
-          >
-            {micro.status === "locked" ? (
-              <>
-                <div className="ec-mind-micro__row">
-                  <span className="ec-mind-micro__title"><Brain size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Mind Score</span>
-                  <UnlockDots have={micro.journaledDays} need={micro.unlockDays} />
-                </div>
-                <p className="ec-mind-micro__line">{micro.line}</p>
-              </>
-            ) : (
-              <>
-                <div className="ec-mind-micro__row">
-                  <span className="ec-mind-micro__title">
-                    <Brain size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Mind Score {micro.delta !== 0 && <span className="ec-mind-micro__from">{micro.before} →</span>} <strong>{micro.score}</strong>
-                  </span>
-                  <DeltaChip delta={micro.delta} size="sm" />
-                </div>
-                <p className="ec-mind-micro__line">{micro.line}</p>
-                {micro.reasons?.length > 1 && <ReasonList reasons={micro.reasons.slice(0, 2)} />}
-              </>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <MindCelebration item={current} remaining={Math.max(0, queue.length - 1)} onClose={closeCelebration} />
-    </>
+    <MindRewardView
+      micro={micro}
+      item={current}
+      remaining={Math.max(0, queue.length - 1)}
+      onDismissMicro={() => setMicro(null)}
+      onCloseCelebration={closeCelebration}
+    />
   );
 }
