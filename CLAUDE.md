@@ -1,4 +1,4 @@
-# Edgecipline — rules for every frontend change
+# Edgecipline — rules for every change
 
 Read this before touching anything in `frontend/`. Background and file-by-file findings: `docs/ui-ux-audit-2026-12-01.md`.
 
@@ -60,6 +60,16 @@ Plans: Free / Starter / Pro / Elite. Never "Premium". Never "unlimited" unless i
 ## Rewards
 - Reward discipline (followed rules, journaled, sat out on purpose), never number of trades or winning.
 - Celebrations stay calm: a check, a haptic, one line. No confetti.
+
+## Backend rules
+Read this before touching anything in `backend/`.
+- Route → controller → service → repository. No model calls in new controllers.
+- Forex and Indian market: one function that takes the market, not two copies.
+- Slow work (AI, images, bulk sends) goes to a queue in `queues/` with a worker, not inside the request.
+- A new scheduled job goes in `jobs/`, is started from `jobs/index.js`, and takes a lock (`withCronLock` or `runLocalTimeJob`). Loop over users with `runCronWithMetrics`, not one by one.
+- Reads that can grow need a limit, only the fields used, and an index. When capping, sort newest first.
+- Don't add an index that is only the start of a longer one.
+- Tests go in `backend/__tests__/`. Jest runs nothing else.
 
 ## Working rules
 - Don't change business logic or API calls unless the fix needs it.
