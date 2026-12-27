@@ -143,6 +143,8 @@ export default function PageHeader({
 
         {/* Logo. The wordmark image has black lettering, so themed headers use
             the green mark + live text, which follows the theme. */}
+        {/* Logo and title share this slot: phones show one or the other. */}
+        <div className="hdr-lead">
         {title && <h1 className="hdr-title">{title}{titleBadge}</h1>}
         {/* Themed: the logo shrinks to fit (CSS); legacy keeps its fixed size. */}
         <Link href={dashboardHref} className="hdr-logo" style={themed ? { textDecoration: "none" } : { textDecoration: "none", flexShrink: 0 }}>
@@ -157,6 +159,7 @@ export default function PageHeader({
               style={{ width: 130, height: 36, objectFit: "contain", display: "block" }} />
           )}
         </Link>
+        </div>
 
         {/* Desktop nav */}
         <div className="hdr-desktop" style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -325,20 +328,22 @@ export default function PageHeader({
            and logout; the header keeps banners, page title and the market
            switcher. (AppSidebar sets body.has-app-sidebar; it shows at >= 1024px, signed in.) */
         .hdr-title { display: none; margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; }
-        /* Phones/tablets: the page title slides into the bar when the page's
-           own heading has scrolled away (see the IntersectionObserver). */
+        .hdr-lead { display: flex; align-items: center; min-width: 0; }
+        /* Phones/tablets: the page title replaces the logo when the page's
+           own heading has scrolled away (see the IntersectionObserver).
+           Swapped with visibility, not an opacity fade: iOS left parts of the
+           faded logo on screen. The title's solid background covers the slot. */
         @media (max-width: 1023px) {
+          .hdr-themed .hdr-lead { position: relative; flex: 1 1 0; min-height: 40px; }
           .hdr-themed .hdr-title {
-            display: block; position: absolute;
-            left: calc(20px + env(safe-area-inset-left, 0px)); right: 284px;
+            display: block; position: absolute; inset: 0;
+            background: var(--ec-bg); line-height: 40px;
             font-size: 17px; font-weight: 600; color: var(--ec-text);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            opacity: 0; transform: translateY(6px); pointer-events: none;
-            transition: opacity .18s ease, transform .18s ease;
+            visibility: hidden;
           }
-          .hdr-themed .hdr-logo { transition: opacity .18s ease; }
-          .hdr-themed.is-compact .hdr-title { opacity: 1; transform: none; }
-          .hdr-themed.is-compact .hdr-logo { opacity: 0; pointer-events: none; }
+          .hdr-themed.is-compact .hdr-title { visibility: visible; }
+          .hdr-themed.is-compact .hdr-logo { visibility: hidden; }
         }
         /* Full logo image, centred on the bar. It shrinks to fit the space
            left by the buttons, up to 160px wide. */
@@ -360,10 +365,9 @@ export default function PageHeader({
         @media (min-width: 1440px) {
           .hdr-search-row { display: none; }
         }
-        @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
-          .hdr-themed .hdr-title, .hdr-themed .hdr-logo { transition: none; }
-        }
         @media (min-width: 1024px) {
+          .hdr-themed .hdr-lead { flex: 0 1 160px; }
+          body.has-app-sidebar .hdr-themed .hdr-lead { flex: 0 1 auto; }
           body.has-app-sidebar .hdr-logo,
           body.has-app-sidebar .hdr-nav,
           body.has-app-sidebar .hdr-sep,
