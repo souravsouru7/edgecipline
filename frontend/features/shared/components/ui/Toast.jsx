@@ -60,7 +60,7 @@ export const ToastProvider = ({ children }) => {
       <style jsx>{`
         .toast-container {
           position: fixed;
-          /* Clear the gesture bar and, on phones, the 64px bottom nav. */
+          /* Clear the gesture bar and, below 1024px, the 68px bottom nav. */
           bottom: calc(24px + env(safe-area-inset-bottom, 0px));
           right: calc(24px + env(safe-area-inset-right, 0px));
           display: flex;
@@ -70,9 +70,13 @@ export const ToastProvider = ({ children }) => {
           max-width: 400px;
           width: calc(100% - 48px);
         }
-        @media (max-width: 640px) {
+        @media (max-width: 1023px) {
           .toast-container {
             bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+          }
+        }
+        @media (max-width: 640px) {
+          .toast-container {
             right: calc(16px + env(safe-area-inset-right, 0px));
             width: calc(100% - 32px);
           }

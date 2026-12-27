@@ -673,7 +673,7 @@ export default function SupportWidget() {
           position: fixed;
           right: 16px;
           /* Clears the mobile tab bar (68px + safe area), which only exists
-             below 768px. Overlapping it would cover the Add-trade button. */
+             below 1024px. Overlapping it would cover the Add-trade button. */
           bottom: calc(84px + env(safe-area-inset-bottom, 0px));
           z-index: 880;
           display: inline-flex;
@@ -1334,7 +1334,7 @@ export default function SupportWidget() {
 
         /* ── Responsive ───────────────────────────────────────────────── */
         /* Above the tab-bar breakpoint there is no bottom nav to clear. */
-        @media (min-width: 769px) {
+        @media (min-width: 1024px) {
           .sw-bubble,
           .sw-panel {
             bottom: 24px;

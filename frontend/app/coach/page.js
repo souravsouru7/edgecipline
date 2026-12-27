@@ -496,6 +496,14 @@ function Page() {
           display: flex;
           flex-direction: column;
         }
+        /* Tablets: header, search row and bottom menu all take height, and the
+           message box must stay above the menu. */
+        @media (min-width: 821px) and (max-width: 1023px) {
+          .coach-detail {
+            min-height: 420px;
+            height: calc(100dvh - 226px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+          }
+        }
 
         .coach-welcome {
           flex: 1;
