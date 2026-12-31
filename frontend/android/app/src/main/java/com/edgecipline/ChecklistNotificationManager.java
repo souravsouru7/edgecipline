@@ -4,14 +4,11 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.service.notification.StatusBarNotification;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Paint;
 import android.os.Build;
 import android.util.Log;
-import android.view.View;
 import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
@@ -22,6 +19,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 
 public class ChecklistNotificationManager {
@@ -38,6 +36,18 @@ public class ChecklistNotificationManager {
     public static final String KEY_STRATEGY    = "strategy_name";
     public static final String KEY_ITEMS_JSON  = "items_json";
     public static final String KEY_MARKET      = "market";
+    /** The last planned reminder that was shown (ChecklistTime.slotKey). */
+    public static final String KEY_LAST_SLOT   = "last_slot";
+    public static final String KEY_LAST_RESET  = "last_reset_ms";
+
+    /** Why a notification did not appear. The settings screen turns these into words. */
+    public static final String ERROR_BLOCKED         = "blocked";
+    public static final String ERROR_CHANNEL_BLOCKED = "channel_blocked";
+    public static final String ERROR_NO_RULES        = "no_rules";
+    public static final String ERROR_FAILED          = "failed";
+
+    /** Settings and ticks are changed from the app, alarms, workers and taps. */
+    static final Object LOCK = new Object();
 
     // One SharedPreferences file per market
     private static final String PREFS_NAME_FOREX   = "checklist_notification_prefs_forex";
@@ -104,11 +114,7 @@ public class ChecklistNotificationManager {
         return CHANNEL_ID_BASE;
     }
 
-    /**
-     * Creates the notification channel if needed.
-     * If the current channel is blocked (IMPORTANCE_NONE) it bumps the version
-     * so Android creates a completely fresh channel the next call.
-     */
+    /** Creates the notification channel if needed and returns its ID. */
     public static String createChannel(Context ctx) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return CHANNEL_ID_BASE;
@@ -125,29 +131,21 @@ public class ChecklistNotificationManager {
             }
         }
 
+        // Creating a channel that already exists only updates its name and
+        // description; the user's own sound and importance choices are kept.
         String channelId = getChannelId(ctx);
-        NotificationChannel existing = nm.getNotificationChannel(channelId);
-
-
-        if (existing == null) {
-            Log.d("Notifications", "Creating channel: " + channelId);
-            NotificationChannel ch = new NotificationChannel(
-                    channelId,
-                    "Pre-Trade Checklist",
-                    NotificationManager.IMPORTANCE_HIGH
-            );
-            ch.setDescription("Daily interactive pre-trade checklist");
-            ch.setShowBadge(true);
-            ch.enableLights(true);
-            ch.setLightColor(0xFF0D9E6E);
-            ch.enableVibration(false);
-            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            nm.createNotificationChannel(ch);
-            Log.d("Notifications", "Channel created successfully");
-            Log.d(TAG, "Channel created: " + channelId);
-        } else {
-            Log.d(TAG, "Channel OK: " + channelId + " importance=" + existing.getImportance());
-        }
+        NotificationChannel ch = new NotificationChannel(
+                channelId,
+                "Pre-trade checklist",
+                NotificationManager.IMPORTANCE_HIGH
+        );
+        ch.setDescription("Your setup's rules, ready to tick before you trade");
+        ch.setShowBadge(true);
+        ch.enableLights(true);
+        ch.setLightColor(0xFF0D9E6E);
+        ch.enableVibration(false);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(ch);
         return channelId;
     }
 
@@ -195,19 +193,59 @@ public class ChecklistNotificationManager {
         return arr.toString();
     }
 
-    public static List<ChecklistItem> toggleItem(Context ctx, int index, String market) {
-        List<ChecklistItem> items = loadItems(ctx, market);
-        if (index >= 0 && index < items.size()) {
-            ChecklistItem item = items.get(index);
-            items.set(index, new ChecklistItem(item.id, item.label, !item.checked));
+    /**
+     * Flips one rule, found by its id: the notification may have been drawn
+     * before a setup edit moved the rules around. Returns the new state, or
+     * null when the rule no longer exists.
+     */
+    public static Boolean toggleItem(Context ctx, String itemId, String market) {
+        synchronized (LOCK) {
+            Boolean next = null;
+            for (ChecklistItem item : loadItems(ctx, market)) {
+                if (item.id.equals(itemId)) next = !item.checked;
+            }
+            if (next == null) return null;
+
+            // Yesterday's other ticks go first if the daily reset hasn't run yet.
+            resetIfDue(ctx, market);
+            List<ChecklistItem> items = new ArrayList<>();
+            for (ChecklistItem item : loadItems(ctx, market)) {
+                items.add(item.id.equals(itemId) ? new ChecklistItem(item.id, item.label, next) : item);
+            }
+            saveItems(ctx, market, items);
+            return next;
         }
-        getPrefs(ctx, market).edit().putString(KEY_ITEMS_JSON, itemsToJson(items)).commit();
-        return items;
     }
 
-    /** Backward-compat overload. */
-    public static List<ChecklistItem> toggleItem(Context ctx, int index) {
-        return toggleItem(ctx, index, "Forex");
+    public static void saveItems(Context ctx, String market, List<ChecklistItem> items) {
+        getPrefs(ctx, market).edit().putString(KEY_ITEMS_JSON, itemsToJson(items)).commit();
+    }
+
+    /**
+     * Clears the ticks if the daily reset time has passed since the last reset.
+     * Safe to call at any time and any number of times, so a reset the phone
+     * delayed can neither leave old ticks behind nor wipe today's.
+     */
+    public static boolean resetIfDue(Context ctx, String market) {
+        synchronized (LOCK) {
+            SharedPreferences prefs = getPrefs(ctx, market);
+            if (!prefs.getBoolean(KEY_RESET_ON, true)) return false;
+            Calendar now = Calendar.getInstance();
+            if (!ChecklistTime.resetDue(now, prefs.getString(KEY_RESET_TIME, "00:00"),
+                    prefs.getLong(KEY_LAST_RESET, 0L))) {
+                return false;
+            }
+            resetItems(ctx, market);
+            return true;
+        }
+    }
+
+    /** Records that the current reminder was shown, so no other trigger repeats it. */
+    public static void markSlotShown(Context ctx, String market) {
+        SharedPreferences prefs = getPrefs(ctx, market);
+        Calendar slot = ChecklistTime.previousOccurrence(
+                Calendar.getInstance(), prefs.getString(KEY_TIME, "09:00"));
+        prefs.edit().putString(KEY_LAST_SLOT, ChecklistTime.slotKey(slot)).commit();
     }
 
     public static List<ChecklistItem> resetItems(Context ctx, String market) {
@@ -216,7 +254,10 @@ public class ChecklistNotificationManager {
         for (ChecklistItem item : items) {
             reset.add(new ChecklistItem(item.id, item.label, false));
         }
-        getPrefs(ctx, market).edit().putString(KEY_ITEMS_JSON, itemsToJson(reset)).commit();
+        getPrefs(ctx, market).edit()
+                .putString(KEY_ITEMS_JSON, itemsToJson(reset))
+                .putLong(KEY_LAST_RESET, System.currentTimeMillis())
+                .commit();
         return reset;
     }
 
@@ -229,48 +270,40 @@ public class ChecklistNotificationManager {
 
     /**
      * Posts (or updates) the checklist notification for the given market.
-     * Returns an error string if posting failed, null on success.
+     *
+     * @param alert true for a reminder (makes a sound even if an older copy is
+     *              still in the shade), false for a silent update such as a tick
+     * @return null on success, otherwise one of the ERROR_* codes
      */
-    public static String showOrUpdate(Context ctx, String market) {
+    public static String showOrUpdate(Context ctx, String market, boolean alert) {
         try {
             SharedPreferences prefs = getPrefs(ctx, market);
-            boolean enabled = prefs.getBoolean(KEY_ENABLED, false);
-            Log.d(TAG, "showOrUpdate [" + market + "] called — enabled=" + enabled);
-            if (!enabled) return null;
+            if (!prefs.getBoolean(KEY_ENABLED, false)) return null;
+
+            List<ChecklistItem> items = loadItems(ctx, market);
+            if (items.isEmpty()) {
+                dismiss(ctx, market);
+                return ERROR_NO_RULES;
+            }
 
             if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) {
                 Log.w(TAG, "Notifications disabled at app level");
-                return "Notifications are disabled for this app. Please enable them in Settings.";
+                return ERROR_BLOCKED;
             }
-
             String channelId = createChannel(ctx);
-
-            // Channel-specific block check (Android 8+)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                android.app.NotificationManager nm =
-                        (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm != null) {
-                    android.app.NotificationChannel ch = nm.getNotificationChannel(channelId);
-                    if (ch != null && ch.getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) {
-                        Log.w(TAG, "Channel " + channelId + " is blocked");
-                        return "Notification channel is blocked. Go to Settings → Apps → Edgecipline → Notifications and enable Pre-Trade Checklist.";
-                    }
-                }
+            if (isChannelBlocked(ctx)) {
+                Log.w(TAG, "Channel " + channelId + " is blocked");
+                return ERROR_CHANNEL_BLOCKED;
             }
 
-            List<ChecklistItem> items = loadItems(ctx, market);
-            String strategyName = prefs.getString(KEY_STRATEGY, "Pre-Trade Checklist");
-            boolean persistent  = prefs.getBoolean(KEY_PERSISTENT, false);
+            String setupName = prefs.getString(KEY_STRATEGY, "");
+            if (setupName == null || setupName.trim().isEmpty()) setupName = "Pre-trade checklist";
 
-            int total   = items.size();
-            int checked = 0;
-            for (ChecklistItem item : items) if (item.checked) checked++;
-
-            StringBuilder sb = new StringBuilder();
-            for (ChecklistItem item : items) {
-                sb.append(item.checked ? "✓ " : "○ ").append(item.label).append("\n");
-            }
-
+            int total = items.size();
+            int checked = countChecked(items);
+            boolean allDone = checked == total;
+            boolean keep = prefs.getBoolean(KEY_PERSISTENT, false) && !allDone;
+            String progress = allDone ? "All rules ticked" : checked + " of " + total + " rules ticked";
             int notifId = getNotificationId(market);
 
             Intent openIntent = new Intent(ctx, MainActivity.class);
@@ -283,61 +316,107 @@ public class ChecklistNotificationManager {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            Notification notification = new NotificationCompat.Builder(ctx, channelId)
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, channelId)
                     .setSmallIcon(R.drawable.ic_stat_edgecipline)
                     .setColor(0xFF0D9E6E)
-                    .setContentTitle("Pre-Trade Checklist — " + strategyName)
-                    .setContentText(checked + "/" + total + " done")
-                    .setStyle(new NotificationCompat.BigTextStyle()
-                            .bigText(sb.toString().trim())
-                            .setSummaryText(checked + "/" + total + " done"))
+                    .setContentTitle(setupName)
+                    .setContentText(progress)
+                    .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                    .setCustomBigContentView(buildRulesView(ctx, market, setupName + " · " + progress, items))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setContentIntent(openPi)
-                    .setOnlyAlertOnce(true)
+                    .setOnlyAlertOnce(!alert)
                     .setAutoCancel(false)
-                    .setOngoing(persistent)
-                    .build();
-
-            try {
-                NotificationManagerCompat.from(ctx).notify(notifId, notification);
-                Log.d(TAG, "notify() called — market=" + market + " channel=" + channelId
-                        + " items=" + total + " checked=" + checked);
-            } catch (SecurityException se) {
-                // Android 13+ can throw SecurityException if POST_NOTIFICATIONS
-                // permission was revoked after the areNotificationsEnabled() check above.
-                Log.e(TAG, "SecurityException posting notification — POST_NOTIFICATIONS permission denied: "
-                        + se.getMessage());
-                return "Notification permission was denied. Please enable notifications for Edgecipline in Settings.";
+                    .setOngoing(keep);
+            if (keep) {
+                // Android 14+ lets the user swipe even an ongoing notification;
+                // this is how "Keep until done" hears about it and puts it back.
+                builder.setDeleteIntent(actionIntent(ctx, market, ChecklistActionReceiver.ACTION_DISMISSED, null, 99));
             }
 
-            // Verify the notification actually landed in the tray (API 23+)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                android.app.NotificationManager nm2 =
-                        (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm2 != null) {
-                    boolean found = false;
-                    for (StatusBarNotification sbn : nm2.getActiveNotifications()) {
-                        if (sbn.getId() == notifId) { found = true; break; }
-                    }
-                    if (!found) {
-                        Log.e(TAG, "notify() was called but notification NOT in tray — channel silently blocked?");
-                        return "Notification was rejected by the system. Go to Settings → Apps → Edgecipline → Notifications and make sure 'Pre-Trade Checklist' is enabled.";
-                    }
-                    Log.d(TAG, "Notification confirmed in tray ✓");
-                }
-            }
+            NotificationManagerCompat.from(ctx).notify(notifId, builder.build());
             return null;
-
+        } catch (SecurityException e) {
+            // Permission revoked after the check above.
+            Log.e(TAG, "POST_NOTIFICATIONS denied: " + e.getMessage());
+            return ERROR_BLOCKED;
         } catch (Exception e) {
             Log.e(TAG, "showOrUpdate failed: " + e.getMessage(), e);
-            return "Failed to show notification: " + e.getMessage();
+            return ERROR_FAILED;
         }
     }
 
-    /** Backward-compat overload. */
-    public static String showOrUpdate(Context ctx) {
-        return showOrUpdate(ctx, "Forex");
+    /** Updates the notification silently, only if the user still has it in the shade. */
+    public static void refreshIfShowing(Context ctx, String market) {
+        if (isShowing(ctx, market)) showOrUpdate(ctx, market, false);
+    }
+
+    /**
+     * True once the notification is really in the shade. Posting is
+     * asynchronous, so a check straight after notify() can miss it.
+     */
+    public static boolean waitUntilShowing(Context ctx, String market) {
+        for (int i = 0; i < 10; i++) {
+            if (isShowing(ctx, market)) return true;
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return isShowing(ctx, market);
+    }
+
+    public static boolean isChannelBlocked(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(getChannelId(ctx));
+        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE;
+    }
+
+    public static int countChecked(List<ChecklistItem> items) {
+        int checked = 0;
+        for (ChecklistItem item : items) if (item.checked) checked++;
+        return checked;
+    }
+
+    /** The expanded view: one tappable row per rule. */
+    private static RemoteViews buildRulesView(Context ctx, String market, String heading, List<ChecklistItem> items) {
+        RemoteViews view = new RemoteViews(ctx.getPackageName(), R.layout.notification_checklist_expanded);
+        view.setTextViewText(R.id.notif_heading, heading);
+        view.removeAllViews(R.id.notif_items);
+        // Android cuts an expanded notification off at about 250dp, so more
+        // than five rules need the shorter rows to all fit.
+        int rowLayout = items.size() > 5
+                ? R.layout.notification_checklist_row_compact
+                : R.layout.notification_checklist_row;
+        for (int i = 0; i < items.size(); i++) {
+            ChecklistItem item = items.get(i);
+            RemoteViews row = new RemoteViews(ctx.getPackageName(), rowLayout);
+            row.setTextViewText(R.id.notif_row_label, item.label);
+            row.setImageViewResource(R.id.notif_row_icon,
+                    item.checked ? R.drawable.ic_notif_checked : R.drawable.ic_notif_unchecked);
+            row.setContentDescription(R.id.notif_row_icon, item.checked ? "Ticked" : "Not ticked");
+            row.setOnClickPendingIntent(R.id.notif_row,
+                    actionIntent(ctx, market, ChecklistActionReceiver.ACTION_TOGGLE, item.id, i));
+            view.addView(R.id.notif_items, row);
+        }
+        return view;
+    }
+
+    private static PendingIntent actionIntent(Context ctx, String market, String action, String itemId, int slot) {
+        Intent intent = new Intent(ctx, ChecklistActionReceiver.class);
+        intent.setAction(action);
+        intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND); // respond to a tap at once
+        intent.putExtra(ChecklistActionReceiver.EXTRA_MARKET, market);
+        if (itemId != null) intent.putExtra(ChecklistActionReceiver.EXTRA_ITEM_ID, itemId);
+        // Extras don't make a PendingIntent unique; the request code has to.
+        int requestCode = getNotificationId(market) * 100 + slot;
+        return PendingIntent.getBroadcast(ctx, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     public static void dismiss(Context ctx, String market) {

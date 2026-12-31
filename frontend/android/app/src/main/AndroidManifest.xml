@@ -69,6 +69,7 @@
             <intent-filter>
                 <action android:name="com.edgecipline.CHECKLIST_TOGGLE" />
                 <action android:name="com.edgecipline.CHECKLIST_RESET" />
+                <action android:name="com.edgecipline.CHECKLIST_DISMISSED" />
             </intent-filter>
         </receiver>
 
@@ -127,19 +128,15 @@
         Google Play restricts it to apps whose core function is an alarm clock
         or calendar, behind a sensitive-permission declaration; a trading
         checklist reminder does not qualify, and on Android 14+ it is denied by
-        default anyway. ChecklistScheduler.scheduleExactAlarm() already checks
-        canScheduleExactAlarms() and returns early when it is unavailable,
-        leaving the WorkManager job — which is always enqueued first — as the
-        delivery path. Reminders fire within WorkManager's normal batching
-        window instead of to the exact second.
+        default anyway. ChecklistScheduler.scheduleAlarm() checks
+        canScheduleExactAlarms() and otherwise uses inexact alarms, which need
+        no permission: within about 10 minutes on a phone in use, up to an
+        hour on one that is asleep. A WorkManager job is always enqueued as well, as the backup.
 
         The explicit FOREGROUND_SERVICE declaration was also removed — but note
         the permission still appears in the MERGED manifest, and that is
-        correct. androidx.work declares it, and ChecklistScheduler /
-        ChecklistAlarmReceiver both enqueue work with setExpedited(); below
-        API 31 WorkManager runs expedited work as a foreground service, and
-        minSdk here is 24. Do NOT strip it with tools:node="remove" — that
-        breaks checklist reminders on Android 7-11.
+        correct: androidx.work declares it. Do NOT strip it with
+        tools:node="remove".
     -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 

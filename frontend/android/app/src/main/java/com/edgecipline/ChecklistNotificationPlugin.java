@@ -2,8 +2,11 @@ package com.edgecipline;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.content.SharedPreferences;
+import android.provider.Settings;
 import android.util.Log;
 
 import java.util.Map;
@@ -42,7 +45,10 @@ public class ChecklistNotificationPlugin extends Plugin {
         instance = this;
         ChecklistNotificationManager.createChannel(getContext());
         migrateOldPrefs();
-        Log.d(TAG, "Plugin loaded, channel created");
+        // Shows a reminder the phone held back and restores alarms that some
+        // phones drop when the app is swiped away. Off the UI thread: app start.
+        final Context appContext = getContext().getApplicationContext();
+        new Thread(() -> ChecklistScheduler.rescheduleAll(appContext)).start();
     }
 
     // Migrate single-market prefs (pre-multi-market build) to the Forex-specific prefs file.
@@ -72,97 +78,112 @@ public class ChecklistNotificationPlugin extends Plugin {
         Log.d(TAG, "Migrated old checklist prefs → Forex prefs");
     }
 
-    public static ChecklistNotificationPlugin getInstance() {
-        return instance;
+    /** Tells an open checklist screen about a tick made in the notification. */
+    static void notifyToggled(String itemId, boolean checked) {
+        ChecklistNotificationPlugin plugin = instance;
+        if (plugin == null) return; // the app isn't open
+        try {
+            JSObject data = new JSObject();
+            data.put("itemId", itemId);
+            data.put("checked", checked);
+            plugin.notifyListeners("checklistItemToggled", data);
+        } catch (Exception e) {
+            Log.w(TAG, "Could not pass the tick to the app: " + e.getMessage());
+        }
     }
 
-    public void fireItemToggled(String itemId, boolean checked) {
-        JSObject data = new JSObject();
-        data.put("itemId", itemId);
-        data.put("checked", checked);
-        notifyListeners("checklistItemToggled", data);
+    static void notifyCleared(Context ctx, String market) {
+        for (ChecklistNotificationManager.ChecklistItem item : ChecklistNotificationManager.loadItems(ctx, market)) {
+            notifyToggled(item.id, false);
+        }
     }
 
     // ── configure ────────────────────────────────────────────────────────
+    // showNow: true from "Save & show now". Without it (a setup was edited, or
+    // the account's settings were restored on this phone) only a notification
+    // already in the shade is refreshed.
+    // Resolves { shown, reason }; reason is a ChecklistNotificationManager.ERROR_* code.
     @PluginMethod
     public void configure(PluginCall call) {
         try {
-            String market = call.getString("market", "Forex");
-            SharedPreferences.Editor editor = getPrefs(market).edit();
+            String market = ChecklistScheduler.normalizeMarket(call.getString("market", "Forex"));
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+            boolean showNow = Boolean.TRUE.equals(call.getBoolean("showNow", false));
+            String reason = null;
 
-            boolean enabled = call.getBoolean("enabled", false);
-            editor.putBoolean(ChecklistNotificationManager.KEY_ENABLED, enabled);
+            synchronized (ChecklistNotificationManager.LOCK) {
+                saveConfig(call, market, enabled);
+                ChecklistScheduler.cancelAll(getContext(), market);
 
-            String time = call.getString("notificationTime", "09:00");
-            editor.putString(ChecklistNotificationManager.KEY_TIME, time);
-
-            String repeat = call.getString("repeatMode", "weekdays");
-            editor.putString(ChecklistNotificationManager.KEY_REPEAT, repeat);
-
-            JSArray customDaysArr = call.getArray("customDays");
-            if (customDaysArr != null) {
-                try {
-                    StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < customDaysArr.length(); i++) {
-                        if (i > 0) sb.append(",");
-                        sb.append(customDaysArr.getInt(i));
+                if (!enabled) {
+                    ChecklistNotificationManager.dismiss(getContext(), market);
+                } else {
+                    SharedPreferences prefs = getPrefs(market);
+                    ChecklistNotificationManager.resetIfDue(getContext(), market);
+                    ChecklistScheduler.scheduleNext(getContext(), prefs, market);
+                    if (prefs.getBoolean(ChecklistNotificationManager.KEY_RESET_ON, true)) {
+                        ChecklistScheduler.scheduleNextReset(getContext(), prefs, market);
                     }
-                    editor.putString(ChecklistNotificationManager.KEY_CUSTOM_DAYS, sb.toString());
-                } catch (JSONException ignored) {}
-            }
-
-            editor.putBoolean(ChecklistNotificationManager.KEY_PERSISTENT,
-                    call.getBoolean("persistent", false));
-            editor.putBoolean(ChecklistNotificationManager.KEY_RESET_ON,
-                    call.getBoolean("resetEnabled", true));
-            editor.putString(ChecklistNotificationManager.KEY_RESET_TIME,
-                    call.getString("resetTime", "00:00"));
-            editor.putString(ChecklistNotificationManager.KEY_STRATEGY,
-                    call.getString("strategyName", "Pre-Trade Checklist"));
-            editor.putString(ChecklistNotificationManager.KEY_MARKET, market);
-
-            JSArray itemsArr = call.getArray("items");
-            if (itemsArr != null && itemsArr.length() > 0) {
-                List<ChecklistNotificationManager.ChecklistItem> existing =
-                        ChecklistNotificationManager.loadItems(getContext(), market);
-                List<ChecklistNotificationManager.ChecklistItem> merged = mergeItems(existing, itemsArr);
-                editor.putString(ChecklistNotificationManager.KEY_ITEMS_JSON,
-                        ChecklistNotificationManager.itemsToJson(merged));
-                Log.d(TAG, "Saved " + merged.size() + " items for market=" + market);
-            } else {
-                Log.d(TAG, "No items provided in configure call");
-            }
-
-            editor.commit();
-
-            // Cancel only this market's scheduled work before re-scheduling
-            ChecklistScheduler.cancelAll(getContext(), market);
-
-            if (enabled) {
-                boolean notifEnabled = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
-                Log.d(TAG, "Notifications enabled by system: " + notifEnabled);
-                Log.d(TAG, "CHECKLIST_SAVE_SETTINGS market=" + market + " time=" + time);
-
-                SharedPreferences prefs = getPrefs(market);
-                ChecklistScheduler.scheduleNext(getContext(), prefs, market);
-                Log.d(TAG, "CHECKLIST_WORK_SCHEDULED market=" + market);
-
-                if (prefs.getBoolean(ChecklistNotificationManager.KEY_RESET_ON, true)) {
-                    ChecklistScheduler.scheduleNextReset(getContext(), prefs, market);
+                    if (showNow) {
+                        reason = ChecklistNotificationManager.showOrUpdate(getContext(), market, true);
+                        // Today's time may already have passed: this counts as it.
+                        if (reason == null) ChecklistNotificationManager.markSlotShown(getContext(), market);
+                    } else {
+                        ChecklistNotificationManager.refreshIfShowing(getContext(), market);
+                    }
                 }
-
-                long nextRunMs = ChecklistScheduler.millisUntilNextTime(time) + System.currentTimeMillis();
-                Log.d(TAG, "CHECKLIST_NEXT_RUN_TIME market=" + market + " epochMs=" + nextRunMs);
-            } else {
-                ChecklistNotificationManager.dismiss(getContext(), market);
-                Log.d(TAG, "Notification disabled and dismissed for market=" + market);
             }
 
-            call.resolve();
+            boolean shown = false;
+            if (enabled && showNow && reason == null) {
+                shown = ChecklistNotificationManager.waitUntilShowing(getContext(), market);
+                if (!shown) reason = ChecklistNotificationManager.ERROR_FAILED;
+            }
+            Log.i(TAG, "configure market=" + market + " enabled=" + enabled + " showNow=" + showNow
+                    + " shown=" + shown + " reason=" + reason);
+
+            JSObject result = new JSObject();
+            result.put("shown", shown);
+            if (reason != null) result.put("reason", reason);
+            call.resolve(result);
         } catch (Exception e) {
             Log.e(TAG, "configure() failed: " + e.getMessage(), e);
             call.reject("configure failed: " + e.getMessage());
         }
+    }
+
+    private void saveConfig(PluginCall call, String market, boolean enabled) throws JSONException {
+        SharedPreferences.Editor editor = getPrefs(market).edit()
+                .putBoolean(ChecklistNotificationManager.KEY_ENABLED, enabled)
+                .putString(ChecklistNotificationManager.KEY_TIME, call.getString("notificationTime", "09:00"))
+                .putString(ChecklistNotificationManager.KEY_REPEAT, call.getString("repeatMode", "weekdays"))
+                .putBoolean(ChecklistNotificationManager.KEY_PERSISTENT,
+                        Boolean.TRUE.equals(call.getBoolean("persistent", false)))
+                .putBoolean(ChecklistNotificationManager.KEY_RESET_ON,
+                        !Boolean.FALSE.equals(call.getBoolean("resetEnabled", true)))
+                .putString(ChecklistNotificationManager.KEY_RESET_TIME, call.getString("resetTime", "00:00"))
+                .putString(ChecklistNotificationManager.KEY_STRATEGY, call.getString("strategyName", ""))
+                .putString(ChecklistNotificationManager.KEY_MARKET, market);
+
+        JSArray customDays = call.getArray("customDays");
+        if (customDays != null) {
+            StringBuilder days = new StringBuilder();
+            for (int i = 0; i < customDays.length(); i++) {
+                if (i > 0) days.append(",");
+                days.append(customDays.getInt(i));
+            }
+            editor.putString(ChecklistNotificationManager.KEY_CUSTOM_DAYS, days.toString());
+        }
+
+        // An empty list is stored too. Skipping it kept the previous setup's
+        // rules on screen under the new setup's name.
+        JSArray items = call.getArray("items");
+        if (items != null) {
+            editor.putString(ChecklistNotificationManager.KEY_ITEMS_JSON,
+                    ChecklistNotificationManager.itemsToJson(
+                            mergeItems(ChecklistNotificationManager.loadItems(getContext(), market), items)));
+        }
+        editor.commit();
     }
 
     // ── requestPermission ────────────────────────────────────────────────
@@ -192,6 +213,34 @@ public class ChecklistNotificationPlugin extends Plugin {
         call.resolve(result);
     }
 
+    // ── openSettings ─────────────────────────────────────────────────────
+    // Android stops showing the permission dialog after two refusals, and a
+    // blocked channel never had one, so the settings screen links here.
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        try {
+            String packageName = getContext().getPackageName();
+            Intent intent;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null));
+            } else if (NotificationManagerCompat.from(getContext()).areNotificationsEnabled()
+                    && ChecklistNotificationManager.isChannelBlocked(getContext())) {
+                intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, ChecklistNotificationManager.getChannelId(getContext()));
+            } else {
+                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName);
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open phone settings: " + e.getMessage());
+        }
+    }
+
     // ── syncItems ────────────────────────────────────────────────────────
     @PluginMethod
     public void syncItems(PluginCall call) {
@@ -211,10 +260,12 @@ public class ChecklistNotificationPlugin extends Plugin {
                         o.optBoolean("checked", false)
                 ));
             }
-            getPrefs(market).edit()
-                    .putString(ChecklistNotificationManager.KEY_ITEMS_JSON,
-                            ChecklistNotificationManager.itemsToJson(items))
-                    .commit();
+            synchronized (ChecklistNotificationManager.LOCK) {
+                // Settle a due reset first, or it would later wipe these ticks.
+                ChecklistNotificationManager.resetIfDue(getContext(), market);
+                ChecklistNotificationManager.saveItems(getContext(), market, items);
+                ChecklistNotificationManager.refreshIfShowing(getContext(), market);
+            }
             call.resolve();
         } catch (JSONException e) {
             call.reject("Invalid items: " + e.getMessage());
@@ -225,11 +276,13 @@ public class ChecklistNotificationPlugin extends Plugin {
     @PluginMethod
     public void cancel(PluginCall call) {
         String market = call.getString("market", "Forex");
-        getPrefs(market).edit()
-                .putBoolean(ChecklistNotificationManager.KEY_ENABLED, false)
-                .commit();
-        ChecklistScheduler.cancelAll(getContext(), market);
-        ChecklistNotificationManager.dismiss(getContext(), market);
+        synchronized (ChecklistNotificationManager.LOCK) {
+            getPrefs(market).edit()
+                    .putBoolean(ChecklistNotificationManager.KEY_ENABLED, false)
+                    .commit();
+            ChecklistScheduler.cancelAll(getContext(), market);
+            ChecklistNotificationManager.dismiss(getContext(), market);
+        }
         call.resolve();
     }
 
@@ -238,6 +291,7 @@ public class ChecklistNotificationPlugin extends Plugin {
     public void getState(PluginCall call) {
         String market = call.getString("market", "Forex");
         SharedPreferences prefs = getPrefs(market);
+        ChecklistNotificationManager.resetIfDue(getContext(), market);
         List<ChecklistNotificationManager.ChecklistItem> items =
                 ChecklistNotificationManager.loadItems(getContext(), market);
 
@@ -250,7 +304,17 @@ public class ChecklistNotificationPlugin extends Plugin {
             jsItems.put(o);
         }
 
+        JSArray customDays = new JSArray();
+        for (String day : prefs.getString(ChecklistNotificationManager.KEY_CUSTOM_DAYS, "1,2,3,4,5").split(",")) {
+            try {
+                customDays.put(Integer.parseInt(day.trim()));
+            } catch (NumberFormatException ignored) {
+                // An empty list splits into one empty string.
+            }
+        }
+
         JSObject result = new JSObject();
+        result.put("customDays",       customDays);
         result.put("enabled",          prefs.getBoolean(ChecklistNotificationManager.KEY_ENABLED, false));
         result.put("notificationTime", prefs.getString(ChecklistNotificationManager.KEY_TIME, "09:00"));
         result.put("repeatMode",       prefs.getString(ChecklistNotificationManager.KEY_REPEAT, "weekdays"));

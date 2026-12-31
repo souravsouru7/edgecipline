@@ -21,46 +21,29 @@ public class ChecklistResetWorker extends Worker {
     public Result doWork() {
         Context ctx = getApplicationContext();
         String market = ChecklistScheduler.normalizeMarket(getInputData().getString("market"));
-        SharedPreferences prefs = null;
+        SharedPreferences prefs = ChecklistNotificationManager.getPrefs(ctx, market);
+
+        if (!prefs.getBoolean(ChecklistNotificationManager.KEY_ENABLED, false)
+                || !prefs.getBoolean(ChecklistNotificationManager.KEY_RESET_ON, true)) {
+            return Result.success(); // turned off: end the chain
+        }
 
         try {
-            prefs = ChecklistNotificationManager.getPrefs(ctx, market);
-
-            if (!prefs.getBoolean(ChecklistNotificationManager.KEY_ENABLED, false)) {
-                Log.d(TAG, "Notifications disabled for " + market);
-                return Result.success();
-            }
-            if (!prefs.getBoolean(ChecklistNotificationManager.KEY_RESET_ON, true)) {
-                Log.d(TAG, "Checklist reset disabled for " + market);
-                return Result.success();
-            }
-
-            ChecklistNotificationManager.resetItems(ctx, market);
-            // Clear the ticks; only refresh a notification that is already on
-            // screen. Posting here ignored the repeat days and made the
-            // checklist pop up at midnight on weekends. The next scheduled
-            // reminder shows the fresh, unticked list.
-            if (ChecklistNotificationManager.isShowing(ctx, market)) {
-                String error = ChecklistNotificationManager.showOrUpdate(ctx, market);
-                if (error != null) {
-                    Log.w(TAG, "showOrUpdate after reset returned: " + error);
-                }
+            // Not a plain reset: the phone may run this hours late, after the
+            // morning reminder already cleared the ticks and new ones were made.
+            if (ChecklistNotificationManager.resetIfDue(ctx, market)) {
+                // Only refresh a notification that is already on screen. Posting
+                // here made the checklist pop up at midnight on weekends.
+                ChecklistNotificationManager.refreshIfShowing(ctx, market);
+                ChecklistNotificationPlugin.notifyCleared(ctx, market);
             }
         } catch (Throwable error) {
             Log.e(TAG, "Checklist reset failed", error);
         } finally {
             try {
-                if (prefs == null) {
-                    prefs = ChecklistNotificationManager.getPrefs(ctx, market);
-                }
                 ChecklistScheduler.scheduleNextReset(ctx, prefs, market);
             } catch (Throwable error) {
                 Log.e(TAG, "Failed to schedule next checklist reset", error);
-                try {
-                    ChecklistScheduler.rescheduleAll(ctx);
-                } catch (Throwable fallbackError) {
-                    Log.e(TAG, "Fallback checklist reschedule failed", fallbackError);
-                }
             }
         }
 
