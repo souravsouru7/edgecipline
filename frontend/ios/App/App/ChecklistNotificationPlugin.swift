@@ -73,7 +73,9 @@ public class ChecklistNotificationPlugin: CAPPlugin, CAPBridgedPlugin {
         config.resetEnabled = call.getBool("resetEnabled") ?? true
         config.resetTime = call.getString("resetTime") ?? "00:00"
         config.strategyName = call.getString("strategyName") ?? "Pre-Trade Checklist"
-        if let raw = call.getArray("items", JSObject.self), !raw.isEmpty {
+        // An empty list is stored too, or the previous setup's rules would stay
+        // under the new setup's name.
+        if let raw = call.getArray("items", JSObject.self) {
             // Keep today's ticks for rules that are still there, like Android's mergeItems.
             let previous = Dictionary(config.items.map { ($0.id, $0.checked) }, uniquingKeysWith: { first, _ in first })
             config.items = ChecklistReminders.parseItems(raw).map {
