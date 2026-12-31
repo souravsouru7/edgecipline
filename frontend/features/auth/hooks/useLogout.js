@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import apiClient, { publishAuthLogout } from "@/services/apiClient";
 import { clearAuthToken } from "@/utils/auth";
 import { onUserLoggedOut } from "@/services/pushNotifications";
+import { removeChecklistRemindersFromPhone } from "@/services/checklistNotificationSync";
 import { finishSignOutOverlay, startSignOutOverlay } from "@/features/auth/signOutOverlay";
 
 // Each remote/plugin step gets this long; a slow server or plugin must never
@@ -56,6 +57,7 @@ export function useLogout() {
       await Promise.all([
         capped(onUserLoggedOut()),
         capped(apiClient.post("/auth/logout")),
+        capped(removeChecklistRemindersFromPhone()),
       ]);
 
       // Local teardown: the session is gone on this device before we leave.

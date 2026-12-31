@@ -25,6 +25,11 @@ export default function PushNotificationBootstrap() {
         const token = await hydrateAuthToken();
         if (cancelled || !token) return;
 
+        // Independent of push: that may wait on the permission dialog.
+        import("@/services/checklistNotificationSync")
+          .then((m) => m.syncChecklistRemindersWithAccount())
+          .catch(() => {});
+
         const { initializePushNotifications } = await import("@/services/pushNotifications");
         await initializePushNotifications();
       } catch (error) {

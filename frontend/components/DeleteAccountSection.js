@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Trash2, X } from "lucide-react";
 import { deleteMyAccount } from "@/services/api";
 import { clearAuthToken } from "@/utils/auth";
+import { removeChecklistRemindersFromPhone } from "@/services/checklistNotificationSync";
 import { reportUserError } from "@/utils/userMessage";
 import { revokeAppleSignIn, signOutFirebase } from "@/services/firebaseAuth";
 import { isIOSNative } from "@/utils/platform";
@@ -107,6 +108,7 @@ export default function DeleteAccountSection({ email, subscription = null, authP
       // failure as `false` rather than rejecting, so this cannot throw — the
       // try/catch stays only so a future change to that contract cannot strand
       // the user on a dead screen.
+      try { await removeChecklistRemindersFromPhone(); } catch { /* already signing out */ }
       try { await clearAuthToken(); } catch { /* already signing out */ }
       try { await signOutFirebase(); } catch { /* already signing out */ }
 

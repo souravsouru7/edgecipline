@@ -17,7 +17,7 @@ import {
 import { marketRoutes } from "@/features/shared/navigation";
 import { useTheme } from "@/utils/theme";
 import { useSystemBars } from "@/features/shared/hooks/useSystemBars";
-import { syncChecklistItems, addChecklistToggleListener } from "@/plugins/ChecklistNotificationPlugin";
+import { syncChecklistItems, addChecklistToggleListener, getChecklistNotificationState } from "@/plugins/ChecklistNotificationPlugin";
 import { ruleItemId, MAX_NOTIFICATION_ITEMS } from "@/services/checklistNotificationSync";
 import { getChecklistNotificationSettings } from "@/services/checklistNotificationApi";
 import {
@@ -82,14 +82,16 @@ export default function PreTradeChecklistPage() {
     getChecklistNotificationSettings(currentMarket)
       .then((s) => {
         if (cancelled) return;
-        setBoundReminder(s?.enabled ? { id: s.strategyId || null, name: s.strategyName || "" } : null);
+        setBoundReminder(s?.enabled ? { market: currentMarket, id: s.strategyId || null, name: s.strategyName || "" } : null);
       })
       .catch(() => { if (!cancelled) setBoundReminder(null); });
     return () => { cancelled = true; };
   }, [ready, currentMarket]);
 
   const selectedIsBound = Boolean(
-    selected && boundReminder && (
+    // The market check matters while a market switch is loading: without it the
+    // old market's rules were written into the new market's reminder.
+    selected && boundReminder?.market === currentMarket && (
       boundReminder.id
         ? String(selected._id) === String(boundReminder.id)
         // Older settings saved only the name.
@@ -97,15 +99,36 @@ export default function PreTradeChecklistPage() {
     )
   );
 
+  // The phone's ticks come first. Syncing before they are loaded would send this
+  // page's empty state and wipe the rules ticked in the notification.
+  const reminderKey = selected && selectedIsBound ? `${currentMarket}:${selected._id}` : null;
+  const [loadedReminderKey, setLoadedReminderKey] = useState(null);
   useEffect(() => {
-    if (!selected || !selectedIsBound) return;
+    setLoadedReminderKey(null);
+    if (!reminderKey) return undefined;
+    let cancelled = false;
+    getChecklistNotificationState(currentMarket)
+      .then((state) => {
+        if (cancelled) return;
+        const ticked = Object.fromEntries(
+          (state?.items || []).filter((item) => item.checked).map((item) => [String(item.id), true])
+        );
+        setChecked((prev) => ({ ...ticked, ...prev }));
+        setLoadedReminderKey(reminderKey);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [reminderKey, currentMarket]);
+
+  useEffect(() => {
+    if (!selected || !reminderKey || loadedReminderKey !== reminderKey) return;
     const items = rules.slice(0, MAX_NOTIFICATION_ITEMS).map((r, i) => ({
       id: ruleItemId(r, i),
       label: r.label,
       checked: !!checked[ruleItemId(r, i)],
     }));
     syncChecklistItems(items, currentMarket).catch(() => {});
-  }, [checked, rules, selected, selectedIsBound, currentMarket]);
+  }, [checked, rules, selected, reminderKey, loadedReminderKey, currentMarket]);
 
   // Ticks made inside the notification. itemId is the rule's own id.
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Info, Save } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
@@ -14,9 +14,12 @@ import {
   requestChecklistNotificationPermission,
   configureChecklistNotification,
   cancelChecklistNotification,
+  openChecklistNotificationSettings,
 } from "@/plugins/ChecklistNotificationPlugin";
-import { buildNotificationItems, MAX_NOTIFICATION_ITEMS } from "@/services/checklistNotificationSync";
-import { isNativeApp, isIOSNative } from "@/utils/platform";
+import {
+  buildNotificationItems, findReminderSetup, MAX_NOTIFICATION_ITEMS, reminderProblem,
+} from "@/services/checklistReminder.mjs";
+import { isAndroidNative, isNativeApp, isIOSNative } from "@/utils/platform";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Button, Card, Placeholder, SegmentedControl, Switch } from "@/features/shared/components/ui";
 import { marketRoutes } from "@/features/shared/navigation";
@@ -38,6 +41,13 @@ const REPEAT_OPTIONS = [
 // The reminder is native on both apps. Web saves the settings and explains
 // that the reminder appears in the mobile app.
 const supportsLiveNotification = isNativeApp;
+
+// Why Android didn't show the checklist (ChecklistNotificationManager.ERROR_*).
+const NOT_SHOWN_MESSAGES = {
+  blocked: "Saved, but notifications for Edgecipline are turned off on this phone. Turn them on, then save again.",
+  channel_blocked: "Saved, but \"Pre-trade checklist\" notifications are turned off on this phone. Turn them on, then save again.",
+  failed: "Saved, but your phone didn't show the notification. Check that notifications are on for Edgecipline, then save again.",
+};
 
 // Bridge failures ("… plugin is not implemented on ios") are never shown.
 const NATIVE_ERROR_PATTERN = /not implemented|plugin|bridge|capacitor/i;
@@ -82,7 +92,11 @@ export default function ChecklistReminderPage() {
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [phoneBlocked, setPhoneBlocked] = useState(false);
   const [howOpen, setHowOpen] = useState(true);
+  const setupRef = useRef(null);
+  const scheduleRef = useRef(null);
 
   const [enabled, setEnabled] = useState(false);
   const [selectedStrategyIdx, setSelectedStrategyIdx] = useState(0);
@@ -94,9 +108,14 @@ export default function ChecklistReminderPage() {
   const [resetTime, setResetTime] = useState("00:00");
 
   // Every edit goes through here so the save bar knows there's work.
-  const change = (setter) => (value) => {
+  const markEdited = () => {
     setDirty(true);
     setSaved(false);
+    setError("");
+    setPhoneBlocked(false);
+  };
+  const change = (setter) => (value) => {
+    markEdited();
     setter(value);
   };
 
@@ -108,6 +127,8 @@ export default function ChecklistReminderPage() {
     } catch { /* storage blocked — keep it open */ }
 
     setLoading(true);
+    setLoadFailed(false);
+    setPhoneBlocked(false);
     setError("");
     setDirty(false);
     setSaved(false);
@@ -121,20 +142,23 @@ export default function ChecklistReminderPage() {
         setStrategies(Array.isArray(setupsData) ? setupsData : []);
         setSelectedStrategyIdx(0);
         if (settings) {
-          setEnabled(settings.enabled ?? false);
+          // If the setup was deleted the phone has nothing to show, so the
+          // switch must not claim the reminder is still on.
+          const setup = findReminderSetup(settings, setupsData);
+          setEnabled(Boolean(settings.enabled && setup));
+          if (setup) setSelectedStrategyIdx(setupsData.indexOf(setup));
           setNotificationTime(settings.notificationTime ?? "09:00");
           setRepeatMode(settings.repeatMode ?? "weekdays");
           setCustomDays(settings.customDays ?? [1, 2, 3, 4, 5]);
           setPersistent(settings.persistent ?? false);
           setResetEnabled(settings.resetEnabled ?? true);
           setResetTime(settings.resetTime ?? "00:00");
-          if (settings.strategyId && Array.isArray(setupsData)) {
-            const idx = setupsData.findIndex((s) => s._id === settings.strategyId);
-            if (idx >= 0) setSelectedStrategyIdx(idx);
-          }
         }
       } catch (e) {
-        if (!cancelled) setError(e.message || "Failed to load settings");
+        if (cancelled) return;
+        // Saving now would overwrite the real settings with this page's defaults.
+        setLoadFailed(true);
+        setError(e.message || "Failed to load settings");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -150,17 +174,26 @@ export default function ChecklistReminderPage() {
   };
 
   const toggleDay = (day) => {
-    setDirty(true);
-    setSaved(false);
+    markEdited();
     setCustomDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)));
   };
 
   const handleSave = useCallback(async () => {
-    setSaving(true);
+    const strategy = strategies[selectedStrategyIdx] || null;
     setError("");
     setSaved(false);
+    setPhoneBlocked(false);
 
-    const strategy = strategies[selectedStrategyIdx] || null;
+    const problem = enabled ? reminderProblem({ setup: strategy, repeatMode, customDays }) : "";
+    if (problem) {
+      setError(problem);
+      const noDays = repeatMode === "custom" && !customDays.length;
+      const section = buildNotificationItems(strategy?.rules).length && noDays ? scheduleRef : setupRef;
+      section.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    setSaving(true);
     const items = strategy ? buildNotificationItems(strategy.rules) : [];
     const payload = {
       enabled,
@@ -185,8 +218,9 @@ export default function ChecklistReminderPage() {
           setError(
             isIOSNative()
               ? "Notifications are turned off. Please enable them in iPhone Settings → Notifications → Edgecipline."
-              : "Notification permission denied. Please enable it in phone Settings → Apps → Edgecipline → Notifications."
+              : "Notifications are turned off for Edgecipline. Turn them on, then save again."
           );
+          setPhoneBlocked(isAndroidNative());
           setSaving(false);
           return;
         }
@@ -196,8 +230,17 @@ export default function ChecklistReminderPage() {
       savedEnabled = Boolean(enabled);
       // 3. Configure the native reminder
       if (supportsLiveNotification()) {
-        if (enabled) await configureChecklistNotification({ ...payload, items });
-        else await cancelChecklistNotification(currentMarket);
+        if (enabled) {
+          const result = await configureChecklistNotification({ ...payload, items, showNow: true });
+          // The reminder is saved and scheduled, but the phone is hiding it.
+          // iOS answers nothing here, which means it was shown.
+          if (result?.shown === false) {
+            setDirty(false);
+            setError(NOT_SHOWN_MESSAGES[result.reason] || NOT_SHOWN_MESSAGES.failed);
+            setPhoneBlocked(true);
+            return;
+          }
+        } else await cancelChecklistNotification(currentMarket);
       }
       setSaved(true);
       setDirty(false);
@@ -206,6 +249,7 @@ export default function ChecklistReminderPage() {
       // Saved as on, but the device couldn't schedule it: switch it back off.
       if (savedEnabled && supportsLiveNotification()) {
         saveChecklistNotificationSettings({ ...payload, enabled: false }).catch(() => {});
+        cancelChecklistNotification(currentMarket).catch(() => {});
       }
       setError(getSaveErrorMessage(e));
     } finally {
@@ -254,7 +298,7 @@ export default function ChecklistReminderPage() {
             <ol className="ec-remind__steps">
               <li><span>1</span><div><strong>Pick a setup</strong><p>Its rules become your checklist, up to {MAX_NOTIFICATION_ITEMS} rules.</p></div></li>
               <li><span>2</span><div><strong>Choose when</strong><p>It appears at your time on the days you pick, for example before the market opens.</p></div></li>
-              <li><span>3</span><div><strong>Tick before you trade</strong><p>Pull down the notification shade and tap each rule as you confirm it. Ticks clear at your reset time.</p></div></li>
+              <li><span>3</span><div><strong>Tick before you trade</strong><p>{isIOSNative() ? "Hold the notification and pick each rule as you confirm it." : "Pull down the notification shade, open the checklist and tap each rule as you confirm it."} Ticks clear at your reset time.</p></div></li>
             </ol>
           )}
         </Card>
@@ -278,7 +322,7 @@ export default function ChecklistReminderPage() {
           <p className="ec-remind__off">Turn it on to choose a setup and a time.</p>
         ) : (
           <>
-            <section className="ec-remind__section" aria-label="Setup">
+            <section ref={setupRef} className="ec-remind__section" aria-label="Setup">
               <h2 className="ec-dash__eyebrow">Setup</h2>
               {strategies.length === 0 ? (
                 <Card>
@@ -331,7 +375,7 @@ export default function ChecklistReminderPage() {
               )}
             </section>
 
-            <section className="ec-remind__section" aria-label="Schedule">
+            <section ref={scheduleRef} className="ec-remind__section" aria-label="Schedule">
               <h2 className="ec-dash__eyebrow">Schedule</h2>
               <Card padded={false}>
                 <div className="ec-remind__row">
@@ -382,7 +426,7 @@ export default function ChecklistReminderPage() {
                   checked={persistent}
                   onChange={change(setPersistent)}
                   label="Keep until done"
-                  hint="Can't be swiped away until every rule is ticked."
+                  hint="Stays in your notifications until every rule is ticked."
                 />
               </Card>
             </section>
@@ -394,7 +438,12 @@ export default function ChecklistReminderPage() {
         <div className="ec-remind__savebar">
           <div className="ec-remind__savebar-inner">
             {status}
-            <Button icon={<Save size={16} />} onClick={handleSave} loading={saving}>{saveLabel}</Button>
+            {phoneBlocked && (
+              <Button variant="secondary" onClick={() => openChecklistNotificationSettings().catch(() => {})}>
+                Open phone settings
+              </Button>
+            )}
+            <Button icon={<Save size={16} />} onClick={handleSave} loading={saving} disabled={loadFailed}>{saveLabel}</Button>
           </div>
         </div>
       )}

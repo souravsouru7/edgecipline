@@ -98,6 +98,7 @@ for (const platform of ["ios", "web", null]) {
     assert.deepEqual(await m.configureChecklistNotification({}), { supported: false });
     assert.deepEqual(await m.syncChecklistItems([], "Forex"), { supported: false });
     assert.deepEqual(await m.cancelChecklistNotification("Forex"), { supported: false });
+    assert.deepEqual(await m.openChecklistNotificationSettings(), { supported: false });
     assert.deepEqual(await m.getChecklistNotificationState("Forex"), {
       supported: false,
       enabled: false,

@@ -9,6 +9,7 @@ import { getDashboardSnapshot } from "@/features/dashboard/api/dashboardApi";
 import { clearAuthToken, getValidToken, hydrateAuthToken, setAuthToken } from "@/utils/auth";
 import { useToast } from "@/features/shared/components/ui/Toast";
 import { getUserMessage, reportUserError } from "@/utils/userMessage";
+import { syncChecklistRemindersWithAccount } from "@/services/checklistNotificationSync";
 import { isAuthRefreshTransientError, silentRefresh } from "@/services/apiClient";
 import {
   signInWithFirebaseGoogle,
@@ -396,6 +397,7 @@ export function useLogin() {
     const loggedInUserId = data.user?._id || data.user?.id || data.userId || null;
     onUserLoggedIn(loggedInUserId).catch(() => {});
     initializePushNotifications().catch(() => {});
+    void syncChecklistRemindersWithAccount();
     ensurePushRegistration().catch(() => {});
     queryClient.clear();
 

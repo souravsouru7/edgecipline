@@ -1,7 +1,7 @@
 "use client";
 
 import { registerPlugin } from "@capacitor/core";
-import { isNativeApp } from "@/utils/platform";
+import { isAndroidNative, isNativeApp } from "@/utils/platform";
 
 // ChecklistNotification is implemented natively on BOTH apps, with the same
 // methods and payloads:
@@ -62,8 +62,12 @@ export async function requestChecklistNotificationPermission() {
 }
 
 /**
- * Configure, show immediately, and schedule the daily checklist notification.
- * The notification appears right away AND fires daily at notificationTime.
+ * Save the checklist on the phone and schedule it daily at notificationTime.
+ *
+ * With `showNow: true` it also appears right away, and Android answers
+ * { shown, reason } — reason is "blocked", "channel_blocked", "no_rules" or
+ * "failed". Without it only a notification already on screen is refreshed.
+ * iOS always shows it and answers nothing.
  */
 export async function configureChecklistNotification(config) {
   return getPlugin().configure(config);
@@ -75,6 +79,15 @@ export async function configureChecklistNotification(config) {
  */
 export async function syncChecklistItems(items, market = "Forex") {
   return getPlugin().syncItems({ items, market });
+}
+
+/**
+ * Open the phone's notification settings for this app. Android only: it stops
+ * showing the permission dialog after two refusals.
+ */
+export async function openChecklistNotificationSettings() {
+  if (!isAndroidNative()) return { supported: false };
+  return getPlugin().openSettings();
 }
 
 /** Cancel the notification and remove all scheduled jobs for the given market. */
