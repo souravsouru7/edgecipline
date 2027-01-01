@@ -5,7 +5,8 @@ const { pickForexTradeFields } = require("../utils/tradeFieldAllowlist");
 const { escapeRegex } = require("../utils/escapeRegex");
 
 const TRADE_LIST_PROJECTION = [
-  // Journal rows show setup, checklist score and mistake tag.
+  // Journal rows show setup, checklist score, mistake tag and the Quick log badge.
+  "logMode",
   "setup",
   "setupScore",
   "mistakeTag",

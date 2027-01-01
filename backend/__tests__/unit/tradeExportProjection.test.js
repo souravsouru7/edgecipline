@@ -16,3 +16,8 @@ test("Forex export projection includes every CSV column field", () => {
   const fields = new Set(TRADE_EXPORT_PROJECTION.split(/\s+/));
   for (const f of CSV_FIELDS) expect(fields.has(f)).toBe(true);
 });
+
+// The journal row shows a "Quick log" badge from logMode.
+test("Forex journal list projection includes logMode", () => {
+  expect(TRADE_EXPORT_PROJECTION.split(/\s+/)).toContain("logMode");
+});
