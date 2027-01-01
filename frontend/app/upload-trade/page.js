@@ -62,6 +62,12 @@ const grid2     = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minm
 
 // ── upload / status card ─────────────────────────────────────────────────────
 
+/** "+₹945.00", "-₹734.50", "₹0.00". Accepts the raw form value ("1,072.50"). */
+function signedMoney(value, currency) {
+  const n = parseFloat(String(value ?? 0).replace(/,/g, "")) || 0;
+  return `${n > 0 ? "+" : n < 0 ? "-" : ""}${currency}${Math.abs(n).toFixed(2)}`;
+}
+
 function UploadCard({ state, accountCreatedDate, todayInputMax }) {
   const { file, setFile, setError, loading, processingStatus, error, errorDetail, isInd, broker, setBroker, handleUpload, trade, tradeSubType, setTradeSubType, preExtractDate, handlePreExtractDateChange, ocrStalled, recheckOcrStatus } = state;
   const isEquityMode = isInd && tradeSubType === "EQUITY";
@@ -562,7 +568,6 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
   // Per row: a mixed screenshot puts stock cards next to option cards.
   const isEquityMode = isInd && (indianRowKind(trade) || tradeSubType) === "EQUITY";
   const kindLabel = isInd ? (isEquityMode ? "Stock" : "Option") : "";
-  const bull     = parseFloat(trade?.profit || 0) >= 0;
   const saved    = isMulti ? state.savedTrades[tradeIdx] : state.saved;
   const currency = isInd ? "₹" : "$";
 
@@ -655,7 +660,7 @@ function TradeFormCard({ state, tradeIdx = null, psychologyRef = null, accountCr
         title={isMulti
           ? `Trade #${tradeIdx + 1} — ${trade?.pair || trade?.displayName || ""}${kindLabel ? ` · ${kindLabel}` : ""}`
           : `${isEquityMode ? "Stock" : isInd ? "Indian Options" : "Forex"} Trade Details`}
-        subtitle={isMulti ? `P&L: ${bull ? "+" : ""}${currency}${Math.abs(parseFloat(trade?.profit || 0)).toFixed(2)}` : "REVIEW & CORRECT EXTRACTED FIELDS"}
+        subtitle={isMulti ? `P&L: ${signedMoney(trade?.profit, currency)}` : "REVIEW & CORRECT EXTRACTED FIELDS"}
         delay={0.1}
         style={isMulti && saved ? { opacity: 0.6 } : {}}
       >
@@ -1113,16 +1118,15 @@ function UploadTradeContent() {
     const toOnboarding = state.redirectDest === "/onboarding";
     return (
       <div className="ec-app ec-saved">
-        <div className="ec-saved__body" role="status">
-          <span className="ec-saved__check" aria-hidden="true"><Check size={32} strokeWidth={2.8} /></span>
-          <h1 className="ec-saved__title">Trade saved</h1>
-          {!state.awaitingSheet && (
-            <>
-              <p className="ec-saved__sub">{toOnboarding ? "Next: your free Leak Scan…" : "Taking you to your Journal…"}</p>
-              <span className="ec-saved__bar" aria-hidden="true"><span /></span>
-            </>
-          )}
-        </div>
+        {/* The sheet has its own check, so this one waits until the sheet closes. */}
+        {!state.awaitingSheet && (
+          <div className="ec-saved__body" role="status">
+            <span className="ec-saved__check" aria-hidden="true"><Check size={32} strokeWidth={2.8} /></span>
+            <h1 className="ec-saved__title">Trade saved</h1>
+            <p className="ec-saved__sub">{toOnboarding ? "Next: your free Leak Scan…" : "Taking you to your Journal…"}</p>
+            <span className="ec-saved__bar" aria-hidden="true"><span /></span>
+          </div>
+        )}
         {sheets}
       </div>
     );
@@ -1171,7 +1175,7 @@ function UploadTradeContent() {
               marginBottom: 18,
             }}>
               <div style={{ fontSize: "var(--fs-2xs)", fontWeight: 800, letterSpacing: "0.12em", color: "var(--lg-green, #0D9E6E)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", marginBottom: 4 }}>
-                Step 2 of 3 · Log your first trade
+                Step 3 of 4 · Log your first trade
               </div>
               <div style={{ fontSize: 13, color: "var(--lg-ink, #0F1923)", lineHeight: 1.6 }}>
                 {isInd ? (
@@ -1336,12 +1340,12 @@ function UploadTradeContent() {
             <SectionCard
               accentColor={totalPnl >= 0 ? "var(--lg-green, #0D9E6E)" : "var(--lg-red, #D63B3B)"}
               title="Overall P&L"
-              subtitle={`${totalPnl >= 0 ? "+" : ""}${isInd ? "₹" : "$"}${Math.abs(totalPnl).toFixed(2)} on ${visibleTradeCount} position${visibleTradeCount > 1 ? "s" : ""}`}
+              subtitle={`${signedMoney(totalPnl, isInd ? "₹" : "$")} on ${visibleTradeCount} position${visibleTradeCount > 1 ? "s" : ""}`}
               delay={0.08}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
                 <span style={{ fontSize: 22, fontWeight: 800, ...monoStyle, color: totalPnl >= 0 ? "var(--lg-green, #0D9E6E)" : "var(--lg-red, #D63B3B)" }}>
-                  {totalPnl >= 0 ? "+" : ""}{isInd ? "₹" : "$"}{Math.abs(totalPnl).toFixed(2)}
+                  {signedMoney(totalPnl, isInd ? "₹" : "$")}
                 </span>
                 <span style={{ fontSize: 12, color: "var(--lg-sub, #64748B)" }}>Auto-updates after each remove/edit</span>
               </div>
@@ -1367,7 +1371,6 @@ function UploadTradeContent() {
               {trades.map((t, i) => {
                 const rowKey = t?._rowId ?? i;
                 if (savedTrades[i]) {
-                  const bull = parseFloat(String(t?.profit || 0).replace(/,/g, "")) >= 0;
                   return (
                     <div
                       key={rowKey}
@@ -1390,7 +1393,7 @@ function UploadTradeContent() {
                           Trade #{i + 1} — {t?.pair || "Saved"}
                         </div>
                         <div style={{ fontSize: 11, color: "var(--lg-green, #6EE7B7)", fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
-                          {bull ? "+" : ""}{isInd ? "₹" : "$"}{Math.abs(parseFloat(String(t?.profit || 0).replace(/,/g, ""))).toFixed(2)} · Saved to trade log
+                          {signedMoney(t?.profit, isInd ? "₹" : "$")} · Saved to trade log
                         </div>
                       </div>
                     </div>
@@ -1442,7 +1445,8 @@ function UploadTradeContent() {
         @keyframes fadeUp       { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
         @keyframes shimmer      { 0%{transform:translateX(-100%)} 100%{transform:translateX(200%)} }
         @keyframes fadeSlideUp  { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
-        .ec-log * { box-sizing:border-box; margin:0; padding:0; }
+        /* :where keeps this reset weaker than the kit, so buttons and cards keep their padding. */
+        :where(.ec-log) * { box-sizing:border-box; margin:0; padding:0; }
         .ec-log textarea { resize:vertical; }
         .ec-log input::placeholder, .ec-log textarea::placeholder { color:var(--lg-line-strong, #CBD5E1); font-size:12px; }
         @media (max-width:640px) {

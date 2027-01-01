@@ -531,17 +531,20 @@ export default function SetupBuilder({ market, templates, marketChip, copy, uplo
               return (
               <li key={rule.id} className={`ec-setup__rule${hasResult ? " has-result" : ""}`}>
                 <span className="ec-setup__rule-num" aria-hidden="true">{rIdx + 1}</span>
-                <input
-                  type="text"
-                  className="ec-setup__rule-input"
-                  data-rule={`${strategy.id}-${rule.id}`}
-                  value={rule.label}
-                  onChange={e => updateRuleLabel(strategy.id, rule.id, e.target.value)}
-                  onKeyDown={e => handleRuleKeyDown(e, strategy, rIdx)}
-                  placeholder={copy.rulePlaceholder}
-                  aria-label={`Rule ${rIdx + 1}`}
-                  enterKeyHint="next"
-                />
+                {/* Grows with the text, so a long rule wraps instead of being cut off on a phone. */}
+                <span className="ec-setup__rule-field" data-value={rule.label || copy.rulePlaceholder}>
+                  <textarea
+                    rows={1}
+                    className="ec-setup__rule-input"
+                    data-rule={`${strategy.id}-${rule.id}`}
+                    value={rule.label}
+                    onChange={e => updateRuleLabel(strategy.id, rule.id, e.target.value.replace(/\s*[\r\n]+\s*/g, " "))}
+                    onKeyDown={e => handleRuleKeyDown(e, strategy, rIdx)}
+                    placeholder={copy.rulePlaceholder}
+                    aria-label={`Rule ${rIdx + 1}`}
+                    enterKeyHint="next"
+                  />
+                </span>
                 <span className="ec-setup__rule-tools">
                   <button type="button" className="ec-setup__rule-btn ec-focusable" aria-label={`Move rule ${rIdx + 1} up`} disabled={rIdx === 0} onClick={() => moveRule(strategy.id, rIdx, -1)}>
                     <ArrowUp size={15} />

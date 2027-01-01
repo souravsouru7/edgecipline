@@ -42,7 +42,7 @@ const GROUPS = [
     title: "Account",
     items: [
       { key: "supportUpdates", label: "Support replies", hint: "Answers and updates on your support tickets" },
-      { key: "promotions", label: "Offers and renewal reminders", hint: "Plan renewals and Premium offers, only between 9:00 and 21:00" },
+      { key: "promotions", label: "Offers and renewal reminders", hint: "Plan renewals and plan offers, only between 9:00 and 21:00" },
     ],
   },
 ];

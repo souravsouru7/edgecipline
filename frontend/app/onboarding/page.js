@@ -15,6 +15,7 @@ import TradeStep from "@/features/onboarding/components/TradeStep";
 import FirstLeakStep from "@/features/onboarding/components/FirstLeakStep";
 import OnboardingError from "@/features/onboarding/components/OnboardingError";
 import { EXPERIENCE_OPTIONS, PAIN_OPTIONS, firstLeakView } from "@/features/onboarding/utils/firstLeak.mjs";
+import { marketRoutes } from "@/features/shared/navigation";
 import { pricingHref } from "@/features/premium/utils/pricingLink.mjs";
 import {
   useCompleteOnboarding,
@@ -79,6 +80,8 @@ function Page() {
     setPain((v) => v || state.biggestPain || null);
   }, [state]);
   const market = state?.preferredMarket || marketChoice;
+  // Home of the market they trade, so an Indian market trader does not land on Forex.
+  const homeHref = marketRoutes(market).home;
 
   // Accounts that already finished (or were backfilled as active) go home.
   const finishedBefore = Boolean(
@@ -87,7 +90,7 @@ function Page() {
   useEffect(() => {
     if (!finishedBefore || requestedStep || leaving.current) return;
     leaving.current = true;
-    router.replace("/dashboard?onboarded=existing");
+    router.replace(`${homeHref}?onboarded=existing`);
   }, [finishedBefore, requestedStep]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = useCallback((href) => {
@@ -100,8 +103,8 @@ function Page() {
   }, [complete, router]);
 
   useEffect(() => {
-    if (activeKey === "done") finish("/dashboard?onboarded=1");
-  }, [activeKey, finish]);
+    if (activeKey === "done") finish(`${homeHref}?onboarded=1`);
+  }, [activeKey, finish, homeHref]);
 
   // The first-leak screen closes the Leak Scan step, run or skipped.
   const leakScanSeen = Boolean(state?.onboarding?.leakScanSeen);
@@ -137,7 +140,7 @@ function Page() {
   function handleSkip() {
     markOnboardingStep("welcomeSeen", true).catch(() => {});
     leaving.current = true;
-    router.replace("/dashboard?onboarding=skipped");
+    router.replace(`${homeHref}?onboarding=skipped`);
   }
 
   if (stateQuery.isLoading) return <ShellLoading />;
@@ -152,7 +155,7 @@ function Page() {
         primaryLoading={stateQuery.isFetching}
         onPrimary={() => stateQuery.refetch()}
         secondaryLabel="Go to Home"
-        onSecondary={() => router.replace("/dashboard")}
+        onSecondary={() => router.replace(homeHref)}
       >
         <OnboardingError error={stateQuery.error} />
       </OnboardingShell>
@@ -310,7 +313,7 @@ function Page() {
         onSecondary={() => finish(pricingHref(null, "onboarding"))}
         primaryLabel="Go to Home"
         primaryLoading={finishing}
-        onPrimary={() => finish("/dashboard?onboarded=1")}
+        onPrimary={() => finish(`${homeHref}?onboarded=1`)}
       >
         {null}
       </OnboardingShell>
