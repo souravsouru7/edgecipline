@@ -525,6 +525,11 @@ describe("present-tense alerts only for recent trades", () => {
     expect(enqueueSmartNotificationChecks).not.toHaveBeenCalled();
   });
 
+  it("a trade logged without a checklist is not scored 0%", async () => {
+    await evaluateSmartNotifications({ userId: USER, trade: trade({ setupScore: null, profit: -50 }), marketType: "Forex", collection: "forex", timezone: TZ });
+    expect(sentTypes()).not.toContain("setup_discipline");
+  });
+
   it("the worker skips a trade that was edited into the past", async () => {
     const old = trade({ profit: -50, tradeDate: new Date(NOW.getTime() - 3 * 24 * 3600e3) });
     await expect(runAsyncChecks({ userId: USER, trade: old, marketType: "Forex", collection: "forex", timezone: TZ }))

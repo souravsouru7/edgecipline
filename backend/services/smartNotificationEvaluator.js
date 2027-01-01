@@ -239,7 +239,8 @@ async function checkNoStopLoss({ userId, trade, collection, marketType }) {
 
 // ─── 2. Setup Discipline Drop ─────────────────────────────────────────────────
 async function checkSetupDisciplineDrop({ userId, trade, collection, marketType, timezone }) {
-  const score   = Number(trade.setupScore);
+  // No checklist used → no score. Number(null) is 0, which read as "Checklist score 0%".
+  const score   = trade.setupScore == null ? NaN : Number(trade.setupScore);
   const profit  = Number(trade.profit);
   const tradeId = trade._id?.toString?.();
   const userIdStr = userId?.toString?.();
@@ -387,7 +388,7 @@ function upsertDebugLog(userId, fields) {
         tradeId:             fields.tradeId,
         marketType:          fields.marketType || "Forex",
         tradeDate:           tradeDate,
-        setupScore:          fields.score ?? null,
+        setupScore:          Number.isFinite(fields.score) ? fields.score : null,
         profit:              fields.profit ?? null,
         lowScoreToday:       fields.lowScoreToday ?? null,
         gate1Passed:         fields.gate1Passed ?? false,
