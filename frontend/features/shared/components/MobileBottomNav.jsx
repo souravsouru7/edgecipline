@@ -83,7 +83,7 @@ function MobileBottomNav() {
         })}
       </nav>
       {/* Spacer so page content can't be hidden behind the fixed nav.
-          Only rendered on mobile via CSS below. */}
+          Only rendered below 1024px via CSS below. */}
       <div className="mobile-bottom-nav-spacer" aria-hidden="true" />
 
       <style jsx global>{`
@@ -91,7 +91,8 @@ function MobileBottomNav() {
         .mobile-bottom-nav-spacer {
           display: none;
         }
-        @media (max-width: 768px) {
+        /* The sidebar takes over from 1024px (app/design-system.css). */
+        @media (max-width: 1023px) {
           .mobile-bottom-nav {
             display: flex;
           }

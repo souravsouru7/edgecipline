@@ -155,6 +155,42 @@ describe("verify", () => {
       .rejects.toMatchObject({ errorCode: "APP_STORE_PURCHASE_DETACHED" });
   });
 
+  // Apple reuses one originalTransactionId per Apple ID per group, so a new
+  // account on the same Apple ID buys onto the deleted account's chain.
+  it("lets a new account buy again on an Apple ID whose old account was deleted", async () => {
+    const detachedAt = new Date(Date.now() - 10 * ONE_DAY);
+    rows.set("2000000111111111", { originalTransactionId: "2000000111111111", user: null, detachedAt });
+    const signedTransaction = jws(transaction({
+      transactionId: "2000000333333333",
+      productId: "com.edgecipline.elite.monthly",
+      purchaseDate: Date.now() - 60 * 1000,
+      appAccountToken: buildAppAccountToken(USER_B),
+    }));
+
+    const result = await verifyTransaction({ userId: USER_B, signedTransaction });
+
+    expect(result.entitlement.entitled).toBe(true);
+    expect(rows.get("2000000111111111")).toMatchObject({ user: USER_B, detachedAt: null, planType: "elite_monthly" });
+  });
+
+  it("still refuses a post-deletion renewal that carries the deleted account's token", async () => {
+    rows.set("2000000111111111", {
+      originalTransactionId: "2000000111111111", user: null, detachedAt: new Date(Date.now() - 10 * ONE_DAY),
+    });
+    // A renewal after deletion is newer than detachedAt but signed with USER_A's token.
+    const signedTransaction = jws(transaction({ purchaseDate: Date.now() - 60 * 1000 }));
+    await expect(verifyTransaction({ userId: USER_B, signedTransaction }))
+      .rejects.toMatchObject({ errorCode: "APP_STORE_PURCHASE_DETACHED" });
+    expect(rows.get("2000000111111111").user).toBeNull();
+  });
+
+  it("still refuses the new account restoring a purchase made before the deletion", async () => {
+    rows.set("2000000111111111", { originalTransactionId: "2000000111111111", user: null, detachedAt: new Date() });
+    const signedTransaction = jws(transaction({ appAccountToken: buildAppAccountToken(USER_B) }));
+    await expect(verifyTransaction({ userId: USER_B, signedTransaction }))
+      .rejects.toMatchObject({ errorCode: "APP_STORE_PURCHASE_DETACHED" });
+  });
+
   it("rejects a product that is not ours", async () => {
     const signedTransaction = jws(transaction({ productId: "com.someoneelse.pro" }));
     await expect(verifyTransaction({ userId: USER_A, signedTransaction }))

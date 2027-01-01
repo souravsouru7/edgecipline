@@ -591,7 +591,9 @@ select.ec-input {
        every legacy overlay/paywall (1000+) and the new modals (1100). */
     z-index: 950;
     display: flex; flex-direction: column; gap: var(--ec-s-1);
-    padding: var(--ec-s-4) var(--ec-s-3); box-sizing: border-box; overflow-y: auto;
+    /* The safe areas keep the logo clear of the iPad status bar. */
+    padding: calc(var(--ec-s-4) + env(safe-area-inset-top, 0px)) var(--ec-s-3) calc(var(--ec-s-4) + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box; overflow-y: auto;
     background: var(--ec-surface); border-right: 1px solid var(--ec-border);
     color: var(--ec-text); font-family: var(--ec-font-sans); color-scheme: var(--ec-scheme);
     scrollbar-width: thin; scrollbar-color: var(--ec-border-strong) transparent;
@@ -606,7 +608,10 @@ select.ec-input {
   .app-sidebar .app-sidebar__label { display: none; }
 }
 @media (min-width: 1280px) {
-  .app-sidebar { width: 248px; padding: var(--ec-s-5) var(--ec-s-4); }
+  .app-sidebar {
+    width: 248px;
+    padding: calc(var(--ec-s-5) + env(safe-area-inset-top, 0px)) var(--ec-s-4) calc(var(--ec-s-5) + env(safe-area-inset-bottom, 0px));
+  }
   body.has-app-sidebar #main-content { padding-left: 248px; }
   .app-sidebar .app-sidebar__label { display: inline; }
 }
@@ -937,7 +942,8 @@ select.ec-input {
 /* The body, bottom-nav spacer and bottom nav live outside .ec-app (in the
    root layout), so they follow the tokens only when one is on screen. */
 html:has(.ec-app), body:has(.ec-app) { background: var(--ec-bg); }
-/* Bottom tab bar (phones). Themed always: every user screen is redesigned. */
+/* Bottom tab bar: phones and tablets, up to 1023px where the sidebar starts.
+   Anything pinned to the bottom must clear it over the same range. Themed always: every user screen is redesigned. */
 .mobile-bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
   height: calc(68px + env(safe-area-inset-bottom, 0px));
@@ -956,6 +962,11 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
   border: 0; background: transparent; cursor: pointer; text-decoration: none;
   color: var(--ec-text-3); font: inherit; -webkit-tap-highlight-color: transparent;
+}
+/* Tablets: keep the five tabs together instead of stretched edge to edge. */
+@media (min-width: 641px) {
+  .mobile-bottom-nav { justify-content: center; }
+  .ec-tab { max-width: 128px; }
 }
 .ec-tab__icon {
   width: 56px; height: 30px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
@@ -1307,20 +1318,15 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
     background: var(--ec-surface); border-top: 1px solid var(--ec-border); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
   }
   .ec-check-has-bar .ec-page { padding-bottom: 120px; }
+  /* Sit on top of the bottom nav. */
+  .ec-check__dock { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; }
+  html[data-keyboard-open] .ec-check__dock { bottom: 0; }
 }
 @media (max-width: 768px) {
-  /* Sit on top of the bottom nav, centred; the Help bubble is hidden while a
-     bottom action bar is on screen so it can't cover the button. */
-  .ec-check__dock { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; }
-  body:has(.ec-remind__savebar, .ec-check__dock) .sw-bubble { display: none; }
-  html[data-keyboard-open] .ec-check__dock { bottom: 0; }
   .ec-check__title { font-size: var(--ec-fs-5); }
   .ec-check__head { margin-bottom: var(--ec-s-4); }
   .ec-check__match-opts { width: 100%; }
   .ec-check__match-opt { flex: 1; }
-}
-@media (min-width: 769px) and (max-width: 1023px) {
-  .ec-check__dock { padding-right: 96px; }
 }
 
 /* ── Settings → Checklist reminder ──────────────────────────────────── */
@@ -1405,8 +1411,8 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-remind__status.is-ok { color: var(--ec-profit); }
 .ec-remind__status.is-dirty { color: var(--ec-warning); }
 .ec-remind__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-@media (max-width: 1100px) { .ec-remind__savebar-inner { padding-right: 96px; } }
-@media (max-width: 768px) {
+@media (min-width: 1024px) and (max-width: 1100px) { .ec-remind__savebar-inner { padding-right: 96px; } }
+@media (max-width: 1023px) {
   .ec-remind__savebar { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
   html[data-keyboard-open] .ec-remind__savebar { bottom: 0; }
 }
@@ -1633,7 +1639,7 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-setup__or::before, .ec-setup__or::after { content: ""; flex: 1; height: 1px; background: var(--ec-border); }
 .ec-setup__savebar .ec-remind__savebar-inner { max-width: 1120px; }
 /* The desktop Help pill sits bottom-right: keep Save clear of it. */
-@media (min-width: 601px) { .ec-setup__savebar .ec-remind__savebar-inner { padding-right: 160px; } }
+@media (min-width: 1024px) { .ec-setup__savebar .ec-remind__savebar-inner { padding-right: 160px; } }
 
 @media (max-width: 899px) {
   .ec-setup__layout { grid-template-columns: minmax(0, 1fr); }
@@ -1811,7 +1817,7 @@ html[data-platform="android"] .mobile-bottom-nav { background: var(--ec-surface)
 .ec-log input[type="date"], .ec-log input[type="time"] { color-scheme: var(--ec-scheme); }
 /* Log-trade routes hide the tab bar (and its spacer), so the page itself must
    keep its last button above the phone's system navigation bar. */
-@media (max-width: 768px) {
+@media (max-width: 1023px) {
   .ec-page.ec-log { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 640px) {
@@ -2374,7 +2380,7 @@ section:first-child > .ec-mission__section { margin-top: 0; }
 
   .ec-auth--split .ec-auth__aside {
     display: flex; flex-direction: column; gap: 32px; flex: 0 0 54%;
-    padding: 32px 48px; position: relative; isolation: isolate; background: transparent;
+    padding: calc(32px + env(safe-area-inset-top, 0px)) 48px calc(32px + env(safe-area-inset-bottom, 0px)); position: relative; isolation: isolate; background: transparent;
   }
   /* Fine grid that fades out towards the edges. */
   .ec-auth--split .ec-auth__aside::before {
@@ -2445,7 +2451,7 @@ section:first-child > .ec-mission__section { margin-top: 0; }
   .ec-auth__trust svg { color: var(--ec-accent-text); }
 }
 @media (min-width: 1280px) {
-  .ec-auth--split .ec-auth__aside { padding: 40px 64px; }
+  .ec-auth--split .ec-auth__aside { padding: calc(40px + env(safe-area-inset-top, 0px)) 64px calc(40px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Showcase: layered sample of the app (decorative) */
@@ -2678,10 +2684,10 @@ section:first-child > .ec-mission__section { margin-top: 0; }
    resize and route changes) follows the theme instead of the old beige. */
 html, body { background: var(--ec-bg); }
 
-/* Floating Help bubble: desktop only. On phones (and in the native apps) it
+/* Floating Help bubble: desktop only. On phones and tablets (and in the native apps) it
    covered list content and sat beside the Log button; Help is in the More
    sheet and the account drawer instead. */
-@media (max-width: 768px) { .sw-bubble { display: none !important; } }
+@media (max-width: 1023px) { .sw-bubble { display: none !important; } }
 html[data-platform="android"] .sw-bubble,
 html[data-platform="ios"] .sw-bubble { display: none !important; }
 
@@ -2805,13 +2811,13 @@ html[data-platform="ios"] .sw-bubble { display: none !important; }
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
   cursor: pointer;
 }
-@media (max-width: 768px) {
+@media (max-width: 1023px) {
   /* Mobile tab bar is 68px + safe area (MobileBottomNav NAV_HEIGHT). */
   .ec-mind-micro { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Floating cards (Tilt Guard, upgrade suggestion) and the break pill.
-   Same 900 layer as the tab bar, so on phones they sit above it. */
+   Same 900 layer as the tab bar, so they sit above it wherever it shows. */
 .ec-float-card {
   position: fixed; z-index: 900; left: 50%; transform: translateX(-50%);
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
@@ -2821,7 +2827,7 @@ html[data-platform="ios"] .sw-bubble { display: none !important; }
   position: fixed; z-index: 850; right: 16px;
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
-@media (max-width: 768px) {
+@media (max-width: 1023px) {
   .ec-float-card, .ec-float-pill { bottom: calc(68px + 16px + env(safe-area-inset-bottom, 0px)); }
 }
 .ec-mind-micro__row { display: flex; align-items: center; justify-content: space-between; gap: var(--ec-s-2); }

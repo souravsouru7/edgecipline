@@ -288,7 +288,20 @@ function resolveOwner({ existing, claimingUserId, transaction }) {
     return claimingUserId;
   }
   if (existing?.detachedAt) {
-    throw new ApiError(409, "This purchase can no longer be restored", "APP_STORE_PURCHASE_DETACHED");
+    // Apple keeps ONE originalTransactionId per Apple ID per subscription
+    // group, so a new purchase made from a new account on the same Apple ID
+    // lands on the deleted account's chain. That is fresh money from this
+    // account, not the deleted account's purchase: allow it when it was
+    // bought after the deletion AND carries this account's appAccountToken.
+    // Anything older (the deleted account's own transactions and renewals,
+    // which carry its token) stays spent.
+    const purchasedAt = Number(transaction.purchaseDate);
+    const detachedAt = new Date(existing.detachedAt).getTime();
+    const boughtAfterDeletion = Number.isFinite(purchasedAt) && purchasedAt > detachedAt;
+    if (!boughtAfterDeletion || !matchesUser(transaction.appAccountToken, claimingUserId)) {
+      throw new ApiError(409, "This purchase can no longer be restored", "APP_STORE_PURCHASE_DETACHED");
+    }
+    return claimingUserId;
   }
   if (!matchesUser(transaction.appAccountToken, claimingUserId)) {
     throw new ApiError(409, "This purchase was made from a different account", "APP_STORE_ACCOUNT_MISMATCH");
@@ -328,7 +341,12 @@ async function upsertChain({ transaction, environment, userId, notificationType 
   if (chain.autoRenewing !== null) set.autoRenewing = chain.autoRenewing;
   else if (renewal && renewal.autoRenewStatus !== undefined) set.autoRenewing = renewal.autoRenewStatus === 1;
   if (notificationType) set.lastNotificationType = notificationType;
-  if (userId) set.user = userId;
+  if (userId) {
+    set.user = userId;
+    // userId is only ever passed for an owner resolveOwner accepted, which
+    // includes a new account re-attaching a deleted account's chain.
+    set.detachedAt = null;
+  }
 
   // Ordering guard. The Server API reports the chain's CURRENT status, so its
   // answer always applies. A state derived only from a signed transaction may
