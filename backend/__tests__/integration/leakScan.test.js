@@ -290,3 +290,17 @@ test('bad input: no market, too many images, not an image', async () => {
   expect(junk.status).toBe(400);
   expect(mockExtract).not.toHaveBeenCalled();
 });
+
+test('trade times from the screenshots let the scan find revenge trades', async () => {
+  const userId = await proUser();
+  const row = (profit, quantity, tradeDate, tradeTime) => ({ pair: 'EURUSD', profit, quantity, tradeDate, tradeTime });
+  mockExtract.mockResolvedValue({ trades: [
+    row(22, 0.1, '2026-12-02', '09:14'), row(17, 0.1, '2026-12-03', '10:40'),
+    row(-19, 0.1, '2026-12-08', '09:32'), row(-84, 0.3, '2026-12-08', '09:51'),
+    row(25, 0.1, '2026-12-10', '14:20'),
+  ] });
+  const res = await scan(userId);
+  expect(res.status).toBe(201);
+  expect(res.body.scan.leaks).toEqual([expect.objectContaining({ kind: 'revenge', count: 1, cost: 84 })]);
+  expect(mockExtract).toHaveBeenCalledWith(null, expect.objectContaining({ readTradeTime: true }));
+});

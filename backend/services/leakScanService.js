@@ -131,6 +131,9 @@ async function mapLimited(items, limit, fn) {
   return out;
 }
 
+// The date and the time are read as two fields; the revenge check needs both.
+const withTime = (row) => (row?.tradeDate && row?.tradeTime ? { ...row, tradeDate: `${row.tradeDate} ${row.tradeTime}` } : row);
+
 async function readScreenshot(image, index, { userId, marketType, operationId }) {
   try {
     const parsed = await aiExtraction.extractTradeWithGeminiVision(null, {
@@ -140,10 +143,11 @@ async function readScreenshot(image, index, { userId, marketType, operationId })
       userId,
       operationId: `${operationId}:${index}`,
       aiFeature: "leak_scan",
+      readTradeTime: true,
     });
     if (!parsed) return { ok: false, reason: "unreadable", trades: [] };
     const rows = Array.isArray(parsed.trades) && parsed.trades.length > 0 ? parsed.trades : [parsed];
-    const trades = rows.map((row, order) => normaliseTrade(row, `img${index}`, order)).filter(Boolean);
+    const trades = rows.map((row, order) => normaliseTrade(withTime(row), `img${index}`, order)).filter(Boolean);
     return { ok: trades.length > 0, reason: trades.length ? null : "no_trades", trades };
   } catch (error) {
     if (error?.code === "WRONG_MARKET_TYPE") return { ok: false, reason: "wrong_market", message: error.message, trades: [] };

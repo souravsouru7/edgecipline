@@ -31,6 +31,13 @@ function buildBrokerPrompt(basePrompt, brokerHint) {
   return `${basePrompt}\n\nBROKER-SPECIFIC CONTEXT:\nThis screenshot was detected as ${broker}. Use that broker's visible row/card layout and labels as the primary field map. Do not borrow values from summary widgets, navigation, account balances, or neighboring rows. Return the detected broker in the broker field.`;
 }
 
+// Leak Scan only: revenge trades can't be found without the time of each trade.
+const TRADE_TIME_RULE = `
+
+ONE EXTRA FIELD FOR EVERY TRADE:
+- tradeTime: the time printed for that row as 24-hour "HH:MM" (e.g. "2026.06.11 09:51" => "09:51", "2:05 PM" => "14:05"). If both an open and a close time are printed, use the open time. null if the row shows no time. Never use the phone's status-bar clock and never guess.
+Add "tradeTime" to the top-level fields and to every item in "trades".`;
+
 const FOREX_VISION_PROMPT = `You are a trading data extraction specialist analyzing a Forex/CFD broker screenshot.
 Return ONLY a single valid JSON object. No markdown, no explanation, no extra text.
 
@@ -237,6 +244,12 @@ function normalizeProductType(value) {
   return v === "DELIVERY" ? "DELIVERY" : "INTRADAY";
 }
 
+/** { tradeTime: "09:51" } when the model read a real 24-hour time, else {}. */
+function tradeTimeField(item) {
+  const time = typeof item?.tradeTime === "string" ? item.tradeTime.trim() : "";
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? { tradeTime: time } : {};
+}
+
 function mapIndianOptionRow(item) {
   return {
     instrumentType: OPTION_KIND,
@@ -254,6 +267,7 @@ function mapIndianOptionRow(item) {
     broker: item.broker ?? null,
     productType: normalizeProductType(item.productType),
     tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
+    ...tradeTimeField(item),
   };
 }
 
@@ -269,6 +283,7 @@ function mapIndianEquityRow(item) {
     profit: toNumberOrNull(item.profit),
     productType: normalizeProductType(item.productType),
     tradeDate: toIsoDateOrNull(item.tradeDate, { notFuture: true }),
+    ...tradeTimeField(item),
     broker: item.broker ?? null,
   };
 }
@@ -384,7 +399,7 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
     });
 
     const basePrompt = isEquity ? INDIAN_EQUITY_VISION_PROMPT : isIndian ? INDIAN_VISION_PROMPT : FOREX_VISION_PROMPT;
-    const prompt = buildBrokerPrompt(basePrompt, options.brokerHint);
+    const prompt = buildBrokerPrompt(basePrompt, options.brokerHint) + (options.readTradeTime ? TRADE_TIME_RULE : "");
     // Behind the shared circuit: during an outage this throws immediately,
     // the catch below returns null, and the caller falls back to OCR text.
     const result = await guardedCall({
@@ -451,6 +466,7 @@ async function extractTradeWithGeminiVision(imageUrl, options = {}) {
       stopLoss: toNumberOrNull(item.stopLoss),
       takeProfit: toNumberOrNull(item.takeProfit),
       tradeDate: typeof item.tradeDate === "string" ? item.tradeDate.trim() : null,
+      ...tradeTimeField(item),
       commission: toNumberOrNull(item.commission),
       swap: toNumberOrNull(item.swap),
       broker: item.broker ?? null,
