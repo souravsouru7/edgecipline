@@ -57,6 +57,12 @@ test('parse: JSON, fences, junk, missing part, long part', () => {
   expect(parseLetter(JSON.stringify({ ...ok, wins: 'x '.repeat(400) }), 450).wins.length).toBeLessThanOrEqual(450);
 });
 
+test('raw money from the model is written like the rest of the app', () => {
+  const part = 'Your net PnL was -₹10860.92, revenge cost ₹9,834.23, and calm made $1035.';
+  const l = parseLetter(JSON.stringify({ opening: part, wins: 'b', leaks: 'c', focus: 'd', closing: 'e' }), 450);
+  expect(l.opening).toBe('Your net P&L was -₹10,861, revenge cost ₹9,834, and calm made $1,035.');
+});
+
 test('fallback letter uses only the facts', () => {
   const f = buildFacts(SNAP, '₹');
   const l = fallbackLetter(f);

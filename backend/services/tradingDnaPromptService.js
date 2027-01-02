@@ -205,6 +205,7 @@ STRICT DATA RULES — follow every rule without exception:
 7. "blindSpots" must describe things the trader is NOT noticing — derive from contradictions in the data (e.g. avoiding their best session, high confidence on losing setups, costly emotion they keep repeating).
 8. "behaviorPatterns" entries must each name a trigger (what causes the behavior) and a consequence (the measurable result).
 9. Address the trader directly in "coachSummary" ("You tend to..."). 3–5 sentences. No motivational fluff.
+10. Money amounts are in ${bundleJson.includes("Indian_Market") ? "rupees: write them like −₹14,130" : "dollars: write them like −$1,413"}. Say "P&L", never "net PnL".
 ${lowSampleWarning}
 
 ANALYSIS REQUIREMENTS:

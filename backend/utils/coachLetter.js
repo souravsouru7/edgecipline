@@ -24,6 +24,14 @@ function money(v, currency) {
   return `${v < 0 ? "-" : ""}${currency}${n.toLocaleString(currency === "₹" ? "en-IN" : "en-US")}`;
 }
 
+/** The model copies raw facts ("-₹10860.92", "net PnL"); write them like the rest of the app. */
+function tidyLetterText(text) {
+  return String(text || "")
+    .replace(/([₹$])(\d+(?:,\d+)*(?:\.\d+)?)/g, (_, symbol, digits) => money(Number(digits.replace(/,/g, "")), symbol))
+    .replace(/\bnet PnL\b/gi, "net P&L")
+    .replace(/\bPnL\b/g, "P&L");
+}
+
 /** Compact, letter-relevant facts from the Monthly Review snapshot. */
 function buildFacts(snapshot, currency) {
   const p = snapshot?.performance || {};
@@ -95,7 +103,7 @@ Write the letter as five short parts:
 Rules:
 - Each part at most ${maxChars} characters, plain sentences, no lists, no emojis, no markdown.
 - Use ONLY numbers that appear in the facts (you may round them). Never invent numbers, trades or history.
-- Write money with the facts' currency symbol and digits: "-$629", "$1,035", "₹4,949". Never spell it out ("negative 629 dollars").
+- Write money with the facts' currency symbol and digits: "-$629", "$1,035", "₹4,949". Use commas and no decimals. Never spell it out ("negative 629 dollars"). Say "P&L", never "PnL".
 - If there is no previous month, don't compare to one.
 - No buy/sell signals, no price targets, no predictions about markets or instruments.
 - Do not sign the letter; the signature is added for you.
@@ -122,7 +130,7 @@ function parseLetter(text, maxChars) {
   if (!parsed || typeof parsed !== "object") return null;
   const letter = {};
   for (const key of SECTIONS) {
-    letter[key] = clip(parsed[key], maxChars);
+    letter[key] = clip(tidyLetterText(parsed[key]), maxChars);
     if (!letter[key]) return null;
   }
   return letter;

@@ -82,6 +82,7 @@ STRICT DATA RULES:
 2. Every evidence field must quote at least one exact number from the snapshot.
 3. No buy/sell signals, price predictions, price targets or financial advice.
 4. Discipline and process over profit. Be specific, calm and direct.
+5. Money amounts are in ${snapshot?.marketType === "Indian_Market" ? "rupees: write them like −₹14,130" : "dollars: write them like −$1,413"}, with commas and no decimals. Say "P&L", never "net PnL".
 
 Write:
 - headline: one sentence summing up the month.

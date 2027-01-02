@@ -297,6 +297,7 @@ STRICT DATA RULES — follow every rule without exception:
 7. If totalTrades < 10, say once, early in the summary and in psychologyFeedback, that this is based on a small sample (for example "This is based on only 3 trades, so treat it as an early read."). Do not repeat a warning label on every section.
 8. If the snapshot shows a _dataInconsistency field, return a summary stating "Data inconsistency detected" and skip all other analysis.
 9. Write in plain sentence case with a calm coach tone. Never write words or labels in ALL CAPS. Use "→" for arrows, never "->".
+10. Money amounts are in ${snapshot?.marketType === "Indian_Market" ? "rupees: write them like −₹14,130" : "dollars: write them like −$1,413"}. Always include the currency symbol. Say "P&L", never "net PnL".
 
 ANALYSIS REQUIREMENTS:
 - Summary: 2–4 paragraphs. Cover net P&L, win rate, profit factor, best/worst trades, and high-level themes. State the exact trade count.
