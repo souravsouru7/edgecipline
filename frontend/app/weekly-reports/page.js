@@ -8,7 +8,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { generateWeeklyFeedbackNow, listWeeklyReports } from "@/services/reportsApi";
 import { useMarket } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
-import { Button, FeatureGuide, FeatureHint } from "@/features/shared/components/ui";
+import { Button, FeatureGuide, FeatureHint, formatValue } from "@/features/shared/components/ui";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
 import DownloadPdfButton from "@/features/export/DownloadPdfButton";
 import DeepInsightsSection from "@/features/weekly-reports/DeepInsightsSection";
@@ -280,7 +280,7 @@ function normalizeAiFeedback(raw) {
 function KpiCard({ label, value, color }) {
   return (
     <div style={{ background: "var(--lg-soft, #FAFAFA)", borderRadius: 12, border: "1px solid var(--lg-line, #E8EDF2)", padding: "14px 16px", minWidth: 0 }}>
-      <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 8 }}>{label.toUpperCase()}</div>
+      <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 8 }}>{label}</div>
       <div style={{ fontSize: 20, fontWeight: 800, color: color || C.primary, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", lineHeight: 1 }}>{value}</div>
     </div>
   );
@@ -319,7 +319,7 @@ function MistakeCard({ mistake, index }) {
       )}
       {mistake.fix && (
         <div style={{ padding: "10px 14px", background: "rgba(13,158,110,0.04)" }}>
-          <div style={{ fontSize: "var(--fs-2xs)", color: C.bull, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>FIX</div>
+          <div style={{ fontSize: "var(--fs-2xs)", color: C.bull, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>Fix</div>
           <p style={{ margin: 0, fontSize: 12, color: C.primary, lineHeight: 1.65 }}>{mistake.fix}</p>
         </div>
       )}
@@ -339,13 +339,13 @@ function ImprovementCard({ item }) {
       </div>
       {why && (
         <div style={{ padding: "10px 14px", borderBottom: how ? "1px solid var(--lg-line, #BFDBFE)" : "none" }}>
-          <div style={{ fontSize: "var(--fs-2xs)", color: C.blue, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>WHY</div>
+          <div style={{ fontSize: "var(--fs-2xs)", color: C.blue, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>Why</div>
           <p style={{ margin: 0, fontSize: 12, color: "var(--lg-sub, #374151)", lineHeight: 1.65 }}>{why}</p>
         </div>
       )}
       {how && (
         <div style={{ padding: "10px 14px" }}>
-          <div style={{ fontSize: "var(--fs-2xs)", color: C.blue, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>HOW</div>
+          <div style={{ fontSize: "var(--fs-2xs)", color: C.blue, fontWeight: 700, letterSpacing: "0.07em", marginBottom: 5 }}>How</div>
           <p style={{ margin: 0, fontSize: 12, color: "var(--lg-sub, #374151)", lineHeight: 1.65 }}>{how}</p>
         </div>
       )}
@@ -565,7 +565,8 @@ function WeeklyReportsContent() {
 
   const ai   = useMemo(() => normalizeAiFeedback(selected?.aiFeedback), [selected]);
   const snap = selected?.snapshot;
-  const currency = getCurrencySymbol();
+  const isIndianCurrency = getCurrencySymbol() === "₹";
+  const money = (v, signed = false) => formatValue(v, { currency: isIndianCurrency ? "INR" : "USD", signed });
   const net  = snap?.pnl?.net ?? 0;
 
   const onGenerateNow = async () => {
@@ -675,7 +676,7 @@ function WeeklyReportsContent() {
                         {r?.snapshot?.counts?.totalTrades ?? 0} trades
                       </span>
                       <span style={{ fontSize: 11, fontWeight: 700, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", color: rNet >= 0 ? C.bull : C.bear }}>
-                        {rNet >= 0 ? "+" : ""}{currency}{Math.abs(rNet).toFixed(2)}
+                        {money(rNet, true)}
                       </span>
                     </div>
                   </button>
@@ -724,26 +725,26 @@ function WeeklyReportsContent() {
                         </span>
                       )}
                       <div style={{ fontSize: "var(--fs-2xs)", color: C.muted, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", letterSpacing: "0.04em" }}>
-                        {selected.aiModel ? `AI: ${selected.aiModel}` : "No AI model"} * {snap?.counts?.totalTrades ?? 0} trades
+                        {snap?.counts?.totalTrades ?? 0} {snap?.counts?.totalTrades === 1 ? "trade" : "trades"}
                       </div>
                     </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 8, background: net >= 0 ? "rgba(13,158,110,0.08)" : "rgba(214,59,59,0.08)", border: `1px solid ${net >= 0 ? "rgba(13,158,110,0.2)" : "rgba(214,59,59,0.2)"}`, flexShrink: 0 }}>
                     {net >= 0 ? <TrendingUp size={14} color={C.bull} /> : <TrendingDown size={14} color={C.bear} />}
                     <span style={{ fontSize: 14, fontWeight: 800, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", color: net >= 0 ? C.bull : C.bear }}>
-                      {net >= 0 ? "+" : ""}{currency}{Math.abs(net).toFixed(2)}
+                      {money(net, true)}
                     </span>
                   </div>
                 </div>
 
                 {/* KPI row */}
                 <div className="wr-kpi-row" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: 10 }}>
-                  <KpiCard label="Win Rate"      value={`${snap?.rates?.winRatePct ?? 0}%`} color={parseFloat(snap?.rates?.winRatePct ?? 0) >= 50 ? C.bull : C.bear} />
-                  <KpiCard label="Profit Factor" value={snap?.rates?.profitFactor ?? "-"}   color={parseFloat(snap?.rates?.profitFactor ?? 0) >= 1 ? C.bull : C.bear} />
-                  <KpiCard label="Avg Win"       value={`${currency}${snap?.rates?.avgWin ?? 0}`}  color={C.bull} />
-                  <KpiCard label="Avg Loss"      value={`${currency}${snap?.rates?.avgLoss ?? 0}`} color={C.bear} />
+                  <KpiCard label="Win rate"      value={`${snap?.rates?.winRatePct ?? 0}%`} color={parseFloat(snap?.rates?.winRatePct ?? 0) >= 50 ? C.bull : C.bear} />
+                  <KpiCard label="Profit factor" value={snap?.rates?.profitFactor ?? "-"}   color={parseFloat(snap?.rates?.profitFactor ?? 0) >= 1 ? C.bull : C.bear} />
+                  <KpiCard label="Average win"       value={money(snap?.rates?.avgWin ?? 0)}  color={C.bull} />
+                  <KpiCard label="Average loss"      value={money(snap?.rates?.avgLoss ?? 0)} color={C.bear} />
                   {typeof snap?.discipline?.avgSetupScore === "number" && (
-                    <KpiCard label="Setup Score" value={`${snap.discipline.avgSetupScore}%`} color={snap.discipline.avgSetupScore >= 70 ? C.bull : C.gold} />
+                    <KpiCard label="Setup score" value={`${snap.discipline.avgSetupScore}%`} color={snap.discipline.avgSetupScore >= 70 ? C.bull : C.gold} />
                   )}
                 </div>
               </div>

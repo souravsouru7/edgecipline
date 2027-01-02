@@ -108,7 +108,7 @@ export default function ExecutionReportPage() {
                   </div>
                 ))}
                 {data.qualityDistribution?.unrated?.count > 0 && (
-                  <p className="ec-rpt__meta">{data.qualityDistribution.unrated.count} trades have no quality rating.</p>
+                  <p className="ec-rpt__meta">{data.qualityDistribution.unrated.count === 1 ? "1 trade has" : `${data.qualityDistribution.unrated.count} trades have`} no quality rating.</p>
                 )}
               </div>
             </Card>
