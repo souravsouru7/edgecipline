@@ -136,7 +136,7 @@ export default function MindProgressPage() {
             <div className="ec-mind__story">
               {stale ? <p className="ec-mind__headline">{data.staleLine}</p> : data.headline && <p className="ec-mind__headline">{data.headline}</p>}
               {!stale && <ReasonList reasons={data.reasons} />}
-              {data.insight && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
+              {data.insight && data.insight !== data.headline && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
             </div>
           </div>
           <ScoreChart series={data.series} startingScore={data.startingScore} personalBest={data.personalBest} />

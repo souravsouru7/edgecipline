@@ -19,7 +19,7 @@ function Body({ headline, bullets, blurred = false }) {
     <div style={blur || undefined} aria-hidden={blurred || undefined}>
       <p style={{ margin: 0, fontSize: 15, fontWeight: 800, lineHeight: 1.4, color: "var(--ec-text)" }}>{headline}</p>
       {bullets.length > 0 && (
-        <ul style={{ margin: "10px 0 0", paddingLeft: 18, display: "grid", gap: 6, fontSize: 14, lineHeight: 1.45, color: "var(--ec-text-2)" }}>
+        <ul style={{ margin: "10px 0 0", paddingLeft: 18, listStyle: "disc", display: "grid", gap: 6, fontSize: 14, lineHeight: 1.45, color: "var(--ec-text-2)" }}>
           {bullets.map((b) => <li key={b}>{b}</li>)}
         </ul>
       )}

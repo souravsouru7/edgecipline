@@ -53,6 +53,7 @@ export default function CoachLetterPage() {
       <style>{`
         .cl-root { min-height: 100vh; background: var(--ec-bg); color: var(--ec-text); font-family: var(--ec-font-sans); }
         .cl-main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+        .cl-title svg { display: inline-block; }
         .cl-title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
         .cl-sub { margin: 6px 0 18px; font-size: 15px; color: var(--ec-text-2); }
         .cl-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 16px; }

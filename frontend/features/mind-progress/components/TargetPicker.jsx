@@ -52,11 +52,14 @@ export default function TargetPicker({ open, onClose, current = null }) {
   };
 
   const suggestions = data?.suggestions || [];
+  // Elite goals are personal (3 to 7 clean days), so say a number only when every option shares it.
+  const goals = [...new Set(suggestions.map((s) => s.goal).filter(Boolean))];
+  const goalLine = goals.length === 1 ? `Hit ${goals[0]} clean days` : "Reach its clean-day goal";
 
   return (
     <ResponsiveModal open={open} onClose={onClose} title="Pick this week's focus">
       <p className="ec-mind__picker-intro">
-        One focus for 7 days. Hit 5 clean days and it&apos;s yours 💪 These come from your own recent trades.
+        One focus for 7 days. {goalLine} and it&apos;s yours 💪 These come from your own recent trades.
       </p>
       {current && (
         <p className="ec-mind__picker-current">

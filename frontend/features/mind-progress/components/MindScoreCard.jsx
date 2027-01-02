@@ -136,7 +136,7 @@ export default function MindScoreCard({ onLogTrade }) {
           {data.earlyRead && data.earlyReadHint && (
             <p className="ec-mind__hint"><Info size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> {data.earlyReadHint}</p>
           )}
-          {data.insight && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
+          {data.insight && data.insight !== data.headline && <blockquote className="ec-mind__insight">{data.insight}</blockquote>}
         </div>
 
         <div className="ec-mind__focus">
