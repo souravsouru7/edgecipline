@@ -19,7 +19,7 @@ import {
 import {
   buildNotificationItems, findReminderSetup, MAX_NOTIFICATION_ITEMS, reminderProblem,
 } from "@/services/checklistReminder.mjs";
-import { isAndroidNative, isNativeApp, isIOSNative } from "@/utils/platform";
+import { isNativeApp, isIOSNative } from "@/utils/platform";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { Button, Card, Placeholder, SegmentedControl, Switch } from "@/features/shared/components/ui";
 import { marketRoutes } from "@/features/shared/navigation";
@@ -220,7 +220,7 @@ export default function ChecklistReminderPage() {
               ? "Notifications are turned off. Please enable them in iPhone Settings → Notifications → Edgecipline."
               : "Notifications are turned off for Edgecipline. Turn them on, then save again."
           );
-          setPhoneBlocked(isAndroidNative());
+          setPhoneBlocked(true);
           setSaving(false);
           return;
         }
@@ -233,7 +233,6 @@ export default function ChecklistReminderPage() {
         if (enabled) {
           const result = await configureChecklistNotification({ ...payload, items, showNow: true });
           // The reminder is saved and scheduled, but the phone is hiding it.
-          // iOS answers nothing here, which means it was shown.
           if (result?.shown === false) {
             setDirty(false);
             setError(NOT_SHOWN_MESSAGES[result.reason] || NOT_SHOWN_MESSAGES.failed);

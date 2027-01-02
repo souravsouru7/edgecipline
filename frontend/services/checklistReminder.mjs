@@ -66,7 +66,7 @@ export function planReminderSync({ settings, native, strategies, market }) {
   const same = Boolean(native?.enabled)
     && COMPARED_FIELDS.every((field) => native[field] === config[field])
     && itemsKey(native.items) === itemsKey(config.items)
-    // iOS doesn't report its custom days.
+    // iPhone apps before 1.0.3 build 17 don't report their custom days.
     && (config.repeatMode !== "custom" || !native.customDays || daysKey(native.customDays) === daysKey(config.customDays));
   return same ? { type: "none" } : { type: "configure", config };
 }

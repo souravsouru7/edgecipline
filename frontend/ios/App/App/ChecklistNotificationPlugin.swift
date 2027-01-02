@@ -1,5 +1,6 @@
 import Foundation
 import Capacitor
+import UIKit
 import UserNotifications
 
 /**
@@ -9,8 +10,10 @@ import UserNotifications
  path on both platforms:
 
      configure({ enabled, market, notificationTime, repeatMode, customDays,
-                 persistent, resetEnabled, resetTime, strategyName, items })
+                 persistent, resetEnabled, resetTime, strategyName, items,
+                 showNow })         -> { shown, reason }
      requestPermission()            -> { granted }
+     openSettings()
      syncItems({ items, market })
      cancel({ market })
      getState({ market })           -> { enabled, ..., items: [{id,label,checked}] }
@@ -39,6 +42,7 @@ public class ChecklistNotificationPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "configure", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestPermission", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncItems", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise)
@@ -61,6 +65,24 @@ public class ChecklistNotificationPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let address: String
+            if #available(iOS 16.0, *) {
+                address = UIApplication.openNotificationSettingsURLString
+            } else {
+                address = UIApplication.openSettingsURLString
+            }
+            guard let url = URL(string: address) else { return call.reject("Could not open phone settings") }
+            UIApplication.shared.open(url) { opened in
+                if opened { call.resolve() } else { call.reject("Could not open phone settings") }
+            }
+        }
+    }
+
+    // showNow: true from "Save & show now". Without it (a setup was edited, or
+    // the account's settings were restored on this phone) only a checklist
+    // already on screen is refreshed. Same answers as Android.
     @objc func configure(_ call: CAPPluginCall) {
         let market = call.getString("market") ?? "Forex"
         var config = ChecklistReminders.shared.load(market: market)
@@ -72,7 +94,7 @@ public class ChecklistNotificationPlugin: CAPPlugin, CAPBridgedPlugin {
         config.persistent = call.getBool("persistent") ?? false
         config.resetEnabled = call.getBool("resetEnabled") ?? true
         config.resetTime = call.getString("resetTime") ?? "00:00"
-        config.strategyName = call.getString("strategyName") ?? "Pre-Trade Checklist"
+        config.strategyName = call.getString("strategyName") ?? ""
         // An empty list is stored too, or the previous setup's rules would stay
         // under the new setup's name.
         if let raw = call.getArray("items", JSObject.self) {
@@ -82,8 +104,12 @@ public class ChecklistNotificationPlugin: CAPPlugin, CAPBridgedPlugin {
                 ChecklistReminders.Item(id: $0.id, label: $0.label, checked: previous[$0.id] ?? false)
             }
         }
-        ChecklistReminders.shared.apply(config, market: market) {
-            call.resolve()
+        let showNow = call.getBool("showNow") ?? false
+        let enabled = config.enabled
+        ChecklistReminders.shared.apply(config, market: market, showNow: showNow) { reason in
+            var result: [String: Any] = ["shown": enabled && showNow && reason == nil]
+            if let reason = reason { result["reason"] = reason }
+            call.resolve(result)
         }
     }
 
@@ -101,7 +127,7 @@ public class ChecklistNotificationPlugin: CAPPlugin, CAPBridgedPlugin {
         let market = call.getString("market") ?? "Forex"
         var config = ChecklistReminders.shared.load(market: market)
         config.enabled = false
-        ChecklistReminders.shared.apply(config, market: market) {
+        ChecklistReminders.shared.apply(config, market: market, showNow: false) { _ in
             call.resolve()
         }
     }
@@ -114,6 +140,7 @@ public class ChecklistNotificationPlugin: CAPPlugin, CAPBridgedPlugin {
             "enabled": config.enabled,
             "notificationTime": config.notificationTime,
             "repeatMode": config.repeatMode,
+            "customDays": config.customDays,
             "persistent": config.persistent,
             "resetEnabled": config.resetEnabled,
             "resetTime": config.resetTime,
@@ -142,7 +169,7 @@ final class ChecklistReminders: NSObject, UNUserNotificationCenterDelegate, Noti
         var persistent = false
         var resetEnabled = true
         var resetTime = "00:00"
-        var strategyName = "Pre-Trade Checklist"
+        var strategyName = ""
         var items: [Item] = []
         var lastReset: Date?
     }
@@ -204,20 +231,44 @@ final class ChecklistReminders: NSObject, UNUserNotificationCenterDelegate, Noti
 
     // MARK: - Public operations
 
-    func apply(_ config: Config, market: String, completion: @escaping () -> Void) {
+    /// Completes with why the checklist could not be shown ("no_rules",
+    /// "blocked" or "failed", as on Android), or nil.
+    func apply(_ config: Config, market: String, showNow: Bool, completion: @escaping (String?) -> Void) {
         var config = config
         _ = applyResetIfDue(&config)
         save(config, market: market)
-        removeAll(market: market) { [weak self] in
-            guard let self = self else { return completion() }
-            guard config.enabled, !config.items.isEmpty else { return completion() }
-            self.registerCategory(for: config, market: market) {
-                self.schedule(config, market: market)
-                // Android shows the checklist straight away on save; do the same.
-                self.postLive(config, market: market, withSound: false)
-                completion()
+        deliveredIds(market: market) { shown in
+            self.removePending(market: market) {
+                guard config.enabled, !config.items.isEmpty else {
+                    self.center.removeDeliveredNotifications(withIdentifiers: shown)
+                    return completion(config.enabled && showNow ? "no_rules" : nil)
+                }
+                self.registerCategory(for: config, market: market) {
+                    self.schedule(config, market: market)
+                    guard showNow else {
+                        if !shown.isEmpty { self.postLive(config, market: market) }
+                        return completion(nil)
+                    }
+                    self.center.getNotificationSettings { settings in
+                        guard Self.canShow(settings) else { return completion("blocked") }
+                        self.postLive(config, market: market) { error in
+                            completion(error == nil ? nil : "failed")
+                        }
+                    }
+                }
             }
         }
+    }
+
+    /// False when notifications are off, or every place they could appear is.
+    private static func canShow(_ settings: UNNotificationSettings) -> Bool {
+        switch settings.authorizationStatus {
+        case .denied, .notDetermined: return false
+        default: break
+        }
+        return settings.alertSetting == .enabled
+            || settings.lockScreenSetting == .enabled
+            || settings.notificationCenterSetting == .enabled
     }
 
     func sync(items: [Item], market: String) {
@@ -228,13 +279,16 @@ final class ChecklistReminders: NSObject, UNUserNotificationCenterDelegate, Noti
     }
 
     private func toggle(itemId: String, market: String) {
-        var config = loadWithReset(market: market)
+        // Flip what the button showed, then clear yesterday's other ticks if the
+        // daily reset is due. The other order turned an untick into a tick.
+        var config = load(market: market)
         guard let index = config.items.firstIndex(where: { $0.id == itemId }) else { return }
-        config.items[index].checked.toggle()
-        let checked = config.items[index].checked
+        let checked = !config.items[index].checked
+        _ = applyResetIfDue(&config)
+        config.items[index].checked = checked
         save(config, market: market)
         registerCategory(for: config, market: market) {
-            self.postLive(config, market: market, withSound: false)
+            self.postLive(config, market: market)
         }
         DispatchQueue.main.async { self.onToggle?(itemId, checked) }
     }
@@ -245,7 +299,7 @@ final class ChecklistReminders: NSObject, UNUserNotificationCenterDelegate, Noti
         config.lastReset = Date()
         save(config, market: market)
         registerCategory(for: config, market: market) {
-            self.postLive(config, market: market, withSound: false)
+            self.postLive(config, market: market)
         }
         DispatchQueue.main.async {
             config.items.forEach { self.onToggle?($0.id, false) }
@@ -270,8 +324,11 @@ final class ChecklistReminders: NSObject, UNUserNotificationCenterDelegate, Noti
         let items = fresh ? config.items.map { Item(id: $0.id, label: $0.label, checked: false) } : config.items
         let done = items.filter { $0.checked }.count
         let content = UNMutableNotificationContent()
-        content.title = "Pre-Trade Checklist — \(config.strategyName)"
-        content.subtitle = "\(done)/\(items.count) done · hold to tick"
+        let setupName = config.strategyName.trimmingCharacters(in: .whitespacesAndNewlines)
+        content.title = setupName.isEmpty ? "Pre-trade checklist" : setupName
+        content.subtitle = done == items.count
+            ? "All rules ticked"
+            : "\(done) of \(items.count) rules ticked · hold to tick"
         content.body = items.map { ($0.checked ? "✅ " : "⬜️ ") + $0.label }.joined(separator: "\n")
         content.categoryIdentifier = categoryId(market)
         content.threadIdentifier = "edge.checklist.\(safe(market))"
@@ -323,29 +380,43 @@ final class ChecklistReminders: NSObject, UNUserNotificationCenterDelegate, Noti
     }
 
     /// Shows (or replaces) the visible checklist. The identifier is fixed, so
-    /// each tick replaces the previous copy instead of stacking new ones.
-    private func postLive(_ config: Config, market: String, withSound: Bool) {
+    /// each tick replaces the previous copy instead of stacking new ones. The
+    /// timed reminder has its own identifier, so its copy is taken down here.
+    private func postLive(_ config: Config, market: String, completion: ((Error?) -> Void)? = nil) {
         let body = content(for: config, market: market, fresh: false)
-        if withSound { body.sound = .default }
-        center.add(UNNotificationRequest(identifier: liveId(market), content: body, trigger: nil))
+        let live = liveId(market)
+        deliveredIds(market: market) { shown in
+            self.center.removeDeliveredNotifications(withIdentifiers: shown.filter { $0 != live })
+            self.center.add(UNNotificationRequest(identifier: live, content: body, trigger: nil),
+                            withCompletionHandler: completion)
+        }
     }
 
     private func refreshLiveIfShown(_ config: Config, market: String) {
-        let id = liveId(market)
-        center.getDeliveredNotifications { delivered in
-            guard delivered.contains(where: { $0.request.identifier == id }), config.enabled else { return }
-            self.registerCategory(for: config, market: market) {
-                self.postLive(config, market: market, withSound: false)
+        // The buttons must match the saved ticks even when nothing is on screen:
+        // the next timed reminder uses them too.
+        registerCategory(for: config, market: market) {
+            guard config.enabled else { return }
+            self.deliveredIds(market: market) { shown in
+                if !shown.isEmpty { self.postLive(config, market: market) }
             }
         }
     }
 
-    private func removeAll(market: String, completion: @escaping () -> Void) {
+    /// This market's checklists on screen: the live one and any timed reminder.
+    private func deliveredIds(market: String, completion: @escaping ([String]) -> Void) {
+        let live = liveId(market)
+        let prefix = scheduledPrefix(market)
+        center.getDeliveredNotifications { delivered in
+            completion(delivered.map { $0.request.identifier }.filter { $0 == live || $0.hasPrefix(prefix) })
+        }
+    }
+
+    private func removePending(market: String, completion: @escaping () -> Void) {
         let prefix = scheduledPrefix(market)
         center.getPendingNotificationRequests { pending in
             let ids = pending.map { $0.identifier }.filter { $0.hasPrefix(prefix) }
             self.center.removePendingNotificationRequests(withIdentifiers: ids)
-            self.center.removeDeliveredNotifications(withIdentifiers: [self.liveId(market)])
             completion()
         }
     }
