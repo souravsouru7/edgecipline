@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import LockedFeature from "@/features/premium/components/LockedFeature";
 import { TIER_LABELS } from "@/features/premium/utils/entitlement.mjs";
 
@@ -20,9 +21,14 @@ const C = {
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
-function fmt(n) {
-  const v = parseFloat(n || 0);
-  return `${v >= 0 ? "+" : "-"}$${Math.abs(v).toFixed(2)}`;
+// Forex pages pass nothing and get $, the Indian page passes ₹.
+const CurrencyContext = createContext("$");
+
+function SignedMoney({ value }) {
+  const currency = useContext(CurrencyContext);
+  const v = parseFloat(value || 0);
+  const body = Math.abs(v).toLocaleString(currency === "₹" ? "en-IN" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return <>{`${v >= 0 ? "+" : "−"}${currency}${body}`}</>;
 }
 
 function confidencePill(level) {
@@ -59,7 +65,7 @@ function PnLBadge({ netPnl }) {
       fontSize: 12, fontWeight: 700, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)",
       color: v >= 0 ? C.bull : C.bear,
     }}>
-      {fmt(v)}
+      <SignedMoney value={v} />
     </span>
   );
 }
@@ -108,7 +114,7 @@ function StreakBlock({ label, stats, accent }) {
       </div>
       <div style={{ fontSize: "var(--fs-2xs)", color: C.muted }}>Win Rate</div>
       <div style={{ fontSize: 11, fontWeight: 700, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", color: parseFloat(stats.netPnl) >= 0 ? C.bull : C.bear, marginTop: 2 }}>
-        {fmt(stats.netPnl)}
+        <SignedMoney value={stats.netPnl} />
       </div>
       <div style={{ fontSize: "var(--fs-2xs)", color: C.muted }}>{stats.count} trades · {stats.confidence}</div>
     </div>
@@ -185,7 +191,15 @@ function NotEnoughData({ message }) {
  * @param {object} patterns   Output from GET /analytics/patterns
  * @param {number} delay      CSS animation delay
  */
-export default function PatternInsightsCard({ patterns, delay = 0 }) {
+export default function PatternInsightsCard({ currency = "$", ...props }) {
+  return (
+    <CurrencyContext.Provider value={currency}>
+      <PatternInsights {...props} />
+    </CurrencyContext.Provider>
+  );
+}
+
+function PatternInsights({ patterns, delay = 0 }) {
   if (!patterns || patterns.insufficient) {
     return (
       <Card accentColor={C.purple} delay={delay}>
@@ -212,7 +226,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                 <div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: C.bull, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
-                    +{summary.topPositivePattern.netPnl?.toFixed?.(2) ?? summary.topPositivePattern.netPnl}
+                    <SignedMoney value={summary.topPositivePattern.netPnl} />
                   </div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: C.muted,}}>Net P&L</div>
                 </div>
@@ -234,7 +248,7 @@ export default function PatternInsightsCard({ patterns, delay = 0 }) {
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                 <div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: C.bear, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
-                    {summary.topNegativePattern.netPnl?.toFixed?.(2) ?? summary.topNegativePattern.netPnl}
+                    <SignedMoney value={summary.topNegativePattern.netPnl} />
                   </div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: C.muted,}}>Net P&L</div>
                 </div>

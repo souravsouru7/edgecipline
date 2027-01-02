@@ -19,6 +19,9 @@ const C = {
   muted: "var(--lg-muted, #94A3B8)",
 };
 
+// Word joiner: keeps "+" on the same line as its amount.
+const keepSign = (text) => text.replace(/([+−])(?=[$₹])/g, "$1\u2060");
+
 export default function WithoutMistakesCard({ data, topLeaks, currency = "$", style }) {
   const view = withoutMistakesView(data, currency);
   if (!view) return null;
@@ -53,17 +56,17 @@ export default function WithoutMistakesCard({ data, topLeaks, currency = "$", st
         <PlanBadge feature="pnlWithoutMistakes" />
         <FeatureGuide id="pnlWithoutMistakes" />
       </div>
-      <div style={{ fontSize: 16, fontWeight: 900, color: C.primary, lineHeight: 1.35 }}>{view.headline}</div>
+      <div style={{ fontSize: 16, fontWeight: 900, color: C.primary, lineHeight: 1.35 }}>{keepSign(view.headline)}</div>
       {view.others.length > 0 && (
         <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 3 }}>
           {view.others.map((o) => (
             <li key={o.key} style={{ fontSize: 12, color: C.primary }}>
-              {o.text} <span style={{ color: C.muted }}>({o.saved})</span>
+              {keepSign(o.text)} <span style={{ color: C.muted }}>({keepSign(o.saved)})</span>
             </li>
           ))}
         </ul>
       )}
-      <div style={{ fontSize: 12, fontWeight: 700, color: C.bull, marginTop: 6 }}>{view.allLine}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: C.bull, marginTop: 6 }}>{keepSign(view.allLine)}</div>
     </div>
   );
 }

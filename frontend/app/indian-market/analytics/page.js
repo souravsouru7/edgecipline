@@ -158,6 +158,17 @@ function HoverBox({ tip, style, children }) {
   );
 }
 
+// Rupees with the minus sign in front (−₹850, never ₹-850).
+const inr = (value, digits) => {
+  const n = parseFloat(value) || 0;
+  const abs = Math.abs(n);
+  const body = digits === undefined
+    ? abs.toLocaleString("en-IN")
+    : abs.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${n < 0 ? "−" : ""}₹${body}`;
+};
+const inrTick = (v) => `${v < 0 ? "−" : ""}₹${Math.abs(v) >= 1000 ? `${(Math.abs(v) / 1000).toFixed(0)}k` : Math.abs(v)}`;
+
 function DistList({ title, data, currency = "₹", maxItems = 6 }) {
   if (!data || Object.keys(data).length === 0) return null;
   const entries = Object.entries(data)
@@ -174,7 +185,7 @@ function DistList({ title, data, currency = "₹", maxItems = 6 }) {
             <span style={{ fontSize: 12, fontWeight: 600 }}>{name}</span>
             <span style={{ fontSize: 11, color: theme.muted, marginRight: 8 }}>{v.winRate}% WR</span>
             <span style={{ fontSize: 12, fontWeight: 700, color: parseFloat(v.profit) >= 0 ? theme.bull : theme.bear }}>
-              {parseFloat(v.profit) >= 0 ? "+" : "-"}{currency}{parseFloat(v.profit).toFixed(0)}
+              {parseFloat(v.profit) >= 0 ? "+" : "−"}{currency}{Math.abs(parseFloat(v.profit)).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
             </span>
           </div>
         ))}
@@ -191,33 +202,33 @@ function generatePsychInsights({ moodRows, confRows, tagRows, wouldRetakeAnalysi
     const best = sorted[0];
     const worst = sorted[sorted.length - 1];
     if (best && parseFloat(best.avgProfit) > 0)
-      insights.push({ type: "success", icon: "PSY", title: `Trade best when ${cleanPsychText(best.label)}`, body: `${best.winRate}% win rate · avg +${currency}${parseFloat(best.avgProfit).toFixed(2)} per trade. Prioritize setups in this mental state.` });
+      insights.push({ type: "success", icon: "PSY", title: `Trade best when ${cleanPsychText(best.label)}`, body: `${best.winRate}% win rate · avg +${inr(best.avgProfit, 2)} per trade. Prioritize setups in this mental state.` });
     if (worst && parseFloat(worst.avgProfit) < 0 && worst.trades >= 2)
-      insights.push({ type: "danger", icon: "!", title: `Avoid trading when ${cleanPsychText(worst.label)}`, body: `${worst.winRate}% win rate · avg ${currency}${parseFloat(worst.avgProfit).toFixed(2)} per trade across ${worst.trades} trades. Step away or reduce size.` });
+      insights.push({ type: "danger", icon: "!", title: `Avoid trading when ${cleanPsychText(worst.label)}`, body: `${worst.winRate}% win rate · avg ${inr(worst.avgProfit, 2)} per trade across ${worst.trades} trades. Step away or reduce size.` });
   }
   const highConf = confRows.find(c => c.level === "High" || c.level === "Overconfident");
   const lowConf  = confRows.find(c => c.level === "Low");
   if (highConf && parseFloat(highConf.avgProfit) < 0 && highConf.trades >= 2)
-    insights.push({ type: "warning", icon: "!", title: "High confidence trades are losing", body: `Your "High" confidence trades average ${currency}${parseFloat(highConf.avgProfit).toFixed(2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
+    insights.push({ type: "warning", icon: "!", title: "High confidence trades are losing", body: `Your "High" confidence trades average ${inr(highConf.avgProfit, 2)}. Overconfidence may be causing oversizing or skipping confirmation.` });
   if (lowConf && parseFloat(lowConf.avgProfit) > 0 && lowConf.trades >= 2)
-    insights.push({ type: "success", icon: "IDEA", title: "Low confidence trades are profitable", body: `Cautious entries average +${currency}${parseFloat(lowConf.avgProfit).toFixed(2)}. Your hesitation signals good instincts - trust them.` });
+    insights.push({ type: "success", icon: "IDEA", title: "Low confidence trades are profitable", body: `Cautious entries average +${inr(lowConf.avgProfit, 2)}. Your hesitation signals good instincts - trust them.` });
   const dangerTags = ["FOMO", "Revenge", "Fear", "Greed", "Rushed", "Frustrated"];
   tagRows.forEach(t => {
     if (dangerTags.includes(t.tag) && parseFloat(t.avgProfit) < 0 && t.trades >= 1)
-      insights.push({ type: "danger", icon: "X", title: `${t.tag} trades cost you money`, body: `${t.trades} trade${t.trades > 1 ? "s" : ""} · ${t.winRate}% WR · avg ${currency}${parseFloat(t.avgProfit).toFixed(2)}. Rule: when you feel ${t.tag.toLowerCase()}, close the platform.` });
+      insights.push({ type: "danger", icon: "X", title: `${t.tag} trades cost you money`, body: `${t.trades} trade${t.trades > 1 ? "s" : ""} · ${t.winRate}% WR · avg ${inr(t.avgProfit, 2)}. Rule: when you feel ${t.tag.toLowerCase()}, close the platform.` });
   });
   tagRows.forEach(t => {
     if (!dangerTags.includes(t.tag) && parseFloat(t.avgProfit) > 5 && parseFloat(t.winRate) >= 70 && t.trades >= 2)
-      insights.push({ type: "success", icon: "OK", title: `${t.tag} state is your edge`, body: `${t.trades} trades · ${t.winRate}% WR · avg +${currency}${parseFloat(t.avgProfit).toFixed(2)}. Seek more trades in this mindset.` });
+      insights.push({ type: "success", icon: "OK", title: `${t.tag} state is your edge`, body: `${t.trades} trades · ${t.winRate}% WR · avg +${inr(t.avgProfit, 2)}. Seek more trades in this mindset.` });
   });
   const yes = wouldRetakeAnalysis?.yes;
   const no  = wouldRetakeAnalysis?.no;
   if (yes && no && yes.trades >= 2 && no.trades >= 2) {
     const yesPnl = parseFloat(yes.avgProfit), noPnl = parseFloat(no.avgProfit);
     if (yesPnl > 0 && noPnl < 0)
-      insights.push({ type: "success", icon: "NOTE", title: "Your trade instincts are calibrated", body: `Trades you'd retake avg +${currency}${yesPnl.toFixed(2)} vs trades you'd skip avg ${currency}${noPnl.toFixed(2)}. Your gut is telling you the right thing - listen to it before entry.` });
+      insights.push({ type: "success", icon: "NOTE", title: "Your trade instincts are calibrated", body: `Trades you'd retake avg +${inr(yesPnl, 2)} vs trades you'd skip avg ${inr(noPnl, 2)}. Your gut is telling you the right thing - listen to it before entry.` });
     else if (yesPnl < 0)
-      insights.push({ type: "warning", icon: "NOTE", title: "Retake instinct may need recalibration", body: `Even trades you'd retake are losing (avg ${currency}${yesPnl.toFixed(2)}). Review your entry criteria - the setups themselves may be flawed.` });
+      insights.push({ type: "warning", icon: "NOTE", title: "Retake instinct may need recalibration", body: `Even trades you'd retake are losing (avg ${inr(yesPnl, 2)}). Review your entry criteria - the setups themselves may be flawed.` });
   }
   if (typeof disciplineScore === "number" && disciplineScore > 0) {
     if (disciplineScore >= 80)
@@ -261,7 +272,7 @@ function PathToAdvanced({ summary, ai, perf, quality, psychology, currency }) {
     { label: "Log at least 5 trades with details (trading setup, entry basis)", done: totalTrades >= 5, value: `${totalTrades} / 5` },
     { label: "Log at least 10 trades for advanced insights", done: totalTrades >= 10, value: `${totalTrades} / 10` },
     { label: "Win rate ≥ 50%", done: winRate >= 50, value: `${winRate}%` },
-    { label: "Total P&L positive", done: totalProfit > 0, value: `${currency}${totalProfit.toFixed(0)}` },
+    { label: "Total P&L positive", done: totalProfit > 0, value: `${inr(totalProfit, 0)}` },
     { label: "Plan-based entries ≥ 70%", done: planPct >= 70, value: `${planPct}%` },
     { label: "AI discipline score ≥ 60", done: aiScore >= 60, value: `${aiScore}` },
     { label: "Profit factor ≥ 1.2", done: profitFactor >= 1.2, value: profitFactor.toFixed(2) },
@@ -509,18 +520,18 @@ export default function IndianAnalyticsPage() {
             <div className="indian-analytics-kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12, marginBottom: 14 }}>
               <StatCard
                 label="Total P&L"
-                value={hasPnlData ? `${currency}${parseFloat(data.summary?.totalProfit || 0).toLocaleString("en-IN")}` : "—"}
+                value={hasPnlData ? `${inr(data.summary?.totalProfit || 0)}` : "—"}
                 color={hasPnlData ? (parseFloat(data.summary?.totalProfit || 0) >= 0 ? theme.bull : theme.bear) : theme.secondary}
                 sub={hasPnlData ? `${pnlReadyTrades} trade${pnlReadyTrades === 1 ? "" : "s"} analyzed` : "Fill P&L details to compute"}
                 tooltip="Sum of all your trade profits and losses (gross, before brokerage and taxes). Green = net profitable, Red = net loss."
               />
               <StatCard
                 label="Net after costs"
-                value={hasPnlData ? `${currency}${parseFloat(data.summary?.netProfit || 0).toLocaleString("en-IN")}` : "—"}
+                value={hasPnlData ? `${inr(data.summary?.netProfit || 0)}` : "—"}
                 color={hasPnlData ? (parseFloat(data.summary?.netProfit || 0) >= 0 ? theme.bull : theme.bear) : theme.secondary}
                 sub={
                   hasPnlData
-                    ? `Brokerage & taxes: ${currency}${parseFloat(data.summary?.totalCosts || 0).toLocaleString("en-IN")}`
+                    ? `Brokerage & taxes: ${inr(data.summary?.totalCosts || 0)}`
                     : "Fill P&L details to compute"
                 }
                 tooltip="Your real take-home P&L after deducting brokerage, STT, GST, and other trading costs. This is what actually hits your account."
@@ -544,9 +555,9 @@ export default function IndianAnalyticsPage() {
             {/* SECONDARY STATS ROW */}
             {hasAnyTrades && (
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 24 }}>
-                <SmallStat label="Avg win" value={`${currency}${parseFloat(data.perf?.avgWin || 0).toLocaleString("en-IN")}`} color={theme.bull} tooltip="Average profit per winning trade. Compare this with Avg Loss to understand your R:R in practice." />
+                <SmallStat label="Avg win" value={`${inr(data.perf?.avgWin || 0)}`} color={theme.bull} tooltip="Average profit per winning trade. Compare this with Avg Loss to understand your R:R in practice." />
                 <SmallStat label="Avg loss" value={`${currency}${Math.abs(parseFloat(data.perf?.avgLoss || 0)).toLocaleString("en-IN")}`} color={theme.bear} tooltip="Average loss per losing trade. Ideally Avg Win should be at least 1.5× your Avg Loss." />
-                <SmallStat label="Avg trade" value={`${currency}${parseFloat(data.summary?.avgTrade || 0).toFixed(2)}`} color={parseFloat(data.summary?.avgTrade || 0) >= 0 ? theme.bull : theme.bear} tooltip="Average P&L across every trade (wins + losses combined). Must be positive to be consistently profitable." />
+                <SmallStat label="Avg trade" value={`${inr(data.summary?.avgTrade || 0, 2)}`} color={parseFloat(data.summary?.avgTrade || 0) >= 0 ? theme.bull : theme.bear} tooltip="Average P&L across every trade (wins + losses combined). Must be positive to be consistently profitable." />
                 <SmallStat label="Expectancy" value={`${data.rr?.expectancy || "0.00"} R`} color={parseFloat(data.rr?.expectancy || 0) >= 0 ? theme.bull : theme.bear} tooltip="Expected profit per trade in R units. Formula: (WinRate × AvgWin) − (LossRate × AvgLoss). Positive = you have an edge." />
                 <SmallStat label="Setup score" value={data.summary?.avgSetupScore == null ? "—" : `${data.summary.avgSetupScore}/100`} color={theme.gold} tooltip="Average quality score across all your setups (0–100). Higher score = better pre-trade preparation and rule following." />
                 <SmallStat label="Cost-hit trades" value={`${data.quality?.costImpactedTrades || 0}`} color={theme.bear} sub="Costs > gross profit" tooltip="Number of winning trades where brokerage + STT/taxes actually exceeded your gross profit. These trades hurt despite showing a 'win'." />
@@ -628,7 +639,7 @@ export default function IndianAnalyticsPage() {
                       tickLine={false} 
                       axisLine={false} 
                       tick={{ fill: theme.muted }}
-                      tickFormatter={(val) => `₹${Math.abs(val) >= 1000 ? (val/1000).toFixed(0) + 'k' : val}`} 
+                      tickFormatter={inrTick} 
                     />
                     <R.Tooltip
                       cursor={{ stroke: theme.primary, strokeWidth: 1, strokeDasharray: '6 6', opacity: 0.3 }}
@@ -715,7 +726,7 @@ export default function IndianAnalyticsPage() {
                       </defs>
                       <R.CartesianGrid strokeDasharray="0" vertical={false} stroke="#E2E8F0" strokeOpacity={0.4} />
                       <R.XAxis dataKey="i" hide />
-                      <R.YAxis fontSize={10} tickLine={false} axisLine={false} tick={{ fill: theme.muted }} tickFormatter={v => `₹${Math.abs(v) >= 1000 ? (v / 1000).toFixed(0) + "k" : v}`} />
+                      <R.YAxis fontSize={10} tickLine={false} axisLine={false} tick={{ fill: theme.muted }} tickFormatter={inrTick} />
                       <R.ReferenceLine y={0} stroke={theme.border} strokeWidth={2} strokeDasharray="4 4" />
                       <R.Tooltip
                         content={({ active, payload }) => {
@@ -758,7 +769,7 @@ export default function IndianAnalyticsPage() {
                   <TipCell label="Average R:R" value={`1:${data.rr?.avgRR || "0.0"}`} tip="Your planned risk-to-reward ratio. 1:2 means you risk ₹1 to make ₹2. Higher is better — ideally ≥ 1:1.5 for options." />
                   <TipCell label="Realized R:R" value={`1:${data.rr?.actualRR || "0.0"}`} tip="What your R:R actually turned out to be after closing trades. Compare with Average R:R to see if you're hitting your planned targets." />
                   <TipCell label="Expectancy" value={`${data.rr?.expectancy || "0.00"} R / trade`} tip="Expected average profit per trade in R units. Formula: (Win Rate × Avg Win) − (Loss Rate × Avg Loss). Positive = edge in the market." />
-                  <TipCell label="Risk / Trade" value={`${currency}${parseFloat(data.rr?.riskPerTrade || 0).toFixed(2)}`} tip="Average capital at risk per trade (entry to stop loss × lot size). Keep this consistent — erratic sizing destroys your edge." />
+                  <TipCell label="Risk / Trade" value={`${inr(data.rr?.riskPerTrade || 0, 2)}`} tip="Average capital at risk per trade (entry to stop loss × lot size). Keep this consistent — erratic sizing destroys your edge." />
                 </div>
                 <HoverBox tip="Total net profit divided by total risk taken. Higher positive value = better returns for the risk you accepted." style={{ marginTop: 12, fontSize: 11, color: theme.muted }}>
                   Risk-adjusted return:{" "}
@@ -782,10 +793,10 @@ export default function IndianAnalyticsPage() {
                   How deep your options P&L dipped from peak.
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, fontSize: 12 }}>
-                  <TipCell label="Max Drawdown" value={`${currency}${parseFloat(data.drawdown?.maxDrawdown || 0).toFixed(2)}${data.drawdown?.maxDrawdownPercent == null ? "" : ` (${data.drawdown.maxDrawdownPercent}%)`}`} color={theme.bear} tip="The largest peak-to-trough drop in your P&L. E.g., peak ₹10k → drop to ₹7k = 30% drawdown. Keep this manageable to stay in the game." />
-                  <TipCell label="Current Drawdown" value={`${currency}${parseFloat(data.drawdown?.currentDrawdown || 0).toFixed(2)} (${data.drawdown?.currentDrawdownPercent || "0.0"}%)`} color={theme.bear} tip="How far you are below your all-time equity peak right now. If zero, you're at a new high. Any positive value means you're in an active drawdown." />
+                  <TipCell label="Max Drawdown" value={`${inr(data.drawdown?.maxDrawdown || 0, 2)}${data.drawdown?.maxDrawdownPercent == null ? "" : ` (${data.drawdown.maxDrawdownPercent}%)`}`} color={theme.bear} tip="The largest peak-to-trough drop in your P&L. E.g., peak ₹10k → drop to ₹7k = 30% drawdown. Keep this manageable to stay in the game." />
+                  <TipCell label="Current Drawdown" value={`${inr(data.drawdown?.currentDrawdown || 0, 2)}${data.drawdown?.currentDrawdownPercent == null ? "" : ` (${data.drawdown.currentDrawdownPercent}%)`}`} color={theme.bear} tip="How far you are below your all-time equity peak right now. If zero, you're at a new high. Any positive value means you're in an active drawdown." />
                   <TipCell label="Recovery Factor" value={data.drawdown?.recoveryFactor || "0.00"} tip="Net profit divided by max drawdown. E.g., ₹5k profit with ₹2k max drawdown = 2.5. Higher = you earn more relative to the risk you absorbed." />
-                  <TipCell label="Peak vs Current" value={`${currency}${parseFloat(data.drawdown?.peakBalance || 0).toFixed(0)} → ${currency}${parseFloat(data.drawdown?.currentBalance || 0).toFixed(0)}`} tip="Your highest ever cumulative P&L vs. where you are now. If current < peak, you're in a drawdown and working to recover that high." />
+                  <TipCell label="Peak vs Current" value={`${inr(data.drawdown?.peakBalance || 0, 0)} → ${inr(data.drawdown?.currentBalance || 0, 0)}`} tip="Your highest ever cumulative P&L vs. where you are now. If current < peak, you're in a drawdown and working to recover that high." />
                 </div>
               </div>
             </div>
@@ -856,7 +867,7 @@ export default function IndianAnalyticsPage() {
                         label={r.label}
                         value={`${winRate}%`}
                         color={c}
-                        sub={`${r.total} trades • Avg: ${currency}${parseFloat(r.avgProfit || 0).toFixed(2)}`}
+                        sub={`${r.total} trades • Avg: ${inr(r.avgProfit || 0, 2)}`}
                       />
                     );
                   })}
@@ -900,7 +911,7 @@ export default function IndianAnalyticsPage() {
                       </div>
                       <div style={{ fontSize: 11, color: theme.muted, marginTop: 4, lineHeight: 1.4 }}>
                         Avg Profit:{" "}
-                        {data.time.bestDay?.profit != null ? `${currency}${parseFloat(data.time.bestDay.profit).toFixed(0)}` : "—"}
+                        {data.time.bestDay?.profit != null ? `${inr(data.time.bestDay.profit, 0)}` : "—"}
                       </div>
                       <div style={{ fontSize: 11, fontWeight: 900, color: parseFloat(data.time.bestDay?.winRate || 0) >= 50 ? theme.bull : theme.bear, marginTop: 6 }}>
                         {data.time.bestDay?.winRate != null ? `${data.time.bestDay.winRate}% WR` : "—"}
@@ -914,7 +925,7 @@ export default function IndianAnalyticsPage() {
                       </div>
                       <div style={{ fontSize: 11, color: theme.muted, marginTop: 4, lineHeight: 1.4 }}>
                         Avg Profit:{" "}
-                        {data.time.bestHour?.profit != null ? `${currency}${parseFloat(data.time.bestHour.profit).toFixed(0)}` : "—"}
+                        {data.time.bestHour?.profit != null ? `${inr(data.time.bestHour.profit, 0)}` : "—"}
                       </div>
                       <div style={{ fontSize: 11, fontWeight: 900, color: parseFloat(data.time.bestHour?.winRate || 0) >= 50 ? theme.bull : theme.bear, marginTop: 6 }}>
                         {data.time.bestHour?.winRate != null ? `${data.time.bestHour.winRate}% WR` : "—"}
@@ -941,7 +952,7 @@ export default function IndianAnalyticsPage() {
                       </div>
                       <div style={{ fontSize: 11, color: theme.muted, marginTop: 4, lineHeight: 1.4 }}>
                         Avg Profit:{" "}
-                        {data.time.worstDay?.profit != null ? `${currency}${parseFloat(data.time.worstDay.profit).toFixed(0)}` : "—"}
+                        {data.time.worstDay?.profit != null ? `${inr(data.time.worstDay.profit, 0)}` : "—"}
                       </div>
                       <div style={{ fontSize: 11, fontWeight: 900, color: parseFloat(data.time.worstDay?.winRate || 0) >= 50 ? theme.bull : theme.bear, marginTop: 6 }}>
                         {data.time.worstDay?.winRate != null ? `${data.time.worstDay.winRate}% WR` : "—"}
@@ -997,7 +1008,7 @@ export default function IndianAnalyticsPage() {
                             <span style={{ fontSize: 12, fontWeight: 700 }}>{s.session}</span>
                             <span style={{ fontSize: 12, fontWeight: 800, color, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>{profit >= 0 ? "+" : "-"}₹{Math.abs(profit).toLocaleString("en-IN")}</span>
                           </div>
-                          <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>{s.trades} trades · {s.winRate}% WR · avg ₹{parseFloat(s.avgProfit).toFixed(0)}</div>
+                          <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>{s.trades} trades · {s.winRate}% WR · avg {inr(s.avgProfit, 0)}</div>
                         </div>
                       );
                     })}
@@ -1034,7 +1045,7 @@ export default function IndianAnalyticsPage() {
             {/* PATTERN DETECTION */}
             {data.patterns ? (
               <div>
-                <PatternInsightsCard patterns={data.patterns} delay={0.66} />
+                <PatternInsightsCard patterns={data.patterns} delay={0.66} currency={currency} />
               </div>
             ) : loading ? (
               <div style={{ background: theme.card, borderRadius: 14, border: `1px solid ${theme.border}`, padding: 24, marginBottom: 24, height: 120, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -1069,12 +1080,12 @@ export default function IndianAnalyticsPage() {
                 </div>
                 <div title="The single most profitable trade in your Journal. Useful to know if your overall profit is driven by one lucky trade or spread across many.">
                   <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>Largest win</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: theme.bull }}>₹{parseFloat(data.perf?.largestWin || 0).toLocaleString()}</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: theme.bull }}>{inr(data.perf?.largestWin || 0)}</div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>Single best trade</div>
                 </div>
                 <div title="The single most damaging trade in your Journal. If this is much larger than your average loss, it suggests you didn't respect your stop loss on that trade.">
                   <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>Largest loss</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: theme.bear }}>₹{parseFloat(data.perf?.largestLoss || 0).toLocaleString()}</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: theme.bear }}>{inr(data.perf?.largestLoss || 0)}</div>
                   <div style={{ fontSize: "var(--fs-2xs)", color: theme.muted }}>Single worst trade</div>
                 </div>
               </div>
@@ -1441,7 +1452,7 @@ export default function IndianAnalyticsPage() {
                               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                                 <div style={{ fontSize: 12, fontWeight: 900, color: theme.secondary }}>{cleanPsychText(m.label)}</div>
                                 <div style={{ fontSize: 11, fontWeight: 900, color: c, fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)" }}>
-                                  {currency}{parseFloat(m.avgProfit || 0).toFixed(2)} avg
+                                  {inr(m.avgProfit || 0, 2)} avg
                                 </div>
                               </div>
                               <ProgressBar value={winRate} max={100} color={c} label={`${m.trades} trades`} />
@@ -1466,7 +1477,7 @@ export default function IndianAnalyticsPage() {
                             <div key={c.level} style={{ marginBottom: 10 }}>
                               <ProgressBar value={winRate} max={100} color={barColor} label={`${c.level} • ${c.trades} trades`} />
                               <div style={{ fontSize: 11, color: theme.muted, marginTop: -2 }}>
-                                Avg: {currency}{parseFloat(c.avgProfit || 0).toFixed(2)}
+                                Avg: {inr(c.avgProfit || 0, 2)}
                               </div>
                             </div>
                           );
@@ -1493,7 +1504,7 @@ export default function IndianAnalyticsPage() {
                                 label={cleanPsychText(t.tag)}
                                 value={`${winRate}%`}
                                 color={c}
-                                sub={`${t.trades} trades • Avg: ${currency}${parseFloat(t.avgProfit || 0).toFixed(2)}`}
+                                sub={`${t.trades} trades • Avg: ${inr(t.avgProfit || 0, 2)}`}
                               />
                             );
                           })}
@@ -1523,7 +1534,7 @@ export default function IndianAnalyticsPage() {
                           <div style={{ fontSize: 11, color: theme.muted, display: "flex", justifyContent: "space-between" }}>
                             <span>Avg P&L</span>
                             <span style={{ fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", fontWeight: 900, color: theme.secondary }}>
-                              {currency}{parseFloat(data.psychology.wouldRetakeAnalysis.yes.avgProfit || 0).toFixed(2)}
+                              {inr(data.psychology.wouldRetakeAnalysis.yes.avgProfit || 0, 2)}
                             </span>
                           </div>
                         </div>
@@ -1548,7 +1559,7 @@ export default function IndianAnalyticsPage() {
                           <div style={{ fontSize: 11, color: theme.muted, display: "flex", justifyContent: "space-between" }}>
                             <span>Avg P&L</span>
                             <span style={{ fontFamily: "var(--lg-mono, 'JetBrains Mono', monospace)", fontWeight: 900, color: theme.secondary }}>
-                              {currency}{parseFloat(data.psychology.wouldRetakeAnalysis.no.avgProfit || 0).toFixed(2)}
+                              {inr(data.psychology.wouldRetakeAnalysis.no.avgProfit || 0, 2)}
                             </span>
                           </div>
                         </div>
