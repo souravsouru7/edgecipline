@@ -25,6 +25,7 @@ import { premarketView } from "@/features/dashboard/utils/premarketPlan.mjs";
 import { BREAK_STORAGE_KEY, breakLeftLabel } from "@/features/premium/utils/tiltGuard.mjs";
 import { getPremarketPlan, listWeeklyReports } from "@/services/reportsApi";
 import { useQuery } from "@tanstack/react-query";
+import { plainWords } from "@/features/coach-chat/lib/plainWords.mjs";
 import AskCoachButton from "@/features/coach-chat/components/AskCoachButton";
 import { buildTodayLoop } from "@/features/dashboard/utils/todayLoop";
 import { marketRoutes } from "@/features/shared/navigation";
@@ -265,13 +266,13 @@ function CoachCard({ intel, market, settled, loading }) {
         <div className="ec-home-coach__loading"><Placeholder height={14} /><Placeholder height={14} width="75%" /></div>
       ) : (
         <>
-          {intel.coachInsight && <blockquote className="ec-coach__quote">{intel.coachInsight}</blockquote>}
+          {intel.coachInsight && <blockquote className="ec-coach__quote">{plainWords(intel.coachInsight)}</blockquote>}
           {rows.length > 0 && (
             <dl className="ec-insights">
               {rows.map((r) => (
                 <div key={r.label} className="ec-insights__item">
                   <dt><span className={`ec-dot ec-dot--${r.tone}`} />{r.label}</dt>
-                  <dd>{r.value}</dd>
+                  <dd>{typeof r.value === "string" ? plainWords(r.value) : r.value}</dd>
                 </div>
               ))}
             </dl>

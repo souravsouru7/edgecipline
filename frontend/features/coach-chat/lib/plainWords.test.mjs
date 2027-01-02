@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plainWords } from "./plainWords.mjs";
+import { plainLine, plainWords, tidyMoney } from "./plainWords.mjs";
 
 test("backticked field names become plain words", () => {
   assert.equal(plainWords("Reject any setup with a `setupScore` below 80."), "Reject any setup with a setup score below 80.");
@@ -19,4 +19,14 @@ test("edge cases: empty, non-string, partial stream text", () => {
   assert.equal(plainWords(null), null);
   assert.equal(plainWords("half a `setupSc"), "half a `setupSc"); // unfinished while streaming: untouched
   assert.equal(plainWords("**Setup score**: fine"), "**Setup score**: fine");
+});
+
+test("money reads like the rest of the app, with the sign glued on", () => {
+  assert.equal(tidyMoney("cost you -₹13512.00 over 9 trades"), "cost you −\u2060₹13,512 over 9 trades");
+  assert.equal(tidyMoney("+₹120695.50, 88.9%"), "+\u2060₹1,20,695.50, 88.9%");
+  assert.equal(tidyMoney("lost -$120695"), "lost −\u2060$120,695");
+  assert.equal(tidyMoney("risk ₹100-₹200 a trade"), "risk ₹100-₹200 a trade");
+  assert.equal(tidyMoney("made ₹2,500, then stopped"), "made ₹2,500, then stopped");
+  assert.equal(tidyMoney("half ₹13512."), "half ₹13,512.");
+  assert.equal(plainLine("**emotional revenge** cost -₹850.00"), "emotional revenge cost −\u2060₹850");
 });

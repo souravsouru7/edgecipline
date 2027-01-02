@@ -446,7 +446,10 @@ async function ensureConversation({ user, conversationId, anchor, market }) {
 
 function deriveTitle({ existingTitle, anchor, firstUserMessage }) {
   if (existingTitle) return existingTitle;
-  if (anchor?.label) return anchor.label.slice(0, 80);
+  // General chats are named after the first question. Their label ("Home",
+  // "New coach session") gave every row in the list the same name.
+  const general = !anchor?.kind || ["dashboard", "freeform"].includes(anchor.kind);
+  if (anchor?.label && !general) return anchor.label.slice(0, 80);
   const seed = String(firstUserMessage || "").trim();
   if (!seed) return "Coach session";
   return seed.length > 60 ? `${seed.slice(0, 57)}…` : seed;

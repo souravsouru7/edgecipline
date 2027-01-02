@@ -10,6 +10,7 @@ import { useToast } from "@/features/shared/components/ui/Toast";
 import { Button, ErrorState, FeatureGuide, FeatureHint, ResponsiveModal } from "@/features/shared/components/ui";
 import { reportUserError } from "@/utils/userMessage";
 import { registerDismissable } from "@/utils/backNavigation";
+import { plainLine } from "@/features/coach-chat/lib/plainWords.mjs";
 import CoachChat from "@/features/coach-chat/components/CoachChat";
 import CoachQuotaPill from "@/features/coach-chat/components/CoachQuotaPill";
 import {
@@ -275,7 +276,7 @@ function Page() {
                         <span className="coach-title">{c.title || "Coach session"}</span>
                         {when && <span className="coach-time">{when}</span>}
                       </span>
-                      <span className="coach-preview">{c.lastMessagePreview || "No messages yet"}</span>
+                      <span className="coach-preview">{plainLine(c.lastMessagePreview) || "No messages yet"}</span>
                     </span>
                   </button>
                   <button

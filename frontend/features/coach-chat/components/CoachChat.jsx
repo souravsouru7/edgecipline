@@ -160,7 +160,7 @@ export default function CoachChat({
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_INPUT_HEIGHT)}px`;
-  }, [draft]);
+  }, [draft, open]);
 
   // The server pins a thread's market on its first reply, so prefer what it
   // resolved over the prop the surface opened us with.
