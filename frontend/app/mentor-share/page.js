@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Link2, Share2, Trash2 } from "lucide-react";
 import { useRequireAuth } from "@/features/auth/hooks/useRequireAuth";
+import { useMarket } from "@/context/MarketContext";
 import PageHeader from "@/features/shared/components/PageHeader";
 import { FeatureGuide, FeatureHint, Placeholder as Skeleton, PlanBadge } from "@/features/shared/components/ui";
 import { createMentorLink, listMentorLinks, revokeMentorLink } from "@/services/mentorShareApi";
@@ -23,7 +24,10 @@ export default function MentorSharePage() {
   const { ready } = useRequireAuth();
   const queryClient = useQueryClient();
   const [mentorName, setMentorName] = useState("");
-  const [markets, setMarkets] = useState(["Forex"]);
+  // Starts on the market the trader is using; null until they pick.
+  const [pickedMarkets, setMarkets] = useState(null);
+  const { currentMarket } = useMarket();
+  const markets = pickedMarkets ?? [currentMarket === "Indian_Market" ? "Indian_Market" : "Forex"];
   const [includeNotes, setIncludeNotes] = useState(false);
   const [days, setDays] = useState(30);
   const [created, setCreated] = useState(null);
@@ -74,7 +78,7 @@ export default function MentorSharePage() {
       // cancelled
     }
   };
-  const toggleMarket = (m) => setMarkets((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  const toggleMarket = (m) => setMarkets(markets.includes(m) ? markets.filter((x) => x !== m) : [...markets, m]);
 
   return (
     <div className="ms-root ec-app">
