@@ -190,20 +190,20 @@ describe("instrumentDNA — Forex (pair)", () => {
 // ── Module 2: Indian Instrument DNA ──────────────────────────────────────────
 
 describe("instrumentDNA — Indian_Market", () => {
-  test("Equity vs Options Buying", () => {
+  test("Equity vs Call options", () => {
     const trades = [
       ...makeTrades(5, { segment: "EQUITY", profit: 500, optionType: null }),
       ...makeTrades(5, { segment: "F&O", profit: -100, optionType: "CE" }),
     ];
     const { instrumentDNA } = computeTradingDNA(trades, "Indian_Market");
     expect(instrumentDNA.best.name).toBe("Equity");
-    expect(instrumentDNA.worst.name).toBe("Options Buying");
+    expect(instrumentDNA.worst.name).toBe("Call options");
   });
 
-  test("Options Selling derived from PE", () => {
+  test("Put options derived from PE", () => {
     const trades = makeTrades(5, { segment: "F&O", optionType: "PE" });
     const { instrumentDNA } = computeTradingDNA(trades, "Indian_Market");
-    expect(instrumentDNA.all[0].name).toBe("Options Selling");
+    expect(instrumentDNA.all[0].name).toBe("Put options");
   });
 
   test("Futures when F&O without optionType", () => {
@@ -558,6 +558,18 @@ describe("dnaSummary", () => {
     expect(dnaSummary).not.toBeNull();
     expect(typeof dnaSummary.tradingIdentity).toBe("string");
     expect(dnaSummary.tradingIdentity.length).toBeGreaterThan(10);
+  });
+
+  test("identity reads as a sentence and names a shared leak once", () => {
+    const trades = splitTrades(
+      6, { profit: 500, session: "", tradeType: null, segment: "F&O", optionType: "CE" },
+      6, { profit: -300, session: "", tradeType: null, segment: "F&O", optionType: "CE", mood: 1, emotionalTags: ["Revenge"], mistakeTag: "Revenge trade" }
+    );
+    const { tradingIdentity } = computeTradingDNA(trades, "Indian_Market").dnaSummary;
+    expect(tradingIdentity).not.toMatch(/You are a (specialising|with)/);
+    expect(tradingIdentity).toMatch(/specialising in call options/);
+    expect(tradingIdentity).toMatch(/Revenge/);
+    expect(tradingIdentity).not.toMatch(/Revenge or Revenge/i);
   });
 
   test("dataConfidence is Low for exactly 5 trades", () => {

@@ -120,8 +120,8 @@ function deriveIndianInstrumentType(trade) {
   const opt = (trade.optionType || "").toUpperCase();
   if (seg === "EQUITY") return "Equity";
   if (seg === "F&O") {
-    if (opt === "CE") return "Options Buying";
-    if (opt === "PE") return "Options Selling";
+    if (opt === "CE") return "Call options";
+    if (opt === "PE") return "Put options";
     return "Futures";
   }
   return null;
@@ -575,12 +575,14 @@ function buildDNASummary(dna, totalTrades, marketType) {
   if (!isIndian && bestInstrument) {
     identityParts.push(`with edge on ${bestInstrument.name}`);
   } else if (isIndian && bestInstrument) {
-    identityParts.push(`specialising in ${bestInstrument.name}`);
+    identityParts.push(`specialising in ${bestInstrument.name.toLowerCase()}`);
   }
 
   const identity =
     identityParts.length > 0
-      ? `You are a ${identityParts.join(" ")}. `
+      ? identityParts[0].endsWith("trader")
+        ? `You are ${/^[aeiou]/i.test(identityParts[0]) ? "an" : "a"} ${identityParts.join(" ")}. `
+        : `You are a trader ${identityParts.join(" ")}. `
       : "You are a systematic trader with a developing edge. ";
 
   // What makes them profitable
@@ -594,7 +596,11 @@ function buildDNASummary(dna, totalTrades, marketType) {
 
   // What makes them lose
   if (dna.emotionDNA?.mostExpensive) weaknesses.push(`trading with ${dna.emotionDNA.mostExpensive.name}`);
-  if (dna.mistakeDNA?.mostExpensive) weaknesses.push(dna.mistakeDNA.mostExpensive.name);
+  // "Revenge" the emotion and "Revenge trade" the mistake are one leak, said once.
+  const leakKey = (name) => String(name || "").toLowerCase().replace(/\b(trade|trades|trading)\b/g, "").trim();
+  if (dna.mistakeDNA?.mostExpensive && leakKey(dna.mistakeDNA.mostExpensive.name) !== leakKey(dna.emotionDNA?.mostExpensive?.name)) {
+    weaknesses.push(dna.mistakeDNA.mostExpensive.name);
+  }
   if (dna.behavioralDNA?.losingPattern) {
     const { emotion, confidence: conf } = dna.behavioralDNA.losingPattern.conditions;
     if (emotion && emotion !== "None") weaknesses.push(`${emotion} + ${conf} entries`);
@@ -615,9 +621,12 @@ function buildDNASummary(dna, totalTrades, marketType) {
       ? "No tracked condition is net profitable yet, so there is no repeatable edge to lean on."
       : "";
 
+  // The second cause must add something: "Revenge + Medium entries" repeats the emotion.
+  const topLeak = leakKey(dna.emotionDNA?.mostExpensive?.name);
+  const lossCauses = weaknesses.filter((w, i) => i === 0 || !topLeak || !w.toLowerCase().startsWith(topLeak));
   const lossLine =
-    weaknesses.length > 0
-      ? `Most losses occur when ${weaknesses.slice(0, 2).join(" or ")}.`
+    lossCauses.length > 0
+      ? `Most losses occur when ${lossCauses.slice(0, 2).join(" or ")}.`
       : "";
 
   const tradingIdentity = [identity + profitLine, lossLine].filter(Boolean).join(" ");
